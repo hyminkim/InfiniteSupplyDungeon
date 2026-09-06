@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>무한공급던전</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* ============================================================
+   무한공급던전 — 피칭 발표자료 (10장)
+   단일 다크 테마. 던전의 밤 위에 상점 램프 불빛.
+   ============================================================ */
+:root{
+  --ink:      #0E0B0C;
+  --ink-2:    #161113;
+  --ink-3:    #1F1719;
+  --paper:    #E8DFD2;
+  --paper-2:  #A2958A;
+  --paper-3:  #6E645C;
+  --lamp:     #E0A33E;
+  --rise:     #CF4A3C;
+  --fall:     #4E7FA6;
+  --rule:     rgba(232,223,210,.13);
+  --rule-2:   rgba(232,223,210,.07);
+  --glow:     rgba(224,163,62,.14);
+
+  --display: "Nanum Myeongjo", "Batang", "바탕", serif;
+  --body: "IBM Plex Sans KR", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "D2Coding", ui-monospace, "Consolas", monospace;
+
+  --pad: clamp(26px, 4vw, 68px);
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; }
+
+body{
+  margin:0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--body);
+  font-size:16px; line-height:1.6;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(120% 70% at 78% -10%, var(--glow), transparent 62%),
+    radial-gradient(90% 60% at 6% 108%, rgba(78,127,166,.08), transparent 60%);
+}
+::selection{ background: var(--lamp); color: var(--ink); }
+:focus-visible{ outline:2px solid var(--lamp); outline-offset:3px; border-radius:2px; }
+
+/* ---------- 덱 구조 ---------- */
+#deck{ position:relative; z-index:1; }
+.slide{
+  padding: var(--pad);
+  padding-bottom: calc(var(--pad) + 30px);
+  display:flex; flex-direction:column;
+}
+body.mode-deck #deck{ height:100vh; height:100dvh; }
+body.mode-deck .slide{
+  position:absolute; inset:0; overflow-y:auto;
+  opacity:0; visibility:hidden; transition: opacity .34s ease;
+}
+body.mode-deck .slide.is-active{ opacity:1; visibility:visible; }
+
+body.mode-page #deck{ height:auto; }
+body.mode-page .slide{
+  position:relative; border-bottom:1px solid var(--rule-2);
+  max-width:1180px; margin:0 auto;
+}
+
+@media (prefers-reduced-motion: no-preference){
+  body.mode-deck .slide.is-active .rise-in{ animation: riseIn .5s cubic-bezier(.22,.9,.28,1) backwards; }
+  body.mode-deck .slide.is-active .rise-in:nth-child(2){ animation-delay:.05s; }
+  body.mode-deck .slide.is-active .rise-in:nth-child(3){ animation-delay:.1s; }
+  body.mode-deck .slide.is-active .rise-in:nth-child(4){ animation-delay:.15s; }
+}
+@keyframes riseIn{ from{ opacity:0; transform:translateY(14px);} to{ opacity:1; transform:none; } }
+
+/* ---------- 타이포 ---------- */
+.eyebrow{
+  font-family: var(--mono); font-size: clamp(10px,.78vw,12.5px); font-weight:500;
+  letter-spacing:.22em; text-transform:uppercase; color: var(--lamp);
+  display:flex; align-items:center; gap:12px; margin:0 0 clamp(12px,1.4vw,20px);
+}
+.eyebrow::after{ content:""; flex:1; height:1px; background: var(--rule); }
+.eyebrow .num{ color: var(--paper-3); }
+
+h1,h2,h3{ font-family: var(--display); font-weight:800; text-wrap:balance; margin:0; line-height:1.24; letter-spacing:-.01em; }
+
+h2.head{ font-size: clamp(26px,3.3vw,52px); margin:0 0 clamp(9px,1vw,14px); }
+h2.head em{ font-style:normal; color: var(--lamp); }
+h2.head .strike{ text-decoration:line-through; text-decoration-thickness:2px; color: var(--paper-3); }
+
+.dek{
+  font-size: clamp(13.5px,1.1vw,17.5px); color: var(--paper-2);
+  max-width:74ch; margin:0 0 clamp(16px,2vw,28px); font-weight:300;
+}
+.dek strong{ color: var(--paper); font-weight:600; }
+.body-flow{ flex:1; min-height:0; }
+p{ margin:0 0 .85em; } p:last-child{ margin-bottom:0; }
+strong{ font-weight:600; color: var(--paper); }
+em.lamp{ font-style:normal; color: var(--lamp); font-weight:600; }
+
+/* ---------- 카드 · 그리드 ---------- */
+.grid{ display:grid; gap: clamp(11px,1.2vw,18px); }
+.g2{ grid-template-columns:repeat(2,1fr); }
+.g3{ grid-template-columns:repeat(3,1fr); }
+.g-5-7{ grid-template-columns:5fr 7fr; }
+
+.card{
+  background: var(--ink-3); border:1px solid var(--rule); border-radius:3px;
+  padding: clamp(14px,1.4vw,22px); display:flex; flex-direction:column; gap:7px;
+}
+.card h3{ font-size: clamp(16px,1.45vw,22px); font-weight:700; }
+.card p{ font-size: clamp(12.5px,.92vw,14.5px); color: var(--paper-2); line-height:1.6; }
+.card .tag{ font-family: var(--mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color: var(--paper-3); }
+.card.accent{ border-color: rgba(224,163,62,.4); }
+.card.accent h3{ color: var(--lamp); }
+.card.danger{ border-color: rgba(207,74,60,.36); }
+.card.danger h3{ color: var(--rise); }
+.card.planned{ border-style:dashed; border-color: rgba(232,223,210,.22); background:transparent; }
+.card .hd{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+
+.badge{
+  display:inline-flex; align-items:center; font-family: var(--mono);
+  font-size:10px; font-weight:600; letter-spacing:.14em; text-transform:uppercase;
+  padding:3px 7px; border-radius:2px; white-space:nowrap;
+}
+.badge.fixed{ background: rgba(224,163,62,.16); color: var(--lamp); border:1px solid rgba(224,163,62,.34); }
+.badge.plan{ background:transparent; color: var(--paper-3); border:1px dashed rgba(232,223,210,.28); }
+
+/* ---------- 표 ---------- */
+.table-wrap{ overflow-x:auto; }
+table{ border-collapse:collapse; width:100%; font-size: clamp(12px,.9vw,14.5px); }
+th,td{ text-align:left; padding:7px 12px 7px 0; border-bottom:1px solid var(--rule-2); }
+th{
+  font-family: var(--mono); font-size:10.5px; font-weight:500;
+  letter-spacing:.14em; text-transform:uppercase; color: var(--paper-3);
+  border-bottom-color: var(--rule);
+}
+td.n{ font-family: var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+tr:last-child td{ border-bottom:none; }
+
+/* ---------- UI 목업 ---------- */
+.mock{ background: var(--ink-2); border:1px solid var(--rule); border-radius:3px; overflow:hidden; }
+.mock-bar{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:9px 13px; background: rgba(232,223,210,.04); border-bottom:1px solid var(--rule);
+  font-family: var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color: var(--paper-2);
+}
+.mock-bar .gold{ color: var(--lamp); letter-spacing:.04em; }
+.mock-body{ padding: clamp(11px,1.1vw,16px); }
+
+/* ---------- 3스텝 ---------- */
+.steps{ display:grid; grid-template-columns:repeat(3,1fr); border:1px solid var(--rule); border-radius:3px; overflow:hidden; }
+.step{ padding: clamp(15px,1.5vw,26px); border-right:1px solid var(--rule); display:flex; flex-direction:column; gap:9px; background: var(--ink-3); }
+.step:last-child{ border-right:none; }
+.step .idx{ font-family: var(--mono); font-size:11.5px; letter-spacing:.2em; color: var(--lamp); }
+.step h3{ font-size: clamp(19px,1.9vw,28px); }
+.step p{ font-size: clamp(12.5px,.92vw,14.5px); color: var(--paper-2); margin:0; }
+.step .cap{ margin-top:auto; padding-top:11px; border-top:1px solid var(--rule-2); font-family: var(--mono); font-size:10.5px; color: var(--paper-3); letter-spacing:.06em; }
+
+/* ---------- 매장 3구역 ---------- */
+.zone-fig{ width:100%; height:auto; display:block; }
+.zone-legend{ display:flex; flex-direction:column; gap: clamp(9px,1vw,15px); }
+.zone-item{ display:flex; gap:13px; align-items:flex-start; padding-bottom: clamp(9px,1vw,15px); border-bottom:1px solid var(--rule-2); }
+.zone-item:last-child{ border-bottom:none; padding-bottom:0; }
+.zone-item .swatch{ width:10px; height:10px; flex:none; margin-top:7px; border-radius:1px; }
+.zone-item h3{ font-size: clamp(15px,1.3vw,20px); margin-bottom:2px; }
+.zone-item .fx{ font-family: var(--mono); font-size:11px; color: var(--lamp); letter-spacing:.04em; }
+.zone-item p{ font-size: clamp(12px,.9vw,14px); color: var(--paper-2); margin:4px 0 0; }
+
+/* ---------- 하루 사이클 ---------- */
+.cycle{ display:grid; grid-template-columns:repeat(5,1fr); border:1px solid var(--rule); border-radius:3px; overflow:hidden; }
+.phase{ padding: clamp(13px,1.3vw,21px); border-right:1px solid var(--rule); background: var(--ink-3); display:flex; flex-direction:column; gap:7px; }
+.phase:last-child{ border-right:none; }
+.phase .tod{ font-family: var(--mono); font-size:10.5px; letter-spacing:.18em; text-transform:uppercase; color: var(--lamp); }
+.phase h3{ font-size: clamp(15px,1.3vw,20px); }
+.phase p{ font-size: clamp(11.5px,.85vw,13.5px); color: var(--paper-2); margin:0; line-height:1.55; }
+.phase .who{ margin-top:auto; padding-top:9px; font-family: var(--mono); font-size:10px; letter-spacing:.1em; color: var(--paper-3); border-top:1px solid var(--rule-2); }
+.phase.act{ background: linear-gradient(180deg, rgba(224,163,62,.13), transparent 70%); }
+.phase.act .who{ color: var(--lamp); }
+
+/* ---------- 소문 게시판 ---------- */
+.rumor-item{ padding: clamp(9px,1vw,14px) 0; border-bottom:1px solid var(--rule-2); }
+.rumor-item:last-child{ border-bottom:none; }
+.rumor-src{ font-family: var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color: var(--lamp); display:flex; gap:9px; align-items:center; }
+.rumor-src .new{ background: var(--rise); color:#fff; padding:1px 5px; border-radius:2px; font-size:9px; letter-spacing:.1em; }
+.rumor-q{ font-family: var(--display); font-size: clamp(13px,1.1vw,17px); line-height:1.5; margin:6px 0 0; color: var(--paper); }
+
+/* ---------- 시세표 ---------- */
+.ticker td.chg{ font-family: var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+.up{ color: var(--rise); } .down{ color: var(--fall); } .flat{ color: var(--paper-3); }
+.ticker-cap{ font-family: var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color: var(--lamp); padding:12px 0 5px; }
+
+/* ---------- 영수증 ---------- */
+.receipt{ font-family: var(--mono); font-size: clamp(11.5px,.9vw,13.5px); }
+.receipt .line{ display:flex; justify-content:space-between; gap:14px; padding:6px 0; border-bottom:1px dotted var(--rule); font-variant-numeric:tabular-nums; }
+.receipt .line.sum{ border-bottom:none; border-top:1px solid var(--rule); margin-top:5px; padding-top:10px; font-weight:600; font-size: clamp(13px,1.05vw,16px); }
+.receipt .plus{ color: var(--rise); } .receipt .minus{ color: var(--fall); }
+.receipt .line.sum .val{ color: var(--lamp); }
+
+/* ---------- 슬라이더 대시보드 ---------- */
+.row{
+  display:grid;
+  grid-template-columns: minmax(110px,1.2fr) 56px minmax(110px,2.6fr) 52px minmax(84px,.95fr);
+  align-items:center; gap: clamp(7px,.8vw,14px);
+  padding:9px 0; border-bottom:1px solid var(--rule-2);
+}
+.row-head{ font-family: var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color: var(--paper-3); border-bottom:1px solid var(--rule); padding-bottom:7px; }
+.row .item{ font-size: clamp(12.5px,.95vw,15px); font-weight:500; }
+.row .item small{ display:block; font-family: var(--mono); font-size:10.5px; color: var(--paper-3); font-weight:400; }
+.row .avail,.row .money{ font-family: var(--mono); font-variant-numeric:tabular-nums; font-size: clamp(11.5px,.9vw,14px); text-align:right; }
+.row .ctl{ display:flex; gap:4px; justify-content:flex-end; }
+
+input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:20px; background:transparent; cursor:pointer; margin:0; }
+input[type=range]::-webkit-slider-runnable-track{ height:5px; border-radius:3px; background: linear-gradient(90deg, var(--lamp) var(--fill,0%), rgba(232,223,210,.14) var(--fill,0%)); }
+input[type=range]::-moz-range-track{ height:5px; border-radius:3px; background: rgba(232,223,210,.14); }
+input[type=range]::-moz-range-progress{ height:5px; border-radius:3px; background: var(--lamp); }
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none; width:14px; height:14px; margin-top:-4.5px;
+  border-radius:50%; background: var(--lamp); border:2px solid var(--ink-2); box-shadow:0 0 0 1px var(--lamp);
+}
+input[type=range]::-moz-range-thumb{ width:14px; height:14px; border-radius:50%; background: var(--lamp); border:2px solid var(--ink-2); box-shadow:0 0 0 1px var(--lamp); }
+
+.mini-btn{
+  font-family: var(--mono); font-size:10px; letter-spacing:.08em;
+  padding:4px 7px; background:transparent; color: var(--paper-2);
+  border:1px solid var(--rule); border-radius:2px; cursor:pointer;
+  transition: color .16s, border-color .16s;
+}
+.mini-btn:hover{ color: var(--lamp); border-color: var(--lamp); }
+
+.totals{ display:flex; flex-wrap:wrap; gap: clamp(12px,1.8vw,32px); align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--rule); }
+.total{ display:flex; flex-direction:column; gap:2px; }
+.total .k{ font-family: var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color: var(--paper-3); }
+.total .v{ font-family: var(--mono); font-variant-numeric:tabular-nums; font-size: clamp(15px,1.4vw,21px); font-weight:600; }
+.total .v.gold{ color: var(--lamp); }
+.total .v.over{ color: var(--rise); }
+.warn{ margin-left:auto; font-size: clamp(11.5px,.88vw,13.5px); color: var(--rise); font-weight:500; display:flex; align-items:center; gap:7px; }
+.warn[hidden]{ display:none; }
+.warn .dot{ width:7px; height:7px; border-radius:50%; background: var(--rise); flex:none; }
+
+/* ---------- 반전 ---------- */
+.reveal-quote{ font-family: var(--display); font-weight:800; font-size: clamp(20px,2.6vw,40px); line-height:1.35; text-wrap:balance; margin:0 0 clamp(14px,1.6vw,24px); }
+.reveal-quote em{ font-style:normal; color: var(--lamp); }
+.attrib{ font-family: var(--mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color: var(--paper-3); }
+
+.legend{ display:flex; flex-wrap:wrap; gap:16px; font-family: var(--mono); font-size:11px; color: var(--paper-2); }
+.legend i{ display:inline-block; width:15px; height:2px; vertical-align:middle; margin-right:6px; }
+
+/* ---------- 모호함 레벨 ---------- */
+.ambig{ display:flex; flex-direction:column; align-items:center; }
+.ambig-msg{
+  font-family: var(--display); font-weight:800; font-size: clamp(23px,3.1vw,48px);
+  padding: clamp(15px,1.9vw,30px) clamp(22px,3vw,50px);
+  border:1px solid rgba(224,163,62,.4); border-radius:3px;
+  background: radial-gradient(90% 140% at 50% 0%, rgba(224,163,62,.16), transparent 72%), var(--ink-3);
+  color: var(--paper); cursor:pointer; text-align:center;
+  transition: transform .2s, border-color .2s;
+}
+.ambig-msg:hover{ border-color: var(--lamp); transform: translateY(-2px); }
+.ambig-msg .hintline{ display:block; margin-top:8px; font-family: var(--mono); font-weight:500; font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color: var(--lamp); }
+.ambig-stem{ width:1px; height: clamp(15px,1.9vw,28px); background: var(--rule); }
+.ambig-branches{
+  display:grid; grid-template-columns:1fr 1fr; gap: clamp(12px,1.6vw,24px); width:100%;
+  opacity:0; transform:translateY(-8px);
+  transition: opacity .45s ease, transform .45s cubic-bezier(.22,.9,.28,1);
+  pointer-events:none;
+}
+.ambig.open .ambig-branches{ opacity:1; transform:none; pointer-events:auto; }
+.ambig.open .ambig-msg .hintline{ color: var(--paper-3); }
+.branch{ border:1px solid var(--rule); border-radius:3px; padding: clamp(12px,1.3vw,20px); background: var(--ink-3); display:flex; flex-direction:column; gap:6px; }
+.branch .src{ font-family: var(--mono); font-size:10px; letter-spacing:.16em; text-transform:uppercase; }
+.branch.a .src{ color: var(--lamp); } .branch.b .src{ color: var(--fall); }
+.branch h3{ font-size: clamp(14.5px,1.3vw,20px); }
+.branch p{ font-size: clamp(11.5px,.88vw,14px); color: var(--paper-2); margin:0; }
+
+/* ---------- 합류 제안 ---------- */
+.milestone{ display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--rule); }
+.ms{ padding: clamp(13px,1.4vw,22px) clamp(12px,1.2vw,20px) 0 0; border-right:1px solid var(--rule-2); display:flex; flex-direction:column; gap:7px; position:relative; }
+.ms:last-child{ border-right:none; }
+.ms::before{ content:""; position:absolute; top:-4px; left:0; width:7px; height:7px; border-radius:50%; background: var(--lamp); }
+.ms .when{ font-family: var(--mono); font-size:10.5px; letter-spacing:.18em; text-transform:uppercase; color: var(--lamp); }
+.ms h3{ font-size: clamp(14.5px,1.3vw,20px); }
+.ms ul{ margin:0; padding-left:15px; font-size: clamp(11.5px,.88vw,14px); color: var(--paper-2); line-height:1.65; }
+
+.role .rt{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.role dl{ margin:6px 0 0; display:grid; grid-template-columns:auto 1fr; gap:6px 13px; font-size: clamp(12px,.9vw,14px); }
+.role dt{ font-family: var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color: var(--paper-3); padding-top:3px; }
+.role dd{ margin:0; color: var(--paper-2); }
+.role dd b{ color: var(--paper); font-weight:600; }
+
+.contact{ display:flex; flex-wrap:wrap; gap: clamp(18px,2.6vw,44px); padding-top: clamp(13px,1.5vw,22px); border-top:1px solid var(--rule); margin-top: clamp(14px,1.6vw,24px); }
+.contact div{ display:flex; flex-direction:column; gap:3px; }
+.contact .k{ font-family: var(--mono); font-size:10px; letter-spacing:.18em; text-transform:uppercase; color: var(--paper-3); }
+.contact .v{ font-size: clamp(13px,1.05vw,17px); font-weight:500; }
+.contact .v.todo{ color: var(--paper-3); font-style:italic; font-weight:400; }
+
+/* ---------- 타이틀 ---------- */
+.title-slide{ justify-content:center; }
+.title-slide .kicker{ font-family: var(--mono); font-size: clamp(10.5px,.82vw,13px); letter-spacing:.34em; text-transform:uppercase; color: var(--lamp); margin-bottom: clamp(18px,2.2vw,32px); }
+.title-slide h1{ font-size: clamp(36px,6.2vw,100px); line-height:1.1; letter-spacing:-.02em; margin-bottom: clamp(14px,1.6vw,24px); }
+.title-slide .sub{ font-size: clamp(14px,1.45vw,23px); color: var(--paper-2); font-weight:300; max-width:42ch; margin-bottom: clamp(26px,3.2vw,46px); }
+.title-slide .sub .fade{ color: var(--paper-3); }
+.title-meta{ display:flex; flex-wrap:wrap; gap: clamp(16px,2.4vw,42px); padding-top: clamp(16px,1.9vw,25px); border-top:1px solid var(--rule); }
+.title-meta div{ display:flex; flex-direction:column; gap:3px; }
+.title-meta .k{ font-family: var(--mono); font-size:10px; letter-spacing:.18em; text-transform:uppercase; color: var(--paper-3); }
+.title-meta .v{ font-size: clamp(12.5px,.95vw,15.5px); font-weight:500; }
+
+/* ---------- 크롬 ---------- */
+.chrome{ position:fixed; z-index:20; }
+#progress{ left:0; right:0; bottom:0; height:3px; display:flex; gap:2px; padding:0 var(--pad); align-items:flex-end; pointer-events:none; }
+#progress .seg{ flex:1; height:2px; background: rgba(232,223,210,.12); border-radius:2px; overflow:hidden; }
+#progress .seg i{ display:block; height:100%; width:0; background: var(--lamp); transition: width .3s ease; }
+
+#hud{ right: var(--pad); bottom: calc(var(--pad) * .42); display:flex; align-items:center; gap:9px; font-family: var(--mono); font-size:11px; letter-spacing:.1em; color: var(--paper-3); }
+#hud .count{ font-variant-numeric:tabular-nums; }
+#hud .count b{ color: var(--paper); font-weight:600; }
+#hud button{
+  font-family: var(--mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+  background:transparent; color: var(--paper-3); border:1px solid var(--rule);
+  border-radius:2px; padding:5px 9px; cursor:pointer; transition: color .16s, border-color .16s;
+}
+#hud button:hover{ color: var(--lamp); border-color: var(--lamp); }
+
+#actmark{ left: var(--pad); bottom: calc(var(--pad) * .42); font-family: var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color: var(--paper-3); }
+#actmark b{ color: var(--lamp); font-weight:500; }
+
+#nav-prev,#nav-next{ top:0; bottom:0; width: clamp(44px,6vw,100px); background:transparent; border:none; cursor:pointer; color:transparent; transition: background .2s; }
+#nav-prev{ left:0; } #nav-next{ right:0; }
+#nav-prev:hover{ background: linear-gradient(90deg, rgba(224,163,62,.07), transparent); }
+#nav-next:hover{ background: linear-gradient(270deg, rgba(224,163,62,.07), transparent); }
+
+#help{ inset:0; background: rgba(14,11,12,.94); backdrop-filter: blur(4px); display:flex; align-items:center; justify-content:center; padding: var(--pad); }
+#help[hidden]{ display:none; }
+#help .panel{ max-width:500px; width:100%; }
+#help h3{ font-size: clamp(19px,1.9vw,28px); margin-bottom:16px; }
+#help dl{ margin:0; display:grid; grid-template-columns:auto 1fr; gap:10px 18px; align-items:baseline; }
+#help dt{ font-family: var(--mono); font-size:11.5px; color: var(--lamp); }
+#help dd{ margin:0; font-size:13.5px; color: var(--paper-2); }
+#help .close{ margin-top:20px; }
+
+body.mode-page #nav-prev,
+body.mode-page #nav-next,
+body.mode-page #progress,
+body.mode-page #actmark,
+body.mode-page #hud .count{ display:none; }
+body.mode-page #hud{ bottom:auto; top:14px; right:14px; background: var(--ink-2); border:1px solid var(--rule); border-radius:3px; padding:6px 8px; }
+
+/* ---------- 반응형 ---------- */
+@media (max-width:900px){
+  .g2,.g3,.g-5-7,.ambig-branches{ grid-template-columns:1fr; }
+  .steps,.cycle,.milestone{ grid-template-columns:1fr; }
+  .step,.phase{ border-right:none; border-bottom:1px solid var(--rule); }
+  .step:last-child,.phase:last-child{ border-bottom:none; }
+  .ms{ border-right:none; border-bottom:1px solid var(--rule-2); padding-bottom:14px; }
+  .row{ grid-template-columns:1fr 1fr; grid-template-areas:"item avail" "slider slider" "ctl money"; }
+  .row .item{ grid-area:item; } .row .avail{ grid-area:avail; }
+  .row .slider-cell{ grid-area:slider; } .row .ctl{ grid-area:ctl; justify-content:flex-start; } .row .money{ grid-area:money; }
+  .row-head{ display:none; }
+  #nav-prev,#nav-next{ display:none; }
+}
+
+/* ---------- 인쇄 ---------- */
+@media print{
+  body{ background:#fff; color:#000; }
+  body::before{ display:none; }
+  .chrome{ display:none !important; }
+  #deck{ height:auto !important; }
+  .slide{
+    position:relative !important; inset:auto !important;
+    opacity:1 !important; visibility:visible !important;
+    display:flex !important; page-break-after:always; break-after:page;
+    min-height:auto; padding:22px 0;
+  }
+  .card,.mock,.step,.phase{ background:#fff; border-color:#bbb; }
+  .eyebrow,.total .v.gold,em.lamp,.card.accent h3{ color:#8A6526 !important; }
+}
+</style>
+</head>
+<body class="mode-deck">
+
+<main id="deck">
+
+<!-- ═══ 01 · 타이틀 ═══ -->
+<section class="slide title-slide" data-actname="오프닝">
+  <div class="kicker rise-in">Infinite Supply Dungeon · 팀원 모집</div>
+  <h1 class="rise-in">무한 공급 던전<br></h1>
+  <h2 class="rise-in">모험가를 상대하는 <em>잡화점 경영 게임</em></h2>
+  <p class="sub rise-in">하루 1분이면 됩니다. <span class="fade">그 1분이 세계의 운명을 정한다는 건, 아직 모르셔도 됩니다.</span></p>
+  <div class="title-meta rise-in">
+    <div><span class="k">Genre</span><span class="v">경영 타이쿤 · 경제 시뮬레이션</span></div>
+    <div><span class="k">Engine</span><span class="v">Unity · 2D 탑뷰</span></div>
+    <div><span class="k">Platform</span><span class="v">PC (Steam) / Mobile 검토</span></div>
+    <div><span class="k">Goal</span><span class="v">3개월 버티컬 슬라이스</span></div>
+  </div>
+</section>
+
+<!-- ═══ 02 · 게임 소개 ═══ -->
+<section class="slide" data-actname="게임 소개">
+  <div class="eyebrow rise-in"><span>게임 소개</span><span class="num">02</span></div>
+  <h2 class="head rise-in">모험가를 상대하는 <em>잡화점 경영 게임</em>.</h2>
+  <p class="dek rise-in"><strong>사고, 만들고, 판다.</strong> 화면에서 하는 일은 이 셋이 전부입니다. 한 턴이 1분 안에 끝나고, 액션 조작이나 반사신경은 요구하지 않습니다.</p>
+  <div class="body-flow steps rise-in">
+    <div class="step">
+      <span class="idx">01 — BUY</span>
+      <h3>산다</h3>
+      <p>모험가가 던전에서 들고 온 철광석·가죽·약초를 삽니다. 오늘 시장에 나온 물량 안에서, 살 수 있는 만큼만.</p>
+      <span class="cap">한도 — 공방 · 소지금</span>
+    </div>
+    <div class="step">
+      <span class="idx">02 — CRAFT</span>
+      <h3>만든다</h3>
+      <p>공방에 넣으면 <strong>밤새</strong> 가공됩니다. 철광석은 철검으로, 가죽은 갑옷으로. 재료 하나에 상품 하나로 고정입니다.</p>
+      <span class="cap">한도 — 하룻밤</span>
+    </div>
+    <div class="step">
+      <span class="idx">03 — SELL</span>
+      <h3>판다</h3>
+      <p>완성된 장비를 매대에 진열합니다. 저녁에 모험가가 사 가고, 그 결과가 그날 매출로 정산됩니다.</p>
+      <span class="cap">한도 — 매대 · 모험가 지갑</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 03 · 매장 3구역 ═══ -->
+<section class="slide" data-actname="게임 소개">
+  <div class="eyebrow rise-in"><span>게임 소개 · 매장</span><span class="num">03</span></div>
+  <h2 class="head rise-in">매장은 세 구역.<br><em>이 세 숫자가 게임의 전부입니다.</em></h2>
+  <div class="body-flow grid g-5-7 rise-in" style="align-items:center">
+    <div>
+      <svg class="zone-fig" viewBox="0 0 420 300" role="img" aria-label="매장 탑뷰 3분할 도면: 좌측 창고, 우상단 매대, 우하단 공방">
+        <rect x="8" y="8" width="404" height="284" rx="3" fill="#161113" stroke="rgba(232,223,210,.18)" stroke-width="1.5"/>
+        <rect x="20" y="20" width="180" height="260" rx="2" fill="rgba(78,127,166,.11)" stroke="rgba(78,127,166,.5)"/>
+        <text x="110" y="140" text-anchor="middle" fill="#E8DFD2" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="20">창고</text>
+        <text x="110" y="162" text-anchor="middle" fill="#4E7FA6" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="1.5">보관</text>
+        <g fill="none" stroke="rgba(78,127,166,.42)" stroke-width="1.2">
+          <rect x="42" y="46" width="30" height="24" rx="1"/><rect x="80" y="46" width="30" height="24" rx="1"/>
+          <rect x="118" y="46" width="30" height="24" rx="1"/><rect x="42" y="78" width="30" height="24" rx="1"/>
+          <rect x="80" y="78" width="30" height="24" rx="1"/>
+          <rect x="42" y="206" width="30" height="24" rx="1"/><rect x="80" y="206" width="30" height="24" rx="1"/>
+          <rect x="118" y="206" width="30" height="24" rx="1"/><rect x="156" y="206" width="30" height="24" rx="1"/>
+        </g>
+        <rect x="210" y="20" width="190" height="124" rx="2" fill="rgba(224,163,62,.13)" stroke="rgba(224,163,62,.55)"/>
+        <text x="305" y="74" text-anchor="middle" fill="#E8DFD2" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="20">매대</text>
+        <text x="305" y="96" text-anchor="middle" fill="#E0A33E" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="1.5">판매</text>
+        <g fill="none" stroke="rgba(224,163,62,.45)" stroke-width="1.2">
+          <rect x="232" y="112" width="146" height="9" rx="1"/><rect x="232" y="40" width="146" height="9" rx="1"/>
+        </g>
+        <rect x="210" y="156" width="190" height="124" rx="2" fill="rgba(207,74,60,.12)" stroke="rgba(207,74,60,.5)"/>
+        <text x="305" y="210" text-anchor="middle" fill="#E8DFD2" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="20">공방</text>
+        <text x="305" y="232" text-anchor="middle" fill="#CF4A3C" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="1.5">가공</text>
+        <circle cx="248" cy="180" r="11" fill="none" stroke="rgba(207,74,60,.45)" stroke-width="1.2"/>
+        <circle cx="248" cy="180" r="4" fill="rgba(207,74,60,.4)"/>
+        <path d="M340 174 h28 v14 h-28 z" fill="none" stroke="rgba(207,74,60,.45)" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <div class="zone-legend">
+      <div class="zone-item">
+        <span class="swatch" style="background:#4E7FA6"></span>
+        <div>
+          <h3>창고 <span class="fx">확장 가능</span></h3>
+          <p>재료와 상품을 함께 넣습니다. 넘치면 <strong>폐기하거나 돈을 내고 확장해야</strong> 턴이 넘어가고, 밤에는 몬스터가 이곳을 노립니다.</p>
+        </div>
+      </div>
+      <div class="zone-item">
+        <span class="swatch" style="background:#E0A33E"></span>
+        <div>
+          <h3>매대 <span class="fx">확장 가능</span></h3>
+          <p>팔 수 있는 최대 수량입니다. 창고에 재고가 산더미여도 <strong>매대에 올린 만큼만 팔리니</strong>, 어느 상품에 몇 칸을 쓸지가 곧 포트폴리오입니다.</p>
+        </div>
+      </div>
+      <div class="zone-item">
+        <span class="swatch" style="background:#CF4A3C"></span>
+        <div>
+          <h3>공방 <span class="fx">확장 가능</span></h3>
+          <p>하룻밤에 가공할 수 있는 한도입니다. 시세가 아무리 좋아도 <strong>공방이 소화하는 만큼만</strong> 상품이 되고, 나머지는 창고로 밀려납니다.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 04 · 핵심 요소 ═══ -->
+<section class="slide" data-actname="핵심 요소">
+  <div class="eyebrow rise-in"><span>핵심 요소</span><span class="num">04</span></div>
+  <h2 class="head rise-in"><span class="strike">가격은 못 정한다.</span> <em>물량만 정한다.</em></h2>
+  <p class="dek rise-in">이 게임에는 흥정이 없습니다. 시세는 아침에 통보되고, 상점은 그대로 받아들일 뿐입니다. 남은 레버는 하나, <em class="lamp">오늘 몇 개를 살 것인가</em>. 아래 슬라이더를 밀어보세요. 창고 90칸을 넘기는 순간이 보입니다.</p>
+
+  <div class="body-flow rise-in" style="display:flex;flex-direction:column;gap:clamp(12px,1.4vw,20px)">
+    <div class="mock" id="panel-buy" data-cap="90">
+      <div class="mock-bar"><span>모험가 거래 · 일괄 원재료 매입</span><span class="gold">소지금 145,200 G · 창고 여유 90</span></div>
+      <div class="mock-body">
+        <div class="row row-head"><span>품목 (공시가)</span><span style="text-align:right">남은 매물</span><span>매입 수량</span><span></span><span style="text-align:right">매입 비용</span></div>
+        <div class="row" data-price="45">
+          <span class="item">철광석<small>45 G / 개</small></span>
+          <span class="avail">80</span>
+          <span class="slider-cell"><input type="range" min="0" max="80" value="50" aria-label="철광석 매입 수량"></span>
+          <span class="ctl"><button class="mini-btn" data-set="0">0</button><button class="mini-btn" data-set="max">Max</button></span>
+          <span class="money">0 G</span>
+        </div>
+        <div class="row" data-price="32">
+          <span class="item">가죽<small>32 G / 개</small></span>
+          <span class="avail">40</span>
+          <span class="slider-cell"><input type="range" min="0" max="40" value="10" aria-label="가죽 매입 수량"></span>
+          <span class="ctl"><button class="mini-btn" data-set="0">0</button><button class="mini-btn" data-set="max">Max</button></span>
+          <span class="money">0 G</span>
+        </div>
+        <div class="row" data-price="15">
+          <span class="item">약초<small>15 G / 개</small></span>
+          <span class="avail">12</span>
+          <span class="slider-cell"><input type="range" min="0" max="12" value="0" aria-label="약초 매입 수량"></span>
+          <span class="ctl"><button class="mini-btn" data-set="0">0</button><button class="mini-btn" data-set="max">Max</button></span>
+          <span class="money">0 G</span>
+        </div>
+        <div class="totals">
+          <div class="total"><span class="k">총 적재량</span><span class="v qty-total">0 개</span></div>
+          <div class="total"><span class="k">창고 여유분</span><span class="v cap-left">90 개</span></div>
+          <div class="total"><span class="k">총 결제 금액</span><span class="v gold cost-total">0 G</span></div>
+          <p class="warn" hidden><span class="dot"></span><span class="warn-text"></span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g3">
+      <div class="card accent">
+        <span class="tag">핵심 01</span>
+        <h3>물량이 곧 전략</h3>
+        <p>재료가 폭락하면 소지금을 털어 쓸어 담고, 폭등하면 매입을 끊고 재고만 팝니다. <strong>아무것도 안 사는 것도 전략입니다.</strong></p>
+      </div>
+      <div class="card danger">
+        <span class="tag">핵심 02</span>
+        <h3>창고가 좁다</h3>
+        <p>사재기에는 대가가 따릅니다. 넘치면 폐기하거나 확장해야 하고, 쌓아둔 창고는 <strong>몬스터의 표적</strong>이 됩니다.</p>
+      </div>
+      <div class="card">
+        <span class="tag">핵심 03</span>
+        <h3>리드타임 1턴</h3>
+        <p>오늘 산 재료는 내일 아침에야 상품이 됩니다. 그래서 매입은 현물 거래가 아니라 <strong>내일 시세에 거는 베팅</strong>입니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 05 · 하루의 흐름 ═══ -->
+<section class="slide" data-actname="게임 진행">
+  <div class="eyebrow rise-in"><span>게임 진행 순서</span><span class="num">05</span></div>
+  <h2 class="head rise-in">하루, 다섯 단계.</h2>
+  <p class="dek rise-in">직접 조작하는 구간은 <em class="lamp">③ 하나뿐</em>입니다. 나머지 넷은 정보를 받거나 결과를 지켜보는 시간이라, 한 턴이 1분 안에 끝납니다.</p>
+  <div class="body-flow cycle rise-in">
+    <div class="phase">
+      <span class="tod">① 아침</span>
+      <h3>정보 공개</h3>
+      <p>어젯밤 결과가 <strong>단어 하나</strong>로 뜹니다. 구체적인 수치 대신 소문만 올라옵니다.</p>
+      <span class="who">관전</span>
+    </div>
+    <div class="phase">
+      <span class="tod">② 오전</span>
+      <h3>공시가 고시</h3>
+      <p>오늘의 매입가와 판매가가 <strong>일방적으로 통보</strong>됩니다. 전일 대비 등락만 함께 표시됩니다.</p>
+      <span class="who">수용</span>
+    </div>
+    <div class="phase act">
+      <span class="tod">③ 낮</span>
+      <h3>영업</h3>
+      <p>매입과 진열 슬라이더를 조절합니다. <strong>이 게임의 유일한 조작 구간</strong>입니다.</p>
+      <span class="who">플레이어 결정</span>
+    </div>
+    <div class="phase">
+      <span class="tod">④ 저녁</span>
+      <h3>결산</h3>
+      <p>방문 연출 10초, 그리고 결산 영수증. 창고가 넘쳤다면 여기서 정리해야 합니다.</p>
+      <span class="who">관전 · 정리</span>
+    </div>
+    <div class="phase">
+      <span class="tod">⑤ 밤</span>
+      <h3>전투</h3>
+      <p>당신이 공급한 장비로 모험가가 던전에 들어갑니다. 그 결과가 내일 시세를 만듭니다.</p>
+      <span class="who">관전</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 06 · 실제 화면 ═══ -->
+<section class="slide" data-actname="게임 진행">
+  <div class="eyebrow rise-in"><span>게임 진행 순서 · 실제 화면</span><span class="num">06</span></div>
+  <h2 class="head rise-in">숫자는 없다. <em>소문과 시세뿐.</em></h2>
+  <p class="dek rise-in">어젯밤 채굴량은 <strong>끝까지 공개되지 않습니다.</strong> 시세표에도 원인 해설은 넣지 않았습니다. 소문과 숫자를 맞춰보며 스스로 추리하는 것, 그게 이 게임의 재미입니다.</p>
+  <div class="body-flow grid g3 rise-in" style="align-items:start">
+
+    <div class="mock">
+      <div class="mock-bar"><span>① 아침 · 소문 게시판</span><span class="gold">Day 42</span></div>
+      <div class="mock-body">
+        <div class="rumor-item">
+          <div class="rumor-src"><span class="new">New</span><span>길드 정보원</span></div>
+          <p class="rumor-q">"던전 1층 광맥이 붕괴되었다는 소문입니다. 당분간 철광석 채취량이 줄어들 것 같습니다."</p>
+        </div>
+        <div class="rumor-item">
+          <div class="rumor-src"><span class="new">New</span><span>모험가 주점</span></div>
+          <p class="rumor-q">"장비가 더 좋았으면 좋겠는데 너무 비싸서 살 엄두가 안 나."</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="mock-bar"><span>② 오전 · 공시 시세표</span><span class="gold">Fixed</span></div>
+      <div class="mock-body">
+        <p class="ticker-cap" style="padding-top:0">원자재 매입가</p>
+        <div class="table-wrap">
+          <table class="ticker">
+            <tr><td>철광석</td><td class="n">45 G</td><td class="chg down">▼ 15</td></tr>
+            <tr><td>가죽</td><td class="n">32 G</td><td class="chg up">▲ 2</td></tr>
+            <tr><td>약초</td><td class="n">15 G</td><td class="chg flat">— 0</td></tr>
+          </table>
+        </div>
+        <p class="ticker-cap">완제품 판매가</p>
+        <div class="table-wrap">
+          <table class="ticker">
+            <tr><td>철검</td><td class="n">1,200 G</td><td class="chg up">▲ 300</td></tr>
+            <tr><td>가죽 갑옷</td><td class="n">800 G</td><td class="chg down">▼ 50</td></tr>
+            <tr><td>체력 포션</td><td class="n">50 G</td><td class="chg up">▲ 10</td></tr>
+          </table>
+        </div>
+        <p style="font-size:12px;color:var(--paper-2);margin:12px 0 0;line-height:1.5">재료 ▼, 완제품 ▲. 마진이 벌어졌다. <strong style="color:var(--lamp)">오늘이 사재기의 날.</strong></p>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="mock-bar"><span>④ 저녁 · 일일 결산</span><span class="gold">Day 42</span></div>
+      <div class="mock-body receipt">
+        <div class="line"><span>매출액 · 장비 판매</span><span class="plus">+ 36,500 G</span></div>
+        <div class="line"><span>매입비 · 원자재</span><span class="minus">− 2,570 G</span></div>
+        <div class="line"><span>유지비 및 세금</span><span class="minus">− 300 G</span></div>
+        <div class="line sum"><span>당일 순수익</span><span class="val">+ 33,630 G</span></div>
+        <div style="margin-top:12px;padding:11px;border:1px solid rgba(207,74,60,.4);border-radius:2px;background:rgba(207,74,60,.07)">
+          <p style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--rise);margin-bottom:7px">⚠ 창고 정리 필요 — 20개 초과</p>
+          <p style="margin:0;font-family:var(--body);font-size:12px;color:var(--paper-2)">폐기하든 확장하든, <strong>해결해야 다음 날로 넘어갑니다.</strong></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 07 · 반전 ═══ -->
+<section class="slide" data-actname="반전">
+  <div class="eyebrow rise-in"><span>그런데 잠깐</span><span class="num">07</span></div>
+  <h2 class="head rise-in">방금 그 슬라이더,<br><em>무슨 뜻이었을까.</em></h2>
+  <div class="body-flow grid g-5-7 rise-in" style="align-items:center">
+    <div>
+      <p class="reveal-quote">세상을 구하는 건 용사가 아니라,<br><em>용사들의 목줄을 쥔 상인</em>입니다.</p>
+      <p class="dek" style="margin-bottom:14px">무기 진열을 20개에서 5개로 줄인다는 건, <strong>모험가 15명이 오늘 밤 맨손으로 던전에 들어간다</strong>는 뜻입니다. 그들이 죽으면 내일 공급이 끊기고, 시세가 튀고, 몬스터가 당신의 창고를 부숩니다.</p>
+      <p class="dek" style="margin-bottom:14px"><strong>던전이 평화로우면 돈을 벌 수 없습니다.</strong> 모험가가 죽어 나갈 때 비로소 무기값이 뜁니다. <em class="lamp">간신히 전멸하지 않을 만큼만</em> 물자를 풀며 폭리를 취하되, 선을 넘으면 습격당해 내 상점이 부서집니다.</p>
+      <p class="attrib">재난 자본주의 · 매대 = 모험가 군단의 전투력 제어판</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 460 300" style="width:100%;height:auto;display:block" role="img" aria-label="삼각 경제 구조도: 상점, 모험가, 던전, 창고가 서로 물려 순환하는 구조">
+        <defs>
+          <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#E0A33E"/></marker>
+          <marker id="arR" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#CF4A3C"/></marker>
+        </defs>
+        <path d="M148 78 L268 78" stroke="#E0A33E" stroke-width="1.4" marker-end="url(#ar)"/>
+        <path d="M310 118 L310 196" stroke="#E0A33E" stroke-width="1.4" marker-end="url(#ar)"/>
+        <path d="M262 236 L152 236" stroke="#E0A33E" stroke-width="1.4" marker-end="url(#ar)"/>
+        <path d="M108 196 L108 118" stroke="#E0A33E" stroke-width="1.4" marker-end="url(#ar)"/>
+        <path d="M268 214 L152 100" stroke="#CF4A3C" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arR)"/>
+
+        <rect x="18" y="52" width="130" height="56" rx="3" fill="#1F1719" stroke="#E0A33E" stroke-width="1.5"/>
+        <text x="83" y="76" text-anchor="middle" fill="#E0A33E" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="17">상점</text>
+        <text x="83" y="95" text-anchor="middle" fill="#A2958A" font-family="IBM Plex Mono, monospace" font-size="10">YOU</text>
+
+        <rect x="268" y="52" width="174" height="56" rx="3" fill="#1F1719" stroke="rgba(232,223,210,.28)" stroke-width="1.5"/>
+        <text x="355" y="76" text-anchor="middle" fill="#E8DFD2" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="17">모험가 집단</text>
+        <text x="355" y="95" text-anchor="middle" fill="#6E645C" font-family="IBM Plex Mono, monospace" font-size="10">인구 · 전투력 · 현금</text>
+
+        <rect x="268" y="206" width="174" height="56" rx="3" fill="#1F1719" stroke="#CF4A3C" stroke-width="1.5"/>
+        <text x="355" y="230" text-anchor="middle" fill="#CF4A3C" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="17">던전</text>
+        <text x="355" y="249" text-anchor="middle" fill="#6E645C" font-family="IBM Plex Mono, monospace" font-size="10">위험도 · 자원</text>
+
+        <rect x="18" y="206" width="130" height="56" rx="3" fill="#1F1719" stroke="rgba(232,223,210,.28)" stroke-width="1.5"/>
+        <text x="83" y="230" text-anchor="middle" fill="#E8DFD2" font-family="Nanum Myeongjo, serif" font-weight="800" font-size="17">창고</text>
+        <text x="83" y="249" text-anchor="middle" fill="#6E645C" font-family="IBM Plex Mono, monospace" font-size="10">당신의 재고</text>
+
+        <text x="208" y="70" text-anchor="middle" fill="#A2958A" font-family="IBM Plex Sans KR, sans-serif" font-size="10.5">장비 공급 = 전투력</text>
+        <text x="318" y="162" fill="#A2958A" font-family="IBM Plex Sans KR, sans-serif" font-size="10.5">던전 공략</text>
+        <text x="207" y="228" text-anchor="middle" fill="#A2958A" font-family="IBM Plex Sans KR, sans-serif" font-size="10.5">원자재 유입</text>
+        <text x="16" y="162" fill="#A2958A" font-family="IBM Plex Sans KR, sans-serif" font-size="10.5">가공 · 판매</text>
+        <text x="228" y="150" text-anchor="middle" fill="#CF4A3C" font-family="IBM Plex Sans KR, sans-serif" font-size="10.5" transform="rotate(-44 228 150)">공략 실패 시 습격</text>
+
+        <text x="230" y="288" text-anchor="middle" fill="#6E645C" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.6">CLOSED SYSTEM · 외부 유입 없음</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 08 · 매장 성장 요소 ═══ -->
+<section class="slide" data-actname="매장 성장">
+  <div class="eyebrow rise-in"><span>매장 성장 요소</span><span class="num">08</span></div>
+  <h2 class="head rise-in">성장은 보상이 아니라 <em>생존 조건.</em></h2>
+  <p class="dek rise-in">던전은 매일 밤 자동으로 강해집니다. 갈수록 더 빠르게. 반면 모험가는 완만하게만 늘어나니, 벌어지는 간극을 투자로 메우지 못하면 <strong>모험가가 전멸하고 시장이 무너집니다.</strong></p>
+  <div class="body-flow grid g-5-7 rise-in" style="align-items:start">
+    <div>
+      <svg viewBox="0 0 480 250" style="width:100%;height:auto;display:block" role="img" aria-label="시간에 따라 던전 위험도가 모험가 자생 전투력보다 빠르게 상승해 간극이 벌어지는 그래프">
+        <g stroke="rgba(232,223,210,.07)" stroke-width="1">
+          <line x1="40" y1="40" x2="456" y2="40"/><line x1="40" y1="90" x2="456" y2="90"/>
+          <line x1="40" y1="140" x2="456" y2="140"/><line x1="40" y1="190" x2="456" y2="190"/>
+        </g>
+        <line x1="40" y1="215" x2="456" y2="215" stroke="rgba(232,223,210,.22)"/>
+        <line x1="40" y1="24" x2="40" y2="215" stroke="rgba(232,223,210,.22)"/>
+        <path d="M40 198 C 170 188, 280 148, 456 118 L456 44 C 300 96, 180 166, 40 198 Z" fill="rgba(224,163,62,.12)"/>
+        <path d="M40 198 C 190 184, 320 128, 456 44" fill="none" stroke="#CF4A3C" stroke-width="2.4"/>
+        <path d="M40 198 C 160 194, 300 148, 456 118" fill="none" stroke="#4E7FA6" stroke-width="2.4" stroke-dasharray="6 4"/>
+        <line x1="400" y1="66" x2="400" y2="124" stroke="#E0A33E" stroke-width="1.4"/>
+        <path d="M396 70 L400 63 L404 70" fill="#E0A33E"/><path d="M396 120 L400 127 L404 120" fill="#E0A33E"/>
+        <text x="390" y="99" text-anchor="end" fill="#E0A33E" font-family="IBM Plex Sans KR, sans-serif" font-size="11.5" font-weight="600">메워야 할 간극</text>
+        <text x="248" y="240" text-anchor="middle" fill="#6E645C" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.4">TURN (t) →</text>
+      </svg>
+      <div class="legend" style="margin-top:12px">
+        <span><i style="background:#CF4A3C"></i>던전 위험도 (가속 상승)</span>
+        <span><i style="background:#4E7FA6"></i>모험가 자생 성장 (완만)</span>
+      </div>
+    </div>
+    <div class="grid g2" style="align-content:start">
+      <div class="card">
+        <div class="hd"><span class="tag">처리량</span><span class="badge fixed">확정</span></div>
+        <h3>3대 수용량 확장</h3>
+        <p>창고·매대·공방을 골드로 확장합니다. 무엇을 먼저 늘릴지가 빌드 오더이고, <strong>창고는 키울수록 유지비가 가파르게 붙습니다.</strong></p>
+      </div>
+      <div class="card accent">
+        <div class="hd"><span class="tag">부가가치</span><span class="badge fixed">확정</span></div>
+        <h3>제작 숙련도 R&amp;D</h3>
+        <p>연구를 마치면 그 장비의 <strong>가치가 영구히 오르고</strong>, 시세 자체가 함께 뜁니다. 시장을 살리는 일이 곧 내 마진이 됩니다.</p>
+      </div>
+      <div class="card planned">
+        <div class="hd"><span class="tag">시장 확대</span><span class="badge plan">기획 중</span></div>
+        <h3>마을 재투자</h3>
+        <p>길드 홍보에 재투자해 <strong>모험가 수 자체를 늘립니다.</strong> 수요의 상한선을 올리는 유일한 수단입니다.</p>
+      </div>
+      <div class="card planned">
+        <div class="hd"><span class="tag">유동성 · 진행</span><span class="badge plan">기획 중</span></div>
+        <h3>신용 거래 · 3단계 로드맵</h3>
+        <p>지갑이 마른 국면에 외상으로 유동성을 공급합니다. 노점에서 상점, 상단으로 이어지는 단계별 해금도 함께 검토 중입니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 09 · 이벤트 & 소문 ═══ -->
+<section class="slide" data-actname="이벤트 · 소문">
+  <div class="eyebrow rise-in"><span>무작위 이벤트 · 소문 시스템</span><span class="num">09</span></div>
+  <h2 class="head rise-in">한 문장, <em>두 개의 재난.</em></h2>
+  <p class="dek rise-in">이벤트는 이야기가 아니라 <strong>공급·수요·위험도 세 변수에 거는 충격</strong>입니다. 그리고 그걸 알릴 때 문장에 <strong>모호함을 섞어</strong>, 서로 다른 사건이 같은 말을 쓰게 만듭니다.</p>
+  <div class="body-flow ambig rise-in" id="ambig">
+    <button class="ambig-msg" id="ambig-msg" aria-expanded="false" aria-controls="ambig-branches">
+      "땅이 흔들립니다."
+      <span class="hintline">클릭 — 이 문장 뒤에 무엇이 있었을까</span>
+    </button>
+    <div class="ambig-stem"></div>
+    <div class="ambig-branches" id="ambig-branches">
+      <div class="branch a">
+        <span class="src">가능성 A · 공급 충격</span>
+        <h3>광산이 무너졌다</h3>
+        <p>광물 생산이 급감합니다. 철광석값이 폭등하고, 며칠 뒤 철검이 품귀가 됩니다. → <strong>지금은 쥐고 있을 때.</strong></p>
+      </div>
+      <div class="branch b">
+        <span class="src">가능성 B · 위험도 충격</span>
+        <h3>지진으로 모험가가 다쳤다</h3>
+        <p>모험가 전투력이 깎입니다. 공략 실패와 습격 위험이 함께 오릅니다. → <strong>지금은 풀어야 할 때.</strong></p>
+      </div>
+    </div>
+    <p class="dek" style="max-width:72ch;text-align:center;margin:clamp(14px,1.8vw,26px) auto 0">대응은 <strong>정반대</strong>입니다. 문장을 외워도 소용없으니, 시세 등락과 매대 수요 같은 <strong>다른 지표를 교차 검증</strong>해 추리해야 합니다. 이 구조가 정보 격차를 <em class="lamp">영구히</em> 유지시킵니다.</p>
+  </div>
+</section>
+
+<!-- ═══ 10 · 합류 제안 ═══ -->
+<section class="slide" data-actname="합류 제안">
+  <div class="eyebrow rise-in"><span>합류 제안</span><span class="num">10</span></div>
+  <h2 class="head rise-in">설계는 끝. <em>만들 사람을 찾습니다.</em></h2>
+  <p class="dek rise-in">경제 모델부터 화면 레이아웃까지 <strong>문서화를 마쳤습니다.</strong> 방금 보신 화면은 전부 그 문서에서 나온 것입니다. <strong>뭘 만들지 몰라 헤매는 시간이 없습니다.</strong></p>
+
+  <div class="body-flow rise-in" style="display:flex;flex-direction:column;gap:clamp(12px,1.4vw,20px)">
+    <div class="grid g2">
+      <div class="card role accent">
+        <div class="rt"><span class="tag">Position 01</span><span class="badge fixed">04번 화면이 첫 과제</span></div>
+        <h3>클라이언트 프로그래머 · Unity</h3>
+        <dl>
+          <dt>업무</dt><dd><b>경제 연산 코어</b> — 시세 결정, 수급 시뮬레이션, 전투·습격 판정. 그리고 슬라이더 UI.</dd>
+          <dt>성격</dt><dd>물리나 애니메이션보다 <b>데이터 구조와 상태 전이</b>가 중심입니다.</dd>
+        </dl>
+      </div>
+      <div class="card role accent">
+        <div class="rt"><span class="tag">Position 02</span><span class="badge fixed">03 · 06번 화면이 첫 과제</span></div>
+        <h3>2D 아트 · UI 디자이너</h3>
+        <dl>
+          <dt>업무</dt><dd><b>탑뷰 상점</b>(창고·매대·공방), 그리고 정보 밀도 높은 <b>대시보드 UI</b>.</dd>
+          <dt>성격</dt><dd>화려한 이펙트보다 <b>읽히는 화면</b>이 중요합니다. 등락 표시 하나가 플레이어의 판단 근거가 됩니다.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="milestone">
+      <div class="ms">
+        <span class="when">Month 1</span>
+        <h3>코어 루프 &amp; 경제 엔진</h3>
+        <ul><li>수요·공급 모델 구현</li><li>버튼만으로 1일 사이클</li><li>내부 밸런싱 착수</li></ul>
+      </div>
+      <div class="ms">
+        <span class="when">Month 2</span>
+        <h3>시각화 &amp; UI 폴리싱</h3>
+        <ul><li>16:9 슬라이더 대시보드</li><li>3분할 상점 뷰 연동</li><li>시세표·결산·소문 화면</li></ul>
+      </div>
+      <div class="ms">
+        <span class="when">Month 3</span>
+        <h3>연출 &amp; 데모 완성</h3>
+        <ul><li>방문·말풍선 연출</li><li>야간 던전 밀고 당기기</li><li>플레이테스트 · 데모 배포</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="contact rise-in">
+    <div><span class="k">문의</span><span class="v todo">이메일 또는 디스코드 링크를 입력하세요</span></div>
+    <div><span class="k">참고 자료</span><span class="v">무한공급던전_게임기획서.md</span></div>
+    <div><span class="k">함께 만들 것</span><span class="v">진짜 시장이 굴러가는 게임</span></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═══ 크롬 ═══ -->
+<button class="chrome" id="nav-prev" aria-label="이전 슬라이드"></button>
+<button class="chrome" id="nav-next" aria-label="다음 슬라이드"></button>
+<div class="chrome" id="progress" aria-hidden="true"></div>
+<div class="chrome" id="actmark"><b id="act-name">오프닝</b></div>
+<div class="chrome" id="hud">
+  <span class="count"><b id="cur">1</b> / <span id="total">10</span></span>
+  <button id="btn-mode" title="슬라이드 / 스크롤 전환 (V)">스크롤로 보기</button>
+  <button id="btn-help" title="단축키 (?)">?</button>
+</div>
+<div class="chrome" id="help" hidden>
+  <div class="card panel">
+    <h3>단축키</h3>
+    <dl>
+      <dt>→ ↓ Space</dt><dd>다음 슬라이드</dd>
+      <dt>← ↑ Backspace</dt><dd>이전 슬라이드</dd>
+      <dt>Home / End</dt><dd>처음 / 마지막</dd>
+      <dt>V</dt><dd>슬라이드 ↔ 스크롤 모드 전환</dd>
+      <dt>F</dt><dd>전체화면</dd>
+      <dt>Esc</dt><dd>이 창 닫기</dd>
+    </dl>
+    <button class="mini-btn close" id="btn-help-close">닫기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var body = document.body;
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var idx = 0;
+
+  function store(key, val){
+    try{ if(val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); }
+    catch(e){ return null; }
+  }
+
+  /* 진행 바 — 슬라이드 한 장당 한 마디 */
+  var progress = document.getElementById('progress');
+  slides.forEach(function(){
+    var seg = document.createElement('div');
+    seg.className = 'seg';
+    seg.innerHTML = '<i></i>';
+    progress.appendChild(seg);
+  });
+  document.getElementById('total').textContent = String(slides.length);
+
+  function paintProgress(){
+    Array.prototype.forEach.call(progress.children, function(seg, i){
+      seg.firstChild.style.width = i <= idx ? '100%' : '0';
+    });
+  }
+
+  function show(n, push){
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(s, i){ s.classList.toggle('is-active', i === idx); });
+    document.getElementById('cur').textContent = String(idx + 1);
+    document.getElementById('act-name').textContent = slides[idx].getAttribute('data-actname') || '';
+    paintProgress();
+    if(push !== false){ try{ history.replaceState(null, '', '#s' + (idx + 1)); }catch(e){} }
+    slides[idx].scrollTop = 0;
+  }
+  function next(){ show(idx + 1); }
+  function prev(){ show(idx - 1); }
+
+  /* 모드 전환 */
+  var btnMode = document.getElementById('btn-mode');
+  function setMode(mode, remember){
+    if(mode === 'page'){
+      body.classList.remove('mode-deck'); body.classList.add('mode-page');
+      btnMode.textContent = '슬라이드로 보기';
+      slides.forEach(function(s){ s.classList.remove('is-active'); });
+    } else {
+      body.classList.remove('mode-page'); body.classList.add('mode-deck');
+      btnMode.textContent = '스크롤로 보기';
+      show(idx, false);
+    }
+    if(remember !== false) store('isd10-mode', mode);
+  }
+  function toggleMode(){
+    var goingToPage = body.classList.contains('mode-deck');
+    setMode(goingToPage ? 'page' : 'deck');
+    if(goingToPage) slides[idx].scrollIntoView({ block:'start', behavior:'auto' });
+  }
+  btnMode.addEventListener('click', toggleMode);
+
+  /* 도움말 */
+  var help = document.getElementById('help');
+  function setHelp(open){ help.hidden = !open; }
+  document.getElementById('btn-help').addEventListener('click', function(){ setHelp(true); });
+  document.getElementById('btn-help-close').addEventListener('click', function(){ setHelp(false); });
+  help.addEventListener('click', function(e){ if(e.target === help) setHelp(false); });
+
+  document.getElementById('nav-next').addEventListener('click', next);
+  document.getElementById('nav-prev').addEventListener('click', prev);
+
+  /* 키보드 */
+  document.addEventListener('keydown', function(e){
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+
+    if(e.key === 'Escape'){ setHelp(false); return; }
+    if(e.key === '?'){ e.preventDefault(); setHelp(help.hidden); return; }
+    if(typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+
+    if(e.key === 'v' || e.key === 'V'){ if(!typing){ e.preventDefault(); toggleMode(); } return; }
+    if(e.key === 'f' || e.key === 'F'){
+      if(typing) return;
+      e.preventDefault();
+      if(document.fullscreenElement) document.exitFullscreen();
+      else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+      return;
+    }
+    if(!body.classList.contains('mode-deck')) return;
+
+    switch(e.key){
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': e.preventDefault(); next(); break;
+      case ' ': if(!typing && t.tagName !== 'BUTTON'){ e.preventDefault(); next(); } break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace': e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); show(0); break;
+      case 'End': e.preventDefault(); show(slides.length - 1); break;
+    }
+  });
+
+  /* 매입 대시보드 (슬라이드 04) */
+  function fmt(n){ return n.toLocaleString('ko-KR'); }
+
+  var panel = document.getElementById('panel-buy');
+  if(panel){
+    var cap = parseInt(panel.getAttribute('data-cap'), 10);
+    var rows = Array.prototype.slice.call(panel.querySelectorAll('.row:not(.row-head)'));
+    var qtyOut = panel.querySelector('.qty-total');
+    var capOut = panel.querySelector('.cap-left');
+    var costOut = panel.querySelector('.cost-total');
+    var warn = panel.querySelector('.warn');
+    var warnText = panel.querySelector('.warn-text');
+
+    var update = function(){
+      var totalQty = 0, totalCost = 0;
+      rows.forEach(function(row){
+        var price = parseFloat(row.getAttribute('data-price'));
+        var range = row.querySelector('input[type=range]');
+        var q = parseInt(range.value, 10);
+        var mx = parseFloat(range.max);
+        totalQty += q; totalCost += q * price;
+        row.querySelector('.money').textContent = fmt(q * price) + ' G';
+        range.style.setProperty('--fill', (mx > 0 ? (q / mx) * 100 : 0) + '%');
+      });
+      var left = cap - totalQty;
+      qtyOut.textContent = fmt(totalQty) + ' 개';
+      capOut.textContent = fmt(left) + ' 개';
+      costOut.textContent = fmt(totalCost) + ' G';
+      if(left < 0){
+        capOut.classList.add('over');
+        warn.hidden = false;
+        warnText.textContent = fmt(-left) + '개 초과 — 폐기하거나 확장해야 턴이 넘어갑니다';
+      } else {
+        capOut.classList.remove('over');
+        warn.hidden = true;
+      }
+    };
+
+    rows.forEach(function(row){
+      var range = row.querySelector('input[type=range]');
+      range.addEventListener('input', update);
+      row.querySelectorAll('.mini-btn').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          range.value = btn.getAttribute('data-set') === 'max' ? range.max : 0;
+          update();
+        });
+      });
+    });
+    update();
+  }
+
+  /* 모호함 레벨 (슬라이드 09) */
+  var ambig = document.getElementById('ambig');
+  var ambigMsg = document.getElementById('ambig-msg');
+  ambigMsg.addEventListener('click', function(){
+    var open = ambig.classList.toggle('open');
+    ambigMsg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    ambigMsg.querySelector('.hintline').textContent = open
+      ? '어느 쪽인지 알 방법이 없습니다. 그게 설계 의도입니다'
+      : '클릭 — 이 문장 뒤에 무엇이 있었을까';
+  });
+
+  /* 초기화 */
+  var savedMode = store('isd10-mode');
+  var hash = (location.hash || '').match(/^#s(\d+)$/);
+  if(hash){
+    var n = parseInt(hash[1], 10) - 1;
+    if(n >= 0 && n < slides.length) idx = n;
+  }
+  setMode(savedMode === 'page' ? 'page' : 'deck', false);
+  if(body.classList.contains('mode-deck')) show(idx, false);
+})();
+</script>
+</body>
+</html>
