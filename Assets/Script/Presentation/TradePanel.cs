@@ -145,18 +145,20 @@ namespace InfiniteSupplyDungeon.Presentation
             {
                 var id = row.Id;
 
-                // 상한은 반드시 도메인이 계산한 값을 쓴다. UI가 다시 계산하면 규칙이 두 곳에 생긴다.
-                int max = mode == TradeMode.Buy
-                    ? shop.MaxBuyable(id, order, quote)
-                    : shop.MaxDisplayable(id, order);
-
-                int available = mode == TradeMode.Buy
+                // 상한 두 개 모두 도메인/시세에서 온 값을 쓴다. UI가 다시 계산하면 규칙이 두 곳에 생긴다.
+                // 트랙 길이 = 물리 상한. 하루 동안 고정이라 다른 품목을 올려도 눈금이 변하지 않는다(기획서 §8).
+                int supplyMax = mode == TradeMode.Buy
                     ? quote[id].MarketStock   // 오늘 시장에 남은 매물
                     : shop.StockOf(id);       // 창고에 있는 완제품
 
+                // 핸들이 멈추는 지점 = 자원 상한. 소지금·창고·매대를 다른 품목과 나눠 쓴 뒤 남은 몫.
+                int allowedMax = mode == TradeMode.Buy
+                    ? shop.MaxBuyable(id, order, quote)
+                    : shop.MaxDisplayable(id, order);
+
                 int quantity = mode == TradeMode.Buy ? order.BuyOf(id) : order.DisplayOf(id);
 
-                row.Refresh(quote[id], available, max, quantity, showCost: true);
+                row.Refresh(quote[id], supplyMax, allowedMax, quantity, showCost: true);
             }
 
             RefreshFooter();

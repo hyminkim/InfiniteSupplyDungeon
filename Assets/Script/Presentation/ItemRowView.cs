@@ -14,6 +14,9 @@ namespace InfiniteSupplyDungeon.Presentation
     /// <see cref="ItemId"/>만 표식으로 갖고, 숫자는 <see cref="TradePanel"/>이 밀어 넣어 준다.
     /// 값이 바뀌면 <see cref="QuantityChanged"/>로 올려 보내기만 한다.
     ///
+    /// 상한은 두 개다 — 트랙 길이는 물리 상한(남은 매물 / 보유 재고), 핸들이 멈추는 지점은 자원 상한(소지금 · 창고 · 매대).
+    /// 둘을 섞으면 다른 품목을 올릴 때마다 트랙 길이가 변해서 눈금의 의미가 사라진다.
+    ///
     /// 씬 배치: `Assets/Prefabs/ItemPanel.prefab` 에 이 컴포넌트를 붙이고 아래 필드를 인스펙터에서 연결한다.
     /// 프리팹은 <see cref="TradePanel"/>이 런타임에 품목 수만큼 Instantiate 한다.
     /// </summary>
@@ -32,6 +35,8 @@ namespace InfiniteSupplyDungeon.Presentation
         [SerializeField] Slider quantitySlider;
         [SerializeField] Button zeroButton;
         [SerializeField] Button maxButton;
+        [Tooltip("자원 한도(소지금·창고·매대)로 도달할 수 없는 구간. QuantitySlider > Handle Slide Area의 자식 Image.")]
+        [SerializeField] RectTransform blockedZone;
 
         [Header("등락 색")]
         [SerializeField] Color riseColor = new Color(0.85f, 0.25f, 0.25f);
@@ -43,7 +48,8 @@ namespace InfiniteSupplyDungeon.Presentation
 
         public ItemId Id { get; private set; }
 
-        int max;
+        int supplyMax;   // 물리 상한 — 트랙 길이(slider.maxValue). 매입: 남은 매물 / 진열: 보유 재고
+        int allowedMax;  // 자원 상한 — 핸들이 넘지 못하는 지점. 항상 allowedMax <= supplyMax
         bool suppressCallback; // 코드로 value를 넣을 때 onValueChanged가 되돌아오는 것을 막는다
 
         void Awake()
@@ -57,7 +63,7 @@ namespace InfiniteSupplyDungeon.Presentation
             }
 
             if (zeroButton != null) zeroButton.onClick.AddListener(() => Commit(0));
-            if (maxButton != null) maxButton.onClick.AddListener(() => Commit(max));
+            if (maxButton != null) maxButton.onClick.AddListener(() => Commit(allowedMax));
         }
 
         void OnDestroy()
@@ -87,11 +93,23 @@ namespace InfiniteSupplyDungeon.Presentation
             }
         }
 
-        /// <summary>매 갱신마다. 상한(<paramref name="maxQuantity"/>)은 항상 도메인이 계산해 준 값이어야 한다.</summary>
-        public void Refresh(ItemQuote quote, int available, int maxQuantity, int quantity, bool showCost)
+        /// <summary>
+        /// 매 갱신마다. 상한 두 개는 **반드시 도메인/시세에서 온 값**이어야 한다 — UI가 다시 계산하면 규칙이 두 곳에 생긴다.
+        /// </summary>
+        /// <param name="supplyMax">
+        /// 물리 상한. 매입은 오늘 남은 매물, 진열은 창고 보유 재고. 슬라이더 트랙 길이가 된다.
+        /// 하루 동안 고정이므로 다른 품목을 올려도 눈금의 의미가 바뀌지 않는다(기획서 §8 "수량 슬라이더(0~남은 매물)").
+        /// </param>
+        /// <param name="allowedMax">
+        /// 자원 상한. `ShopState.MaxBuyable` / `MaxDisplayable` — 소지금·창고·매대를 다른 품목과 나눠 쓴 뒤 남은 몫.
+        /// 핸들은 여기서 멈추고, 넘는 구간은 <see cref="blockedZone"/>으로 깔아 둔다.
+        /// 두 Max 메서드가 물리 항과 min을 취하므로 항상 allowedMax ≤ supplyMax다.
+        /// </param>
+        public void Refresh(ItemQuote quote, int supplyMax, int allowedMax, int quantity, bool showCost)
         {
-            max = Mathf.Max(0, maxQuantity);
-            quantity = Mathf.Clamp(quantity, 0, max);
+            this.supplyMax = Mathf.Max(0, supplyMax);
+            this.allowedMax = Mathf.Clamp(allowedMax, 0, this.supplyMax);
+            quantity = Mathf.Clamp(quantity, 0, this.allowedMax);
 
             if (priceText != null) priceText.text = $"{quote.Price:N0} G";
 
@@ -101,7 +119,7 @@ namespace InfiniteSupplyDungeon.Presentation
                 deltaText.color = quote.Delta > 0 ? riseColor : quote.Delta < 0 ? fallColor : flatColor;
             }
 
-            if (availableText != null) availableText.text = available.ToString("N0");
+            if (availableText != null) availableText.text = this.supplyMax.ToString("N0");
             if (quantityText != null) quantityText.text = quantity.ToString("N0");
 
             if (costText != null)
@@ -113,26 +131,55 @@ namespace InfiniteSupplyDungeon.Presentation
             if (quantitySlider != null)
             {
                 suppressCallback = true;
-                // maxValue가 0이면 슬라이더가 잡히지 않는다. 상한이 0인 품목은 아예 조작 불가로 둔다.
-                quantitySlider.maxValue = max;
+                // maxValue를 줄이면 Unity가 value를 자동 클램프하며 콜백을 쏜다. 순서(max → value)와 억제 구간을 유지한다.
+                quantitySlider.maxValue = this.supplyMax;
                 quantitySlider.value = quantity;
-                quantitySlider.interactable = max > 0;
+                // allowedMax가 0이어도 잡을 수는 있게 둔다 — 잡아서 "안 올라간다"를 느끼는 것이 이 상한 분리의 요지다.
+                quantitySlider.interactable = this.supplyMax > 0;
                 suppressCallback = false;
             }
 
             if (zeroButton != null) zeroButton.interactable = quantity > 0;
-            if (maxButton != null) maxButton.interactable = max > 0 && quantity < max;
+            if (maxButton != null) maxButton.interactable = this.allowedMax > 0 && quantity < this.allowedMax;
+
+            RefreshBlockedZone();
+        }
+
+        /// <summary>자원 한도로 도달할 수 없는 구간을 트랙 오른쪽에 깔아 준다. 핸들이 왜 멈췄는지가 드래그 전에 보여야 한다.</summary>
+        void RefreshBlockedZone()
+        {
+            if (blockedZone == null) return;
+
+            bool hasBlocked = supplyMax > 0 && allowedMax < supplyMax;
+            blockedZone.gameObject.SetActive(hasBlocked);
+            if (!hasBlocked) return;
+
+            var min = blockedZone.anchorMin;
+            min.x = (float)allowedMax / supplyMax;
+            blockedZone.anchorMin = min;   // anchorMax.x는 프리팹에서 1로 고정
         }
 
         void OnSliderChanged(float value)
         {
             if (suppressCallback) return;
-            QuantityChanged?.Invoke(Id, Mathf.Clamp(Mathf.RoundToInt(value), 0, max));
+
+            int requested = Mathf.RoundToInt(value);
+            int clamped = Mathf.Clamp(requested, 0, allowedMax);
+
+            if (clamped != requested && quantitySlider != null)
+            {
+                // 드래그 중 매 프레임 여기로 들어온다. 핸들을 한도에 붙여 두면 "벽에 닿았다"로 읽힌다.
+                suppressCallback = true;
+                quantitySlider.value = clamped;
+                suppressCallback = false;
+            }
+
+            QuantityChanged?.Invoke(Id, clamped);
         }
 
         void Commit(int quantity)
         {
-            QuantityChanged?.Invoke(Id, Mathf.Clamp(quantity, 0, max));
+            QuantityChanged?.Invoke(Id, Mathf.Clamp(quantity, 0, allowedMax));
         }
 
         static string FormatDelta(int delta)
