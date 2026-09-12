@@ -1,0 +1,105 @@
+using System;
+
+namespace InfiniteSupplyDungeon.Domain
+{
+    /// <summary>
+    /// ③영업 단계에서 플레이어가 내린 결정 묶음. "오늘 무엇을 몇 개 살 것인가 / 몇 개를 진열할 것인가".
+    /// 기획서 §4.1 — 플레이어의 유일한 레버가 물량이므로, 하루치 입력은 이 두 배열이 전부다.
+    ///
+    /// Domain 계층 — UnityEngine에 의존하지 않는다.
+    ///
+    /// UI는 슬라이더를 움직이는 동안 이 객체만 채우고 <see cref="ShopState"/>는 건드리지 않는다.
+    /// 확정(Decide)할 때 <see cref="ShopState.Apply"/>로 한 번에 넘긴다. 이 순서를 지켜야
+    ///   ① 슬라이더를 0으로 되돌릴 수 있고 (매입 취소에 환불 코드가 필요 없다)
+    ///   ② 계층 ①→②→③ 단방향이 유지되며
+    ///   ③ UI 없이 밸런싱 루프가 같은 입력을 만들어낼 수 있다.
+    ///
+    /// ※ 스크립트_구조.md §③은 `struct PlayerOrder`로 적혀 있으나 class로 구현했다.
+    ///   배열 2개를 품은 struct는 복사해도 내용이 공유돼 값 타입 의미가 거짓말이 되기 때문이다.
+    ///   대신 <see cref="Clear"/>로 매일 재사용해서 배속 밸런싱 루프의 할당을 0으로 유지한다.
+    /// </summary>
+    public class PlayerOrder
+    {
+        readonly int[] buyQuantities;     // 재료만 의미가 있다
+        readonly int[] displayQuantities; // 완제품만 의미가 있다
+
+        public PlayerOrder()
+        {
+            buyQuantities = new int[ItemIds.Count];
+            displayQuantities = new int[ItemIds.Count];
+        }
+
+        // ── 조회 ────────────────────────────────────────────────
+
+        public int BuyOf(ItemId material) => buyQuantities[(int)material];
+        public int DisplayOf(ItemId product) => displayQuantities[(int)product];
+
+        /// <summary>오늘 사기로 한 총 개수. 그만큼 창고를 채운다.</summary>
+        public int TotalBuyQuantity => Sum(buyQuantities);
+
+        /// <summary>오늘 매대에 올리기로 한 총 개수. 그만큼 창고가 비고 매대가 찬다.</summary>
+        public int TotalDisplayQuantity => Sum(displayQuantities);
+
+        /// <summary>오늘 지불할 총 매입 대금.</summary>
+        public int TotalBuyCost(DailyQuote quote)
+        {
+            int total = 0;
+            foreach (var material in ItemIds.Materials)
+                total += buyQuantities[(int)material] * quote[material].Price;
+            return total;
+        }
+
+        /// <summary>진열한 물건이 전부 팔렸을 때의 매출. 실제로 다 팔린다는 보장은 없다(모험가 지갑 한도).</summary>
+        public int DisplayedValue(DailyQuote quote)
+        {
+            int total = 0;
+            foreach (var product in ItemIds.Products)
+                total += displayQuantities[(int)product] * quote[product].Price;
+            return total;
+        }
+
+        // ── 변경 ────────────────────────────────────────────────
+
+        /// <summary>이 재료를 몇 개 살지 정한다. 상한 검증은 <see cref="ShopState.MaxBuyable"/>이 한다.</summary>
+        public void SetBuy(ItemId material, int quantity)
+        {
+            RequireNonNegative(quantity);
+            if (!ItemIds.IsMaterial(material))
+                throw new ArgumentException($"{material}은(는) 재료가 아니라 매입 대상이 아니다.", nameof(material));
+
+            buyQuantities[(int)material] = quantity;
+        }
+
+        /// <summary>이 완제품을 몇 개 진열할지 정한다. 상한 검증은 <see cref="ShopState.MaxDisplayable"/>이 한다.</summary>
+        public void SetDisplay(ItemId product, int quantity)
+        {
+            RequireNonNegative(quantity);
+            if (!ItemIds.IsProduct(product))
+                throw new ArgumentException($"{product}은(는) 완제품이 아니라 진열 대상이 아니다.", nameof(product));
+
+            displayQuantities[(int)product] = quantity;
+        }
+
+        /// <summary>하루가 끝나면 비우고 다음 날 그대로 재사용한다.</summary>
+        public void Clear()
+        {
+            Array.Clear(buyQuantities, 0, buyQuantities.Length);
+            Array.Clear(displayQuantities, 0, displayQuantities.Length);
+        }
+
+        // ── 내부 ────────────────────────────────────────────────
+
+        static int Sum(int[] counts)
+        {
+            int total = 0;
+            for (int i = 0; i < counts.Length; i++) total += counts[i];
+            return total;
+        }
+
+        static void RequireNonNegative(int quantity)
+        {
+            if (quantity < 0)
+                throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "음수는 넣을 수 없다.");
+        }
+    }
+}

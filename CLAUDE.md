@@ -2,13 +2,29 @@
 
 ## Model Assignment by Task Type
 
-- **Planning / design / architecture decisions** → Opus
-- **Code implementation & edits, doc edits, code/file searching** → Sonnet
+- **Planning / design / architecture decisions** → Opus (main session)
+- **Code implementation & edits, doc edits, code/file searching** → Sonnet (subagent)
 
 Use Opus for planning stages where judgment matters, and Sonnet for repetitive implementation/search work to save cost and time.
 
+### Execution flow
+
+This folder's default model is **Opus**, and Opus stays in the main session. Sonnet never takes over
+the main session — it only ever runs as a subagent. So any Sonnet-class request runs as:
+
+1. **Opus decides** — settle the design/approach and what "done" looks like before delegating.
+   Any judgment call (layer placement, API shape, trade-offs) is made here, not by the subagent.
+2. **Sonnet executes** — spawn a subagent with `model: "sonnet"` and hand it a brief specific enough
+   that it needs no further judgment: exact files, exact changes, and how to verify.
+3. **Opus reviews** — when the subagent returns, Opus independently verifies the result before
+   reporting to the user. Never relay a subagent's self-report as if it were verified.
+   Verify against artifacts (compile output, file contents, console, screenshots), not the agent's summary.
+   If it's wrong, Opus fixes it or re-delegates with a corrected brief.
+
 How to apply:
-- When spawning a subagent for implementation/edit/doc/search work, specify `model: "sonnet"`.
+- Trivial one-liners (a single obvious edit, a rename already decided) may be done inline — the
+  round trip costs more than the work. Delegate whenever the work is more than a couple of edits.
+- Batch related edits into **one** subagent rather than spawning several; each spawn starts cold.
 - The main session's model is switched by the user directly via `/model`.
 
 ## Where to Write Rules

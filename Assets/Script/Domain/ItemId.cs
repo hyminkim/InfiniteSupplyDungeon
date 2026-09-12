@@ -1,47 +1,60 @@
 using System;
 
-/// <summary>
-/// 취급 품목. 재료 3종 + 완제품 3종.
-/// 재료 1 : 상품 1 고정(기획서 §2.1)이므로 재료와 완제품의 순서를 짝이 맞게 늘어놓는다.
-/// (IronOre ↔ IronSword, Leather ↔ LeatherArmor, Herb ↔ Potion)
-/// </summary>
-public enum ItemId
+namespace InfiniteSupplyDungeon.Domain
 {
-    // 재료
-    IronOre = 0,      // 철광석
-    Leather = 1,      // 가죽
-    Herb = 2,         // 약초
-
-    // 완제품
-    IronSword = 3,    // 철검
-    LeatherArmor = 4, // 가죽 갑옷
-    Potion = 5,       // 체력 포션
-}
-
-public static class ItemIds
-{
-    public const int Count = 6;
-    public const int MaterialCount = 3;
-
-    public static readonly ItemId[] Materials = { ItemId.IronOre, ItemId.Leather, ItemId.Herb };
-    public static readonly ItemId[] Products = { ItemId.IronSword, ItemId.LeatherArmor, ItemId.Potion };
-
-    public static bool IsMaterial(ItemId id) => (int)id < MaterialCount;
-    public static bool IsProduct(ItemId id) => (int)id >= MaterialCount;
-
-    /// <summary>재료를 하룻밤 가공했을 때 나오는 완제품.</summary>
-    public static ItemId CraftedInto(ItemId material)
+    /// <summary>
+    /// 취급 품목. 재료 3종 + 완제품 3종.
+    /// 재료:상품 짝(어떤 재료가 어떤 완제품이 되는지)은 여기 없다 — 그건 RecipeTable(Data)의 몫이다.
+    ///
+    /// Domain 계층 — 창고 배열의 인덱스이자 재료/완제품 판정의 기준이므로 도메인의 핵심 어휘다.
+    /// (Data에 두면 Domain이 ScriptableObject 계층에 전이 의존하게 되어 "Domain 폴더만 떼어내
+    ///  콘솔 프로젝트에서 컴파일된다"는 합격 기준이 깨진다. — 스크립트_구조.md §③)
+    ///
+    /// ⚠️ **이 enum은 append-only다.** 정수값이 세 가지를 동시에 짊어지고 있다:
+    ///   ① ShopState의 배열 인덱스   ② 재료/완제품 판정   ③ ItemTable.asset에 직렬화된 값
+    /// 중간에 끼워 넣으면 뒤의 번호가 전부 밀려 **저장된 에셋이 조용히 재매핑된다**
+    /// (예: IronSword 3 → 새 품목). 컴파일 에러도 OnValidate 경고도 뜨지 않는다.
+    /// **새 품목은 반드시 끝에 추가하고 <see cref="ItemIds.Materials"/> 또는
+    /// <see cref="ItemIds.Products"/> 에도 등록한다.**
+    /// </summary>
+    public enum ItemId
     {
-        if (!IsMaterial(material))
-            throw new ArgumentException($"{material}은(는) 재료가 아니다.", nameof(material));
-        return (ItemId)((int)material + MaterialCount);
+        // 재료
+        IronOre = 0,      // 철광석
+        Leather = 1,      // 가죽
+        Herb = 2,         // 약초
+
+        // 완제품
+        IronSword = 3,    // 철검
+        LeatherArmor = 4, // 가죽 갑옷
+        Potion = 5,       // 체력 포션
     }
 
-    /// <summary>완제품을 만드는 데 쓰이는 재료.</summary>
-    public static ItemId MaterialOf(ItemId product)
+    public static class ItemIds
     {
-        if (!IsProduct(product))
-            throw new ArgumentException($"{product}은(는) 완제품이 아니다.", nameof(product));
-        return (ItemId)((int)product - MaterialCount);
+        /// <summary>재료 목록. 새 재료는 여기에 등록해야 <see cref="IsMaterial"/>이 인식한다.</summary>
+        public static readonly ItemId[] Materials = { ItemId.IronOre, ItemId.Leather, ItemId.Herb };
+
+        /// <summary>완제품 목록. 새 완제품은 여기에 등록해야 <see cref="IsProduct"/>가 인식한다.</summary>
+        public static readonly ItemId[] Products = { ItemId.IronSword, ItemId.LeatherArmor, ItemId.Potion };
+
+        /// <summary>enum에서 파생된다. 품목을 추가해도 이 값을 손댈 필요가 없다.</summary>
+        public static readonly int Count = Enum.GetValues(typeof(ItemId)).Length;
+
+        // 위치(정수값) 비교 대신 등록 여부로 판정한다. 그래야 enum 번호와 분류가 독립적으로 움직인다.
+        static readonly bool[] materialLookup;
+        static readonly bool[] productLookup;
+
+        static ItemIds()
+        {
+            materialLookup = new bool[Count];
+            productLookup = new bool[Count];
+
+            foreach (var id in Materials) materialLookup[(int)id] = true;
+            foreach (var id in Products) productLookup[(int)id] = true;
+        }
+
+        public static bool IsMaterial(ItemId id) => materialLookup[(int)id];
+        public static bool IsProduct(ItemId id) => productLookup[(int)id];
     }
 }
