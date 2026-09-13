@@ -71,6 +71,10 @@ namespace InfiniteSupplyDungeon.App
             shop.Buy(ItemId.IronSword, 5, 0);
             shop.Buy(ItemId.Potion, 10, 0);
 
+            // 패널 생성 전에 주문이 매대와 동기화되어 있어야 한다 — 아니면 첫 프레임에
+            // "모든 완제품 목표 0"이 매대를 비우라는 주문으로 읽힌다.
+            shop.ResetOrder(order);
+
             quote = MakeQuote(day);
 
             SetupPanel(buyPanel);
@@ -124,9 +128,14 @@ namespace InfiniteSupplyDungeon.App
             }
 
             shop.Apply(order, quote);   // 매입 + 진열 확정
-            order.Clear();
 
             SimulateNight();            // ④저녁 + ⑤밤 (임시 스텁)
+
+            // ⚠️ ResetOrder는 반드시 밤이 **끝난 뒤**다. Apply 직후에 부르면 저녁 판매 전 매대 수량이
+            //    목표로 박히고, 밤에 팔려 매대가 줄면 목표만 어제 값으로 남아 다음 날 주문이
+            //    StockShort로 막힌다(재고는 이미 매대로 옮겨져 0이므로 올릴 수가 없다).
+            //    목표 수량 계약에서 "지금 매대 그대로"의 '지금'은 하루가 끝난 시점이다.
+            shop.ResetOrder(order);
 
             day++;
             quote = MakeQuote(day);
@@ -138,6 +147,10 @@ namespace InfiniteSupplyDungeon.App
 
         /// <summary>
         /// ④저녁 결산 + ⑤밤의 **임시 스텁.** 진짜 판정은 `CombatResolver` · `AdventurerParty`의 몫이다.
+        ///
+        /// 안 팔린 진열품을 창고로 되돌리는 절차는 없다 — 확정 1번(2026-09-13)으로
+        /// "안 팔린 진열품은 매대에 그대로 남는다"가 정해졌고, 다음 날 `ResetOrder`가 진열 목표를
+        /// 지금 매대 그대로로 맞추므로 되돌릴 이유 자체가 사라졌다.
         ///
         /// ※ 확인 필요: 공방 투입이 플레이어 결정인지 자동인지. 기획서 §4.2는 ③영업의 조작을
         ///   "매입 슬라이더 + 진열 슬라이더" 둘로만 못 박았으므로, 여기서는 **자동 투입**으로 가정했다.
@@ -154,7 +167,7 @@ namespace InfiniteSupplyDungeon.App
                 if (sold > 0) shop.SellFromDisplay(product, sold, quote[product].Price);
             }
 
-            shop.ReturnDisplayToStorage(); // 안 팔린 진열품은 창고로
+            // 확정 1번 — 안 팔린 진열품은 매대에 그대로 남는다. (ShopState.ReturnDisplayToStorage는 호출하지 않는다)
 
             // 밤 — 창고의 재료를 공방 한도까지 넣고 하룻밤 가공한다. 재료 1 : 상품 1 (기획서 §2.1)
             foreach (var material in ItemIds.Materials)

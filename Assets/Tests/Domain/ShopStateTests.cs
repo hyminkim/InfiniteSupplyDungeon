@@ -452,6 +452,86 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
+        #region 진열 내리기 (Undisplay)
+
+        [Test]
+        public void Undisplay_Material_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentException>(() => shop.Undisplay(ItemId.IronOre, 1));
+        }
+
+        [Test]
+        public void Undisplay_MaterialWithZeroQuantity_StillThrows()
+        {
+            // 완제품 검사가 0 조기 반환보다 먼저다 — Display와 대칭.
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentException>(() => shop.Undisplay(ItemId.IronOre, 0));
+        }
+
+        [Test]
+        public void Undisplay_NegativeQuantity_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentOutOfRangeException>(() => shop.Undisplay(ItemId.IronSword, -1));
+        }
+
+        [Test]
+        public void Undisplay_ZeroQuantity_DoesNothing()
+        {
+            var shop = DomainTestFactory.Shop();
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 3);
+
+            Assert.DoesNotThrow(() => shop.Undisplay(ItemId.IronSword, 0));
+            Assert.AreEqual(3, shop.DisplayedOf(ItemId.IronSword));
+        }
+
+        [Test]
+        public void Undisplay_ExceedsDisplayed_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 3);
+
+            Assert.Throws<InvalidOperationException>(() => shop.Undisplay(ItemId.IronSword, 4));
+        }
+
+        [Test]
+        public void Undisplay_ExceedsStorageFree_Throws()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 10);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 5);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10); // 창고를 꽉 채운다 (StorageFree == 0)
+
+            Assert.Throws<InvalidOperationException>(() => shop.Undisplay(ItemId.IronSword, 1));
+        }
+
+        [Test]
+        public void Undisplay_MovesStallToStorageAndFillsStorage()
+        {
+            var shop = DomainTestFactory.Shop();
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 10);
+            int storageBefore = shop.StorageUsed;
+
+            shop.Undisplay(ItemId.IronSword, 4);
+
+            Assert.AreEqual(6, shop.DisplayedOf(ItemId.IronSword));
+            Assert.AreEqual(4, shop.StockOf(ItemId.IronSword));
+            Assert.AreEqual(storageBefore + 4, shop.StorageUsed);
+        }
+
+        [Test]
+        public void Undisplay_ExactlyFillsStorage_Succeeds()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 5);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 5);
+
+            Assert.DoesNotThrow(() => shop.Undisplay(ItemId.IronSword, 5));
+            Assert.AreEqual(0, shop.StorageFree);
+            Assert.IsFalse(shop.IsStorageOver);
+        }
+
+        #endregion
+
         #region 판매 (SellFromDisplay)
 
         [Test]

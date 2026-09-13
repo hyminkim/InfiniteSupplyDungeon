@@ -148,17 +148,18 @@ namespace InfiniteSupplyDungeon.Presentation
                 // 상한 두 개 모두 도메인/시세에서 온 값을 쓴다. UI가 다시 계산하면 규칙이 두 곳에 생긴다.
                 // 트랙 길이 = 물리 상한. 하루 동안 고정이라 다른 품목을 올려도 눈금이 변하지 않는다(기획서 §8).
                 int supplyMax = mode == TradeMode.Buy
-                    ? quote[id].MarketStock   // 오늘 시장에 남은 매물
-                    : shop.StockOf(id);       // 창고에 있는 완제품
+                    ? quote[id].MarketStock                                  // 오늘 시장에 남은 매물
+                    : shop.StockOf(id) + shop.DisplayedOf(id);               // 창고 + 이미 매대에 올라간 몫 (목표 수량의 사정권)
 
                 // 핸들이 멈추는 지점 = 자원 상한. 소지금·창고·매대를 다른 품목과 나눠 쓴 뒤 남은 몫.
                 int allowedMax = mode == TradeMode.Buy
                     ? shop.MaxBuyable(id, order, quote)
                     : shop.MaxDisplayable(id, order);
+                int allowedMin = mode == TradeMode.Buy ? 0 : shop.MinDisplayable(id, order);
 
                 int quantity = mode == TradeMode.Buy ? order.BuyOf(id) : order.DisplayOf(id);
 
-                row.Refresh(quote[id], supplyMax, allowedMax, quantity, showCost: true);
+                row.Refresh(quote[id], supplyMax, allowedMin, allowedMax, quantity, showCost: true);
             }
 
             RefreshFooter();
@@ -178,7 +179,7 @@ namespace InfiniteSupplyDungeon.Presentation
             }
             else
             {
-                SetText(totalQuantityText, $"{preview.TotalDisplayQuantity:N0}");
+                SetText(totalQuantityText, $"{preview.TotalDisplayTarget:N0}");
                 SetText(totalGoldText, FormatSigned(order.DisplayedValue(quote), '+')); // 전량 판매 시 매출(보장 아님)
                 SetCapacity(preview.StallFreeAfter, preview.IsStallOver);
                 SetHeader(preview.GoldAfter, preview.StallFreeAfter, preview.StallCapacity, preview.IsStallOver);
@@ -195,7 +196,7 @@ namespace InfiniteSupplyDungeon.Presentation
         }
 
         /// <summary>헤더의 소지금 / 여유칸 표시. 매입은 창고, 진열은 매대 기준.</summary>
-        void SetHeader(int goldAfter, int free, int capacity, bool isOver)
+        void SetHeader(long goldAfter, int free, int capacity, bool isOver)
         {
             SetText(headerGoldText, $"{goldAfter:N0} G");
 
@@ -211,7 +212,7 @@ namespace InfiniteSupplyDungeon.Presentation
         }
 
         /// <summary>비용/매출이 0일 때는 부호 없이 "0 G"로 표시한다 ("-0 G" / "+0 G" 방지).</summary>
-        static string FormatSigned(int amount, char sign)
+        static string FormatSigned(long amount, char sign)
         {
             return amount == 0 ? "0 G" : $"{sign}{amount:N0} G";
         }

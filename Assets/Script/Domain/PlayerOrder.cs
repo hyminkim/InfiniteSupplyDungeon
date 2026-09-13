@@ -37,19 +37,22 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>오늘 사기로 한 총 개수. 그만큼 창고를 채운다.</summary>
         public int TotalBuyQuantity => Sum(buyQuantities);
 
-        /// <summary>오늘 매대에 올리기로 한 총 개수. 그만큼 창고가 비고 매대가 찬다.</summary>
+        /// <summary>매대에 올려둘 목표 총합. 현재 진열량과의 차이만큼만 실제로 움직인다.</summary>
         public int TotalDisplayQuantity => Sum(displayQuantities);
 
-        /// <summary>오늘 지불할 총 매입 대금.</summary>
-        public int TotalBuyCost(DailyQuote quote)
+        /// <summary>
+        /// 오늘 지불할 총 매입 대금.
+        /// int로 곱하면 수량 × 단가가 넘칠 수 있다. 판정은 항상 long으로 한다(ShopState.CostOf와 같은 이유).
+        /// </summary>
+        public long TotalBuyCost(DailyQuote quote)
         {
-            int total = 0;
+            long total = 0;
             foreach (var material in ItemIds.Materials)
-                total += buyQuantities[(int)material] * quote[material].Price;
+                total += (long)buyQuantities[(int)material] * quote[material].Price;
             return total;
         }
 
-        /// <summary>진열한 물건이 전부 팔렸을 때의 매출. 실제로 다 팔린다는 보장은 없다(모험가 지갑 한도).</summary>
+        /// <summary>매대 위 전 재고가 다 팔렸을 때의 매출. 실제로 다 팔린다는 보장은 없다(모험가 지갑 한도).</summary>
         public int DisplayedValue(DailyQuote quote)
         {
             int total = 0;
@@ -70,7 +73,10 @@ namespace InfiniteSupplyDungeon.Domain
             buyQuantities[(int)material] = quantity;
         }
 
-        /// <summary>이 완제품을 몇 개 진열할지 정한다. 상한 검증은 <see cref="ShopState.MaxDisplayable"/>이 한다.</summary>
+        /// <summary>
+        /// 이 완제품을 매대에 몇 개 올려둘지(목표 수량) 정한다. 현재보다 적으면 그만큼 창고로 내려간다.
+        /// 상한은 <see cref="ShopState.MaxDisplayable"/>, 하한은 <see cref="ShopState.MinDisplayable"/>이 정한다.
+        /// </summary>
         public void SetDisplay(ItemId product, int quantity)
         {
             RequireNonNegative(quantity);
@@ -80,7 +86,11 @@ namespace InfiniteSupplyDungeon.Domain
             displayQuantities[(int)product] = quantity;
         }
 
-        /// <summary>하루가 끝나면 비우고 다음 날 그대로 재사용한다.</summary>
+        /// <summary>
+        /// 하루가 끝나면 비우고 다음 날 그대로 재사용한다.
+        /// ⚠️ 목표 수량 계약에서 전부 0은 "건드리지 않음"이 아니라 "매대를 비워라"다.
+        /// 하루 시작에는 `Clear`가 아니라 `ShopState.ResetOrder`를 쓴다.
+        /// </summary>
         public void Clear()
         {
             Array.Clear(buyQuantities, 0, buyQuantities.Length);

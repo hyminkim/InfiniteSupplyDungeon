@@ -62,8 +62,10 @@ namespace InfiniteSupplyDungeon.Domain
         public int StorageUsed => Sum(stock);
         /// <summary>남은 창고 여유분. 초과 상태면 음수가 된다.</summary>
         public int StorageFree => StorageCapacity - StorageUsed;
+        // 죽은 코드가 아니다 — 확정 2번(습격이 창고 용량을 깎는다)이 Stage 1-5에서 호출처를 만들어 준다.
         public bool IsStorageOver => StorageUsed > StorageCapacity;
         /// <summary>결산에서 폐기하거나 확장해야 하는 초과분. 초과가 아니면 0.</summary>
+        // 죽은 코드가 아니다 — 확정 2번(습격이 창고 용량을 깎는다)이 Stage 1-5에서 호출처를 만들어 준다.
         public int StorageOverflow => Math.Max(0, StorageUsed - StorageCapacity);
 
         public int DisplayedTotal => Sum(displayed);
@@ -92,8 +94,7 @@ namespace InfiniteSupplyDungeon.Domain
             if (quantity > StorageFree)
                 throw new InvalidOperationException($"창고 부족: {quantity}개를 넣어야 하는데 여유는 {StorageFree}칸이다.");
 
-            Gold -= (int)cost; // cost <= Gold(int)가 보장된 뒤이므로 안전하다
-            stock[(int)id] += quantity;
+            BuyUnchecked(id, quantity, cost);
         }
 
         // ── 02 CRAFT 만든다 ─────────────────────────────────────
@@ -117,7 +118,9 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// 밤 사이 공방의 재료를 재료 1 : 상품 1로 완제품화해서 창고로 돌려보낸다.
-        /// 완제품이 창고를 넘칠 수 있다. 초과 처리는 결산(④)의 몫이므로 여기서 막지 않는다.
+        /// ★ 1:1 전제. 재료가 공방에 들어갈 때 이미 창고에서 빠졌으므로, 1:1 수율에서는 가공이
+        /// 창고를 순증시키지 않는다(따라서 여기서 창고 초과가 새로 생기지 않는다).
+        /// 비율을 바꾸면(1:N) 가공 자체가 창고 초과 경로가 되므로 초과 처리를 새로 만들어야 한다.
         /// </summary>
         /// <returns>가공된 총 개수.</returns>
         public int CraftOvernight()
@@ -150,8 +153,27 @@ namespace InfiniteSupplyDungeon.Domain
             if (quantity > StallFree)
                 throw new InvalidOperationException($"매대 칸 부족: 남은 칸은 {StallFree}개다.");
 
-            stock[(int)product] -= quantity;
-            displayed[(int)product] += quantity;
+            MoveToStall(product, quantity);
+        }
+
+        /// <summary>
+        /// `Display`의 대칭 — 매대에서 창고로 내린다.
+        /// ⚠️ `Apply`는 이 함수를 쓰지 않는다 — 중간 상태가 합법적으로 용량을 넘기 때문에 검사 없는
+        /// 내부 이동을 쓴다(로드맵 §4-1). 따라서 지금 프로덕션 호출처는 0이다.
+        /// </summary>
+        public void Undisplay(ItemId product, int quantity)
+        {
+            RequireNonNegative(quantity, nameof(quantity));
+            if (!ItemIds.IsProduct(product))
+                throw new ArgumentException($"{product}은(는) 완제품이 아니라 매대에서 내릴 수 없다.", nameof(product));
+            if (quantity == 0) return;
+
+            if (quantity > displayed[(int)product])
+                throw new InvalidOperationException($"진열 수량 초과: {product} 매대에는 {displayed[(int)product]}개뿐이다.");
+            if (quantity > StorageFree)
+                throw new InvalidOperationException($"창고 부족: {quantity}개를 넣어야 하는데 여유는 {StorageFree}칸이다.");
+
+            MoveToStorage(product, quantity);
         }
 
         /// <summary>매대에서 팔린 만큼 빼고 대금을 받는다.</summary>
@@ -171,7 +193,11 @@ namespace InfiniteSupplyDungeon.Domain
             return revenue;
         }
 
-        /// <summary>영업이 끝나고 안 팔린 진열품을 창고로 되돌린다. 창고가 넘칠 수 있다.</summary>
+        /// <summary>
+        /// 영업이 끝나고 안 팔린 진열품을 창고로 되돌린다. 창고가 넘칠 수 있다.
+        /// ⚠️ 기획 확정 1번(2026-09-13 · 안 팔린 진열품은 매대에 그대로 남는다)으로 호출처가 0이 되었다.
+        /// Stage 3에서 `AdvanceDay`가 완성된 뒤에도 끝내 안 쓰이면 삭제한다.
+        /// </summary>
         /// <returns>되돌린 총 개수.</returns>
         public int ReturnDisplayToStorage()
         {
@@ -244,6 +270,33 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── ③영업 주문 처리 (PlayerOrder) ───────────────────────
 
+        /// <summary>이 완제품의 목표 수량이 현재 진열량에서 얼마나 움직이는지. 양수면 올리기, 음수면 내리기.</summary>
+        public int DisplayDeltaOf(ItemId product, PlayerOrder order)
+            => order.DisplayOf(product) - displayed[(int)product];
+
+        /// <summary>모든 완제품의 델타 합. 창고에 미치는 순영향(부호 있는 값)이다.</summary>
+        int TotalDisplayDelta(PlayerOrder order)
+        {
+            int total = 0;
+            foreach (var product in ItemIds.Products)
+                total += DisplayDeltaOf(product, order);
+            return total;
+        }
+
+        /// <summary>
+        /// 하루의 시작. 매입은 비우고 진열 목표는 지금 매대 그대로로 맞춘다.
+        /// 목표 수량 계약에서 0은 "매대를 비워라"이므로, `Clear`로 하루를 시작하면 매일 아침
+        /// 매대를 쏟는 주문이 된다.
+        /// </summary>
+        public void ResetOrder(PlayerOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+
+            order.Clear();
+            foreach (var product in ItemIds.Products)
+                order.SetDisplay(product, displayed[(int)product]);
+        }
+
         /// <summary>
         /// 오늘 이 재료를 최대 몇 개까지 살 수 있는지. 슬라이더의 `maxValue`에 그대로 쓴다.
         ///
@@ -259,54 +312,153 @@ namespace InfiniteSupplyDungeon.Domain
             int mine = order.BuyOf(material);
 
             // 이 품목 자신의 몫은 빼고 본다. 그래야 슬라이더를 현재 값에서 다시 올릴 여지가 남는다.
-            int otherCost = order.TotalBuyCost(quote) - mine * price;
+            long otherCost = order.TotalBuyCost(quote) - (long)mine * price;
             int otherQuantity = order.TotalBuyQuantity - mine;
 
-            int byGold = price > 0 ? (Gold - otherCost) / price : int.MaxValue;
-            // 진열은 창고를 비워주므로 그만큼 매입 여유가 늘어난다.
-            int byStorage = StorageFree - otherQuantity + order.TotalDisplayQuantity;
+            long byGold = price > 0 ? (Gold - otherCost) / price : int.MaxValue;
+            // 진열 목표를 올리면 창고가 비고, 내리면 찬다. 그래서 부호 있는 항이다.
+            int byStorage = StorageFree - otherQuantity + TotalDisplayDelta(order);
             int byMarket = quote[material].MarketStock;
 
-            return Math.Max(0, Math.Min(byGold, Math.Min(byStorage, byMarket)));
+            // byGold는 long이어도 실제로는 int 범위를 넘지 않는다(Gold·price가 int이므로) —
+            // 다만 식의 형태(빼기)를 그대로 두려고 long으로 계산한다. 최종 결과는 슬라이더 maxValue용 int.
+            long limited = Math.Min(byGold, Math.Min(byStorage, byMarket));
+            return (int)Math.Max(0L, Math.Min(limited, int.MaxValue));
         }
 
-        /// <summary>오늘 이 완제품을 최대 몇 개까지 매대에 올릴 수 있는지. 슬라이더의 `maxValue`에 그대로 쓴다.</summary>
+        /// <summary>
+        /// 오늘 이 완제품을 최대 몇 개까지 매대 목표로 올릴 수 있는지. 슬라이더의 `maxValue`에 그대로 쓴다.
+        /// </summary>
         public int MaxDisplayable(ItemId product, PlayerOrder order)
         {
             if (order == null) throw new ArgumentNullException(nameof(order));
             if (!ItemIds.IsProduct(product)) return 0;
 
-            int otherQuantity = order.TotalDisplayQuantity - order.DisplayOf(product);
+            // 다른 완제품의 "목표" 합. 표현은 예전과 같지만(TotalDisplayQuantity - DisplayOf)
+            // 진열이 "오늘 올리는 개수"에서 "매대 목표 수량"으로 바뀌면서 의미도 목표 기준으로 바뀌었다.
+            int otherTargets = order.TotalDisplayQuantity - order.DisplayOf(product);
 
-            int byStock = stock[(int)product];
-            int byStall = StallFree - otherQuantity;
+            // 이미 매대에 올라간 몫도 목표의 사정권이다 — 목표를 그대로 유지하는 것도 "선택"이기 때문이다.
+            int byStock = stock[(int)product] + displayed[(int)product];
+            // StallFree가 아니다. 목표가 곧 최종 점유량이므로 현재 진열량을 또 빼면 이중 차감이 된다.
+            int byStall = StallCapacity - otherTargets;
 
             return Math.Max(0, Math.Min(byStock, byStall));
         }
 
         /// <summary>
+        /// 오늘 이 완제품의 매대 목표를 최소 몇 개까지 내릴 수 있는지.
+        /// 목표를 내리면 그만큼 창고가 차므로 바닥이 0이 아닐 수 있다.
+        ///
+        /// 유도: 최종 창고 사용량 = StorageUsed + order.TotalBuyQuantity - TotalDisplayDelta(order) 여야
+        /// StorageCapacity를 넘지 않는다. TotalDisplayDelta(order) = otherDelta + delta_p,
+        /// delta_p = t - displayed[p] (t = 이 품목의 목표). 넘지 않는 조건을 t에 대해 정리하면:
+        ///   StorageUsed + buy - otherDelta - delta_p &lt;= StorageCapacity
+        ///   -delta_p &lt;= StorageCapacity - StorageUsed - buy + otherDelta
+        ///   delta_p &gt;= StorageUsed + buy - otherDelta - StorageCapacity
+        ///   t &gt;= displayed[p] + StorageUsed + buy - otherDelta - StorageCapacity
+        /// 이 우변이 바닥(floor)이다. 수량만 관여하므로 `quote`는 받지 않는다.
+        /// </summary>
+        public int MinDisplayable(ItemId product, PlayerOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+            if (!ItemIds.IsProduct(product)) return 0;
+
+            int otherDelta = TotalDisplayDelta(order) - DisplayDeltaOf(product, order);
+            int floor = displayed[(int)product] + (StorageUsed + order.TotalBuyQuantity - otherDelta - StorageCapacity);
+
+            return Math.Max(0, floor);
+        }
+
+        /// <summary>
         /// 주문을 적용하면 어떻게 되는지 미리 계산한다. **상태를 바꾸지 않는다.**
         /// 슬라이더를 드래그하는 동안 UI는 이 값만 읽고, 확정은 Decide 때 <see cref="Apply"/>로 한 번만 한다.
+        ///
+        /// `MaxBuyable`/`MaxDisplayable`이 UI 슬라이더로만 막던 두 상한(재고 · 시장 물량)이 여기로 들어왔다.
+        /// 이제 `IsValid == true`는 `Apply` 성공을 **보장한다**(로드맵 §4-1의 구멍 3개가 여기서 닫힌다).
         /// </summary>
         public OrderPreview Preview(PlayerOrder order, DailyQuote quote)
         {
             if (order == null) throw new ArgumentNullException(nameof(order));
 
-            int buyQuantity = order.TotalBuyQuantity;
-            int buyCost = order.TotalBuyCost(quote);
-            int displayQuantity = order.TotalDisplayQuantity;
+            // 할당 0을 유지한다 — 드래그 중 매 프레임 호출된다. foreach는 ItemIds.Materials/Products
+            // 배열의 고속 경로다(LINQ가 아니다).
+            int buyQuantity = 0;
+            long buyCost = 0L;
+            OrderFault faults = OrderFault.None;
+            ItemId faultItem = default;
+            bool faultItemSet = false;
+
+            foreach (var material in ItemIds.Materials)
+            {
+                int q = order.BuyOf(material);
+                if (q == 0) continue;
+
+                buyQuantity += q;
+                buyCost += (long)q * quote[material].Price;
+
+                if (q > quote[material].MarketStock)
+                {
+                    faults |= OrderFault.MarketShort;
+                    if (!faultItemSet) { faultItem = material; faultItemSet = true; }
+                }
+            }
+
+            int target = 0;
+            int up = 0;
+            int down = 0;
+
+            foreach (var product in ItemIds.Products)
+            {
+                int t = order.DisplayOf(product);
+                int d = t - displayed[(int)product];
+                target += t;
+
+                if (d > 0)
+                {
+                    up += d;
+                    if (d > stock[(int)product])
+                    {
+                        faults |= OrderFault.StockShort;
+                        if (!faultItemSet) { faultItem = product; faultItemSet = true; }
+                    }
+                }
+                else
+                {
+                    down += -d;
+                }
+            }
+
+            long goldAfter = Gold - buyCost;
+            int storageUsedAfter = StorageUsed + buyQuantity - up + down;
+            int stallUsedAfter = target;
+
+            if (goldAfter < 0) faults |= OrderFault.NotAffordable;
+            if (storageUsedAfter > StorageCapacity) faults |= OrderFault.StorageOver;
+            if (stallUsedAfter > StallCapacity) faults |= OrderFault.StallOver;
 
             return new OrderPreview(
-                buyQuantity, buyCost, displayQuantity,
-                goldAfter: Gold - buyCost,
-                storageUsedAfter: StorageUsed + buyQuantity - displayQuantity,
-                storageCapacity: StorageCapacity,
-                stallUsedAfter: DisplayedTotal + displayQuantity,
-                stallCapacity: StallCapacity);
+                buyQuantity, buyCost, target,
+                up, down,
+                goldAfter,
+                storageUsedAfter, StorageCapacity,
+                stallUsedAfter, StallCapacity,
+                faults, faultItem);
         }
 
         /// <summary>
         /// 확정된 주문을 실제로 적용한다. UI는 Decide를 누를 때 이 메서드만 호출한다.
+        ///
+        /// 원자성은 롤백이 아니라 **관문(Preview) 뒤에 실패할 수 있는 단계가 없다**는 데서 온다.
+        /// ①내리기는 `-d &lt;= displayed[p]`가 구조적으로 보장되고, ②올리기는 `StockShort`를 Preview가
+        /// 이미 봤으며 ①이 창고를 채운 뒤라 더 여유롭고, ③매입은 `NotAffordable`을 Preview가 봤다.
+        ///
+        /// 검사 없는 내부 이동(MoveToStall/MoveToStorage/BuyUnchecked)을 쓰는 이유: **중간 상태가
+        /// 합법적으로 용량을 넘는다**(예: 창고 100/100 · 철검 목표 0 + 갑옷 목표 20 → 중간 120/100,
+        /// 최종 100/100). 순서로는 해결되지 않는다 — 반대 패턴(내리기가 나중이면 터지는 경우)도 존재한다.
+        ///
+        /// 순서를 ①→②→③으로 유지하는 이유는 정확성이 아니라 **매대가 중간에 용량을 넘지 않는
+        /// 유일한 순서**라서다(나중에 단계 사이 불변식 검증을 넣을 여지로 남겨 둔다).
         /// </summary>
         public void Apply(PlayerOrder order, DailyQuote quote)
         {
@@ -316,22 +468,52 @@ namespace InfiniteSupplyDungeon.Domain
             if (!preview.IsValid)
                 throw new InvalidOperationException($"적용할 수 없는 주문이다 — {preview}");
 
-            // 진열을 먼저 처리한다. 매대로 옮긴 만큼 창고가 비어야 매입분이 들어갈 자리가 생긴다.
-            // (Preview는 둘을 상계해서 계산하므로, 순서를 바꾸면 Preview가 통과시킨 주문이 Buy에서 터진다.)
+            // 여기부터는 실패할 수 없다.
+
+            // ① 내리기 — 목표를 내린 품목부터 매대를 비워 창고 자리를 만든다.
             foreach (var product in ItemIds.Products)
             {
-                int quantity = order.DisplayOf(product);
-                if (quantity > 0) Display(product, quantity);
+                int d = DisplayDeltaOf(product, order);
+                if (d < 0) MoveToStorage(product, -d);
             }
 
+            // ② 올리기 — ①이 만들어 준 창고 여유 안에서 매대로 옮긴다.
+            foreach (var product in ItemIds.Products)
+            {
+                int d = DisplayDeltaOf(product, order);
+                if (d > 0) MoveToStall(product, d);
+            }
+
+            // ③ 매입 — 진열로 비운 창고까지 포함해서 들어간다.
             foreach (var material in ItemIds.Materials)
             {
-                int quantity = order.BuyOf(material);
-                if (quantity > 0) Buy(material, quantity, quote[material].Price);
+                int q = order.BuyOf(material);
+                if (q > 0) BuyUnchecked(material, q, (long)q * quote[material].Price);
             }
         }
 
         // ── 내부 ────────────────────────────────────────────────
+
+        /// <summary>창고→매대. 검사 없음 — 호출하는 쪽이 이미 검증했거나, 구조적으로 안전할 때만 쓴다.</summary>
+        void MoveToStall(ItemId product, int quantity)
+        {
+            stock[(int)product] -= quantity;
+            displayed[(int)product] += quantity;
+        }
+
+        /// <summary>매대→창고. 검사 없음.</summary>
+        void MoveToStorage(ItemId product, int quantity)
+        {
+            displayed[(int)product] -= quantity;
+            stock[(int)product] += quantity;
+        }
+
+        /// <summary>소지금→창고 재고. 검사 없음. cost는 이미 (long)quantity * unitPrice로 계산된 값을 받는다.</summary>
+        void BuyUnchecked(ItemId id, int quantity, long cost)
+        {
+            Gold -= (int)cost; // 호출하는 쪽이 cost <= Gold(int)를 이미 보장했다
+            stock[(int)id] += quantity;
+        }
 
         /// <summary>int로 곱하면 수량 × 단가가 넘칠 수 있다. 판정은 항상 long으로 한다.</summary>
         static long CostOf(int quantity, int unitPrice) => (long)quantity * unitPrice;

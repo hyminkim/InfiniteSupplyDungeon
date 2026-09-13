@@ -26,7 +26,7 @@ namespace InfiniteSupplyDungeon.Presentation
         [SerializeField] TMP_Text nameText;
         [SerializeField] TMP_Text priceText;
         [SerializeField] TMP_Text deltaText;      // ▲▼— (기획서 §5.2)
-        [SerializeField] TMP_Text availableText;  // 매입: 남은 매물 / 진열: 보유 재고
+        [SerializeField] TMP_Text availableText;  // 매입: 남은 매물 / 진열: 창고 + 이미 매대에 올라간 몫(목표 수량의 사정권)
         [SerializeField] TMP_Text quantityText;
         [SerializeField] TMP_Text costText;
         [SerializeField] Image iconImage;
@@ -48,7 +48,8 @@ namespace InfiniteSupplyDungeon.Presentation
 
         public ItemId Id { get; private set; }
 
-        int supplyMax;   // 물리 상한 — 트랙 길이(slider.maxValue). 매입: 남은 매물 / 진열: 보유 재고
+        int supplyMax;   // 물리 상한 — 트랙 길이(slider.maxValue). 매입: 남은 매물 / 진열: 창고+매대(목표 수량의 사정권)
+        int allowedMin;  // 자원 하한 — 진열 모드에서 창고 초과를 막는 바닥. 매입은 항상 0.
         int allowedMax;  // 자원 상한 — 핸들이 넘지 못하는 지점. 항상 allowedMax <= supplyMax
         bool suppressCallback; // 코드로 value를 넣을 때 onValueChanged가 되돌아오는 것을 막는다
 
@@ -62,7 +63,7 @@ namespace InfiniteSupplyDungeon.Presentation
                 quantitySlider.onValueChanged.AddListener(OnSliderChanged);
             }
 
-            if (zeroButton != null) zeroButton.onClick.AddListener(() => Commit(0));
+            if (zeroButton != null) zeroButton.onClick.AddListener(() => Commit(allowedMin));
             if (maxButton != null) maxButton.onClick.AddListener(() => Commit(allowedMax));
         }
 
@@ -97,19 +98,25 @@ namespace InfiniteSupplyDungeon.Presentation
         /// 매 갱신마다. 상한 두 개는 **반드시 도메인/시세에서 온 값**이어야 한다 — UI가 다시 계산하면 규칙이 두 곳에 생긴다.
         /// </summary>
         /// <param name="supplyMax">
-        /// 물리 상한. 매입은 오늘 남은 매물, 진열은 창고 보유 재고. 슬라이더 트랙 길이가 된다.
-        /// 하루 동안 고정이므로 다른 품목을 올려도 눈금의 의미가 바뀌지 않는다(기획서 §8 "수량 슬라이더(0~남은 매물)").
+        /// 물리 상한. 매입은 오늘 남은 매물, 진열은 창고 + 이미 매대에 올라간 몫(목표 수량의 사정권).
+        /// 슬라이더 트랙 길이가 된다. 하루 동안 고정이므로 다른 품목을 올려도 눈금의 의미가 바뀌지 않는다
+        /// (기획서 §8 "수량 슬라이더(0~남은 매물)").
+        /// </param>
+        /// <param name="allowedMin">
+        /// 자원 하한. 매입은 항상 0 — 얼마든지 안 사도 된다. 진열은 `ShopState.MinDisplayable` —
+        /// 목표를 내리면 창고가 차므로, 창고를 넘기지 않는 선까지만 내릴 수 있다.
         /// </param>
         /// <param name="allowedMax">
         /// 자원 상한. `ShopState.MaxBuyable` / `MaxDisplayable` — 소지금·창고·매대를 다른 품목과 나눠 쓴 뒤 남은 몫.
         /// 핸들은 여기서 멈추고, 넘는 구간은 <see cref="blockedZone"/>으로 깔아 둔다.
         /// 두 Max 메서드가 물리 항과 min을 취하므로 항상 allowedMax ≤ supplyMax다.
         /// </param>
-        public void Refresh(ItemQuote quote, int supplyMax, int allowedMax, int quantity, bool showCost)
+        public void Refresh(ItemQuote quote, int supplyMax, int allowedMin, int allowedMax, int quantity, bool showCost)
         {
             this.supplyMax = Mathf.Max(0, supplyMax);
             this.allowedMax = Mathf.Clamp(allowedMax, 0, this.supplyMax);
-            quantity = Mathf.Clamp(quantity, 0, this.allowedMax);
+            this.allowedMin = Mathf.Clamp(allowedMin, 0, this.allowedMax);
+            quantity = Mathf.Clamp(quantity, this.allowedMin, this.allowedMax);
 
             if (priceText != null) priceText.text = $"{quote.Price:N0} G";
 
@@ -139,13 +146,19 @@ namespace InfiniteSupplyDungeon.Presentation
                 suppressCallback = false;
             }
 
-            if (zeroButton != null) zeroButton.interactable = quantity > 0;
+            if (zeroButton != null) zeroButton.interactable = quantity > allowedMin;
             if (maxButton != null) maxButton.interactable = this.allowedMax > 0 && quantity < this.allowedMax;
 
             RefreshBlockedZone();
         }
 
-        /// <summary>자원 한도로 도달할 수 없는 구간을 트랙 오른쪽에 깔아 준다. 핸들이 왜 멈췄는지가 드래그 전에 보여야 한다.</summary>
+        /// <summary>
+        /// 자원 한도로 도달할 수 없는 구간을 트랙 오른쪽에 깔아 준다. 핸들이 왜 멈췄는지가 드래그 전에 보여야 한다.
+        /// 왼쪽 오버레이는 만들지 않았다(프리팹 변경 없음) — allowedMin > 0이면 도달 불가 구간이
+        /// 트랙 왼쪽에도 생기지만, 지금은 오른쪽 blockedZone만 그린다. 진열 하한이 걸리는 프로토타입
+        /// 케이스는 드물고(창고가 거의 꽉 찬 상태에서 목표를 크게 내릴 때), 핸들 자체가 멈추므로
+        /// 기능은 정상 동작한다 — 시각 피드백만 왼쪽에는 없다.
+        /// </summary>
         void RefreshBlockedZone()
         {
             if (blockedZone == null) return;
@@ -164,7 +177,7 @@ namespace InfiniteSupplyDungeon.Presentation
             if (suppressCallback) return;
 
             int requested = Mathf.RoundToInt(value);
-            int clamped = Mathf.Clamp(requested, 0, allowedMax);
+            int clamped = Mathf.Clamp(requested, allowedMin, allowedMax);
 
             if (clamped != requested && quantitySlider != null)
             {
@@ -179,7 +192,7 @@ namespace InfiniteSupplyDungeon.Presentation
 
         void Commit(int quantity)
         {
-            QuantityChanged?.Invoke(Id, Mathf.Clamp(quantity, 0, allowedMax));
+            QuantityChanged?.Invoke(Id, Mathf.Clamp(quantity, allowedMin, allowedMax));
         }
 
         static string FormatDelta(int delta)

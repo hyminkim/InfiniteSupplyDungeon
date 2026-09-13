@@ -38,6 +38,23 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public static void GiveStock(ShopState shop, ItemId id, int quantity)
             => shop.Buy(id, quantity, 0);
 
+        // 창고를 거치지 않고 곧바로 매대에 재고를 꽂는다. GiveStock + Display를 매번 쓰지 않게 한다.
+        public static void GiveDisplayed(ShopState shop, ItemId product, int quantity)
+        {
+            GiveStock(shop, product, quantity);
+            shop.Display(product, quantity);
+        }
+
+        // ResetOrder된 PlayerOrder. "하루의 시작" 상태(매입 0, 진열 목표 = 지금 매대)를
+        // 준비 코드 한 줄로 만든다 — 목표 수량 계약에서는 `new PlayerOrder()`가 아니라
+        // 이 상태가 진짜 기본값이다.
+        public static PlayerOrder Order(ShopState shop)
+        {
+            var order = new PlayerOrder();
+            shop.ResetOrder(order);
+            return order;
+        }
+
         // 모든 품목이 같은 가격 · 같은 시장 물량인 시세표.
         public static DailyQuote Quote(int day = 1, int price = 10, int delta = 0, int marketStock = 1000)
         {
