@@ -1,5 +1,6 @@
-using System.Text;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Presentation;
+using System.Text;
 using UnityEngine;
 
 namespace InfiniteSupplyDungeon.App.Phases
@@ -13,13 +14,21 @@ namespace InfiniteSupplyDungeon.App.Phases
     /// </summary>
     public sealed class PriceFixingPhase : StagingPhase
     {
-        public PriceFixingPhase(System.Func<float> durationProvider) : base(durationProvider) { }
+        readonly UIManager ui;
+
+        public PriceFixingPhase(System.Func<float> durationProvider,
+            UIManager ui = null) : base(durationProvider)
+        {
+            this.ui = ui;
+        }
 
         public override string DisplayName => "오전 공시";
 
         protected override void OnEnter()
         {
             var quote = Ctx.Quote;
+            ui?.ShowQuote(Ctx.Day, quote);
+
             var sb = new StringBuilder();
             sb.Append($"Day {Ctx.Day} 공시 — ");
 

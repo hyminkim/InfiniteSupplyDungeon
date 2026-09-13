@@ -32,6 +32,7 @@ namespace InfiniteSupplyDungeon.App
         [Header("패널")]
         [SerializeField] TradePanel buyPanel;
         [SerializeField] TradePanel sellPanel;
+        [SerializeField] UIManager uiManager;
 
         [Header("헤더")]
         [SerializeField] TMP_Text dayText;
@@ -85,11 +86,11 @@ namespace InfiniteSupplyDungeon.App
 
             phases = new IDayPhase[]
             {
-                new MorningPhase(() => cutsceneSeconds),      // ①아침
-                new PriceFixingPhase(() => cutsceneSeconds),  // ②오전 공시
-                new TradingPhase(buyPanel, sellPanel, decideButton), // ③영업
-                new SettlementPhase(() => cutsceneSeconds),   // ④결산
-                new NightPhase(() => cutsceneSeconds),        // ⑤밤
+                new MorningPhase(() => cutsceneSeconds, uiManager),      // ①아침
+                new PriceFixingPhase(() => cutsceneSeconds, uiManager),  // ②오전 공시
+                new TradingPhase(buyPanel, sellPanel, decideButton, uiManager), // ③영업
+                new SettlementPhase(() => cutsceneSeconds, uiManager),   // ④결산
+                new NightPhase(() => cutsceneSeconds, uiManager),        // ⑤밤
             };
 
             ctx.QuoteChanged += RefreshHeader;

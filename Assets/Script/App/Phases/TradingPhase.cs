@@ -18,14 +18,17 @@ namespace InfiniteSupplyDungeon.App.Phases
         readonly TradePanel buyPanel;
         readonly TradePanel sellPanel;
         readonly Button decideButton;
+        readonly UIManager ui;
 
         GameContext ctx;
 
-        public TradingPhase(TradePanel buyPanel, TradePanel sellPanel, Button decideButton)
+        public TradingPhase(TradePanel buyPanel, TradePanel sellPanel, Button decideButton,
+            UIManager ui = null)
         {
             this.buyPanel = buyPanel;
             this.sellPanel = sellPanel;
             this.decideButton = decideButton;
+            this.ui = ui;
         }
 
         public string DisplayName => "영업";
@@ -35,6 +38,10 @@ namespace InfiniteSupplyDungeon.App.Phases
         public void Enter(GameContext context)
         {
             ctx = context;
+
+            // 패널 Initialize 전에 루트를 켠다 — 비활성 오브젝트 상태에서 행을 만들면
+            // 레이아웃 계산이 어긋날 수 있으므로 켠 다음 만든다.
+            ui?.ShowTrading();
 
             if (buyPanel != null)
             {

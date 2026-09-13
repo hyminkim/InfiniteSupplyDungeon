@@ -1,3 +1,4 @@
+using InfiniteSupplyDungeon.Presentation;
 using UnityEngine;
 
 namespace InfiniteSupplyDungeon.App.Phases
@@ -12,13 +13,23 @@ namespace InfiniteSupplyDungeon.App.Phases
     /// </summary>
     public sealed class SettlementPhase : StagingPhase
     {
-        public SettlementPhase(System.Func<float> durationProvider) : base(durationProvider) { }
+        readonly UIManager ui;
+
+        public SettlementPhase(System.Func<float> durationProvider,
+            UIManager ui = null) : base(durationProvider)
+        {
+            this.ui = ui;
+        }
 
         public override string DisplayName => "결산";
 
         protected override void OnEnter()
         {
             var result = Ctx.LastResult;
+
+            // 첫날에도 호출한다 — 패널이 금액을 "—"로 그려야 한다. 로그 쪽 null 조기 반환보다 먼저 부른다.
+            ui?.ShowSettlement(result);
+
             if (result == null) return; // 첫날은 아직 결산할 하루가 없다.
 
             Debug.Log($"Day {result.Day} 결산 — 매출 {result.Revenue}G, 매입 {result.BuyCost}G, "

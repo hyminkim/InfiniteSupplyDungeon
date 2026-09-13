@@ -1,4 +1,5 @@
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Presentation;
 using UnityEngine;
 
 namespace InfiniteSupplyDungeon.App.Phases
@@ -12,13 +13,22 @@ namespace InfiniteSupplyDungeon.App.Phases
     /// </summary>
     public sealed class MorningPhase : StagingPhase
     {
-        public MorningPhase(System.Func<float> durationProvider) : base(durationProvider) { }
+        readonly UIManager ui;
+
+        public MorningPhase(System.Func<float> durationProvider,
+            UIManager ui = null) : base(durationProvider)
+        {
+            this.ui = ui;
+        }
 
         public override string DisplayName => "아침";
 
         protected override void OnEnter()
         {
             var result = Ctx.LastResult;
+
+            // 첫날에도 호출한다 — 패널이 "지나간 밤 없음"을 그려야 한다.
+            ui?.ShowMorning(Ctx.Day, result);
 
             // ★ 이 페이즈의 유일한 함정: 첫날 아침에는 지나간 밤이 없다. null 참조로 터지면 안 된다.
             if (result == null)

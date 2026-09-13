@@ -1,3 +1,4 @@
+using InfiniteSupplyDungeon.Presentation;
 using UnityEngine;
 
 namespace InfiniteSupplyDungeon.App.Phases
@@ -12,13 +13,23 @@ namespace InfiniteSupplyDungeon.App.Phases
     /// </summary>
     public sealed class NightPhase : StagingPhase
     {
-        public NightPhase(System.Func<float> durationProvider) : base(durationProvider) { }
+        readonly UIManager ui;
+
+        public NightPhase(System.Func<float> durationProvider,
+            UIManager ui = null) : base(durationProvider)
+        {
+            this.ui = ui;
+        }
 
         public override string DisplayName => "밤";
 
         protected override void OnEnter()
         {
             var result = Ctx.LastResult;
+
+            // 첫날에도 먼저 호출한다 — 전용 패널이 없어 지금은 nightRoot만 켜지만, 순서 규칙은 맞춘다.
+            ui?.ShowNight(result);
+
             if (result == null) return; // 첫날은 아직 지나간 밤이 없다.
 
             // ⚠️ 판정 입력(전투력·위험도·성공률)은 기획서 §4.3에 따라 원인 수치이므로 로그에도 남기지 않는다.
