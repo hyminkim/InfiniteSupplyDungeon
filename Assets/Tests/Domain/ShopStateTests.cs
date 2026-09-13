@@ -890,5 +890,282 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         #endregion
+
+        #region 습격 (Shrink · Loot · DiscardOverflow · Raid)
+
+        [Test]
+        public void ShrinkStorage_WithinCapacity_ReducesCapacityAndCreatesOverflow()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 10);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10);
+
+            int shrunk = shop.ShrinkStorage(4);
+
+            Assert.AreEqual(4, shrunk);
+            Assert.AreEqual(6, shop.StorageCapacity);
+            Assert.IsTrue(shop.IsStorageOver);
+            Assert.AreEqual(4, shop.StorageOverflow);
+        }
+
+        [Test]
+        public void ShrinkStorage_Zero_ReturnsZeroAndIsNotAnError()
+        {
+            // "조용한 밤"은 정상 결과다 — ExpandStorage의 RequirePositive와 다른 지점.
+            var shop = DomainTestFactory.Shop(storageCapacity: 10);
+
+            int shrunk = 0;
+            Assert.DoesNotThrow(() => shrunk = shop.ShrinkStorage(0));
+            Assert.AreEqual(0, shrunk);
+            Assert.AreEqual(10, shop.StorageCapacity);
+        }
+
+        [Test]
+        public void ShrinkStorage_NegativeAmount_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentOutOfRangeException>(() => shop.ShrinkStorage(-1));
+        }
+
+        [Test]
+        public void ShrinkStorage_MoreThanCapacity_ClampsToZero()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 10);
+
+            int shrunk = shop.ShrinkStorage(999);
+
+            Assert.AreEqual(10, shrunk);
+            Assert.AreEqual(0, shop.StorageCapacity);
+        }
+
+        [Test]
+        public void ShrinkStall_WithinCapacity_ReducesCapacity()
+        {
+            var shop = DomainTestFactory.Shop(stallCapacity: 10);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 10);
+
+            int shrunk = shop.ShrinkStall(4);
+
+            Assert.AreEqual(4, shrunk);
+            Assert.AreEqual(6, shop.StallCapacity);
+        }
+
+        [Test]
+        public void ShrinkStall_Zero_ReturnsZero()
+        {
+            var shop = DomainTestFactory.Shop(stallCapacity: 10);
+
+            int shrunk = shop.ShrinkStall(0);
+
+            Assert.AreEqual(0, shrunk);
+            Assert.AreEqual(10, shop.StallCapacity);
+        }
+
+        [Test]
+        public void ShrinkStall_NegativeAmount_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentOutOfRangeException>(() => shop.ShrinkStall(-1));
+        }
+
+        [Test]
+        public void ShrinkStall_MoreThanCapacity_ClampsToZero()
+        {
+            var shop = DomainTestFactory.Shop(stallCapacity: 10);
+
+            int shrunk = shop.ShrinkStall(999);
+
+            Assert.AreEqual(10, shrunk);
+            Assert.AreEqual(0, shop.StallCapacity);
+        }
+
+        [Test]
+        public void Loot_NullRng_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentNullException>(() => shop.Loot(null, 1));
+        }
+
+        [Test]
+        public void Loot_NegativeCount_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentOutOfRangeException>(() => shop.Loot(new Random(1), -1));
+        }
+
+        [Test]
+        public void Loot_TakesExactlyCount()
+        {
+            var shop = DomainTestFactory.Shop();
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 20);
+
+            var looted = shop.Loot(new Random(1), 5);
+
+            Assert.AreEqual(5, looted.Total);
+            Assert.AreEqual(15, shop.StockOf(ItemId.IronOre));
+        }
+
+        [Test]
+        public void Loot_MoreThanPool_TakesOnlyWhatExists()
+        {
+            var shop = DomainTestFactory.Shop();
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 3);
+
+            var looted = shop.Loot(new Random(1), 10);
+
+            Assert.AreEqual(3, looted.Total);
+            Assert.AreEqual(0, shop.StockOf(ItemId.IronOre));
+        }
+
+        // ★ 확정 5번의 회귀 테스트 — 창고가 0이어도 매대는 여전히 습격 대상이어야 한다.
+        [Test]
+        public void Loot_AlsoTakesFromStall_WhenStorageIsEmpty()
+        {
+            var shop = DomainTestFactory.Shop();
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 10);
+
+            var looted = shop.Loot(new Random(1), 4);
+
+            Assert.AreEqual(4, looted.Total);
+            Assert.AreEqual(6, shop.DisplayedOf(ItemId.IronSword), "창고가 0인 상태에서도 매대가 털려야 한다.");
+        }
+
+        [Test]
+        public void DiscardOverflow_NullRng_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentNullException>(() => shop.DiscardOverflow(null));
+        }
+
+        [Test]
+        public void DiscardOverflow_ReducesStorageBackToCapacity()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 10);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10); // 창고를 정확히 꽉 채운다
+            shop.ShrinkStorage(4); // 확정 2번 — 용량이 줄어 초과가 생긴다
+
+            var discarded = shop.DiscardOverflow(new Random(1));
+
+            Assert.AreEqual(4, discarded.Total);
+            Assert.IsFalse(shop.IsStorageOver);
+            Assert.AreEqual(0, shop.StorageOverflow);
+        }
+
+        [Test]
+        public void DiscardOverflow_ResolvesStallOverflow()
+        {
+            var shop = DomainTestFactory.Shop(stallCapacity: 10);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 10);
+            shop.ShrinkStall(3);
+
+            var discarded = shop.DiscardOverflow(new Random(1));
+
+            Assert.AreEqual(3, discarded.Total);
+            Assert.AreEqual(7, shop.DisplayedTotal);
+            Assert.LessOrEqual(shop.DisplayedTotal, shop.StallCapacity);
+        }
+
+        [Test]
+        public void DiscardOverflow_StallOverflow_DoesNotReturnToStorage()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 100, stallCapacity: 10);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 10);
+            shop.ShrinkStall(3);
+            int storageBefore = shop.StorageUsed;
+
+            shop.DiscardOverflow(new Random(1));
+
+            Assert.AreEqual(storageBefore, shop.StorageUsed, "매대 초과분은 창고로 되돌아가면 안 된다 — 폐기돼야 한다.");
+        }
+
+        // ★ 로드맵 §6 Stage 1 검증 항목 — 결정론. 같은 시드는 같은 결과를 내야 밸런싱 재현이 가능하다.
+        [Test]
+        public void Loot_SameSeed_ProducesIdenticalResultsAcrossShops()
+        {
+            var shopA = DomainTestFactory.Shop();
+            var shopB = DomainTestFactory.Shop();
+            foreach (var material in ItemIds.Materials)
+            {
+                DomainTestFactory.GiveStock(shopA, material, 20);
+                DomainTestFactory.GiveStock(shopB, material, 20);
+            }
+            DomainTestFactory.GiveDisplayed(shopA, ItemId.IronSword, 5);
+            DomainTestFactory.GiveDisplayed(shopB, ItemId.IronSword, 5);
+
+            var lootA = shopA.Loot(new Random(12345), 15);
+            var lootB = shopB.Loot(new Random(12345), 15);
+
+            for (int i = 0; i < ItemIds.Count; i++)
+            {
+                var id = (ItemId)i;
+                Assert.AreEqual(lootA[id], lootB[id], $"{id} 결과가 같은 시드인데 달라졌다.");
+            }
+        }
+
+        [Test]
+        public void DiscardOverflow_SameSeed_ProducesIdenticalResults()
+        {
+            var shopA = DomainTestFactory.Shop(storageCapacity: 10);
+            var shopB = DomainTestFactory.Shop(storageCapacity: 10);
+            DomainTestFactory.GiveStock(shopA, ItemId.IronOre, 5);
+            DomainTestFactory.GiveStock(shopA, ItemId.Leather, 5);
+            DomainTestFactory.GiveStock(shopB, ItemId.IronOre, 5);
+            DomainTestFactory.GiveStock(shopB, ItemId.Leather, 5);
+            shopA.ShrinkStorage(6);
+            shopB.ShrinkStorage(6);
+
+            var discardedA = shopA.DiscardOverflow(new Random(777));
+            var discardedB = shopB.DiscardOverflow(new Random(777));
+
+            for (int i = 0; i < ItemIds.Count; i++)
+            {
+                var id = (ItemId)i;
+                Assert.AreEqual(discardedA[id], discardedB[id], $"{id} 결과가 같은 시드인데 달라졌다.");
+            }
+        }
+
+        [Test]
+        public void Raid_SameSeed_ProducesIdenticalResults()
+        {
+            // storageCapacity는 GiveStock + GiveDisplayed 준비 단계(임시로 창고를 거쳐 간다)가
+            // 넉넉히 통과할 만큼 크게 잡는다 — 검증 대상은 Raid의 결정론이지 창고 한도가 아니다.
+            var shopA = DomainTestFactory.Shop(storageCapacity: 30, stallCapacity: 20);
+            var shopB = DomainTestFactory.Shop(storageCapacity: 30, stallCapacity: 20);
+            DomainTestFactory.GiveStock(shopA, ItemId.IronOre, 15);
+            DomainTestFactory.GiveDisplayed(shopA, ItemId.IronSword, 10);
+            DomainTestFactory.GiveStock(shopB, ItemId.IronOre, 15);
+            DomainTestFactory.GiveDisplayed(shopB, ItemId.IronSword, 10);
+
+            var raidA = shopA.Raid(new Random(2026), 5, 8, 5);
+            var raidB = shopB.Raid(new Random(2026), 5, 8, 5);
+
+            for (int i = 0; i < ItemIds.Count; i++)
+            {
+                var id = (ItemId)i;
+                Assert.AreEqual(raidA.Looted[id], raidB.Looted[id], $"Looted {id}가 같은 시드인데 달라졌다.");
+                Assert.AreEqual(raidA.Discarded[id], raidB.Discarded[id], $"Discarded {id}가 같은 시드인데 달라졌다.");
+            }
+            Assert.AreEqual(raidA.StorageCapacityLost, raidB.StorageCapacityLost);
+            Assert.AreEqual(raidA.StallCapacityLost, raidB.StallCapacityLost);
+        }
+
+        // ★ 확정 3번의 회귀 테스트 — 약탈이 끝난 뒤에 용량이 깎이고, 그 결과로 폐기가 일어난다.
+        // 순서가 반대(용량 먼저 깎고 약탈)였다면 최종 창고 사용량과 폐기 수량이 달라졌을 것이다.
+        [Test]
+        public void Raid_LootHappensBeforeCapacityLoss_SoDiscardReflectsPostLootStock()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 10, stallCapacity: 0);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10); // 창고를 정확히 꽉 채운다
+
+            var raid = shop.Raid(new Random(9), lootCount: 3, storageLoss: 5, stallLoss: 0);
+
+            // 약탈로 3개가 빠져 StorageUsed는 7. 그 다음 용량이 5로 깎이므로 초과는 2 — 폐기도 2여야 한다.
+            Assert.AreEqual(3, raid.TotalLooted);
+            Assert.AreEqual(5, raid.StorageCapacityLost);
+            Assert.AreEqual(2, raid.TotalDiscarded, "약탈 뒤 남은 7개 중 용량 5칸을 넘는 2개만 폐기돼야 한다.");
+            Assert.AreEqual(5, shop.StorageUsed);
+            Assert.IsFalse(shop.IsStorageOver);
+        }
+
+        #endregion
     }
 }

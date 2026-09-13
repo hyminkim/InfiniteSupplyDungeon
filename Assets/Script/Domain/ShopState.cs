@@ -226,6 +226,145 @@ namespace InfiniteSupplyDungeon.Domain
             return removed;
         }
 
+        // ── ⑤밤 습격 (확정 2·4·5번) ─────────────────────────────
+        // 확정 2번: 창고 초과는 재고가 늘어서가 아니라 "용량이 줄어서" 생긴다 — 방향이 반대다.
+        // 확정 4번: 대상 선정은 완전 랜덤이고 플레이어는 무엇을 잃을지 고르지 않는다.
+        // 확정 5번: 매대도 창고와 동등한 습격 대상이다.
+
+        /// <summary>
+        /// 창고 용량을 깎는다. 몬스터 습격으로 창고 자체가 파괴될 때 쓴다.
+        /// ⚠️ `ExpandStorage`의 <see cref="RequirePositive"/>와 반대로 <c>amount == 0</c>을 받아 0을
+        /// 반환한다 — "조용한 밤"(습격이 없었다)은 정상 결과이지 잘못된 입력이 아니다.
+        /// **초과를 허용한다** — 깎는 것 자체가 초과를 만드는 것이 확정 2번의 요지다. 해소(폐기)는
+        /// 호출하는 쪽(<see cref="DiscardOverflow"/>)의 몫이다.
+        /// </summary>
+        /// <returns>실제로 깎인 양. 0 미만으로는 내려가지 않는다(현재 용량만큼만 깎인다).</returns>
+        public int ShrinkStorage(int amount)
+        {
+            RequireNonNegative(amount, nameof(amount));
+            int actual = Math.Min(amount, StorageCapacity);
+            StorageCapacity -= actual;
+            return actual;
+        }
+
+        /// <summary>매대 용량을 깎는다. <see cref="ShrinkStorage"/>와 같은 규칙(초과 허용, 0 허용).</summary>
+        /// <returns>실제로 깎인 양.</returns>
+        public int ShrinkStall(int amount)
+        {
+            RequireNonNegative(amount, nameof(amount));
+            int actual = Math.Min(amount, StallCapacity);
+            StallCapacity -= actual;
+            return actual;
+        }
+
+        /// <summary>
+        /// 몬스터가 <paramref name="count"/>개를 약탈해 간다. **창고와 매대를 하나의 풀로 묶어
+        /// 균등 추출한다**(확정 5번) — 둘을 나눠 뽑지 않는다. "매대로 빼두면 안전하다"가 성립하면
+        /// 이 게임의 긴장(§4.2)이 매대 쪽으로 도망치는 것으로 무너진다.
+        ///
+        /// 프로젝트_개요 §11에 단일 풀 vs 구역별 개별 판정이 **열린 질문으로 등록돼 있다.**
+        /// 이 함수 하나만 바뀌면 되므로 되돌리기는 싸다.
+        /// </summary>
+        /// <param name="rng">
+        /// ★ 반드시 호출하는 쪽이 들고 있는 시드 고정 인스턴스를 넘긴다. 여기서 새로 만들거나
+        /// 필드로 보관하지 않는다 — `ShopState`는 지금까지 난수를 전혀 쓰지 않던 클래스라
+        /// 여기가 결정론이 깨지기 가장 쉬운 자리다(프로토타입_구현_로드맵 §4-3).
+        /// </param>
+        /// <param name="into">재사용할 누산기. null이면 새로 만든다(테스트 등 1회성 호출용).</param>
+        public ItemTally Loot(Random rng, int count, ItemTally.Builder into = null)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            RequireNonNegative(count, nameof(count));
+
+            var builder = into ?? new ItemTally.Builder();
+            builder.Clear();
+
+            for (int i = 0; i < count; i++)
+            {
+                // 매 추출 전에 반드시 다시 센다 — rng.Next(0)은 0을 반환하므로, 풀이 빈 채로
+                // 걸어가면 아무 것도 못 찾고 조용히 넘어가 버린다(버그가 아니라 정지 조건이다).
+                int total = StorageUsed + DisplayedTotal;
+                if (total == 0) break;
+
+                int pick = rng.Next(total);
+                if (!TryTakeOne(stock, ref pick, builder))
+                    TryTakeOne(displayed, ref pick, builder);
+            }
+
+            return builder.Build();
+        }
+
+        /// <summary>
+        /// 용량이 줄어 넘친 만큼 자동으로 버린다. 창고는 <see cref="IsStorageOver"/>인 동안,
+        /// 매대는 <see cref="DisplayedTotal"/>이 <see cref="StallCapacity"/>를 넘는 동안 각각
+        /// 균등 랜덤으로 1개씩 폐기한다.
+        ///
+        /// **매대 초과분은 창고로 되돌리지 않고 그 자리에서 폐기한다.** 되돌리면 창고 초과로
+        /// 연쇄되어, 확정 1번이 없앤 <see cref="ReturnDisplayToStorage"/>가 사실상 되살아난다.
+        /// </summary>
+        public ItemTally DiscardOverflow(Random rng, ItemTally.Builder into = null)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+
+            var builder = into ?? new ItemTally.Builder();
+            builder.Clear();
+
+            while (StorageUsed > StorageCapacity)
+            {
+                int total = StorageUsed;
+                if (total == 0) break; // 이론상 도달하지 않는다(StorageUsed > StorageCapacity >= 0이면 total > 0)
+                int pick = rng.Next(total);
+                TryTakeOne(stock, ref pick, builder);
+            }
+
+            while (DisplayedTotal > StallCapacity)
+            {
+                int total = DisplayedTotal;
+                if (total == 0) break;
+                int pick = rng.Next(total);
+                TryTakeOne(displayed, ref pick, builder);
+            }
+
+            return builder.Build();
+        }
+
+        /// <summary>
+        /// 하룻밤 습격 전체(확정 3번: 판정은 밤 안에서 전부 끝난다). 약탈 → 용량 파괴 → 초과 자동
+        /// 폐기 순으로 <paramref name="rng"/> **하나를 그대로 전달**한다. Stage 3의 `AdvanceDay`는
+        /// 밤마다 이 메서드 하나만 부르면 된다.
+        /// </summary>
+        public RaidLoss Raid(Random rng, int lootCount, int storageLoss, int stallLoss)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+
+            var looted = Loot(rng, lootCount);
+            int actualStorageLoss = ShrinkStorage(storageLoss);
+            int actualStallLoss = ShrinkStall(stallLoss);
+            var discarded = DiscardOverflow(rng);
+
+            return new RaidLoss(looted, discarded, actualStorageLoss, actualStallLoss);
+        }
+
+        /// <summary>
+        /// <paramref name="pick"/>이 가리키는 칸을 <paramref name="counts"/>에서 찾아 1개 줄이고
+        /// 누산기에 더한다. 못 찾으면(=pick이 이 배열의 합보다 크면) <paramref name="pick"/>에서
+        /// 이 배열의 합을 뺀 채로 돌려주고 false — 호출하는 쪽이 다음 배열에서 이어서 찾는다.
+        /// </summary>
+        bool TryTakeOne(int[] counts, ref int pick, ItemTally.Builder into)
+        {
+            for (int idx = 0; idx < counts.Length; idx++)
+            {
+                if (pick < counts[idx])
+                {
+                    counts[idx]--;
+                    into.Add((ItemId)idx, 1);
+                    return true;
+                }
+                pick -= counts[idx];
+            }
+            return false;
+        }
+
         // ── 소지금 · 확장 ───────────────────────────────────────
 
         public bool CanPay(int gold) => gold >= 0 && gold <= Gold;
