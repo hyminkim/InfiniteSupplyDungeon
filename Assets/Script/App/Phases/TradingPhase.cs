@@ -1,0 +1,105 @@
+using System;
+using InfiniteSupplyDungeon.Presentation;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace InfiniteSupplyDungeon.App.Phases
+{
+    /// <summary>
+    /// ③영업. 유일한 입력 페이즈다 — 슬라이더 조작과 확정 버튼으로만 끝난다.
+    ///
+    /// 연출이 없으므로 <see cref="StagingPhase"/>를 상속하지 않고 <see cref="IDayPhase"/>를
+    /// 직접 구현한다. `Tick`은 하는 일이 없다 — 버튼 입력이 완료 조건이다.
+    ///
+    /// App 계층 — Presentation(TradePanel)과 UnityEngine.UI(Button)를 조립한다.
+    /// </summary>
+    public sealed class TradingPhase : IDayPhase
+    {
+        readonly TradePanel buyPanel;
+        readonly TradePanel sellPanel;
+        readonly Button decideButton;
+
+        GameContext ctx;
+
+        public TradingPhase(TradePanel buyPanel, TradePanel sellPanel, Button decideButton)
+        {
+            this.buyPanel = buyPanel;
+            this.sellPanel = sellPanel;
+            this.decideButton = decideButton;
+        }
+
+        public string DisplayName => "영업";
+
+        public event Action Completed;
+
+        public void Enter(GameContext context)
+        {
+            ctx = context;
+
+            if (buyPanel != null)
+            {
+                buyPanel.Initialize(ctx.Shop, ctx.Order);
+                buyPanel.SetQuote(ctx.Quote);
+                buyPanel.OrderChanged += OnPanelOrderChanged;
+            }
+
+            if (sellPanel != null)
+            {
+                sellPanel.Initialize(ctx.Shop, ctx.Order);
+                sellPanel.SetQuote(ctx.Quote);
+                sellPanel.OrderChanged += OnPanelOrderChanged;
+            }
+
+            if (decideButton != null) decideButton.onClick.AddListener(OnDecide);
+
+            RefreshPanels();
+            RefreshDecideButton();
+        }
+
+        public void Tick(float deltaTime)
+        {
+            // 하는 일 없음 — 버튼 입력이 완료 조건이다.
+        }
+
+        public void Exit()
+        {
+            // ⚠️ 구독 해제를 빠뜨리면 씬을 다시 로드하거나 다음 날 Enter가 또 불릴 때 구독이
+            // 겹쳐, 확정 버튼을 한 번 눌러도 OnDecide가 두 번 처리된다.
+            if (buyPanel != null) buyPanel.OrderChanged -= OnPanelOrderChanged;
+            if (sellPanel != null) sellPanel.OrderChanged -= OnPanelOrderChanged;
+            if (decideButton != null) decideButton.onClick.RemoveListener(OnDecide);
+        }
+
+        void OnPanelOrderChanged()
+        {
+            RefreshPanels();
+            ctx.NotifyOrderChanged();
+            RefreshDecideButton();
+        }
+
+        void RefreshPanels()
+        {
+            if (buyPanel != null) buyPanel.Refresh();
+            if (sellPanel != null) sellPanel.Refresh();
+        }
+
+        void RefreshDecideButton()
+        {
+            if (decideButton == null) return;
+            decideButton.interactable = ctx.Shop.Preview(ctx.Order, ctx.Quote).IsValid;
+        }
+
+        void OnDecide()
+        {
+            var preview = ctx.Shop.Preview(ctx.Order, ctx.Quote);
+            if (!preview.IsValid)
+            {
+                Debug.LogWarning($"[TradingPhase] 적용할 수 없는 주문 — {preview}");
+                return; // Completed를 올리지 않는다 — 확정은 실패했다.
+            }
+
+            ctx.ResolveDay();
+            Completed?.Invoke();
+        }
+    }
+}

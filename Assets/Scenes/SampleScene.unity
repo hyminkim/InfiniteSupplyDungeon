@@ -3385,7 +3385,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 8}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1066442539
 MonoBehaviour:
@@ -3902,7 +3902,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1207347272
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6608,38 +6608,14 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1872088501}
-  - component: {fileID: 1872088500}
+  - component: {fileID: 1872088502}
   m_Layer: 0
-  m_Name: TradingPhaseDriver
+  m_Name: GameManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1872088500
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1872088499}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8d50d8115e6b62b4e8e39eb168a3dae3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: InfiniteSupplyDungeon.App::InfiniteSupplyDungeon.App.TradingPhaseDriver
-  itemTable: {fileID: 11400000, guid: 708a80c5851be7b4e952386af1a8f69e, type: 2}
-  recipeTable: {fileID: 11400000, guid: 40818db4571799947a460467e69ff857, type: 2}
-  buyPanel: {fileID: 1207347275}
-  sellPanel: {fileID: 2113045290}
-  dayText: {fileID: 0}
-  decideButton: {fileID: 1630027331}
-  startingDay: 42
-  startingGold: 145200
-  storageCapacity: 100
-  stallCapacity: 20
-  workshopCapacity: 20
-  randomSeed: 20260911
 --- !u!4 &1872088501
 Transform:
   m_ObjectHideFlags: 0
@@ -6655,6 +6631,32 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1872088502
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1872088499}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c4ec753f89cbf645a4f8fc5f6592efb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: InfiniteSupplyDungeon.App::InfiniteSupplyDungeon.App.GameManager
+  itemTable: {fileID: 11400000, guid: 708a80c5851be7b4e952386af1a8f69e, type: 2}
+  recipeTable: {fileID: 11400000, guid: 40818db4571799947a460467e69ff857, type: 2}
+  balanceTable: {fileID: 11400000, guid: 995f1ab18cf196040ac57fcd77aca067, type: 2}
+  eventTable: {fileID: 11400000, guid: 3b6af9e5a2b6d43469e56edac64e0d79, type: 2}
+  buyPanel: {fileID: 1207347275}
+  sellPanel: {fileID: 2113045290}
+  dayText: {fileID: 0}
+  decideButton: {fileID: 1630027331}
+  startingGold: 145200
+  storageCapacity: 100
+  stallCapacity: 20
+  workshopCapacity: 20
+  randomSeed: 20260911
+  cutsceneSeconds: 1
 --- !u!1 &1895769420
 GameObject:
   m_ObjectHideFlags: 0
@@ -7588,7 +7590,7 @@ RectTransform:
   m_Father: {fileID: 1372367318}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
