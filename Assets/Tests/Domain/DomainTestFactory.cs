@@ -1,3 +1,4 @@
+using System;
 using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
@@ -63,6 +64,77 @@ namespace InfiniteSupplyDungeon.Tests.Domain
                 quotes[i] = new ItemQuote(price, delta, marketStock);
             return new DailyQuote(day, quotes);
         }
+
+        // BalanceTable.cs의 기본값과 같은 값을 갖는 SimulationParameters. 자주 흔들 값들만
+        // 선택 인자로 열어 두고 나머지는 고정한다 — 테스트마다 30개 필드를 전부 나열하지 않게 한다.
+        public static SimulationParameters Params(
+            int dungeonInitialRisk = 100,
+            int dungeonInitialResources = 5000,
+            int adventurerInitialPopulation = 10,
+            int adventurerInitialPower = 100,
+            int adventurerPopulationCap = 30,
+            int combatBaseSuccessPercent = 50,
+            int dungeonRiskGrowthRate = 1,
+            int dungeonRiskGrowthPercent = 2)
+        {
+            var p = new SimulationParameters
+            {
+                UpkeepPerDay = 50,
+                TaxRatePercent = 10,
+                BasePrice = new[] { 45, 32, 15, 1200, 800, 50 },
+                BaseStock = new[] { 80, 40, 12, 0, 0, 0 },
+                PriceSwingPercent = 20,
+                RaidLootCountMin = 1,
+                RaidLootCountMax = 10,
+                StorageCapacityLossMin = 0,
+                StorageCapacityLossMax = 20,
+                StallCapacityLossMin = 0,
+                StallCapacityLossMax = 5,
+                DungeonRiskGrowthRate = dungeonRiskGrowthRate,
+                AdventurerInitialPopulation = adventurerInitialPopulation,
+                AdventurerInitialPower = adventurerInitialPower,
+                AdventurerInitialGold = 500,
+                DungeonInitialRisk = dungeonInitialRisk,
+                DungeonRiskGrowthPercent = dungeonRiskGrowthPercent,
+                DungeonRiskCap = 1000000,
+                DungeonInitialResources = dungeonInitialResources,
+                DungeonResourceRegenPerDay = 200,
+                AdventurerReplenishPerDay = 1,
+                AdventurerPopulationCap = adventurerPopulationCap,
+                EquipmentPower = new[] { 0, 0, 0, 30, 20, 5 },
+                CombatBaseSuccessPercent = combatBaseSuccessPercent,
+                CombatMinSuccessPercent = 5,
+                CombatMaxSuccessPercent = 95,
+                CasualtyPercentOnSuccess = 20,
+                CasualtyPercentOnFailure = 60,
+                ResourceYieldPerCapita = 6,
+                ResourceYieldWeight = new[] { 50, 30, 20, 0, 0, 0 },
+                FailureYieldPercent = 30,
+                MarketSupplySensitivityPercent = 80,
+                MarketDemandSensitivityPercent = 60,
+                MarketDeathPressurePercent = 5,
+                MarketProductDemandReference = 5,
+            };
+            p.Validate();
+            return p;
+        }
+    }
+
+    // Next(int maxValue)를 고정값으로 override한다. 전투 판정의 성공/실패 분기를 시드 뽑기 없이
+    // 고정하려는 것이다 — CombatResolver.Resolve는 rng.Next(100) 한 번만 부르므로,
+    // 이 값 하나로 성공/실패를 확정할 수 있다.
+    internal sealed class FixedRandom : Random
+    {
+        readonly int value;
+
+        FixedRandom(int value)
+        {
+            this.value = value;
+        }
+
+        public override int Next(int maxValue) => value;
+
+        public static Random AlwaysRoll(int value) => new FixedRandom(value);
     }
 
     // 품목별로 가격·물량을 달리 줘야 할 때 쓴다. 체이닝.

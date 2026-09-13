@@ -33,10 +33,8 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>밤새 가공된 총 개수.</summary>
         public int CraftedQuantity { get; init; }
 
-        // TODO(기획) Stage 2에서 CombatResolver 출력 타입으로 교체한다 — 지금은 평면 원시 타입이다.
-        public bool CombatSucceeded { get; init; }
-        public int Casualties { get; init; }
-        public int ResourceInflow { get; init; }
+        /// <summary>⑤밤 전투 판정 결과. ①아침이 그리는 건 성공/실패까지이고, 판정 입력(전투력·위험도·성공률)은 원인 수치이므로 공개하지 않는다(기획서 §4.3).</summary>
+        public CombatOutcome Combat { get; init; }
 
         // ①아침 손실 보고가 정확한 수치로 그리는 유일한 데이터다(확정 3번). 소문처럼 모호하게
         // 만들지 않는다 — 숨기는 건 원인 수치이지 내 물건이 없어진 사실이 아니다.

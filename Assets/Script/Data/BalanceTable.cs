@@ -38,6 +38,34 @@ namespace InfiniteSupplyDungeon.Data
         [SerializeField] int adventurerInitialPower = 100;
         [SerializeField] int adventurerInitialGold = 500;
 
+        [Header("던전 (TODO(기획) 위험도·매장량 공식 미확정)")]
+        [SerializeField] int dungeonInitialRisk = 100;
+        [SerializeField] int dungeonRiskGrowthPercent = 2;
+        [SerializeField] int dungeonRiskCap = 1000000;
+        [SerializeField] int dungeonInitialResources = 5000;
+        [SerializeField] int dungeonResourceRegenPerDay = 200;
+
+        [Header("모험가 (TODO(기획) 충원·상한 규칙 미확정)")]
+        [SerializeField] int adventurerReplenishPerDay = 1;
+        [SerializeField] int adventurerPopulationCap = 30;
+
+        [Header("전투 (TODO(기획) 판정 계수 미확정)")]
+        [SerializeField] int[] equipmentPower = { 0, 0, 0, 30, 20, 5 };
+        [SerializeField] int combatBaseSuccessPercent = 50;
+        [SerializeField] int combatMinSuccessPercent = 5;
+        [SerializeField] int combatMaxSuccessPercent = 95;
+        [SerializeField] int casualtyPercentOnSuccess = 20;
+        [SerializeField] int casualtyPercentOnFailure = 60;
+        [SerializeField] int resourceYieldPerCapita = 6;
+        [SerializeField] int[] resourceYieldWeight = { 50, 30, 20, 0, 0, 0 };
+        [SerializeField] int failureYieldPercent = 30;
+
+        [Header("시세 (TODO(기획) 민감도 계수 미확정)")]
+        [SerializeField] int marketSupplySensitivityPercent = 80;
+        [SerializeField] int marketDemandSensitivityPercent = 60;
+        [SerializeField] int marketDeathPressurePercent = 5;
+        [SerializeField] int marketProductDemandReference = 5;
+
         public int UpkeepPerDay => upkeepPerDay;
         public int TaxRatePercent => taxRatePercent;
         public int[] BasePrice => basePrice;
@@ -53,6 +81,30 @@ namespace InfiniteSupplyDungeon.Data
         public int AdventurerInitialPopulation => adventurerInitialPopulation;
         public int AdventurerInitialPower => adventurerInitialPower;
         public int AdventurerInitialGold => adventurerInitialGold;
+
+        public int DungeonInitialRisk => dungeonInitialRisk;
+        public int DungeonRiskGrowthPercent => dungeonRiskGrowthPercent;
+        public int DungeonRiskCap => dungeonRiskCap;
+        public int DungeonInitialResources => dungeonInitialResources;
+        public int DungeonResourceRegenPerDay => dungeonResourceRegenPerDay;
+
+        public int AdventurerReplenishPerDay => adventurerReplenishPerDay;
+        public int AdventurerPopulationCap => adventurerPopulationCap;
+
+        public int[] EquipmentPower => equipmentPower;
+        public int CombatBaseSuccessPercent => combatBaseSuccessPercent;
+        public int CombatMinSuccessPercent => combatMinSuccessPercent;
+        public int CombatMaxSuccessPercent => combatMaxSuccessPercent;
+        public int CasualtyPercentOnSuccess => casualtyPercentOnSuccess;
+        public int CasualtyPercentOnFailure => casualtyPercentOnFailure;
+        public int ResourceYieldPerCapita => resourceYieldPerCapita;
+        public int[] ResourceYieldWeight => resourceYieldWeight;
+        public int FailureYieldPercent => failureYieldPercent;
+
+        public int MarketSupplySensitivityPercent => marketSupplySensitivityPercent;
+        public int MarketDemandSensitivityPercent => marketDemandSensitivityPercent;
+        public int MarketDeathPressurePercent => marketDeathPressurePercent;
+        public int MarketProductDemandReference => marketProductDemandReference;
 
 #if UNITY_EDITOR
         void OnValidate()
@@ -72,6 +124,43 @@ namespace InfiniteSupplyDungeon.Data
             if (adventurerInitialPopulation < 0) Debug.LogWarning("[BalanceTable] adventurerInitialPopulation은 음수일 수 없다.", this);
             if (adventurerInitialPower < 0) Debug.LogWarning("[BalanceTable] adventurerInitialPower는 음수일 수 없다.", this);
             if (adventurerInitialGold < 0) Debug.LogWarning("[BalanceTable] adventurerInitialGold는 음수일 수 없다.", this);
+
+            if (dungeonInitialRisk < 0) Debug.LogWarning("[BalanceTable] dungeonInitialRisk는 음수일 수 없다.", this);
+            if (dungeonRiskGrowthPercent < 0) Debug.LogWarning("[BalanceTable] dungeonRiskGrowthPercent는 음수일 수 없다.", this);
+            if (dungeonRiskCap < 0) Debug.LogWarning("[BalanceTable] dungeonRiskCap은 음수일 수 없다.", this);
+            if (dungeonInitialResources < 0) Debug.LogWarning("[BalanceTable] dungeonInitialResources는 음수일 수 없다.", this);
+            if (dungeonResourceRegenPerDay < 0) Debug.LogWarning("[BalanceTable] dungeonResourceRegenPerDay는 음수일 수 없다.", this);
+
+            if (adventurerReplenishPerDay < 0) Debug.LogWarning("[BalanceTable] adventurerReplenishPerDay는 음수일 수 없다.", this);
+            if (adventurerPopulationCap < 0) Debug.LogWarning("[BalanceTable] adventurerPopulationCap은 음수일 수 없다.", this);
+
+            CheckItemArray(equipmentPower, nameof(equipmentPower));
+            if (combatBaseSuccessPercent < 0) Debug.LogWarning("[BalanceTable] combatBaseSuccessPercent는 음수일 수 없다.", this);
+            CheckRange(combatMinSuccessPercent, combatMaxSuccessPercent, nameof(combatMinSuccessPercent), nameof(combatMaxSuccessPercent));
+            if (casualtyPercentOnSuccess < 0) Debug.LogWarning("[BalanceTable] casualtyPercentOnSuccess는 음수일 수 없다.", this);
+            if (casualtyPercentOnFailure < 0) Debug.LogWarning("[BalanceTable] casualtyPercentOnFailure는 음수일 수 없다.", this);
+            if (resourceYieldPerCapita < 0) Debug.LogWarning("[BalanceTable] resourceYieldPerCapita는 음수일 수 없다.", this);
+            CheckItemArray(resourceYieldWeight, nameof(resourceYieldWeight));
+            CheckMaterialWeightSum(resourceYieldWeight, nameof(resourceYieldWeight));
+            if (failureYieldPercent < 0) Debug.LogWarning("[BalanceTable] failureYieldPercent는 음수일 수 없다.", this);
+
+            if (marketSupplySensitivityPercent < 0) Debug.LogWarning("[BalanceTable] marketSupplySensitivityPercent는 음수일 수 없다.", this);
+            if (marketDemandSensitivityPercent < 0) Debug.LogWarning("[BalanceTable] marketDemandSensitivityPercent는 음수일 수 없다.", this);
+            if (marketDeathPressurePercent < 0) Debug.LogWarning("[BalanceTable] marketDeathPressurePercent는 음수일 수 없다.", this);
+            if (marketProductDemandReference < 0) Debug.LogWarning("[BalanceTable] marketProductDemandReference는 음수일 수 없다.", this);
+        }
+
+        // resourceYieldWeight의 재료 칸 합이 100이 아니면 채취량 배분이 어긋난다(CombatResolver §11).
+        void CheckMaterialWeightSum(int[] values, string fieldName)
+        {
+            if (values == null || values.Length != ItemIds.Count) return;
+
+            int sum = 0;
+            foreach (var material in ItemIds.Materials)
+                sum += values[(int)material];
+
+            if (sum != 100)
+                Debug.LogWarning($"[BalanceTable] {fieldName}의 재료 칸 합은 100이어야 하는데 {sum}이다.", this);
         }
 
         void CheckItemArray(int[] values, string fieldName)

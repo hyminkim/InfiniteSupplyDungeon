@@ -12,22 +12,48 @@ namespace InfiniteSupplyDungeon.App
     {
         public static SimulationParameters ToSimulationParameters(this BalanceTable table)
         {
-            return new SimulationParameters(
-                table.UpkeepPerDay,
-                table.TaxRatePercent,
-                table.BasePrice,
-                table.BaseStock,
-                table.PriceSwingPercent,
-                table.RaidLootCountMin,
-                table.RaidLootCountMax,
-                table.StorageCapacityLossMin,
-                table.StorageCapacityLossMax,
-                table.StallCapacityLossMin,
-                table.StallCapacityLossMax,
-                table.DungeonRiskGrowthRate,
-                table.AdventurerInitialPopulation,
-                table.AdventurerInitialPower,
-                table.AdventurerInitialGold);
+            var parameters = new SimulationParameters
+            {
+                UpkeepPerDay = table.UpkeepPerDay,
+                TaxRatePercent = table.TaxRatePercent,
+                BasePrice = table.BasePrice,
+                BaseStock = table.BaseStock,
+                PriceSwingPercent = table.PriceSwingPercent,
+                RaidLootCountMin = table.RaidLootCountMin,
+                RaidLootCountMax = table.RaidLootCountMax,
+                StorageCapacityLossMin = table.StorageCapacityLossMin,
+                StorageCapacityLossMax = table.StorageCapacityLossMax,
+                StallCapacityLossMin = table.StallCapacityLossMin,
+                StallCapacityLossMax = table.StallCapacityLossMax,
+                DungeonRiskGrowthRate = table.DungeonRiskGrowthRate,
+                AdventurerInitialPopulation = table.AdventurerInitialPopulation,
+                AdventurerInitialPower = table.AdventurerInitialPower,
+                AdventurerInitialGold = table.AdventurerInitialGold,
+                DungeonInitialRisk = table.DungeonInitialRisk,
+                DungeonRiskGrowthPercent = table.DungeonRiskGrowthPercent,
+                DungeonRiskCap = table.DungeonRiskCap,
+                DungeonInitialResources = table.DungeonInitialResources,
+                DungeonResourceRegenPerDay = table.DungeonResourceRegenPerDay,
+                AdventurerReplenishPerDay = table.AdventurerReplenishPerDay,
+                AdventurerPopulationCap = table.AdventurerPopulationCap,
+                EquipmentPower = table.EquipmentPower,
+                CombatBaseSuccessPercent = table.CombatBaseSuccessPercent,
+                CombatMinSuccessPercent = table.CombatMinSuccessPercent,
+                CombatMaxSuccessPercent = table.CombatMaxSuccessPercent,
+                CasualtyPercentOnSuccess = table.CasualtyPercentOnSuccess,
+                CasualtyPercentOnFailure = table.CasualtyPercentOnFailure,
+                ResourceYieldPerCapita = table.ResourceYieldPerCapita,
+                ResourceYieldWeight = table.ResourceYieldWeight,
+                FailureYieldPercent = table.FailureYieldPercent,
+                MarketSupplySensitivityPercent = table.MarketSupplySensitivityPercent,
+                MarketDemandSensitivityPercent = table.MarketDemandSensitivityPercent,
+                MarketDeathPressurePercent = table.MarketDeathPressurePercent,
+                MarketProductDemandReference = table.MarketProductDemandReference,
+            };
+
+            // 생성자가 사라져 검증 시점이 여기(변환 직후)로 옮겨 왔다 — SimulationParameters.Validate 참조.
+            parameters.Validate();
+            return parameters;
         }
     }
 }
