@@ -1,4 +1,5 @@
 using System;
+using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Presentation;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,16 +20,20 @@ namespace InfiniteSupplyDungeon.App.Phases
         readonly TradePanel sellPanel;
         readonly Button decideButton;
         readonly UIManager ui;
+        readonly ExpansionPanel expansionPanel;
+        readonly ExpansionCostTable expansionCosts;
 
         GameContext ctx;
 
         public TradingPhase(TradePanel buyPanel, TradePanel sellPanel, Button decideButton,
-            UIManager ui = null)
+            UIManager ui = null, ExpansionPanel expansionPanel = null, ExpansionCostTable expansionCosts = null)
         {
             this.buyPanel = buyPanel;
             this.sellPanel = sellPanel;
             this.decideButton = decideButton;
             this.ui = ui;
+            this.expansionPanel = expansionPanel;
+            this.expansionCosts = expansionCosts;
         }
 
         public string DisplayName => "영업";
@@ -57,6 +62,12 @@ namespace InfiniteSupplyDungeon.App.Phases
                 sellPanel.OrderChanged += OnPanelOrderChanged;
             }
 
+            if (expansionPanel != null)
+            {
+                expansionPanel.Initialize(ctx.Shop, expansionCosts);
+                expansionPanel.ExpandRequested += OnExpandRequested;
+            }
+
             if (decideButton != null) decideButton.onClick.AddListener(OnDecide);
 
             RefreshPanels();
@@ -74,6 +85,7 @@ namespace InfiniteSupplyDungeon.App.Phases
             // 겹쳐, 확정 버튼을 한 번 눌러도 OnDecide가 두 번 처리된다.
             if (buyPanel != null) buyPanel.OrderChanged -= OnPanelOrderChanged;
             if (sellPanel != null) sellPanel.OrderChanged -= OnPanelOrderChanged;
+            if (expansionPanel != null) expansionPanel.ExpandRequested -= OnExpandRequested;
             if (decideButton != null) decideButton.onClick.RemoveListener(OnDecide);
         }
 
@@ -88,12 +100,38 @@ namespace InfiniteSupplyDungeon.App.Phases
         {
             if (buyPanel != null) buyPanel.Refresh();
             if (sellPanel != null) sellPanel.Refresh();
+
+            var preview = ctx.Shop.Preview(ctx.Order, ctx.Quote);
+            expansionPanel?.Refresh(preview.GoldAfter);
         }
 
         void RefreshDecideButton()
         {
             if (decideButton == null) return;
             decideButton.interactable = ctx.Shop.Preview(ctx.Order, ctx.Quote).IsValid;
+        }
+
+        void OnExpandRequested(ExpansionZone zone)
+        {
+            if (expansionCosts == null) return;
+
+            int step = expansionCosts.StepOf(zone);
+            int cost = expansionCosts.NextCostOf(zone, ctx.Shop.CapacityOf(zone));
+
+            // 확정 전 주문이 쓸 돈까지 계산에 넣어야 확장 후 주문이 막히는 막다른 상태가 안 생긴다.
+            var preview = ctx.Shop.Preview(ctx.Order, ctx.Quote);
+            if (preview.GoldAfter < cost)
+            {
+                Debug.LogWarning($"[TradingPhase] 확장 비용 부족 — {zone} {cost} G, 주문 반영 후 잔액 {preview.GoldAfter} G");
+                return;
+            }
+
+            ctx.Shop.Expand(zone, step, cost);
+
+            // 용량과 소지금이 동시에 바뀌므로 매입 패널 상한과 확정 버튼 둘 다 다시 판정해야 한다.
+            RefreshPanels();
+            ctx.NotifyOrderChanged();
+            RefreshDecideButton();
         }
 
         void OnDecide()

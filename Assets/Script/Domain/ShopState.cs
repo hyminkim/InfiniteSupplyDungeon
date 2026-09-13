@@ -407,6 +407,30 @@ namespace InfiniteSupplyDungeon.Domain
             WorkshopCapacity += amount;
         }
 
+        // 존 분기를 Domain에 두는 이유 — App/Presentation이 세 갈래 분기를 각자 복사하면
+        // 확장 규칙이 세 곳으로 흩어진다.
+        public int CapacityOf(ExpansionZone zone)
+        {
+            switch (zone)
+            {
+                case ExpansionZone.Storage: return StorageCapacity;
+                case ExpansionZone.Stall: return StallCapacity;
+                case ExpansionZone.Workshop: return WorkshopCapacity;
+                default: throw new ArgumentOutOfRangeException(nameof(zone), zone, null);
+            }
+        }
+
+        public void Expand(ExpansionZone zone, int amount, int cost)
+        {
+            switch (zone)
+            {
+                case ExpansionZone.Storage: ExpandStorage(amount, cost); break;
+                case ExpansionZone.Stall: ExpandStall(amount, cost); break;
+                case ExpansionZone.Workshop: ExpandWorkshop(amount, cost); break;
+                default: throw new ArgumentOutOfRangeException(nameof(zone), zone, null);
+            }
+        }
+
         // ── ③영업 주문 처리 (PlayerOrder) ───────────────────────
 
         /// <summary>이 완제품의 목표 수량이 현재 진열량에서 얼마나 움직이는지. 양수면 올리기, 음수면 내리기.</summary>

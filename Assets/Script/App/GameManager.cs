@@ -28,11 +28,13 @@ namespace InfiniteSupplyDungeon.App
         [SerializeField] RecipeTable recipeTable;
         [SerializeField] BalanceTable balanceTable;
         [SerializeField] EventTable eventTable;
+        [SerializeField] CostCurve costCurve;
 
         [Header("패널")]
         [SerializeField] TradePanel buyPanel;
         [SerializeField] TradePanel sellPanel;
         [SerializeField] UIManager uiManager;
+        [SerializeField] ExpansionPanel expansionPanel;
 
         [Header("헤더")]
         [SerializeField] TMP_Text dayText;
@@ -66,6 +68,10 @@ namespace InfiniteSupplyDungeon.App
 
             var p = balanceTable.ToSimulationParameters();
 
+            if (costCurve == null)
+                Debug.LogWarning($"[{name}] CostCurve가 연결되지 않았다 — 확장 기능이 비활성화된다.", this);
+            var expansionCosts = costCurve.ToExpansionCostTable();
+
             var shop = new ShopState(startingGold, storageCapacity, stallCapacity, workshopCapacity,
                                      recipeTable.ToCraftingRecipes());
 
@@ -88,7 +94,7 @@ namespace InfiniteSupplyDungeon.App
             {
                 new MorningPhase(() => cutsceneSeconds, uiManager),      // ①아침
                 new PriceFixingPhase(() => cutsceneSeconds, uiManager),  // ②오전 공시
-                new TradingPhase(buyPanel, sellPanel, decideButton, uiManager), // ③영업
+                new TradingPhase(buyPanel, sellPanel, decideButton, uiManager, expansionPanel, expansionCosts), // ③영업
                 new SettlementPhase(() => cutsceneSeconds, uiManager),   // ④결산
                 new NightPhase(() => cutsceneSeconds, uiManager),        // ⑤밤
             };
