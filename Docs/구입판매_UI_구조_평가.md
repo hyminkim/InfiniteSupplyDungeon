@@ -26,7 +26,7 @@ ShopCanvas  (ScaleWithScreenSize, ref 800x600, match 0)
 
 - The `SellingPanel` GameObject **doesn't exist yet.** Only the dropdown option exists.
 - `Assets/Prefabs/ItemPanel.prefab` exists, but the 4 in the scene are **not prefab instances** (plain copies).
-- 0 UI scripts wired up. `Assets/Script/MarketModel.cs` is entirely commented out.
+- 0 UI scripts wired up. (Note, 2026-09-14: `MarketModel.cs` is no longer commented out — it now exists as a real Domain class at `Assets/Script/Domain/MarketModel.cs`, added in a later stage.)
 
 ---
 
@@ -160,7 +160,7 @@ Keeping this rule is what allows the high-speed balancing loop to run without UI
 - [ ] `QuantitySlider`: `wholeNumbers` off, `min 0 / max 1` still at defaults (→ §3-3, this one is actually high priority).
 - [ ] `raycastTarget` is on for all background images and text. Turn it off for anything that doesn't need to receive clicks.
 - [ ] `Button` / `Slider` have zero `onValueChanged`, `onClick` listeners (expected, since scripts aren't implemented yet).
-- [ ] `MarketModel.cs` is entirely commented out — the first Domain-layer class, a candidate to start alongside 3-9.
+- [x] `MarketModel.cs` is entirely commented out — the first Domain-layer class, a candidate to start alongside 3-9. → resolved (2026-09-14): `MarketModel` is implemented at `Assets/Script/Domain/MarketModel.cs` (posted-price determination), no longer commented out.
 
 ---
 
