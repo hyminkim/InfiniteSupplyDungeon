@@ -28,6 +28,12 @@ namespace InfiniteSupplyDungeon.Data
         public string id;
         public string source;       // 출처 (예: 길드 정보원, 모험가 주점)
         [TextArea] public string text;
+
+        /// <summary>
+        /// 이 문구를 쓸 수 있는 상황 태그(NewsModel.NewsTopic). 여러 상황에 동시에 걸 수 있어야
+        /// 기획서 §7의 "같은 문구가 서로 다른 사건을 가리킨다"가 성립한다.
+        /// </summary>
+        public NewsTopic topics;
     }
 
     /// <summary>
@@ -57,7 +63,9 @@ namespace InfiniteSupplyDungeon.Data
     /// Data 계층 — Presentation(NewsBoard 등)이 직접 참조해도 되지만, Domain(NewsModel 등)에는
     /// 이 SO 자체를 넘기지 않는다. 순수 struct로 변환해 주입해야 Domain이 UnityEngine 무의존을 유지한다.
     ///
-    /// ⚠️ 아직 소비자가 없다(NewsModel 미구현, 로드맵상 Month 2~3). **더 키우지 말 것.**
+    /// ✅ Stage 3에서 소비자가 생겼다 — `NewsModel`(Domain)이 `EventTableConverter`(App)를 거쳐
+    ///    문구 풀을 받는다. 다만 `events` 목록은 아직 소비자가 없다(이벤트 충격 시스템 미구현) —
+    ///    그쪽은 계속 키우지 말 것.
     ///    — Docs/스크립트_구조_평가.md §5-3
     /// </summary>
     [CreateAssetMenu(fileName = "EventTable", menuName = "InfiniteSupplyDungeon/Event Table")]
@@ -96,6 +104,9 @@ namespace InfiniteSupplyDungeon.Data
                 if (phrase == null || string.IsNullOrEmpty(phrase.id)) continue;
                 if (!phraseIds.Add(phrase.id))
                     Debug.LogWarning($"[EventTable] 문구 id '{phrase.id}'가 중복 등록됐다.", this);
+
+                if (phrase.topics == NewsTopic.None)
+                    Debug.LogWarning($"[EventTable] 문구 '{phrase.id}'의 topics가 None이다 — 이 문구는 절대 선택되지 않는다.", this);
             }
 
             var eventIds = new HashSet<string>();

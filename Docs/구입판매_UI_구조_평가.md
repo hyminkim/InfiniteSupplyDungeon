@@ -1,21 +1,21 @@
-# 구입 / 판매 UI 구조 평가 (프로토타입 1차)
+# Buy / Sell UI Structure Review (prototype, 1st pass)
 
-작성일: 2026-09-10 · 대상: `Assets/Scenes/SampleScene.unity` 의 `ShopCanvas`
-스크린샷: `Assets/Screenshots/BuyingPanel_20260910.png`
-평가 기준: **프로토타입 실용성만.** ① 화면 복잡도가 재미를 훼손하는가 ② 기능(경제 루프) 검증에 유리한가.
-UI 깨짐 / 아이콘 · 폰트 / 네이밍 / 컴포넌트 설정 문제는 §4에 따로 모아 두었다. (우선순위 낮음)
+Written: 2026-09-10 · Target: `ShopCanvas` in `Assets/Scenes/SampleScene.unity`
+Screenshot: `Assets/Screenshots/BuyingPanel_20260910.png`
+Review criteria: **prototype usefulness only.** ① Does screen complexity hurt fun? ② Is it favorable for verifying the feature (economic loop)?
+UI glitches / icon · font / naming / component setting issues are collected separately in §4. (low priority)
 
 ---
 
-## 1. 현재 구조
+## 1. Current structure
 
 ```
 ShopCanvas  (ScaleWithScreenSize, ref 800x600, match 0)
-├── BuyingPanel                    800x450, 배경 이미지
-│   ├── Title / TitleText          "Buying" 배너
-│   ├── ItemScrollView             560x220, ScrollRect(h:on, v:on) + 세로 스크롤바
-│   │   └── Viewport(Mask) / Content   543x300, 레이아웃 컴포넌트 없음(수동 좌표)
-│   │       └── ItemPanel (1)~(4)      275x110, 2열 x 2행
+├── BuyingPanel                    800x450, background image
+│   ├── Title / TitleText          "Buying" banner
+│   ├── ItemScrollView             560x220, ScrollRect(h:on, v:on) + vertical scrollbar
+│   │   └── Viewport(Mask) / Content   543x300, no layout component (manual coordinates)
+│   │       └── ItemPanel (1)~(4)      275x110, 2 columns x 2 rows
 │   │           ├── nameText / goldText / NumberText
 │   │           └── QuantitySlider     min 0 / max 1 / wholeNumbers off
 │   └── InfoPanel                  560x110
@@ -24,147 +24,154 @@ ShopCanvas  (ScaleWithScreenSize, ref 800x600, match 0)
 └── TurnEndButton                  "Decide"
 ```
 
-- `SellingPanel` 게임오브젝트는 **아직 없다.** 드롭다운 옵션만 존재.
-- `Assets/Prefabs/ItemPanel.prefab` 이 있지만 씬의 4개는 **프리팹 인스턴스가 아니다**(단순 복사본).
-- UI 스크립트 연결 0개. `Assets/Script/MarketModel.cs` 는 전체가 주석.
+- The `SellingPanel` GameObject **doesn't exist yet.** Only the dropdown option exists.
+- `Assets/Prefabs/ItemPanel.prefab` exists, but the 4 in the scene are **not prefab instances** (plain copies).
+- 0 UI scripts wired up. `Assets/Script/MarketModel.cs` is entirely commented out.
 
 ---
 
-## 2. 총평
+## 2. Overall assessment
 
-**결론: 복잡도는 문제가 아니다. 오히려 정보가 부족해서 "재미 검증"이 아직 불가능한 상태다.**
+**Conclusion: complexity isn't the problem. If anything, there's too little information, so "fun verification" isn't possible yet.**
 
-화면에 있는 덩어리는 제목 / 품목 리스트 / 합계 / 결정 버튼, 총 4개뿐이다. 한 화면에서 눈이 헤맬 일이 없고,
-"슬라이더가 주역"이라는 기획 원칙(§4.1)과도 어긋나지 않는다. **복잡해서 재미가 훼손될 걱정은 지금 없다.**
+The screen has only 4 chunks: title / item list / totals / decide button. No screen where the eye gets lost,
+and it doesn't conflict with the design principle "the slider is the star" (§4.1). **There's no risk right now
+of complexity hurting the fun.**
 
-문제는 반대쪽이다. 이 게임의 재미는 "얼마에 몇 개를 살까"를 **판단할 근거**(소지금 / 남은 매물 / 등락 / 창고 여유)에서 나오는데,
-현재 화면에 있는 근거는 **개당 가격 하나뿐**이다. 지금 이 화면으로 검증되는 것은
-"슬라이더를 움직이면 숫자가 바뀐다"까지이고, "무엇을 살지 고민하게 되는가"는 검증되지 않는다.
+The problem is the opposite side. This game's fun comes from **the rationale for deciding** "how many at what price"
+(gold on hand / remaining market stock / delta / storage headroom), but the only rationale currently on screen
+is **the per-unit price alone.** What this screen currently verifies is only "moving the slider changes the number";
+it does not verify "does the player end up agonizing over what to buy."
 
-잘 잡힌 부분:
-- **품목 = 반복 카드 단위** — 품목 수가 늘어도 구조가 그대로 간다. 스크롤뷰 선택 자체는 맞다.
-- **전 품목을 동시에 노출** — 매입은 "예산과 창고를 품목 사이에 어떻게 나눌까" 문제라 동시 비교가 필수다. 지금 구조가 이걸 만족한다. (§3-1 참고)
-- **결정 버튼 1개로 턴 종료** — Month 1 목표인 "버튼만으로 1일 사이클 완주"에 그대로 쓸 수 있다.
+What's well handled:
+- **Item = repeating card unit** — the structure holds even as item count grows. The scroll-view choice itself is correct.
+- **All items exposed simultaneously** — buying is a problem of "how to split budget and storage across items,"
+  which requires simultaneous comparison. The current structure satisfies this. (see §3-1)
+- **A single decide button ends the turn** — this can be used as-is for the Month 1 goal of "complete a 1-day cycle with just a button."
 
 ---
 
-## 3. 지금 손봐야 할 것 (기능 검증을 직접 막는 것)
+## 3. Things to fix now (things that directly block feature verification)
 
-### 3-1. 스크롤뷰를 "선택 버튼 목록"으로 바꾸지 말 것 ★ 가장 중요
+### 3-1. Do not turn the scroll view into a "list of selection buttons" ★ most important
 
-계획한 구조(스크롤뷰에 품목 버튼 나열 → 선택한 품목만 아래 아이템 패널에서 슬라이더 조절)는
-**한 번에 한 품목만 보이는 마스터-디테일**이다. 이건 이 게임에서 손해가 크다.
+The planned structure (list item buttons in a scroll view → picking one shows only that item's panel with a slider below)
+is a **master-detail view showing only one item at a time.** This is a significant loss for this game.
 
-- 소지금과 창고 칸은 **모든 품목이 나눠 쓰는 공유 자원**이다. 철광석에 얼마를 쓰면 가죽에 못 쓴다.
-- 한 품목씩 열어보게 만들면 그 트레이드오프가 화면에서 사라지고, 플레이어는 클릭 왕복으로 기억을 대신하게 된다.
-- 기획서 04번 화면 요구사항도 "품목 행 × N"으로 **전부 한 화면**이다.
+- Gold on hand and storage slots are **shared resources split across all items.** Spending on iron ore means you can't spend on leather.
+- Making the player open items one at a time removes that trade-off from the screen, and the player has to
+  substitute memory for round-trip clicking.
+- The design doc's screen 04 requirement is also "item row × N", **all in one screen.**
 
-지금 씬처럼 **각 품목 카드가 자기 슬라이더를 가진 채 리스트에 늘어서는 구조가 맞다.** 그대로 가면 된다.
-(품목이 10종을 넘어가면 그때 카테고리 탭을 고민하면 된다. 3종에서 걱정할 일이 아니다.)
+The current scene's structure — **each item card carries its own slider and the cards are laid out in a list** — is correct.
+Keep it as is. (Once item count exceeds 10, category tabs can be considered then. Not a concern at 3 items.)
 
-### 3-2. 화면에 없는 필수 수치 4개
+### 3-2. 4 essential numbers missing from the screen
 
-| 없는 것 | 없으면 검증 안 되는 것 | 어디에 |
+| Missing | What can't be verified without it | Where |
 |---|---|---|
-| **소지금** | 예산 제약. 돈이 무한이면 슬라이더는 그냥 숫자 조절이고 "안 사는 것도 전략"(§4.2)이 성립하지 않는다 | 헤더 (Title 옆) |
-| **남은 매물** | 슬라이더 상한의 근거. 오늘 시장 물량 한도가 매입 제약의 절반이다 | 품목 카드 |
-| **등락 ▲▼** | 게임의 핵심 재미(정보 격차 · 교차 검증, §4.3) 전체. 가격의 절대값만으로는 아무도 추리하지 않는다 | 품목 카드, 가격 옆 |
-| **Day 카운터** | 리드타임 1턴 감각. 며칠째인지 모르면 "내일 시세에 거는 베팅"이라는 체감이 안 생긴다 | 헤더 |
+| **Gold on hand** | Budget constraint. If money is infinite, the slider is just number-twiddling, and "not buying is also a strategy" (§4.2) doesn't hold | Header (next to Title) |
+| **Remaining market stock** | Basis for the slider's upper bound. Today's market stock limit is half of the buying constraint | Item card |
+| **Delta ▲▼** | The entire core fun of the game (information gap · cross-checking, §4.3). With only the absolute price value, nobody reasons about it | Item card, next to the price |
+| **Day counter** | The sense of a 1-turn lead time. Without knowing which day it is, "betting on tomorrow's quote" doesn't register | Header |
 
-넷 다 **텍스트 한 줄씩**이면 된다. 지금 화면이 비어 있어서 넣을 자리도 충분하다.
+All 4 can be a single line of text each. The current screen has plenty of empty room to place them.
 
-### 3-3. 슬라이더가 아직 개수를 못 센다
+### 3-3. The slider still can't count in whole units
 
-`min 0 / max 1 / wholeNumbers off` 상태다. `wholeNumbers = true`, `max = 남은 매물`로 런타임에 세팅해야
-"몇 개"라는 이 게임의 유일한 조작이 동작한다. 현재는 0.645 같은 값이 들어가 있다.
+It's currently `min 0 / max 1 / wholeNumbers off`. `wholeNumbers = true` and `max = remaining market stock` need to be
+set at runtime for this game's only manipulation, "how many," to actually work. Right now it can hold a value like 0.645.
 
-### 3-4. 창고 초과 경고가 없다
+### 3-4. No storage-overflow warning
 
-`ExtraSpaceText` 로 남은 칸을 보여주는 것까지는 있는데, **넘겼을 때의 반응이 없다.**
-3대 긴장 중 "창고가 좁다"(§4.2)는 초과하는 순간 눈에 띄어야 성립한다.
-프로토타입 수준에서는 *ExtraSpaceText 빨간색 + Decide 버튼 비활성* 정도면 충분하다.
+`ExtraSpaceText` shows the remaining slots, but **there's no reaction when it's exceeded.**
+For "storage is tight" (§4.2), one of the 3 core tensions, to hold, exceeding it needs to be visibly noticeable the moment it happens.
+At prototype level, *ExtraSpaceText turning red + Decide button disabled* is enough.
 
-### 3-5. 매입 / 판매를 드롭다운으로 가르는 건 재고
+### 3-5. Splitting buy / sell via a dropdown is reconsideration-worthy
 
-매입과 진열은 **같은 ③영업 단계의 결정**이고, 창고 여유를 같이 잡아먹는다.
-화면을 갈라 놓으면 "철광석을 더 살까, 아니면 철검 진열 칸을 늘릴까"를 한눈에 못 본다. 게다가 2지선다에 드롭다운은 클릭이 2번이다.
+Buying and displaying are **decisions within the same ③ trading phase**, and both consume storage headroom together.
+Splitting them across screens makes it impossible to see at a glance "should I buy more iron ore, or increase the iron sword display slots."
+Also, a dropdown for a binary choice takes 2 clicks.
 
-- 최소 개선: **탭 버튼 2개** (클릭 1번)
-- 더 나음: 프로토타입 기간에는 **상하 분할로 둘 다 띄우기.** 화면이 지금 절반 이상 비어 있어서 들어간다.
+- Minimum improvement: **2 tab buttons** (1 click)
+- Better: during the prototype period, **show both via a top/bottom split.** The screen currently has more than half empty room, so it fits.
 
-### 3-6. 2열 그리드보다 세로 1열 행이 낫다
+### 3-6. A vertical single-column row layout beats a 2-column grid
 
-품목이 3종인데 2열로 놓으면 좌우로 눈이 움직여서 오히려 비교가 어렵다.
-기획서 04번 화면의 `품목명 | 공시가 ▲▼ | 남은 매물 | 슬라이더 | 0 Max | 비용` **가로 한 줄** 형태가
-같은 항목끼리 세로로 정렬돼서 비교가 훨씬 빠르다. 카드 폭을 560으로 넓히고 세로로 쌓는 걸 권한다.
+With 3 items, a 2-column layout makes the eye move left and right, which actually makes comparison harder.
+The design doc's screen 04 layout — `item name | posted price ▲▼ | remaining market stock | slider | 0 Max | cost`
+in **a single horizontal row** — aligns matching fields vertically across items, which is far faster to compare.
+Recommend widening the card to 560 wide and stacking them vertically.
 
-### 3-7. `0` / `Max` 버튼 (기획서 요구사항, 누락)
+### 3-7. `0` / `Max` buttons (design doc requirement, missing)
 
-슬라이더로 정확히 0이나 최댓값을 맞추는 건 번거롭다. 밸런싱 테스트에서 "전량 매입 / 전량 포기"를 반복해서 찍어보게 되므로
-**검증 속도에 직접 영향**이 있다. 카드당 작은 버튼 2개.
+Hitting exactly 0 or the maximum via a slider is fiddly. Balancing tests repeatedly poke "buy everything / buy nothing,"
+so this **directly affects verification speed.** Two small buttons per card.
 
-### 3-8. 반복 생성 구조를 지금 정리
+### 3-8. Clean up the repeated-instance structure now
 
-- `ItemPanel.prefab` 이 있는데 씬의 4개는 **연결이 끊긴 복사본**이다. 프리팹을 고쳐도 전파되지 않는다.
-- `Content` 에 레이아웃 컴포넌트가 없어서 좌표를 손으로 찍고 있다. 품목 수가 데이터에서 오는 순간 깨진다.
+- `ItemPanel.prefab` exists, but the 4 in the scene are **disconnected copies.** Editing the prefab doesn't propagate.
+- `Content` has no layout component, so coordinates are placed by hand. This breaks the moment item count starts coming from data.
 
-→ 씬의 4개는 지우고, `Content` 에 `VerticalLayoutGroup` + `ContentSizeFitter(vertical: PreferredSize)` 를 붙인 뒤
-**프리팹을 런타임에 품목 수만큼 Instantiate** 하는 게 맞다. 품목 3종을 6종으로 바꾸는 실험이 코드 한 줄이 된다.
+→ Delete the 4 in the scene, attach `VerticalLayoutGroup` + `ContentSizeFitter(vertical: PreferredSize)` to `Content`,
+then **Instantiate the prefab at runtime for however many items there are.** Changing 3 items to 6 becomes a one-line code change.
 
-### 3-9. 스크립트 계층
+### 3-9. Script layering
 
-UI 스크립트가 아직 하나도 없다. 붙일 때 `Docs/스크립트_구조.md` ①계층 규칙(UI가 시스템을 호출, 결과는 event 구독)을 지킬 것.
-`BuyPanel` 이 `EconomySimulation` 을 직접 들고 있지만 않으면 된다. 이 규칙을 지켜야 UI 없이 배속 밸런싱 루프를 돌릴 수 있다.
+No UI scripts exist yet. When attaching them, follow the `Docs/스크립트_구조.md` layer-① rule (UI calls the system,
+and results are consumed by subscribing to events). Just don't let `BuyPanel` hold a direct reference to `EconomySimulation`.
+Keeping this rule is what allows the high-speed balancing loop to run without UI.
 
 ---
 
-## 4. 우선순위 낮음 — 나중에 정리할 목록
+## 4. Low priority — list to clean up later
 
-### 4-1. UI 깨짐 / 레이아웃
+### 4-1. UI glitches / layout
 
-- [ ] `ItemScrollView` 의 ScrollRect `horizontal = true` — 가로 스크롤바도 없고 내용 폭도 딱 맞는다. **false로.** 지금은 옆으로 끌리는 흔들림이 생긴다.
-- [ ] `Content` 높이가 300 고정인데 실제 내용은 220 — 아래 80px 빈 공간이 스크롤된다. ContentSizeFitter로 해결됨.
-- [ ] `ItemPanel (1)`, `(2)` 의 좌우 약 6px가 Viewport 밖으로 나가 **마스크에 잘린다.**
-- [ ] 세로 스크롤바가 Viewport 위에 겹쳐 오른쪽 열 카드를 침범한다. 스크롤바 폭만큼 Viewport를 줄일 것.
-- [ ] 자식 대부분이 앵커 스트레치(0,0)-(1,1)인데 크기는 sizeDelta 고정이다. 해상도가 바뀌면 의도치 않게 늘어난다. 고정 크기 요소는 앵커를 해당 모서리/중앙에 붙일 것.
-- [ ] `CanvasScaler` 기준 해상도가 800x600(4:3)인데 실제는 16:9다. `1920x1080`, `match 0.5` 권장.
-- [ ] `TurnEndButton` 의 텍스트가 `"Decide\n"` — 개행이 들어가 세로 중앙이 어긋난다.
-- [ ] 수치 텍스트는 우측 정렬이 읽기 좋다. 현재 전부 좌측 정렬.
+- [ ] `ItemScrollView`'s ScrollRect `horizontal = true` — there's no horizontal scrollbar and the content width fits exactly. **Set to false.** Currently there's a sideways-draggable wobble.
+- [ ] `Content` height is fixed at 300 but actual content is 220 — the bottom 80px of empty space is scrollable. Fixed by ContentSizeFitter.
+- [ ] `ItemPanel (1)`, `(2)` stick out about 6px left/right past the Viewport and **get clipped by the mask.**
+- [ ] The vertical scrollbar overlaps the Viewport and encroaches on the right-column cards. Shrink the Viewport by the scrollbar width.
+- [ ] Most children have stretch anchors (0,0)-(1,1) but fixed sizeDelta sizes. Changing resolution stretches them unintentionally. Fixed-size elements should anchor to the corresponding corner/center.
+- [ ] `CanvasScaler` reference resolution is 800x600 (4:3) but the actual is 16:9. Recommend `1920x1080`, `match 0.5`.
+- [ ] `TurnEndButton`'s text is `"Decide\n"` — the line break throws off vertical centering.
+- [ ] Right-aligned text reads better for numeric values. Currently all left-aligned.
 
-### 4-2. 아이콘 / 폰트
+### 4-2. Icons / fonts
 
-- [ ] `ItemPanel` 에 **아이콘 슬롯(Image)이 없다.** 계획에는 있으므로 프리팹에 자리를 잡아둘 것.
-- [ ] TMP 기본 폰트만 있고 **한글 폰트 에셋이 없다.** 지금 한글을 넣으면 전부 □로 나온다. 플레이테스트 문구가 한글이므로 한글 SDF 에셋 1개는 일찍 만들어두는 편이 이득.
+- [ ] `ItemPanel` has **no icon slot (Image).** It's in the plan, so reserve a spot for it in the prefab.
+- [ ] Only the TMP default font exists, **no Korean font asset.** Putting Korean text in now would render as all □. Since playtest copy is in Korean, making a Korean SDF asset early pays off.
 
-### 4-3. 네이밍
+### 4-3. Naming
 
-- [ ] 대소문자 혼재: `nameText`, `goldText` (소문자 시작) vs `NumberText`, `TotalNumberText` (대문자 시작).
-- [ ] `ItemPanel (1)` ~ `(4)` — 괄호와 공백이 들어간 자동 생성 이름. 코드에서 이름으로 찾으면 깨진다. (런타임 생성으로 바꾸면 자연히 해소)
-- [ ] **의미가 모호한 이름**
-  - `TotalNumberText` / `TotalGoldText` → 매입인지 판매인지 안 드러남. `BuyQuantityText` / `BuyCostText` 류로.
-  - `ExtraSpaceText` → `StorageFreeText` 처럼 "창고"가 이름에 들어가야 한다.
-  - `goldText` → 개당 가격이므로 `UnitPriceText`.
+- [ ] Mixed casing: `nameText`, `goldText` (lowercase start) vs `NumberText`, `TotalNumberText` (uppercase start).
+- [ ] `ItemPanel (1)` ~ `(4)` — auto-generated names with parentheses and spaces. Looking them up by name in code breaks. (Naturally resolved by switching to runtime creation)
+- [ ] **Ambiguously named**
+  - `TotalNumberText` / `TotalGoldText` → doesn't reveal whether it's buy or sell. Use something like `BuyQuantityText` / `BuyCostText`.
+  - `ExtraSpaceText` → should have "storage" in the name, like `StorageFreeText`.
+  - `goldText` → it's the per-unit price, so `UnitPriceText`.
   - `NumberText` → `QuantityText`.
-- [ ] 드롭다운 옵션 문구가 `BuyingPanel` / `SellingPanel` — **오브젝트 이름이 그대로 플레이어에게 보인다.** "원자재 구입" / "물품 판매"로.
-- [ ] `PanelControllerDropdown` — 탭으로 바꾸면 사라질 이름.
+- [ ] Dropdown option text is `BuyingPanel` / `SellingPanel` — **the object name is shown to the player verbatim.** Use "Buy Materials" / "Sell Goods" instead.
+- [ ] `PanelControllerDropdown` — a name that disappears once switched to tabs.
 
-### 4-4. 컴포넌트 설정
+### 4-4. Component settings
 
-- [ ] `QuantitySlider`: `wholeNumbers` off, `min 0 / max 1` 기본값 그대로 (→ §3-3, 이건 사실 우선순위 높음).
-- [ ] 배경 이미지와 텍스트의 `raycastTarget` 이 전부 켜져 있다. 클릭받을 필요 없는 것은 끌 것.
-- [ ] `Button` / `Slider` 에 `onValueChanged`, `onClick` 리스너가 하나도 없다 (스크립트 미구현 단계라 정상).
-- [ ] `MarketModel.cs` 가 전체 주석 상태 — 도메인 계층 첫 클래스이므로 3-9와 함께 착수 대상.
+- [ ] `QuantitySlider`: `wholeNumbers` off, `min 0 / max 1` still at defaults (→ §3-3, this one is actually high priority).
+- [ ] `raycastTarget` is on for all background images and text. Turn it off for anything that doesn't need to receive clicks.
+- [ ] `Button` / `Slider` have zero `onValueChanged`, `onClick` listeners (expected, since scripts aren't implemented yet).
+- [ ] `MarketModel.cs` is entirely commented out — the first Domain-layer class, a candidate to start alongside 3-9.
 
 ---
 
-## 5. 권장 순서
+## 5. Recommended order
 
-1. 슬라이더 정수화 + max = 남은 매물 (§3-3)
-2. 헤더에 소지금 · Day, 카드에 남은 매물 · 등락 (§3-2)
-3. `Content` 레이아웃 + 프리팹 런타임 생성으로 전환 (§3-8)
-4. 창고 초과 경고 (§3-4), `0` / `Max` 버튼 (§3-7)
-5. 세로 1열 행 레이아웃으로 재배치 (§3-6)
-6. 매입/판매를 탭 또는 상하 분할로 (§3-5) → 이때 `SellingPanel` 신규 작성
-7. `BuyPanel` 스크립트 + `MarketModel` 최소 구현으로 1일 사이클 연결 (§3-9)
+1. Make the slider integral + max = remaining market stock (§3-3)
+2. Gold on hand · Day in the header, remaining market stock · delta on the card (§3-2)
+3. Switch to `Content` layout + runtime prefab instantiation (§3-8)
+4. Storage-overflow warning (§3-4), `0` / `Max` buttons (§3-7)
+5. Rearrange into a vertical single-column row layout (§3-6)
+6. Split buy/sell into tabs or a top/bottom split (§3-5) → write the new `SellingPanel` at this point
+7. `BuyPanel` script + minimal `MarketModel` implementation to wire up a 1-day cycle (§3-9)
 
-§4 목록은 7번 이후에 한 번에 정리해도 늦지 않다.
+The §4 list can be cleaned up all at once after step 7 without being too late.

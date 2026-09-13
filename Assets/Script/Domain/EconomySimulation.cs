@@ -1,0 +1,210 @@
+using System;
+
+namespace InfiniteSupplyDungeon.Domain
+{
+    /// <summary>
+    /// 하루(②오전 공시 → ③영업 → ④저녁 결산 → ⑤밤)를 한 단위로 굴리는 척추.
+    /// `CombatResolver` · `MarketModel` · `NewsModel` · `ShopState` · `DungeonState` ·
+    /// `AdventurerParty`를 모두 쥐고 있으면서, 그날 하루가 정확히 어떤 순서로 진행되는지는
+    /// 이 클래스 하나(<see cref="AdvanceDay"/>)에만 적혀 있다.
+    ///
+    /// Domain 계층 — UnityEngine에 의존하지 않는다.
+    /// </summary>
+    public sealed class EconomySimulation
+    {
+        readonly SimulationParameters p;
+        readonly ShopState shop;
+        readonly Random rng;
+        readonly CombatResolver resolver;
+        readonly MarketModel market;
+        readonly NewsModel news;
+
+        // 매일 재사용하는 누산기. 배속 밸런싱 루프(1000일)에서 할당을 0으로 유지한다 —
+        // CombatResolver.inflowBuilder와 같은 패턴.
+        readonly ItemTally.Builder soldQuantityBuilder = new ItemTally.Builder();
+        readonly ItemTally.Builder soldRevenueBuilder = new ItemTally.Builder();
+        readonly ItemTally.Builder stallRemainingBuilder = new ItemTally.Builder();
+
+        public int Day { get; private set; } // 아직 진행하지 않은 "오늘"
+        public DailyQuote CurrentQuote { get; private set; }
+        public DungeonState Dungeon { get; }
+        public AdventurerParty Party { get; }
+
+        /// <summary>폐쇄계 검증용 누적 지출 — 유지비로 계 밖에 나간 돈의 총합.</summary>
+        public int UpkeepPaidTotal { get; private set; }
+        /// <summary>폐쇄계 검증용 누적 지출 — 세금으로 계 밖에 나간 돈의 총합.</summary>
+        public int TaxPaidTotal { get; private set; }
+
+        bool initialized;
+
+        public EconomySimulation(SimulationParameters parameters, ShopState shop, Random rng, NewsPhraseEntry[] newsPhrases = null)
+        {
+            parameters.Validate();
+            this.shop = shop ?? throw new ArgumentNullException(nameof(shop));
+            this.rng = rng ?? throw new ArgumentNullException(nameof(rng));
+            p = parameters;
+
+            Dungeon = new DungeonState(p);
+            Party = new AdventurerParty(p);
+            resolver = new CombatResolver(p);
+            market = new MarketModel(p);
+            news = new NewsModel(newsPhrases);
+        }
+
+        /// <summary>Day 1 시세를 공시하고 돌려준다. 두 번 부르면 예외.</summary>
+        public DailyQuote Initialize()
+        {
+            if (initialized)
+                throw new InvalidOperationException("EconomySimulation은 이미 초기화됐다.");
+
+            Day = 1;
+            CurrentQuote = market.Initial(1);
+            initialized = true;
+            return CurrentQuote;
+        }
+
+        /// <summary>
+        /// 하루를 진행한다. ③영업 확정 → ④저녁 판매 → ④결산 → ⑤밤(습격 → 공방 → 던전/모험가
+        /// 갱신) → 다음날 시세·문구 준비, 순서 그대로다.
+        /// </summary>
+        public DayResult AdvanceDay(PlayerOrder order)
+        {
+            if (!initialized)
+                throw new InvalidOperationException("Initialize()를 먼저 불러야 한다.");
+
+            // ── ③영업 확정 ──────────────────────────────────────
+            // UI는 이미 Preview로 유효하지 않은 주문을 막고 있다 — 여기 도달했는데 !IsValid면
+            // 호출자(UI/봇)가 Preview를 거치지 않고 Apply했다는 뜻이므로 호출자 버그다.
+            var preview = shop.Preview(order, CurrentQuote);
+            if (!preview.IsValid)
+                throw new InvalidOperationException($"적용할 수 없는 주문이 AdvanceDay에 들어왔다 — {preview}");
+
+            int buyCost = (int)preview.TotalBuyCost; // Preview가 소지금 검사를 통과시켰으므로 int 범위다
+            shop.Apply(order, CurrentQuote);
+
+            // ★ 폐쇄계(기획서 §5.1): 플레이어가 재료값으로 낸 돈은 사라지지 않고 모험가
+            // 지갑으로 들어간다. 상점과 모험가 사이를 도는 돈이지, 계 밖으로 나가는 돈이 아니다.
+            Party.Earn(buyCost);
+
+            // ── ④저녁 판매 ──────────────────────────────────────
+            soldQuantityBuilder.Clear();
+            soldRevenueBuilder.Clear();
+
+            // ItemIds.Products를 고정 순서로 순회한다.
+            foreach (var product in ItemIds.Products)
+            {
+                // 수요 상한이 모험가 인구에 비례한다 — 기획서 §6이 "수요 천장을 올리는 유일한
+                // 길은 모험가 수"라고 못 박은 것을 그대로 옮긴 것이다.
+                int demand = p.MarketProductDemandReference * Party.Population / Math.Max(1, p.AdventurerInitialPopulation);
+                int price = CurrentQuote[product].Price;
+                int qty = Math.Min(shop.DisplayedOf(product), demand);
+
+                // 지갑 한도. price가 0이면 지갑이 한도가 되지 않는다.
+                if (price > 0) qty = Math.Min(qty, Party.Gold / price);
+
+                if (qty > 0)
+                {
+                    int revenue = shop.SellFromDisplay(product, qty, price);
+                    Party.Spend(revenue);
+                    soldQuantityBuilder.Add(product, qty);
+                    soldRevenueBuilder.Add(product, revenue);
+                }
+
+                // TODO(기획) 품목을 고정 순서(IronSword→LeatherArmor→Potion)로 도는 탓에 앞
+                // 품목이 지갑을 먼저 먹는다. 결정적이긴 하지만 편향이다 — 수요를 품목별로 어떻게
+                // 나눌지(비례 배분? 동시 처리?)는 미확정이므로 지금은 이 순서 편향을 그대로 둔다.
+            }
+
+            var soldQuantity = soldQuantityBuilder.Build();
+            var soldRevenue = soldRevenueBuilder.Build();
+            int revenueTotal = soldRevenue.Total;
+
+            // ── ④결산 ───────────────────────────────────────────
+            int tax = revenueTotal * p.TaxRatePercent / 100;
+            int upkeep = p.UpkeepPerDay;
+
+            // ★ shop.Pay는 소지금이 모자라면 예외를 던진다. 1000일 루프에서 파산 한 번에
+            // 시뮬레이션 전체가 죽으면 안 되므로, 있는 만큼만 낸다.
+            // TODO(기획) 파산(유지비를 못 내는 상태) 규칙 미확정 — 지금은 낼 수 있는 만큼만
+            // 내고 넘어간다. 미납분에 대한 페널티나 부채 개념은 없다.
+            int due = upkeep + tax;
+            int paid = Math.Min(shop.Gold, due);
+            shop.Pay(paid);
+
+            int upkeepPaid = Math.Min(paid, upkeep);
+            UpkeepPaidTotal += upkeepPaid;
+            TaxPaidTotal += paid - upkeepPaid;
+
+            int netProfit = revenueTotal - buyCost - paid;
+
+            // ── ⑤밤 ─────────────────────────────────────────────
+            // ★ 전투력이 되는 장비는 진열분이 아니라 오늘 실제로 팔린 분이다 — 안 팔린
+            // 진열품은 모험가 손에 없다. 그리고 장비는 누적되지 않는다(어제 산 검이 오늘도
+            // 남아 있지 않다). 이건 단순화다.
+            // TODO(기획) 장비 소모/보유 모델 미확정 — 지금은 "그날 산 장비로 그날만 싸운다"로
+            // 가정했다. 내구도나 재사용 개념이 생기면 이 전제를 다시 봐야 한다.
+            var supplied = soldQuantity;
+            var outcome = resolver.Resolve(Dungeon, Party, supplied, rng);
+
+            RaidLoss raid = default;
+            if (outcome.RaidTriggered)
+            {
+                int lootCount = rng.Next(p.RaidLootCountMin, p.RaidLootCountMax + 1);
+                int storageLoss = rng.Next(p.StorageCapacityLossMin, p.StorageCapacityLossMax + 1);
+                int stallLoss = rng.Next(p.StallCapacityLossMin, p.StallCapacityLossMax + 1);
+                // 확정 3번: 판정은 밤 안에서 전부 끝난다. 아침으로 미루는 "예정" 상태를 만들지 않는다.
+                raid = shop.Raid(rng, lootCount, storageLoss, stallLoss);
+            }
+
+            // 공방 투입 + 가공은 습격 뒤에 — 이미 털린 재고로 가공할 수는 없다(로드맵 §3-1).
+            foreach (var material in ItemIds.Materials)
+            {
+                int amount = Math.Min(shop.StockOf(material), shop.WorkshopFree);
+                if (amount > 0) shop.PutInWorkshop(material, amount);
+            }
+            int crafted = shop.CraftOvernight();
+
+            Dungeon.AdvanceNight(p);
+            Party.Replenish(p);
+
+            // ── 다음날 준비 ──────────────────────────────────────
+            var tomorrowQuote = market.Next(Day + 1, CurrentQuote, outcome, supplied);
+            int phraseId = news.SelectPhrase(outcome, raid, rng);
+
+            stallRemainingBuilder.Clear();
+            foreach (var product in ItemIds.Products)
+                stallRemainingBuilder.Add(product, shop.DisplayedOf(product));
+            var stallRemaining = stallRemainingBuilder.Build();
+
+            var result = new DayResult
+            {
+                Day = Day,
+                SoldQuantity = soldQuantity,
+                SoldRevenue = soldRevenue,
+                Revenue = revenueTotal,
+                BuyCost = buyCost,
+                Upkeep = upkeep,
+                Tax = tax,
+                NetProfit = netProfit,
+                CraftedQuantity = crafted,
+                Combat = outcome,
+                Raid = raid,
+                StallRemaining = stallRemaining,
+                NewsPhraseId = phraseId,
+                TomorrowQuote = tomorrowQuote,
+            };
+
+            CurrentQuote = tomorrowQuote;
+            Day++;
+
+            // ★ Stage 1에서 실제로 밟았던 함정: 목표 수량 계약에서 "지금 매대 그대로"의
+            // '지금'은 하루가 끝난 시점이다. Apply 직후에 부르면 저녁 판매 전 수량이 목표로
+            // 박히고, 밤에 팔려 매대가 줄면 목표만 어제 값으로 남아 다음 날 주문이
+            // StockShort로 막힌다. 여기(하루의 맨 끝)서 부르는 덕분에 TradingPhaseDriver가
+            // 수동으로 부르던 책임이 AdvanceDay 안으로 들어왔다.
+            shop.ResetOrder(order);
+
+            return result;
+        }
+    }
+}
