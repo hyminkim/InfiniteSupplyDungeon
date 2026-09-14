@@ -319,6 +319,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(a.NetProfit, b.NetProfit, $"{ctx}: NetProfit");
             Assert.AreEqual(a.CraftedQuantity, b.CraftedQuantity, $"{ctx}: CraftedQuantity");
             Assert.AreEqual(a.NewsPhraseId, b.NewsPhraseId, $"{ctx}: NewsPhraseId");
+            Assert.AreEqual(a.FiredEventId, b.FiredEventId, $"{ctx}: FiredEventId");
 
             // CombatOutcome — 7개 필드 전부.
             Assert.AreEqual(a.Combat.Succeeded, b.Combat.Succeeded, $"{ctx}: Combat.Succeeded");
@@ -423,6 +424,24 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             for (int i = 0; i < results1.Length; i++)
                 AssertDayResultEqual(results1[i], results2[i], i);
+        }
+
+        [Test]
+        public void AdvanceDay_NothingFires_FiredEventIdIsNoEvent()
+        {
+            var noEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: null);
+
+            Assert.AreEqual(EventScheduler.NoEvent, noEvent.FiredEventId,
+                "아무것도 발동하지 않은 날은 DayResult.FiredEventId가 NoEvent여야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_EventFires_FiredEventIdMatchesTheFiredEvent()
+        {
+            var withEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: IronOreSupplyShock);
+
+            Assert.AreEqual(0, withEvent.FiredEventId,
+                "IronOreSupplyShock의 EventId(0)가 발동했으면 DayResult.FiredEventId도 0이어야 한다.");
         }
 
         static DayResult RunOneDayWithEvents(int seed, EventDefinitionData[] eventDefinitions)

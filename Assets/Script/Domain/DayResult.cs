@@ -46,6 +46,23 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>①아침 소문 게시판에 띄울 문구 풀 인덱스. 문구 자체는 Data 계층 테이블이 들고 있다.</summary>
         public int NewsPhraseId { get; init; }
 
+        /// <summary>
+        /// 그날 밤 발동한 이벤트의 id(<see cref="EventScheduler.FiredEventId"/>를 그대로 옮긴 값).
+        /// 발동한 이벤트가 없으면 <see cref="EventScheduler.NoEvent"/>다.
+        ///
+        /// ⚠️ §4.3: <see cref="CombatOutcome.PartyPower"/>/<see cref="CombatOutcome.DungeonRisk"/>/
+        /// <see cref="CombatOutcome.SuccessChancePercent"/>와 같은 취급이다 — 원인 수치이므로
+        /// 로그·테스트 전용이고, **①아침 화면에 절대 그리면 안 된다.** 어느 이벤트가 발동했는지를
+        /// 알면 곧 "오늘 문구가 가리키는 게 공급 충격인지 위험도 충격인지"를 바로 알 수 있게 되는데,
+        /// 그건 정확히 §7의 정보 격차(한 문구가 여러 사건을 가리켜야 한다)가 막으려는 추론이다.
+        ///
+        /// 기본값을 <see cref="EventScheduler.NoEvent"/>(-1)로 둔 이유: int 기본값 0은 "이벤트 0번
+        /// 발동"이라는 실제로 유효한 값이라, 초기화를 빼먹은 생성 경로가 조용히 "0번 이벤트가
+        /// 발동했다"로 읽히면 안 된다. 이 프로퍼티를 설정하지 않고 <c>new DayResult { ... }</c>를
+        /// 쓰면 이 기본값이 그대로 남아 "발동 없음"으로 읽힌다.
+        /// </summary>
+        public int FiredEventId { get; init; } = EventScheduler.NoEvent;
+
         /// <summary>다음날 ②오전 공시로 그대로 넘어갈 시세표.</summary>
         public DailyQuote TomorrowQuote { get; init; }
     }

@@ -193,7 +193,10 @@ namespace InfiniteSupplyDungeon.Domain
 
             // ── 다음날 준비 ──────────────────────────────────────
             var tomorrowQuote = market.Next(Day + 1, CurrentQuote, outcome, supplied, events);
-            int phraseId = news.SelectPhrase(outcome, raid, rng);
+            // Stage 7 5단계(§7): events.Advance(rng)가 이미 위에서 끝났으므로 FiredPhraseIds는
+            // "오늘 밤 발동한(=내일 아침 읽을)" 이벤트의 문구 풀이다. NewsModel은 EventScheduler를
+            // 몰라도 되게(NewsModel.SelectPhrase 문서 참조) 여기서 원시 목록만 뽑아 넘긴다.
+            int phraseId = news.SelectPhrase(outcome, raid, rng, events.FiredPhraseIds);
 
             stallRemainingBuilder.Clear();
             foreach (var product in ItemIds.Products)
@@ -215,6 +218,7 @@ namespace InfiniteSupplyDungeon.Domain
                 Raid = raid,
                 StallRemaining = stallRemaining,
                 NewsPhraseId = phraseId,
+                FiredEventId = events.FiredEventId,
                 TomorrowQuote = tomorrowQuote,
             };
 

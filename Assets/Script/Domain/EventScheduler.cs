@@ -30,6 +30,17 @@ namespace InfiniteSupplyDungeon.Domain
         readonly List<int> emptyPhraseIds = new List<int>(); // FiredPhraseIds가 항상 같은 타입을 돌려주게 하는 재사용 빈 목록
 
         public int FiredEventId { get; private set; } = NoEvent;
+
+        /// <summary>
+        /// 오늘 발동한 이벤트의 문구 풀. 발동한 이벤트가 없으면 빈 목록이다.
+        ///
+        /// ⚠️ 재사용 버퍼다 — <see cref="Advance"/>가 매일 이 목록의 내용을 덮어쓴다
+        /// (<c>ItemTally.Builder</c>와 같은 이유로 매일 도는 경로에서 새 List를 만들지 않으려는
+        /// 것). 그래서 이 값은 "다음 Advance 호출 전까지"만 유효하다 — 그날 안에 한 번 읽고
+        /// 쓰는 용도(<c>NewsModel.SelectPhrase</c>가 그날 바로 소비)라면 안전하지만, 나중에 다시
+        /// 읽으려고 이 목록 자체를 들고 있으면 안 된다. 들고 있어야 한다면 호출자가 직접 복사해야
+        /// 한다.
+        /// </summary>
         public IReadOnlyList<int> FiredPhraseIds { get; private set; }
 
         public int ActiveCount => activeCount;
