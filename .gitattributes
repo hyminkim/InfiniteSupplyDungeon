@@ -1,2 +1,57 @@
-# Auto detect text files and perform LF normalization
+# Text files are normalized to LF in the repository.
 * text=auto
+
+# Keep LF in the working tree too, overriding core.autocrlf=true on Windows.
+# Unity reads LF fine, and this stops the "LF will be replaced by CRLF" churn
+# warnings on every commit. The index is already LF, so this changes no content.
+*.cs        text eol=lf diff=csharp
+*.md        text eol=lf
+*.json      text eol=lf
+*.asmdef    text eol=lf
+*.asmref    text eol=lf
+*.shader    text eol=lf
+*.cginc     text eol=lf
+*.hlsl      text eol=lf
+*.txt       text eol=lf
+*.canvas    text eol=lf
+*.html      text eol=lf
+*.yml       text eol=lf
+.gitattributes text eol=lf
+.gitignore  text eol=lf
+
+# ── Unity YAML ───────────────────────────────────────────────────────────
+# Scenes and prefabs are text, but a line-wise auto-merge of them produces a
+# file that Unity cannot open. `-merge` makes git refuse to interleave the two
+# sides and report a plain conflict instead, so the resolution is always manual
+# (one side wins, or the change is redone in the editor).
+# See 프로토타입_구현_로드맵 §4-12.
+*.unity      text eol=lf -merge
+*.prefab     text eol=lf -merge
+
+# ScriptableObjects are deliberately NOT `-merge`. They are one field per line
+# (BalanceTable, CostCurve, EventTable …) and that is the designer's editing
+# surface — two people changing different constants should merge cleanly.
+*.asset      text eol=lf
+*.mat        text eol=lf
+*.anim       text eol=lf
+*.controller text eol=lf
+*.meta       text eol=lf
+
+# ── Binaries — never normalize, never diff ───────────────────────────────
+*.ttf  binary
+*.otf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.psd  binary
+*.gif  binary
+*.ico  binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.fbx  binary
+*.blend binary
+*.dll  binary
+*.so   binary
+*.pdb  binary
+*.unitypackage binary

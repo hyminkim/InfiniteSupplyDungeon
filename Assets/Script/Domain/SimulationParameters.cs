@@ -114,6 +114,22 @@ namespace InfiniteSupplyDungeon.Domain
         // TODO(기획) 완제품 1종의 하루 기준 판매량(수요 편차의 기준선).
         public int MarketProductDemandReference { get; init; }
 
+        // ── 이벤트 ──────────────────────────────────────────────
+        // TODO(기획) 하루 이벤트 발동 확률(1/10000 단위) 미확정 — 지금 값은 관측용으로 높게 잡았다.
+        public int EventDailyChancePerMyriad { get; init; }
+        // TODO(기획) 동시 활성 이벤트 상한 미확정.
+        public int MaxConcurrentEvents { get; init; }
+        // TODO(기획) 공급 배율 클램프 하한(%) 미확정.
+        public int EventSupplyFloorPercent { get; init; }
+        // TODO(기획) 공급 배율 클램프 상한(%) 미확정.
+        public int EventSupplyCeilingPercent { get; init; }
+        // TODO(기획) 수요 배율 클램프 하한(%) 미확정.
+        public int EventDemandFloorPercent { get; init; }
+        // TODO(기획) 수요 배율 클램프 상한(%) 미확정.
+        public int EventDemandCeilingPercent { get; init; }
+        // TODO(기획) 위험도 일시 보정의 절대 상한 미확정.
+        public int EventRiskBonusCap { get; init; }
+
         /// <summary>
         /// 생성자가 하던 검증을 여기로 옮겼다 — `init` 프로퍼티는 생성자를 통하지 않고도
         /// 값을 채울 수 있어서, 배열 null·길이 체크를 생성자 안에 둘 수 없다.

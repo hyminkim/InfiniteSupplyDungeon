@@ -137,6 +137,30 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("제품 수요를 계산하는 기준 판매량")]
         [SerializeField] int marketProductDemandReference = 5;
 
+        [Header("이벤트 (TODO(기획) 전부 관측용 자리표)")]
+        // 매일 이 값보다 작은 값을 rng.Next(10000)로 뽑으면 발동한다(1/10000 단위) → EventScheduler.Advance
+        // 2000(=20%/day)은 밸런싱된 값이 아니라 "발동이 되는지 눈으로 확인"하려고 일부러 높게 잡은 값이다.
+        [Tooltip("하루 이벤트 발동 확률(1/10000 단위). 2000 = 20%")]
+        [SerializeField] int eventDailyChancePerMyriad = 2000;
+        // 동시에 활성화될 수 있는 이벤트 수의 상한 → EventScheduler.Advance
+        [Tooltip("동시 활성 이벤트 상한")]
+        [SerializeField] int maxConcurrentEvents = 2;
+        // 공급 배율 = clamp(100 + Σintensity, 이 값, eventSupplyCeilingPercent) → EventScheduler.SupplyMultiplierPercent
+        [Tooltip("공급 배율 클램프 하한(%)")]
+        [SerializeField] int eventSupplyFloorPercent = 20;
+        // 공급 배율 = clamp(100 + Σintensity, eventSupplyFloorPercent, 이 값) → EventScheduler.SupplyMultiplierPercent
+        [Tooltip("공급 배율 클램프 상한(%)")]
+        [SerializeField] int eventSupplyCeilingPercent = 200;
+        // 수요 배율 = clamp(100 + Σintensity, 이 값, eventDemandCeilingPercent) → EventScheduler.DemandMultiplierPercent
+        [Tooltip("수요 배율 클램프 하한(%)")]
+        [SerializeField] int eventDemandFloorPercent = 20;
+        // 수요 배율 = clamp(100 + Σintensity, eventDemandFloorPercent, 이 값) → EventScheduler.DemandMultiplierPercent
+        [Tooltip("수요 배율 클램프 상한(%)")]
+        [SerializeField] int eventDemandCeilingPercent = 200;
+        // 유효위험도 = riskLevel + min(riskLevel × Σintensity / 100, 이 값) → EventScheduler.EffectiveRisk
+        [Tooltip("위험도 일시 보정의 절대 상한")]
+        [SerializeField] int eventRiskBonusCap = 5000;
+
         public int UpkeepPerDay => upkeepPerDay;
         public int TaxRatePercent => taxRatePercent;
         public int[] BasePrice => basePrice;
@@ -176,6 +200,14 @@ namespace InfiniteSupplyDungeon.Data
         public int MarketDemandSensitivityPercent => marketDemandSensitivityPercent;
         public int MarketDeathPressurePercent => marketDeathPressurePercent;
         public int MarketProductDemandReference => marketProductDemandReference;
+
+        public int EventDailyChancePerMyriad => eventDailyChancePerMyriad;
+        public int MaxConcurrentEvents => maxConcurrentEvents;
+        public int EventSupplyFloorPercent => eventSupplyFloorPercent;
+        public int EventSupplyCeilingPercent => eventSupplyCeilingPercent;
+        public int EventDemandFloorPercent => eventDemandFloorPercent;
+        public int EventDemandCeilingPercent => eventDemandCeilingPercent;
+        public int EventRiskBonusCap => eventRiskBonusCap;
 
 #if UNITY_EDITOR
         void OnValidate()
@@ -219,6 +251,12 @@ namespace InfiniteSupplyDungeon.Data
             if (marketDemandSensitivityPercent < 0) Debug.LogWarning("[BalanceTable] marketDemandSensitivityPercent는 음수일 수 없다.", this);
             if (marketDeathPressurePercent < 0) Debug.LogWarning("[BalanceTable] marketDeathPressurePercent는 음수일 수 없다.", this);
             if (marketProductDemandReference < 0) Debug.LogWarning("[BalanceTable] marketProductDemandReference는 음수일 수 없다.", this);
+
+            if (eventDailyChancePerMyriad < 0) Debug.LogWarning("[BalanceTable] eventDailyChancePerMyriad는 음수일 수 없다.", this);
+            if (maxConcurrentEvents < 0) Debug.LogWarning("[BalanceTable] maxConcurrentEvents는 음수일 수 없다.", this);
+            CheckRange(eventSupplyFloorPercent, eventSupplyCeilingPercent, nameof(eventSupplyFloorPercent), nameof(eventSupplyCeilingPercent));
+            CheckRange(eventDemandFloorPercent, eventDemandCeilingPercent, nameof(eventDemandFloorPercent), nameof(eventDemandCeilingPercent));
+            if (eventRiskBonusCap < 0) Debug.LogWarning("[BalanceTable] eventRiskBonusCap은 음수일 수 없다.", this);
         }
 
         // resourceYieldWeight의 재료 칸 합이 100이 아니면 채취량 배분이 어긋난다(CombatResolver §11).

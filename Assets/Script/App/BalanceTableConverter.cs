@@ -49,6 +49,13 @@ namespace InfiniteSupplyDungeon.App
                 MarketDemandSensitivityPercent = table.MarketDemandSensitivityPercent,
                 MarketDeathPressurePercent = table.MarketDeathPressurePercent,
                 MarketProductDemandReference = table.MarketProductDemandReference,
+                EventDailyChancePerMyriad = table.EventDailyChancePerMyriad,
+                MaxConcurrentEvents = table.MaxConcurrentEvents,
+                EventSupplyFloorPercent = table.EventSupplyFloorPercent,
+                EventSupplyCeilingPercent = table.EventSupplyCeilingPercent,
+                EventDemandFloorPercent = table.EventDemandFloorPercent,
+                EventDemandCeilingPercent = table.EventDemandCeilingPercent,
+                EventRiskBonusCap = table.EventRiskBonusCap,
             };
 
             // 생성자가 사라져 검증 시점이 여기(변환 직후)로 옮겨 왔다 — SimulationParameters.Validate 참조.

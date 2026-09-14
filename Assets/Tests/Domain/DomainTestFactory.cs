@@ -75,7 +75,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             int adventurerPopulationCap = 30,
             int combatBaseSuccessPercent = 50,
             int dungeonRiskGrowthRate = 1,
-            int dungeonRiskGrowthPercent = 2)
+            int dungeonRiskGrowthPercent = 2,
+            int eventDailyChancePerMyriad = 2000,
+            int maxConcurrentEvents = 2)
         {
             var p = new SimulationParameters
             {
@@ -114,6 +116,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
                 MarketDemandSensitivityPercent = 60,
                 MarketDeathPressurePercent = 5,
                 MarketProductDemandReference = 5,
+                EventDailyChancePerMyriad = eventDailyChancePerMyriad,
+                MaxConcurrentEvents = maxConcurrentEvents,
+                EventSupplyFloorPercent = 20,
+                EventSupplyCeilingPercent = 200,
+                EventDemandFloorPercent = 20,
+                EventDemandCeilingPercent = 200,
+                EventRiskBonusCap = 5000,
             };
             p.Validate();
             return p;
@@ -135,6 +144,29 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public override int Next(int maxValue) => value;
 
         public static Random AlwaysRoll(int value) => new FixedRandom(value);
+    }
+
+    // FixedRandom과 같은 모양이지만, Next(int) 호출 횟수를 센다. EventScheduler.Advance가
+    // 분기(발동/미발동/상한 도달)와 무관하게 항상 rng를 정확히 2회 부르는지(★ 결정성 불변식)
+    // 검증하는 데 쓴다.
+    internal sealed class CountingRandom : Random
+    {
+        readonly int value;
+
+        public int CallCount { get; private set; }
+
+        CountingRandom(int value)
+        {
+            this.value = value;
+        }
+
+        public override int Next(int maxValue)
+        {
+            CallCount++;
+            return value;
+        }
+
+        public static CountingRandom AlwaysRoll(int value) => new CountingRandom(value);
     }
 
     // 품목별로 가격·물량을 달리 줘야 할 때 쓴다. 체이닝.
