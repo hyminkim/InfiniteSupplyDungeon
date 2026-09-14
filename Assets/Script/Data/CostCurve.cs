@@ -12,18 +12,36 @@ namespace InfiniteSupplyDungeon.Data
     public class CostCurve : ScriptableObject
     {
         [Header("창고 (TODO(기획) 임시값)")]
+        // 창고 한 번 확장할 때 늘어나는 용량 단위 → ExpansionCost
+        [Tooltip("창고를 한 번 확장할 때 늘어나는 용량")]
         [SerializeField] int storageStepAmount = 10;
+        // 창고 단가의 기본항. 단가 = 이 값 + 현재용량 × growthPerHundredCapacity / 100 → ExpansionCost.UnitCostAt
+        [Tooltip("창고 확장 단가의 기본값")]
         [SerializeField] int storageBaseUnitCost = 200;
+        // 창고 용량 100당 오르는 단가 증가분. 용량에 선형 비례한다 → ExpansionCost.UnitCostAt
+        [Tooltip("창고 용량 100당 오르는 단가")]
         [SerializeField] int storageGrowthPerHundredCapacity = 500;
 
         [Header("매대 (TODO(기획) 임시값 — 가정 4: 창고보다 비싸야 한다)")]
+        // 매대 한 번 확장할 때 늘어나는 용량 단위 → ExpansionCost
+        [Tooltip("매대를 한 번 확장할 때 늘어나는 용량")]
         [SerializeField] int stallStepAmount = 5;
+        // 매대 단가의 기본항. 단가 = 이 값 + 현재용량 × growthPerHundredCapacity / 100 → ExpansionCost.UnitCostAt
+        [Tooltip("매대 확장 단가의 기본값")]
         [SerializeField] int stallBaseUnitCost = 600;
+        // 매대 용량 100당 오르는 단가 증가분. 용량에 선형 비례한다 → ExpansionCost.UnitCostAt
+        [Tooltip("매대 용량 100당 오르는 단가")]
         [SerializeField] int stallGrowthPerHundredCapacity = 2000;
 
         [Header("공방 (TODO(기획) 임시값)")]
+        // 공방 한 번 확장할 때 늘어나는 용량 단위 → ExpansionCost
+        [Tooltip("공방을 한 번 확장할 때 늘어나는 용량")]
         [SerializeField] int workshopStepAmount = 1;
+        // 공방 단가의 기본항. 단가 = 이 값 + 현재용량 × growthPerHundredCapacity / 100 → ExpansionCost.UnitCostAt
+        [Tooltip("공방 확장 단가의 기본값")]
         [SerializeField] int workshopBaseUnitCost = 1500;
+        // 공방 용량 100당 오르는 단가 증가분. 용량에 선형 비례한다 → ExpansionCost.UnitCostAt
+        [Tooltip("공방 용량 100당 오르는 단가")]
         [SerializeField] int workshopGrowthPerHundredCapacity = 2500;
 
         public int StorageStepAmount => storageStepAmount;

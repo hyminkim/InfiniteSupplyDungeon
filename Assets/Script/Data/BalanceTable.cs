@@ -16,54 +16,125 @@ namespace InfiniteSupplyDungeon.Data
     public class BalanceTable : ScriptableObject
     {
         [Header("유지비 · 세율 (TODO(기획) 미확정)")]
+        // 매일 정산에서 그대로 차감되는 고정 유지비. 식 없음 → EconomySimulation.AdvanceDay ④결산
+        [Tooltip("매일 고정으로 나가는 유지비")]
         [SerializeField] int upkeepPerDay = 50;
+        // 세금 = 총매출 × 이 값 / 100 → EconomySimulation.AdvanceDay ④결산
+        [Tooltip("매출에 매기는 세율(%)")]
         [SerializeField] int taxRatePercent = 10;
 
         [Header("시세 — 품목 순서는 ItemId와 같다 (IronOre·Leather·Herb·IronSword·LeatherArmor·Potion)")]
+        // 모든 시세 계산의 기준값 b. 최종가 = b + b × 압력 / 100 → MarketModel.ComputePrice
+        [Tooltip("품목별 기준 가격")]
         [SerializeField] int[] basePrice = { 45, 32, 15, 1200, 800, 50 };
+        // 재료 공급 압력의 기준 재고. 압력 = (baseStock − 당일유입) × marketSupplySensitivityPercent / baseStock → MarketModel.ComputePrice
+        [Tooltip("품목별 기준 재고량")]
         [SerializeField] int[] baseStock = { 80, 40, 12, 0, 0, 0 };
+        // 최종가를 b×(100−이 값)/100 ~ b×(100+이 값)/100 으로 클램프한다. 가격 발산을 막는 유일한 장치 → MarketModel.ComputePrice
+        [Tooltip("가격이 기준가에서 얼마나 벗어날 수 있는지(%)")]
         [SerializeField] int priceSwingPercent = 20;
 
         [Header("습격 (TODO(기획) 손실 규모 산정 방식 미확정)")]
+        // 습격 시 약탈 수량을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
+        [Tooltip("습격 시 약탈당하는 수량의 최솟값")]
         [SerializeField] int raidLootCountMin = 1;
+        // 습격 시 약탈 수량을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
+        [Tooltip("습격 시 약탈당하는 수량의 최댓값")]
         [SerializeField] int raidLootCountMax = 10;
+        // 습격 시 창고 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
+        [Tooltip("습격 시 창고 용량이 줄어드는 최솟값")]
         [SerializeField] int storageCapacityLossMin = 0;
+        // 습격 시 창고 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
+        [Tooltip("습격 시 창고 용량이 줄어드는 최댓값")]
         [SerializeField] int storageCapacityLossMax = 20;
+        // 습격 시 매대 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
+        [Tooltip("습격 시 매대 용량이 줄어드는 최솟값")]
         [SerializeField] int stallCapacityLossMin = 0;
+        // 습격 시 매대 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
+        [Tooltip("습격 시 매대 용량이 줄어드는 최댓값")]
         [SerializeField] int stallCapacityLossMax = 5;
 
         [Header("던전 · 모험가 (TODO(기획) 모델 미확정)")]
+        // 위험도 증가식의 정액 항. 다음위험도 = 현재 + 이 값 + 현재 × dungeonRiskGrowthPercent / 100 → DungeonState.AdvanceNight
+        [Tooltip("매일 위험도에 더해지는 고정값")]
         [SerializeField] int dungeonRiskGrowthRate = 1;
+        // 파티 초기 인원. 제품 수요 스케일의 분모로도 쓰인다: 수요 = marketProductDemandReference × 현재인원 / 이 값 → AdventurerParty 생성자, EconomySimulation
+        [Tooltip("파티의 시작 인원 수")]
         [SerializeField] int adventurerInitialPopulation = 10;
+        // 1인당 기본 전력(PowerPerCapita)의 초기값. 파티전력 = 인원 × 이 값 + Σ(공급장비 수량 × equipmentPower)
+        // → AdventurerParty.BasePower, CombatResolver.Resolve
+        [Tooltip("모험가 1인당 기본 전력. 파티 기본 전력은 여기에 인원을 곱한 값이다")]
         [SerializeField] int adventurerInitialPower = 100;
+        // 파티 초기 보유 금액. 식 없음 → AdventurerParty 생성자
+        [Tooltip("파티가 처음에 갖고 시작하는 골드")]
         [SerializeField] int adventurerInitialGold = 500;
 
         [Header("던전 (TODO(기획) 위험도·매장량 공식 미확정)")]
+        // 위험도 시작값 → DungeonState 생성자
+        [Tooltip("던전의 시작 위험도")]
         [SerializeField] int dungeonInitialRisk = 100;
+        // 위험도 증가식의 복리 항(%). 이 값 때문에 위험도가 지수적으로 오른다 → DungeonState.AdvanceNight
+        [Tooltip("위험도가 매일 복리로 오르는 비율(%)")]
         [SerializeField] int dungeonRiskGrowthPercent = 2;
+        // 위험도 상한. 증가 후 이 값에서 잘린다 → DungeonState.AdvanceNight
+        [Tooltip("위험도가 오를 수 있는 최댓값")]
         [SerializeField] int dungeonRiskCap = 1000000;
+        // 매장량 시작값이자 회복 상한 → DungeonState
+        [Tooltip("던전 매장량의 시작값이자 회복 상한")]
         [SerializeField] int dungeonInitialResources = 5000;
+        // 매일 회복하는 매장량. 단 dungeonInitialResources를 넘지 않는다 → DungeonState.AdvanceNight
+        [Tooltip("매일 자연 회복되는 매장량")]
         [SerializeField] int dungeonResourceRegenPerDay = 200;
 
         [Header("모험가 (TODO(기획) 충원·상한 규칙 미확정)")]
+        // 하루 충원 인원. 실제 충원 = min(이 값, adventurerPopulationCap − 현재인원) → AdventurerParty.Replenish
+        [Tooltip("매일 새로 충원되는 인원 수")]
         [SerializeField] int adventurerReplenishPerDay = 1;
+        // 파티 인원 상한 → AdventurerParty.Replenish
+        [Tooltip("파티가 가질 수 있는 최대 인원")]
         [SerializeField] int adventurerPopulationCap = 30;
 
         [Header("전투 (TODO(기획) 판정 계수 미확정)")]
+        // 품목별 전력 기여. 파티전력 = 인원 × adventurerInitialPower + Σ(공급수량 × 이 값) → CombatResolver.Resolve
+        [Tooltip("품목별로 파티 전력에 더해주는 값")]
         [SerializeField] int[] equipmentPower = { 0, 0, 0, 30, 20, 5 };
+        // 성공률 = 이 값 + (파티전력 − 위험도) × 100 / 위험도 → CombatResolver.Resolve
+        [Tooltip("전투 성공률 계산의 기준값")]
         [SerializeField] int combatBaseSuccessPercent = 50;
+        // 위 성공률을 이 범위로 클램프한다 → CombatResolver.Resolve
+        [Tooltip("전투 성공률의 최솟값")]
         [SerializeField] int combatMinSuccessPercent = 5;
+        // 위 성공률을 이 범위로 클램프한다 → CombatResolver.Resolve
+        [Tooltip("전투 성공률의 최댓값")]
         [SerializeField] int combatMaxSuccessPercent = 95;
+        // 사망자 = 인원 × (100 − 성공률) × 이 값 / 10000. 성공이면 전자, 실패면 후자를 쓴다 → CombatResolver.Resolve
+        [Tooltip("전투 성공 시 사망률에 곱하는 계수")]
         [SerializeField] int casualtyPercentOnSuccess = 20;
+        // 사망자 = 인원 × (100 − 성공률) × 이 값 / 10000. 성공이면 전자, 실패면 후자를 쓴다 → CombatResolver.Resolve
+        [Tooltip("전투 실패 시 사망률에 곱하는 계수")]
         [SerializeField] int casualtyPercentOnFailure = 60;
+        // 채취 시도량 = 생존자 × 이 값 × (성공 100 / 실패 failureYieldPercent) / 100 → CombatResolver.Resolve
+        [Tooltip("생존자 1인당 채취하는 자원량")]
         [SerializeField] int resourceYieldPerCapita = 6;
+        // 채취량을 재료별로 나누는 비율(%). 재료 칸 합은 100이어야 하고, 정수 나눗셈 나머지는 첫 재료에 몰아준다 → CombatResolver.Resolve
+        [Tooltip("채취량을 재료별로 나누는 비율")]
         [SerializeField] int[] resourceYieldWeight = { 50, 30, 20, 0, 0, 0 };
+        // 전투 실패 시 채취량에 곱하는 비율(%) → CombatResolver.Resolve
+        [Tooltip("전투 실패 시 채취량에 곱하는 비율(%)")]
         [SerializeField] int failureYieldPercent = 30;
 
         [Header("시세 (TODO(기획) 민감도 계수 미확정)")]
+        // 재료 공급 압력의 강도(%). 압력 = (baseStock − 당일유입) × 이 값 / baseStock → MarketModel.ComputePrice
+        [Tooltip("재료 공급량이 가격에 미치는 민감도(%)")]
         [SerializeField] int marketSupplySensitivityPercent = 80;
+        // 제품 수요 압력의 강도(%). 압력 = (어제판매량 − marketProductDemandReference) × 이 값 / marketProductDemandReference → MarketModel.ComputePrice
+        [Tooltip("제품 수요량이 가격에 미치는 민감도(%)")]
         [SerializeField] int marketDemandSensitivityPercent = 60;
+        // 사망자 1명당 제품 가격 압력(%). 압력에 사망자 × 이 값이 더해진다 → MarketModel.ComputePrice
+        [Tooltip("사망자 1명당 제품 가격에 더해지는 압력(%)")]
         [SerializeField] int marketDeathPressurePercent = 5;
+        // 제품 수요의 기준 판매량. 수요 압력의 기준이자, 수요 = 이 값 × 현재인원 / adventurerInitialPopulation 의 계수 → MarketModel.ComputePrice, EconomySimulation
+        [Tooltip("제품 수요를 계산하는 기준 판매량")]
         [SerializeField] int marketProductDemandReference = 5;
 
         public int UpkeepPerDay => upkeepPerDay;
