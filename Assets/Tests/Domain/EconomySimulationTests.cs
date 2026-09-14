@@ -447,6 +447,154 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
+        #region 수요·위험도 충격 (Stage 7 4단계)
+
+        // 아래 두 헬퍼는 RunDaysWithEvents/RunOneDayWithEvents와 같은 "하루 굴리기" 뼈대를
+        // 그대로 따르지만 건드리지 않는다 — 위 공급 충격 region의 기존 3개 테스트가 그 두 함수를
+        // 그대로 쓰고 있어, 시그니처를 바꾸면(선택 인자를 늘리는 정도라도) 그 함수들의 diff에
+        // 손을 대는 셈이 된다. 이 region은 gold·stallCapacity·workshopCapacity를 이 region의
+        // 테스트에 맞게 훨씬 넉넉히 잡아야 하므로(아래 주석 참조), 대신 이름을 다르게 한
+        // 새 헬퍼로 그 넉넉한 값을 받는다.
+        //
+        // gold=100000·stallCapacity=300·workshopCapacity=200으로 이 region만 넉넉하게 늘린 이유
+        // — Potion(체력 포션)이 실제로 매대에 올라 팔리는지를 봐야 하는데:
+        //   ① 재료 Herb는 세 재료 중 가장 늦게(ItemId 순서상 마지막) 구매·가공되므로, 지갑이나
+        //      공방 처리량이 좁으면 IronOre·Leather가 먼저 다 써 버려 Herb·Potion에는 아무것도
+        //      안 남는다(직접 관측함 — gold=1000·workshopCapacity=50에서는 Potion 진열량이
+        //      항상 0이었다).
+        //   ② 매대 목표도 마찬가지로 ItemIds.Products 순서(IronSword→LeatherArmor→Potion)대로
+        //      먼저 온 완제품이 매대 용량을 다 차지한다(직접 관측함 — stallCapacity=100에서는
+        //      Potion 진열 목표가 항상 0으로 막혔다).
+        // 세 재료·세 완제품이 전부 병목 없이 돌게 gold·stallCapacity·workshopCapacity를 넉넉히
+        // 늘려서 "수요가 진짜 상한"인 상태를 만든 것이다.
+        static DayResult[] RunDaysWithAmpleResources(int seed, int days, EventDefinitionData[] eventDefinitions)
+        {
+            var (sim, shop, order) = NewAmpleFixture(seed, eventDefinitions);
+
+            var results = new DayResult[days];
+            for (int i = 0; i < days; i++)
+            {
+                AutoOrder(shop, order, sim.CurrentQuote);
+                results[i] = sim.AdvanceDay(order);
+            }
+            return results;
+        }
+
+        // RunDaysWithAmpleResources와 같은 하루 루프지만, DayResult 대신 시뮬레이션 자체를
+        // 돌려준다 — ★ DungeonState.RiskLevel처럼 DayResult에 담기지 않는 시뮬레이션 내부
+        // 상태(Dungeon, Party)를 N일 뒤에 직접 들여다봐야 하는 테스트(확정 4 불변식 검증)를
+        // 위해서다.
+        static EconomySimulation RunSimWithAmpleResources(int seed, int days, EventDefinitionData[] eventDefinitions)
+        {
+            var (sim, shop, order) = NewAmpleFixture(seed, eventDefinitions);
+
+            for (int i = 0; i < days; i++)
+            {
+                AutoOrder(shop, order, sim.CurrentQuote);
+                sim.AdvanceDay(order);
+            }
+            return sim;
+        }
+
+        static (EconomySimulation sim, ShopState shop, PlayerOrder order) NewAmpleFixture(
+            int seed, EventDefinitionData[] eventDefinitions)
+        {
+            var p = DomainTestFactory.Params(adventurerInitialPopulation: 24, eventDailyChancePerMyriad: 10000, maxConcurrentEvents: 1);
+            var shop = DomainTestFactory.Shop(gold: 100000, storageCapacity: 500, stallCapacity: 300, workshopCapacity: 200);
+            var sim = new EconomySimulation(p, shop, new Random(seed), null, eventDefinitions);
+            sim.Initialize();
+            var order = DomainTestFactory.Order(shop);
+            return (sim, shop, order);
+        }
+
+        // Potion에 거는 수요(Demand) 충격. -80%면 clamp(100-80, 20, 200)/100 = 20%로 수요가
+        // 1/5토막 난다 — 노이즈에 묻히지 않을 만큼 크게 잡았다.
+        static readonly EventDefinitionData[] PotionDemandShock =
+            { new EventDefinitionData(0, ShockVariable.Demand, ItemId.Potion, -80, 3, null) };
+
+        // 위험도(Risk) 충격은 TargetItem이 의미 없다(EventDefinitionData.TargetItem 문서 참조) —
+        // 그래도 필드는 채워야 하니 임의로 IronOre를 넣는다. intensity=2000(%)으로 크게 잡은
+        // 이유는 아래 주석대로다: 이 테스트의 모험가 전투력(BasePower = population(24) ×
+        // power(100) = 2400)이 위험도(약 100)를 압도해서, 성공률이 이미 상한(95%)에 clamp돼
+        // 있다 — 웬만한 위험도 상승은 상한 안에서 흡수돼 버려 "위험도 충격이 성공률을 낮췄다"는
+        // 차이가 보이지 않는다. intensity=2000이면 EffectiveRisk가 riskLevel(약 103) +
+        // min(103×2000/100, cap 5000) ≈ 2163까지 뛰어서, 성공률 공식이 상한 밑으로 내려와
+        // (실측 78% vs 이벤트 없을 때 95%) 차이가 뚜렷하게 보인다.
+        static readonly EventDefinitionData[] IronOreRiskShock =
+            { new EventDefinitionData(0, ShockVariable.Risk, ItemId.IronOre, 2000, 3, null) };
+
+        // ⚠️ 이벤트는 N일차 밤 끝(events.Advance)에 발동하고, 수요·위험도 충격은 그 다음날
+        // (N+1일차)에야 저녁 판매·밤 전투가 처음 읽는다(EconomySimulation.AdvanceDay의 ⑤밤
+        // 진입부 주석 참조). 그래서 이 region의 모든 테스트는 최소 2일을 돌리고 인덱스 1(=2일차)
+        // 이후를 비교한다 — 1일만 돌리면 이벤트 유무의 차이가 전혀 나타나지 않아 무의미한(둘 다
+        // 0인) 통과가 나온다.
+
+        [Test]
+        public void AdvanceDay_DemandShock_ChangesUnitsSold()
+        {
+            var noEvent = RunDaysWithAmpleResources(seed: 999, days: 2, eventDefinitions: null);
+            var withEvent = RunDaysWithAmpleResources(seed: 999, days: 2, eventDefinitions: PotionDemandShock);
+
+            // 2일차(index 1)에서 실측: noEvent Potion 판매량=5, withEvent 판매량=1.
+            Assert.Less(withEvent[1].SoldQuantity[ItemId.Potion], noEvent[1].SoldQuantity[ItemId.Potion],
+                "수요 충격이 걸린 다음날, 해당 완제품의 판매량이 이벤트가 없을 때보다 줄어야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_DemandShock_LeavesOtherProductsAlone()
+        {
+            var noEvent = RunDaysWithAmpleResources(seed: 999, days: 2, eventDefinitions: null);
+            var withEvent = RunDaysWithAmpleResources(seed: 999, days: 2, eventDefinitions: PotionDemandShock);
+
+            // 2일차(index 1)에서만 비교한다 — 3일차부터는 Potion도 EquipmentPower(5)를 가진
+            // 장비라 판매량이 갈리면 그날 밤 전투력·사상자·인구가 갈리고, 그 인구가 다음날
+            // 수요(demand = reference × population / initialPopulation)에도 번져서 IronSword·
+            // LeatherArmor 판매량까지 간접적으로 달라진다. 이 테스트가 보려는 건 "수요 충격이
+            // 다른 완제품에 직접 번지지 않는다"는 것이므로, 그 파급이 아직 시작되지 않은 첫
+            // 관측일(2일차)에서만 동일함을 확인한다.
+            Assert.AreEqual(noEvent[1].SoldQuantity[ItemId.IronSword], withEvent[1].SoldQuantity[ItemId.IronSword],
+                "수요 충격과 무관한 완제품의 판매량은 그대로여야 한다.");
+            Assert.AreEqual(noEvent[1].SoldQuantity[ItemId.LeatherArmor], withEvent[1].SoldQuantity[ItemId.LeatherArmor],
+                "수요 충격과 무관한 완제품의 판매량은 그대로여야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_RiskShock_LowersSuccessChance()
+        {
+            var noEvent = RunDaysWithAmpleResources(seed: 999, days: 2, eventDefinitions: null);
+            var withEvent = RunDaysWithAmpleResources(seed: 999, days: 2, eventDefinitions: IronOreRiskShock);
+
+            // 2일차(index 1)에서 실측: noEvent 성공률=95%·판정위험도=103, withEvent 성공률=78%·
+            // 판정위험도=2163.
+            Assert.Less(withEvent[1].Combat.SuccessChancePercent, noEvent[1].Combat.SuccessChancePercent,
+                "위험도 충격이 걸린 다음날, 전투 성공률이 이벤트가 없을 때보다 낮아야 한다.");
+            Assert.Greater(withEvent[1].Combat.DungeonRisk, noEvent[1].Combat.DungeonRisk,
+                "위험도 충격이 걸린 다음날, 판정에 쓰인 위험도가 이벤트가 없을 때보다 높아야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_RiskShock_DoesNotMutateDungeonRiskLevel()
+        {
+            // ★ 확정 4(EventScheduler.EffectiveRisk 문서 참조)의 핵심 불변식: 위험도 충격은
+            // CombatResolver.Resolve 판정 한 번에만 쓰이는 일시 보정값이고, 절대
+            // DungeonState.RiskLevel에 다시 쓰이지 않는다. DungeonState.NextRiskLevel은 현재
+            // RiskLevel과 파라미터만으로 다음 값을 계산하므로(전투 결과와 무관), 이벤트가 있든
+            // 없든 RiskLevel의 궤적은 완전히 같아야 한다.
+            const int days = 10;
+            var noEvent = RunSimWithAmpleResources(seed: 999, days: days, eventDefinitions: null);
+            var withEvent = RunSimWithAmpleResources(seed: 999, days: days, eventDefinitions: IronOreRiskShock);
+
+            Assert.AreEqual(noEvent.Dungeon.RiskLevel, withEvent.Dungeon.RiskLevel,
+                "위험도 충격이 있든 없든 DungeonState.RiskLevel의 궤적은 같아야 한다(확정 4).");
+
+            // ⚠️ Dungeon.Resources는 여기서 비교하지 않는다 — Resources는 매일 밤 전투 판정
+            // (Extract)이 깎고 회복분이 채우는 값이라, 위험도 충격이 전투 성공률·사상자·채취량을
+            // 바꾸면 Resources도 정당하게 달라질 수 있다(달라지지 않는 게 이상한 값이다). 확정
+            // 4가 보장하는 건 RiskLevel의 궤적뿐이다.
+        }
+
+        #endregion
+
         #region 자동 주문 봇
 
         /// <summary>

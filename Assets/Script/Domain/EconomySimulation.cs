@@ -101,6 +101,10 @@ namespace InfiniteSupplyDungeon.Domain
                 // 수요 상한이 모험가 인구에 비례한다 — 기획서 §6이 "수요 천장을 올리는 유일한
                 // 길은 모험가 수"라고 못 박은 것을 그대로 옮긴 것이다.
                 int demand = p.MarketProductDemandReference * Party.Population / Math.Max(1, p.AdventurerInitialPopulation);
+                // 수요 충격(기획서 §7, Stage 7 4단계). events는 생성자가 항상 만들어 주므로(위 필드
+                // 선언 참조) null 가드가 필요 없다 — MarketModel.Next와 달리 EconomySimulation은
+                // 외부 호출자가 events 없이 부를 수 있는 공개 API가 아니다.
+                demand = demand * events.DemandMultiplierPercent(product) / 100;
                 int price = CurrentQuote[product].Price;
                 int qty = Math.Min(shop.DisplayedOf(product), demand);
 
@@ -145,7 +149,14 @@ namespace InfiniteSupplyDungeon.Domain
             // TODO(기획) 장비 소모/보유 모델 미확정 — 지금은 "그날 산 장비로 그날만 싸운다"로
             // 가정했다. 내구도나 재사용 개념이 생기면 이 전제를 다시 봐야 한다.
             var supplied = soldQuantity;
-            var outcome = resolver.Resolve(Dungeon, Party, supplied, rng);
+            // 위험도 충격(기획서 §7, Stage 7 4단계): 저녁 판매(수요 충격, 위)와 이 밤 전투(위험도
+            // 충격) 둘 다 이날 events.Advance(rng)를 부르기 전에 읽는다 — 즉 오늘 하루가 읽는
+            // 건 "어제 밤 끝(N-1일차 결산)에 발동한" 이벤트다. 오늘 아침 소문 게시판에서 플레이어가
+            // 읽는 문구도 바로 그 N-1일차 DayResult.NewsPhraseId이므로, 소문을 읽은 그날 하루의
+            // 수요·위험도가 실제로 그 소문대로 움직인다(기획서 §7이 요구하는 "루머가 발동일 당일에
+            // 바로 체감된다"는 조건). events.Advance(rng)는 아래(⑤밤의 끝)에서 이 하루가 다 끝난
+            // 뒤에야 불려서 "내일 읽을" 새 이벤트를 판정한다.
+            var outcome = resolver.Resolve(Dungeon, Party, supplied, rng, events);
 
             RaidLoss raid = default;
             if (outcome.RaidTriggered)
@@ -174,9 +185,10 @@ namespace InfiniteSupplyDungeon.Domain
             // ★ 이벤트 판정은 밤(N일차) 끝에서 한다 — 그래서 오늘 발동한 공급 충격이 바로 다음
             // market.Next(Day + 1, ...) 호출(N+1일 시세)에 실리고, 문구도 같은 DayResult(N일차
             // 결과)에 실려 플레이어에게 같은 아침 화면(소문 게시판 + 오늘 시세)으로 함께 도착한다
-            // (확정 3). 수요/위험도 충격은 여기서 쓰지 않는다 — CombatResolver(위험도)와 저녁
-            // 판매 루프(수요)는 다음 AdvanceDay 호출에서야 이 스케줄러를 다시 읽으므로, 그 두
-            // 배율은 "다음 날" 읽히는 셈이라 여기 결산 경로에는 연결할 게 없다(Stage 7 4단계).
+            // (확정 3). 오늘의 저녁 판매(수요, 위)와 밤 전투(위험도, 위)는 이 호출보다 앞서
+            // 실행되므로 오늘 발동한 이벤트가 아니라 "어제 밤 끝에 발동한" 이벤트를 읽는다 — 다음
+            // AdvanceDay 호출(N+1일차)에서야 이 스케줄러가 오늘 발동한 이벤트를 처음 읽는다
+            // (Stage 7 4단계, 위 ⑤밤 진입부 주석 참조).
             events.Advance(rng);
 
             // ── 다음날 준비 ──────────────────────────────────────

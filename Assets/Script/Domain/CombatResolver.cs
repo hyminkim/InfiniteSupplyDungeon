@@ -22,8 +22,12 @@ namespace InfiniteSupplyDungeon.Domain
             p = parameters;
         }
 
-        /// <summary>★ 전투 판정 공식의 유일한 지점.</summary>
-        public CombatOutcome Resolve(DungeonState dungeon, AdventurerParty party, ItemTally suppliedEquipment, Random rng)
+        /// <summary>
+        /// ★ 전투 판정 공식의 유일한 지점. <paramref name="events"/>는 선택 인자다(Stage 7
+        /// 4단계 이전의 모든 기존 호출부가 4개 인자만 넘기고도 그대로 컴파일돼야 한다) — null이면
+        /// 위험도 충격이 전혀 없는 것처럼 동작한다.
+        /// </summary>
+        public CombatOutcome Resolve(DungeonState dungeon, AdventurerParty party, ItemTally suppliedEquipment, Random rng, EventScheduler events = null)
         {
             if (dungeon == null) throw new ArgumentNullException(nameof(dungeon));
             if (party == null) throw new ArgumentNullException(nameof(party));
@@ -34,7 +38,15 @@ namespace InfiniteSupplyDungeon.Domain
                 equipPower += suppliedEquipment[id] * p.EquipmentPowerOf(id);
 
             int partyPower = party.BasePower + equipPower;
-            int risk = Math.Max(1, dungeon.RiskLevel); // 0 나눗셈 방지
+
+            // 확정 4(EventScheduler.EffectiveRisk 문서 참조): 위험도 충격은 이번 판정 한 번에만
+            // 쓰는 턴제 일시 보정이다. events가 null이 아니면 EffectiveRisk가 이미 Math.Max(1, …)
+            // 클램프를 적용해 돌려주므로 여기서 다시 감싸지 않는다. 이 값은 절대
+            // DungeonState.RiskLevel에 다시 쓰지 않는다 — RiskLevel은 매일 복리로 오르는 영구
+            // 상태라, 여기서 만든 일시 보정값을 써 넣으면 durationTurns가 의미를 잃는다.
+            int risk = events == null
+                ? Math.Max(1, dungeon.RiskLevel) // 0 나눗셈 방지
+                : events.EffectiveRisk(dungeon.RiskLevel);
 
             long rawChance = p.CombatBaseSuccessPercent + (long)(partyPower - risk) * 100 / risk;
             int chance = Math.Min(p.CombatMaxSuccessPercent, Math.Max(p.CombatMinSuccessPercent, (int)rawChance));
