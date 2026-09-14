@@ -4,6 +4,7 @@ using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace InfiniteSupplyDungeon.App
@@ -51,8 +52,8 @@ namespace InfiniteSupplyDungeon.App
         [SerializeField] int randomSeed = 20260911;
 
         [Header("연출")]
-        [Tooltip("0으로 두면 연출을 건너뛴다 — 밸런싱 중 ④의 방문 연출을 매번 기다릴 수 없다.")]
-        [SerializeField] float cutsceneSeconds = 1f;
+        [Tooltip("연출 페이즈는 클릭해야 넘어간다. 이 값은 클릭을 받기 전 최소 노출 시간(초)이다 — 0이면 들어오자마자 클릭을 받는다.")]
+        [SerializeField] float minSecondsBeforeAdvance = 0f;
 
         /// <summary>한 프레임 안에서 허용하는 최대 전환 횟수. 무한 루프(하루가 한 프레임에 몇 바퀴씩 도는 사고)를 막는다.</summary>
         const int MaxTransitionsPerFrame = 8;
@@ -61,6 +62,7 @@ namespace InfiniteSupplyDungeon.App
         IDayPhase[] phases;
         int currentIndex;
         bool pendingAdvance;
+        bool advanceInput;
 
         void Start()
         {
@@ -92,11 +94,11 @@ namespace InfiniteSupplyDungeon.App
 
             phases = new IDayPhase[]
             {
-                new MorningPhase(() => cutsceneSeconds, uiManager),      // ①아침
-                new PriceFixingPhase(() => cutsceneSeconds, uiManager),  // ②오전 공시
+                new MorningPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),      // ①아침
+                new PriceFixingPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),  // ②오전 공시
                 new TradingPhase(buyPanel, sellPanel, decideButton, uiManager, expansionPanel, expansionCosts), // ③영업
-                new SettlementPhase(() => cutsceneSeconds, uiManager),   // ④결산
-                new NightPhase(() => cutsceneSeconds, uiManager),        // ⑤밤
+                new SettlementPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),   // ④결산
+                new NightPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),        // ⑤밤
             };
 
             ctx.QuoteChanged += RefreshHeader;
@@ -132,9 +134,13 @@ namespace InfiniteSupplyDungeon.App
 
         void Update()
         {
+            // 입력은 프레임 맨 앞에서 한 번만 읽는다. 전환 루프 안에서 새로 들어온 페이즈가 같은
+            // 프레임의 클릭을 또 집어 연달아 넘어가지 않도록, 루프가 끝나면 반드시 지운다.
+            advanceInput = ReadAdvanceInput();
+
             phases[currentIndex].Tick(Time.deltaTime);
 
-            // ⚠️ Completed는 Enter/Tick 호출 스택 안에서 즉시 올라올 수 있다(cutsceneSeconds = 0).
+            // ⚠️ Completed는 Enter/Tick 호출 스택 안에서 즉시 올라올 수 있다(minSecondsBeforeAdvance = 0).
             // 전환을 그 호출 스택 안에서 재귀로 처리하면 스택이 깊어지므로, 대신 플래그를 세워
             // 두고 여기 while 루프에서 한꺼번에 푼다. 한 프레임에 5개를 전부 도는 무한 루프가
             // 되지 않도록 전환 횟수에 상한을 둔다.
@@ -155,6 +161,23 @@ namespace InfiniteSupplyDungeon.App
                     break;
                 }
             }
+
+            advanceInput = false;
+        }
+
+        /// <summary>
+        /// 이 프레임에 "다음" 입력이 들어왔는지. 입력을 읽는 곳은 여기 한 곳뿐이고, 페이즈에는
+        /// 델리게이트로만 건네준다 — 페이즈가 UnityEngine.InputSystem에 직접 의존하지 않아야
+        /// EditMode 테스트에서 그대로 만들 수 있다.
+        /// </summary>
+        bool AdvanceRequested() => advanceInput;
+
+        /// <summary>마우스 왼쪽 클릭 또는 아무 키. 프로젝트는 새 Input System 전용이라 UnityEngine.Input을 쓸 수 없다.</summary>
+        static bool ReadAdvanceInput()
+        {
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) return true;
+            if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) return true;
+            return false;
         }
 
         // ⚠️ Completed 구독은 Enter 직전에 걸고 Exit 직후에 뗀다. 5개를 한꺼번에 구독해 두면

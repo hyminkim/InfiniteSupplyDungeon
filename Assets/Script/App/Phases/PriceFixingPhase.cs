@@ -17,7 +17,7 @@ namespace InfiniteSupplyDungeon.App.Phases
         readonly UIManager ui;
 
         public PriceFixingPhase(System.Func<float> durationProvider,
-            UIManager ui = null) : base(durationProvider)
+            UIManager ui = null, System.Func<bool> advanceRequested = null) : base(durationProvider, advanceRequested)
         {
             this.ui = ui;
         }

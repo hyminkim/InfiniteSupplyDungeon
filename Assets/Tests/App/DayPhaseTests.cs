@@ -9,6 +9,8 @@ namespace InfiniteSupplyDungeon.Tests.App
     sealed class TestStagingPhase : StagingPhase
     {
         public TestStagingPhase(Func<float> durationProvider) : base(durationProvider) { }
+        public TestStagingPhase(Func<float> durationProvider, Func<bool> advanceRequested)
+            : base(durationProvider, advanceRequested) { }
         public override string DisplayName => "테스트";
     }
 
@@ -104,6 +106,37 @@ namespace InfiniteSupplyDungeon.Tests.App
 
             foreach (var phase in phases)
                 Assert.IsFalse(string.IsNullOrEmpty(phase.DisplayName), $"{phase.GetType().Name}의 DisplayName이 비어있다.");
+        }
+
+        [Test]
+        public void StagingPhase가_클릭_전에는_시간이_지나도_안_넘어간다()
+        {
+            var phase = new TestStagingPhase(() => 0f, () => false);
+            int completedCount = 0;
+            phase.Completed += () => completedCount++;
+
+            phase.Enter(AppTestFactory.Context());
+            phase.Tick(1f);
+            phase.Tick(1f);
+            phase.Tick(1f);
+
+            Assert.AreEqual(0, completedCount, "클릭이 없으면 최소 시간이 아무리 지나도 넘어가면 안 된다.");
+        }
+
+        [Test]
+        public void StagingPhase가_최소_시간이_지난_뒤_클릭하면_넘어간다()
+        {
+            bool clicked = true;
+            var phase = new TestStagingPhase(() => 1f, () => clicked);
+            int completedCount = 0;
+            phase.Completed += () => completedCount++;
+
+            phase.Enter(AppTestFactory.Context());
+            phase.Tick(0.5f);
+            Assert.AreEqual(0, completedCount, "최소 시간이 지나기 전에는 클릭해도 넘어가면 안 된다.");
+
+            phase.Tick(0.5f);
+            Assert.AreEqual(1, completedCount, "최소 시간이 지난 뒤 클릭 상태면 넘어가야 한다.");
         }
     }
 }

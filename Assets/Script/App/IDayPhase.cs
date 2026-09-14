@@ -22,20 +22,23 @@ namespace InfiniteSupplyDungeon.App
     }
 
     /// <summary>
-    /// 입력이 없는 연출 전용 페이즈의 공통 뼈대. 정해진 시간이 지나면 스스로 <see cref="Completed"/>를
-    /// 올린다. 밸런싱 중에는 `GameManager`가 cutsceneSeconds를 0으로 두어 즉시 넘긴다.
+    /// 입력이 없는 연출 전용 페이즈의 공통 뼈대. durationProvider는 클릭을 받기 전 최소 노출 시간이고,
+    /// advanceRequested가 주어지면 그 시간이 지난 뒤 이 델리게이트가 true를 돌려줄 때까지 기다렸다가
+    /// <see cref="Completed"/>를 올린다. advanceRequested가 null이면 예전처럼 시간만으로 넘어간다(테스트가 이 경로를 쓴다).
     /// </summary>
     public abstract class StagingPhase : IDayPhase
     {
         protected GameContext Ctx { get; private set; }
 
         readonly Func<float> durationProvider; // GameManager의 인스펙터 값을 매번 읽는다(런타임 조절 가능)
+        readonly Func<bool> advanceRequested; // 클릭 등 "다음" 입력 여부. null이면 시간만으로 넘어간다
         float elapsed;
         bool done;
 
-        protected StagingPhase(Func<float> durationProvider)
+        protected StagingPhase(Func<float> durationProvider, Func<bool> advanceRequested = null)
         {
             this.durationProvider = durationProvider ?? throw new ArgumentNullException(nameof(durationProvider));
+            this.advanceRequested = advanceRequested;
         }
 
         public abstract string DisplayName { get; }
@@ -53,7 +56,9 @@ namespace InfiniteSupplyDungeon.App
         public void Tick(float deltaTime)
         {
             elapsed += deltaTime;
-            if (elapsed >= durationProvider()) Complete();
+            if (elapsed < durationProvider()) return;          // 최소 노출 시간
+            if (advanceRequested != null && !advanceRequested()) return; // 클릭 대기
+            Complete();
         }
 
         public void Exit()
