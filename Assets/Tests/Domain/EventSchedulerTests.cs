@@ -44,6 +44,19 @@ namespace InfiniteSupplyDungeon.Tests.Domain
                 Assert.AreEqual(100, scheduler.SupplyMultiplierPercent(id));
         }
 
+        [Test]
+        public void Advance_EmptyDefinitions_ConsumesNoRngDraws()
+        {
+            var scheduler = new EventScheduler(DomainTestFactory.Params(eventDailyChancePerMyriad: 10000), null);
+            var rng = CountingRandom.AlwaysRoll(0);
+
+            scheduler.Advance(rng);
+
+            Assert.AreEqual(0, rng.CallCount,
+                "아직 이벤트를 하나도 authoring하지 않은 테이블은 rng를 전혀 소비하면 안 된다 — " +
+                "그렇지 않으면 나중에 이벤트를 채워 넣는 순간 그 전까지의 모든 시드 기반 결정성 결과가 바뀐다.");
+        }
+
         #endregion
 
         #region 발동 확률

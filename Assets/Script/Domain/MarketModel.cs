@@ -34,14 +34,27 @@ namespace InfiniteSupplyDungeon.Domain
             return new DailyQuote(day, quotes);
         }
 
-        /// <summary>전날 시세·전투 결과·판매량으로 오늘 공시를 만든다.</summary>
-        public DailyQuote Next(int day, DailyQuote previous, CombatOutcome outcome, ItemTally soldYesterday)
+        /// <summary>
+        /// 전날 시세·전투 결과·판매량으로 오늘 공시를 만든다. <paramref name="events"/>는 선택
+        /// 인자다(Stage 7 3단계 이전의 모든 기존 호출부가 4개 인자만 넘기고도 그대로 컴파일돼야
+        /// 한다) — null이면 이벤트 충격이 전혀 없는 것처럼 동작한다.
+        /// </summary>
+        public DailyQuote Next(int day, DailyQuote previous, CombatOutcome outcome, ItemTally soldYesterday, EventScheduler events = null)
         {
             var quotes = new ItemQuote[ItemIds.Count];
             for (int i = 0; i < ItemIds.Count; i++)
             {
                 var id = (ItemId)i;
                 int marketStock = ItemIds.IsMaterial(id) ? outcome.ResourceInflow[id] : 0;
+                // 확정 3(기획서 §7): 공급 충격은 물량과 가격을 같은 아침에 같이 움직인다. 여기서
+                // marketStock을 먼저 줄이고 그 값을 그대로 ComputePrice와 ItemQuote.MarketStock에
+                // 둘 다 넘기는 이유다 — 플레이어가 그날 아침 소문 게시판에서 품귀 소식을 읽었는데
+                // 매대에는 여전히 물량이 그대로 쌓여 있으면(가격만 오르고 살 수 있는 양은 안
+                // 줄면) 소문과 화면이 어긋나 보인다. 완제품에는 공급 충격을 걸지 않는다(재료만
+                // Data가 캐는 대상이라 Supply 이벤트의 TargetItem도 항상 재료다).
+                if (events != null && ItemIds.IsMaterial(id))
+                    marketStock = marketStock * events.SupplyMultiplierPercent(id) / 100;
+
                 int price = ComputePrice(id, marketStock, outcome, soldYesterday);
                 int delta = price - previous[id].Price;
                 quotes[i] = new ItemQuote(price, delta, marketStock);

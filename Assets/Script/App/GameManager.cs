@@ -85,7 +85,8 @@ namespace InfiniteSupplyDungeon.App
             shop.Buy(ItemId.Potion, 10, 0);
 
             var sim = new EconomySimulation(p, shop, new System.Random(randomSeed),
-                eventTable != null ? eventTable.ToNewsPhrases() : null);
+                eventTable != null ? eventTable.ToNewsPhrases() : null,
+                eventTable != null ? eventTable.ToEventDefinitions() : null);
 
             // ★ 패널을 만들기 전에 주문이 매대와 동기화돼 있어야 한다 — 아니면 "모든 완제품
             // 목표 0"이 매대를 비우라는 주문으로 읽힌다(목표 수량 계약).

@@ -18,6 +18,7 @@ namespace InfiniteSupplyDungeon.Domain
         readonly CombatResolver resolver;
         readonly MarketModel market;
         readonly NewsModel news;
+        readonly EventScheduler events;
 
         // 매일 재사용하는 누산기. 배속 밸런싱 루프(1000일)에서 할당을 0으로 유지한다 —
         // CombatResolver.inflowBuilder와 같은 패턴.
@@ -39,7 +40,8 @@ namespace InfiniteSupplyDungeon.Domain
 
         bool initialized;
 
-        public EconomySimulation(SimulationParameters parameters, ShopState shop, Random rng, NewsPhraseEntry[] newsPhrases = null)
+        public EconomySimulation(SimulationParameters parameters, ShopState shop, Random rng, NewsPhraseEntry[] newsPhrases = null,
+            EventDefinitionData[] eventDefinitions = null)
         {
             parameters.Validate();
             this.shop = shop ?? throw new ArgumentNullException(nameof(shop));
@@ -51,6 +53,7 @@ namespace InfiniteSupplyDungeon.Domain
             resolver = new CombatResolver(p);
             market = new MarketModel(p);
             news = new NewsModel(newsPhrases);
+            events = new EventScheduler(p, eventDefinitions);
         }
 
         /// <summary>Day 1 시세를 공시하고 돌려준다. 두 번 부르면 예외.</summary>
@@ -168,8 +171,16 @@ namespace InfiniteSupplyDungeon.Domain
             Dungeon.AdvanceNight(p);
             Party.Replenish(p);
 
+            // ★ 이벤트 판정은 밤(N일차) 끝에서 한다 — 그래서 오늘 발동한 공급 충격이 바로 다음
+            // market.Next(Day + 1, ...) 호출(N+1일 시세)에 실리고, 문구도 같은 DayResult(N일차
+            // 결과)에 실려 플레이어에게 같은 아침 화면(소문 게시판 + 오늘 시세)으로 함께 도착한다
+            // (확정 3). 수요/위험도 충격은 여기서 쓰지 않는다 — CombatResolver(위험도)와 저녁
+            // 판매 루프(수요)는 다음 AdvanceDay 호출에서야 이 스케줄러를 다시 읽으므로, 그 두
+            // 배율은 "다음 날" 읽히는 셈이라 여기 결산 경로에는 연결할 게 없다(Stage 7 4단계).
+            events.Advance(rng);
+
             // ── 다음날 준비 ──────────────────────────────────────
-            var tomorrowQuote = market.Next(Day + 1, CurrentQuote, outcome, supplied);
+            var tomorrowQuote = market.Next(Day + 1, CurrentQuote, outcome, supplied, events);
             int phraseId = news.SelectPhrase(outcome, raid, rng);
 
             stallRemainingBuilder.Clear();

@@ -359,6 +359,94 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
+        #region 공급 충격 (Stage 7 3단계)
+
+        // 이 region의 이벤트는 전부 IronOre에 거는 공급(Supply) 충격이다. chance를 10000으로 두면
+        // roll(0~9999)이 항상 chance보다 작아 매일 반드시 발동한다(EventSchedulerTests의 ⚠️ 주석과
+        // 같은 이유) — 그래서 실제 System.Random을 그대로 써도 발동 여부가 흔들리지 않는다.
+        // maxConcurrentEvents=1, durationTurns=3으로 둔 것은 이 테스트들이 하루만 진행하므로
+        // 상한/만료 어느 쪽도 걸리지 않게 하기 위해서다.
+        //
+        // seed=999·adventurerInitialPopulation=24는 임의로 고른 값이 아니다 — 이 조합이 아니면
+        // 기본 BaseStock(IronOre=80)·MarketSupplySensitivityPercent(80)·PriceSwingPercent(20) 밑에서
+        // 이벤트 없이도 이미 가격이 ±20% 밴드 상한(54)에 clamp돼 있어(그날 채취량이 워낙 적어 pressure가
+        // 크다), 이벤트가 물량을 더 줄여도 상한에서 상한으로 움직이는 꼴이라 "이벤트가 가격을 올렸다"는
+        // 차이가 밴드에 묻혀 사라진다. adventurerInitialPopulation을 24로 올려 채취량(IronOre 유입량)을
+        // 73까지 끌어올리면 이벤트 없는 날의 가격이 48(밴드 안쪽)로 내려와, 이벤트가 물량을 절반으로
+        // 줄였을 때(73→36) 가격이 48보다 뚜렷하게 높은 54로 갈리는 걸 볼 수 있다.
+        static readonly EventDefinitionData[] IronOreSupplyShock =
+            { new EventDefinitionData(0, ShockVariable.Supply, ItemId.IronOre, -50, 3, null) };
+
+        [Test]
+        public void AdvanceDay_SupplyShock_LowersTomorrowsMarketStock()
+        {
+            var noEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: null);
+            var withEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: IronOreSupplyShock);
+
+            Assert.Less(withEvent.TomorrowQuote[ItemId.IronOre].MarketStock,
+                noEvent.TomorrowQuote[ItemId.IronOre].MarketStock,
+                "공급 충격이 걸린 재료는 다음날 시장 물량이 이벤트가 없을 때보다 줄어야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_SupplyShock_RaisesTomorrowsPrice()
+        {
+            var noEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: null);
+            var withEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: IronOreSupplyShock);
+
+            // 위 IronOreSupplyShock 주석대로, adventurerInitialPopulation=24로 물량을 밴드 안쪽
+            // (48)까지 낮춰 뒀기 때문에 이벤트 유무의 차이가 ±20% 밴드에 가려지지 않는다.
+            Assert.Greater(withEvent.TomorrowQuote[ItemId.IronOre].Price,
+                noEvent.TomorrowQuote[ItemId.IronOre].Price,
+                "물량이 얇아지면 (baseStock - marketStock) × sensitivity / baseStock 압력이 커져 가격이 더 올라야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_SupplyShock_LeavesProductStockUntouched()
+        {
+            var withEvent = RunOneDayWithEvents(seed: 999, eventDefinitions: IronOreSupplyShock);
+
+            foreach (var product in ItemIds.Products)
+                Assert.AreEqual(0, withEvent.TomorrowQuote[product].MarketStock,
+                    $"{product}: 완제품은 공급 충격과 무관하게 시장 물량이 항상 0이어야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_NoEventDefinitions_ProducesIdenticalSequenceToNoScheduler()
+        {
+            // null과 빈 배열 둘 다 "authoring된 이벤트가 없다"는 같은 뜻이어야 한다 — Task A에서 고친
+            // "definitions가 비어 있으면 rng를 전혀 소비하지 않는다" 규칙이 지켜지는지를 보는
+            // 회귀 방지 테스트다. 두 실행이 조금이라도 다른 rng 소비를 하면 200일 뒤에는 반드시
+            // 어긋난 값이 나온다.
+            var results1 = RunDaysWithEvents(seed: 777, days: 200, eventDefinitions: null);
+            var results2 = RunDaysWithEvents(seed: 777, days: 200, eventDefinitions: Array.Empty<EventDefinitionData>());
+
+            for (int i = 0; i < results1.Length; i++)
+                AssertDayResultEqual(results1[i], results2[i], i);
+        }
+
+        static DayResult RunOneDayWithEvents(int seed, EventDefinitionData[] eventDefinitions)
+            => RunDaysWithEvents(seed, days: 1, eventDefinitions)[0];
+
+        static DayResult[] RunDaysWithEvents(int seed, int days, EventDefinitionData[] eventDefinitions)
+        {
+            var p = DomainTestFactory.Params(adventurerInitialPopulation: 24, eventDailyChancePerMyriad: 10000, maxConcurrentEvents: 1);
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500, stallCapacity: 100, workshopCapacity: 50);
+            var sim = new EconomySimulation(p, shop, new Random(seed), null, eventDefinitions);
+            sim.Initialize();
+            var order = DomainTestFactory.Order(shop);
+
+            var results = new DayResult[days];
+            for (int i = 0; i < days; i++)
+            {
+                AutoOrder(shop, order, sim.CurrentQuote);
+                results[i] = sim.AdvanceDay(order);
+            }
+            return results;
+        }
+
+        #endregion
+
         #region 자동 주문 봇
 
         /// <summary>

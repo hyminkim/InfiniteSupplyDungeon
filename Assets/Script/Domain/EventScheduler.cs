@@ -52,8 +52,8 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         /// <summary>
-        /// 하루치 이벤트 판정. 순서: ①지속 턴 감소·만료 제거 → ②rng 2회 소비(항상) → ③발동 조건
-        /// 검사 → ④발동이면 활성 목록에 추가.
+        /// 하루치 이벤트 판정. 순서: ①지속 턴 감소·만료 제거 → ②rng 소비(definitions가 비어
+        /// 있으면 0회, 있으면 항상 2회) → ③발동 조건 검사 → ④발동이면 활성 목록에 추가.
         /// </summary>
         public void Advance(Random rng)
         {
@@ -73,11 +73,28 @@ namespace InfiniteSupplyDungeon.Domain
             }
             activeCount = w;
 
-            // ② ★ roll과 pick은 항상 이 순서로, 발동 여부와 무관하게 정확히 한 번씩 뽑는다.
-            // rng 호출 횟수가 분기(발동/미발동, 상한 도달 여부)에 따라 달라지면 같은 시드로 돌려도
-            // 이후 난수열이 어긋난다 — CombatResolver.cs:42-44, NewsModel.cs:96-98과 같은 이유로
-            // 이 파일에서 가장 중요한 불변식이다. pick이 아래에서 버려지는 경우(미발동, 상한 도달)에도
-            // 반드시 호출은 한다.
+            // ② ★ rng 소비 규칙은 두 가지로 나뉜다 — 이유가 서로 다르다.
+            //   (a) definitions가 비어 있으면(아직 이벤트를 하나도 authoring하지 않았으면) rng를
+            //       전혀 부르지 않고 바로 반환한다. NewsModel.cs:96-98과 같은 이유다 — "이벤트
+            //       테이블이 비어 있는지"가 이후 난수열을 흔들면, 나중에 이벤트를 채워 넣는 순간
+            //       그 전까지의 모든 결정성 시드가 깨진다. 이 클래스는 발동 판정을 위해 rng를
+            //       부르므로, 판정할 이벤트가 원천적으로 없을 때는 NewsModel의 "후보가 없으면
+            //       rng를 부르지 않는다"와 정확히 같은 상황이다.
+            //   (b) definitions가 하나라도 있으면 roll·pick을 항상 이 순서로, 발동 여부와
+            //       무관하게 정확히 두 번씩 뽑는다. rng 호출 횟수가 분기(발동/미발동, 상한 도달
+            //       여부)에 따라 달라지면 같은 시드로 돌려도 이후 난수열이 어긋난다 —
+            //       CombatResolver.cs:42-44와 같은 이유로 이 경로에서 가장 중요한 불변식이다.
+            //       pick이 아래에서 버려지는 경우(미발동, 상한 도달)에도 반드시 호출은 한다.
+            //       (a)와 (b)가 다른 이유: (a)는 "판정할 이벤트가 없다"는 구조적 사실이라 매일
+            //       똑같이 유지되므로 호출 횟수가 갈릴 일이 없고, (b)는 "이벤트가 있는데 이번엔
+            //       발동했는지"라는 매일 달라지는 결과라 호출 횟수를 고정해 둬야 한다.
+            if (definitions.Length == 0)
+            {
+                FiredEventId = NoEvent;
+                FiredPhraseIds = emptyPhraseIds;
+                return;
+            }
+
             int roll = rng.Next(10000);
             int pick = rng.Next(Math.Max(1, definitions.Length));
 
