@@ -99,7 +99,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             {
                 new MorningPhase(() => 0f),
                 new PriceFixingPhase(() => 0f),
-                new TradingPhase(null, null, null),
+                new TradingPhase(null, null, null, null),
                 new SettlementPhase(() => 0f),
                 new NightPhase(() => 0f),
             };

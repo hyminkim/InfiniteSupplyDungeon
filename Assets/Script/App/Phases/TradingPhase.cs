@@ -18,22 +18,29 @@ namespace InfiniteSupplyDungeon.App.Phases
     {
         readonly TradePanel buyPanel;
         readonly TradePanel sellPanel;
+        readonly TradePanel craftPanel;
         readonly Button decideButton;
         readonly UIManager ui;
         readonly ExpansionPanel expansionPanel;
         readonly ExpansionCostTable expansionCosts;
+        readonly TradeStatusBoard statusBoard;
+        readonly TradePanelSwitcher switcher;
 
         GameContext ctx;
 
-        public TradingPhase(TradePanel buyPanel, TradePanel sellPanel, Button decideButton,
-            UIManager ui = null, ExpansionPanel expansionPanel = null, ExpansionCostTable expansionCosts = null)
+        public TradingPhase(TradePanel buyPanel, TradePanel sellPanel, TradePanel craftPanel, Button decideButton,
+            UIManager ui = null, ExpansionPanel expansionPanel = null, ExpansionCostTable expansionCosts = null,
+            TradeStatusBoard statusBoard = null, TradePanelSwitcher switcher = null)
         {
             this.buyPanel = buyPanel;
             this.sellPanel = sellPanel;
+            this.craftPanel = craftPanel;
             this.decideButton = decideButton;
             this.ui = ui;
             this.expansionPanel = expansionPanel;
             this.expansionCosts = expansionCosts;
+            this.statusBoard = statusBoard;
+            this.switcher = switcher;
         }
 
         public string DisplayName => "영업";
@@ -62,6 +69,13 @@ namespace InfiniteSupplyDungeon.App.Phases
                 sellPanel.OrderChanged += OnPanelOrderChanged;
             }
 
+            if (craftPanel != null)
+            {
+                craftPanel.Initialize(ctx.Shop, ctx.Order);
+                craftPanel.SetQuote(ctx.Quote);
+                craftPanel.OrderChanged += OnPanelOrderChanged;
+            }
+
             if (expansionPanel != null)
             {
                 expansionPanel.Initialize(ctx.Shop, expansionCosts);
@@ -69,6 +83,12 @@ namespace InfiniteSupplyDungeon.App.Phases
             }
 
             if (decideButton != null) decideButton.onClick.AddListener(OnDecide);
+
+            if (statusBoard != null)
+            {
+                statusBoard.Initialize(ctx.Shop, ctx.Order);
+            }
+            if (switcher != null) switcher.Switched += OnPanelSwitched;
 
             RefreshPanels();
             RefreshDecideButton();
@@ -85,8 +105,10 @@ namespace InfiniteSupplyDungeon.App.Phases
             // 겹쳐, 확정 버튼을 한 번 눌러도 OnDecide가 두 번 처리된다.
             if (buyPanel != null) buyPanel.OrderChanged -= OnPanelOrderChanged;
             if (sellPanel != null) sellPanel.OrderChanged -= OnPanelOrderChanged;
+            if (craftPanel != null) craftPanel.OrderChanged -= OnPanelOrderChanged;
             if (expansionPanel != null) expansionPanel.ExpandRequested -= OnExpandRequested;
             if (decideButton != null) decideButton.onClick.RemoveListener(OnDecide);
+            if (switcher != null) switcher.Switched -= OnPanelSwitched;
         }
 
         void OnPanelOrderChanged()
@@ -96,13 +118,33 @@ namespace InfiniteSupplyDungeon.App.Phases
             RefreshDecideButton();
         }
 
+        // 드롭다운 전환은 주문을 바꾸지 않으므로 OrderChanged가 안 오고, 그래서 별도 신호가 필요하다.
+        void OnPanelSwitched(int index) => RefreshStatusBoard();
+
         void RefreshPanels()
         {
             if (buyPanel != null) buyPanel.Refresh();
             if (sellPanel != null) sellPanel.Refresh();
+            if (craftPanel != null) craftPanel.Refresh();
 
             var preview = ctx.Shop.Preview(ctx.Order, ctx.Quote);
             expansionPanel?.Refresh(preview.GoldAfter);
+
+            RefreshStatusBoard();
+        }
+
+        void RefreshStatusBoard()
+        {
+            if (statusBoard == null) return;
+
+            TradeMode mode;
+            if (buyPanel != null && buyPanel.isActiveAndEnabled) mode = buyPanel.Mode;
+            else if (sellPanel != null && sellPanel.isActiveAndEnabled) mode = sellPanel.Mode;
+            else if (craftPanel != null && craftPanel.isActiveAndEnabled) mode = craftPanel.Mode;
+            else mode = TradeMode.Buy;
+
+            statusBoard.SetMode(mode);
+            statusBoard.Refresh();
         }
 
         void RefreshDecideButton()

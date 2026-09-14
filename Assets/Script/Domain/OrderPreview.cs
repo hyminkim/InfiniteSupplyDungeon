@@ -20,6 +20,10 @@ namespace InfiniteSupplyDungeon.Domain
         StockShort = 1 << 3,
         /// <summary>매입 수량이 오늘 시장에 남은 매물보다 많다.</summary>
         MarketShort = 1 << 4,
+        /// <summary>가공 지시 총합이 공방 처리량을 넘는다.</summary>
+        WorkshopOver = 1 << 5,
+        /// <summary>가공 지시가 매입 후 창고 재고보다 많다.</summary>
+        CraftShort = 1 << 6,
     }
 
     /// <summary>
@@ -60,6 +64,10 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly int StallUsedAfter;
         public readonly int StallCapacity;
 
+        public readonly int TotalCraftQuantity;
+        public readonly int WorkshopUsedAfter;
+        public readonly int WorkshopCapacity;
+
         public readonly OrderFault Faults;
 
         /// <summary>
@@ -75,6 +83,7 @@ namespace InfiniteSupplyDungeon.Domain
             long goldAfter,
             int storageUsedAfter, int storageCapacity,
             int stallUsedAfter, int stallCapacity,
+            int totalCraftQuantity, int workshopUsedAfter, int workshopCapacity,
             OrderFault faults, ItemId faultItem)
         {
             TotalBuyQuantity = totalBuyQuantity;
@@ -87,6 +96,9 @@ namespace InfiniteSupplyDungeon.Domain
             StorageCapacity = storageCapacity;
             StallUsedAfter = stallUsedAfter;
             StallCapacity = stallCapacity;
+            TotalCraftQuantity = totalCraftQuantity;
+            WorkshopUsedAfter = workshopUsedAfter;
+            WorkshopCapacity = workshopCapacity;
             Faults = faults;
             FaultItem = faultItem;
         }
@@ -94,12 +106,15 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>남은 창고 여유분. 초과하면 음수가 된다 — 그 순간 화면이 경고해야 한다(기획서 §8, 04번 화면).</summary>
         public int StorageFreeAfter => StorageCapacity - StorageUsedAfter;
         public int StallFreeAfter => StallCapacity - StallUsedAfter;
+        public int WorkshopFreeAfter => WorkshopCapacity - WorkshopUsedAfter;
 
         public bool IsAffordable => (Faults & OrderFault.NotAffordable) == 0;
         public bool IsStorageOver => (Faults & OrderFault.StorageOver) != 0;
         public bool IsStallOver => (Faults & OrderFault.StallOver) != 0;
         public bool IsStockShort => (Faults & OrderFault.StockShort) != 0;
         public bool IsMarketShort => (Faults & OrderFault.MarketShort) != 0;
+        public bool IsWorkshopOver => (Faults & OrderFault.WorkshopOver) != 0;
+        public bool IsCraftShort => (Faults & OrderFault.CraftShort) != 0;
 
         /// <summary>Decide 버튼의 활성 조건. Stage 1부터는 이 값이 참이면 <see cref="ShopState.Apply"/>가 반드시 성공한다.</summary>
         public bool IsValid => Faults == OrderFault.None;
@@ -108,6 +123,7 @@ namespace InfiniteSupplyDungeon.Domain
         public override string ToString()
             => $"매입 {TotalBuyQuantity}개 / {TotalBuyCost} G · 진열 목표 {TotalDisplayTarget}개(↑{DisplayUpQuantity}/↓{DisplayDownQuantity}) · " +
                $"잔액 {GoldAfter} G · 창고 {StorageUsedAfter}/{StorageCapacity} · 매대 {StallUsedAfter}/{StallCapacity} · " +
+               $"공방 {WorkshopUsedAfter}/{WorkshopCapacity} · " +
                $"결함 {Faults}" + (Faults == OrderFault.None ? "" : $"({FaultItem})");
     }
 }

@@ -25,6 +25,8 @@ namespace InfiniteSupplyDungeon.Domain
         readonly ItemTally.Builder soldRevenueBuilder = new ItemTally.Builder();
         readonly ItemTally.Builder stallRemainingBuilder = new ItemTally.Builder();
 
+        readonly ItemId[] saleOrder = (ItemId[])ItemIds.Products.Clone();
+
         public int Day { get; private set; } // 아직 진행하지 않은 "오늘"
         public DailyQuote CurrentQuote { get; private set; }
         public DungeonState Dungeon { get; }
@@ -90,8 +92,8 @@ namespace InfiniteSupplyDungeon.Domain
             soldQuantityBuilder.Clear();
             soldRevenueBuilder.Clear();
 
-            // ItemIds.Products를 고정 순서로 순회한다.
-            foreach (var product in ItemIds.Products)
+            ShuffleSaleOrder();
+            foreach (var product in saleOrder)
             {
                 // 수요 상한이 모험가 인구에 비례한다 — 기획서 §6이 "수요 천장을 올리는 유일한
                 // 길은 모험가 수"라고 못 박은 것을 그대로 옮긴 것이다.
@@ -109,10 +111,6 @@ namespace InfiniteSupplyDungeon.Domain
                     soldQuantityBuilder.Add(product, qty);
                     soldRevenueBuilder.Add(product, revenue);
                 }
-
-                // TODO(기획) 품목을 고정 순서(IronSword→LeatherArmor→Potion)로 도는 탓에 앞
-                // 품목이 지갑을 먼저 먹는다. 결정적이긴 하지만 편향이다 — 수요를 품목별로 어떻게
-                // 나눌지(비례 배분? 동시 처리?)는 미확정이므로 지금은 이 순서 편향을 그대로 둔다.
             }
 
             var soldQuantity = soldQuantityBuilder.Build();
@@ -157,9 +155,12 @@ namespace InfiniteSupplyDungeon.Domain
             }
 
             // 공방 투입 + 가공은 습격 뒤에 — 이미 털린 재고로 가공할 수는 없다(로드맵 §3-1).
+            // 지시 수량을 여기서 한 번 더 조이는 이유 — ③영업에서 Preview가 검증한 뒤에 습격이
+            // 재고를 털어갈 수 있다(그때는 지시한 만큼 못 만든다). 남은 만큼만 만들고 예외를
+            // 던지지 않는다.
             foreach (var material in ItemIds.Materials)
             {
-                int amount = Math.Min(shop.StockOf(material), shop.WorkshopFree);
+                int amount = Math.Min(order.CraftOf(material), Math.Min(shop.StockOf(material), shop.WorkshopFree));
                 if (amount > 0) shop.PutInWorkshop(material, amount);
             }
             int crafted = shop.CraftOvernight();
@@ -205,6 +206,20 @@ namespace InfiniteSupplyDungeon.Domain
             shop.ResetOrder(order);
 
             return result;
+        }
+
+        /// <summary>
+        /// 앞 품목이 모험가 지갑을 먼저 먹는 순서 편향이 있어 매일 순서를 섞는다. 이건 임시 조치다 —
+        /// 품목별 수요를 파라미터/이벤트로 정하게 되면(예: 슬라임 폭증 이벤트로 갑옷 수요 증가) 그쪽이
+        /// 이 셔플을 대체한다. rng는 시드 고정이므로 결정성은 유지된다.
+        /// </summary>
+        void ShuffleSaleOrder()
+        {
+            for (int i = saleOrder.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (saleOrder[i], saleOrder[j]) = (saleOrder[j], saleOrder[i]);
+            }
         }
     }
 }

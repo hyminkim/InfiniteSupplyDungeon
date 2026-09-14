@@ -775,5 +775,107 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         #endregion
+
+        #region 확정 후 재고·보유 예상 (ProjectedStockOf / ProjectedOnHandOf)
+
+        [Test]
+        public void ProjectedStockOf_NullOrder_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentNullException>(() => shop.ProjectedStockOf(ItemId.IronOre, null));
+        }
+
+        [Test]
+        public void ProjectedStockOf_Material_AddsBuyQuantity()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 5);
+            var order = new PlayerOrder();
+            order.SetBuy(ItemId.IronOre, 3);
+
+            Assert.AreEqual(8, shop.ProjectedStockOf(ItemId.IronOre, order));
+        }
+
+        [Test]
+        public void ProjectedStockOf_Product_RaisingTargetLowersStock()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000, stallCapacity: 1000);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 2); // 매대 2
+            DomainTestFactory.GiveStock(shop, ItemId.IronSword, 10);    // GiveDisplayed가 창고를 거쳐 갔으므로 창고는 지금 0이다 — 여기서 10을 채운다
+            var order = DomainTestFactory.Order(shop);                  // 목표 = 현재 매대(2)
+            order.SetDisplay(ItemId.IronSword, 5);                      // 목표를 5로 올린다(델타 +3)
+
+            Assert.AreEqual(7, shop.ProjectedStockOf(ItemId.IronSword, order));
+        }
+
+        [Test]
+        public void ProjectedStockOf_Product_LoweringTargetRaisesStock()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000, stallCapacity: 1000);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 10); // 매대 10, 창고 0
+            var order = DomainTestFactory.Order(shop);                  // 목표 = 10
+            order.SetDisplay(ItemId.IronSword, 4);                      // 목표를 4로 내린다(델타 -6)
+
+            Assert.AreEqual(6, shop.ProjectedStockOf(ItemId.IronSword, order));
+        }
+
+        [Test]
+        public void ProjectedStockOf_DefaultOrderAfterResetOrder_MatchesCurrentStock()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000, stallCapacity: 1000);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 5);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 3);
+            var order = DomainTestFactory.Order(shop); // ResetOrder 직후
+
+            Assert.AreEqual(shop.StockOf(ItemId.IronOre), shop.ProjectedStockOf(ItemId.IronOre, order));
+            Assert.AreEqual(shop.StockOf(ItemId.IronSword), shop.ProjectedStockOf(ItemId.IronSword, order));
+        }
+
+        [Test]
+        public void ProjectedOnHandOf_NullOrder_Throws()
+        {
+            var shop = DomainTestFactory.Shop();
+            Assert.Throws<ArgumentNullException>(() => shop.ProjectedOnHandOf(ItemId.IronOre, null));
+        }
+
+        [Test]
+        public void ProjectedOnHandOf_Material_MatchesProjectedStockOf()
+        {
+            // 재료는 매대에 오르지 않으므로 ProjectedStockOf와 같다.
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 5);
+            var order = new PlayerOrder();
+            order.SetBuy(ItemId.IronOre, 3);
+
+            Assert.AreEqual(8, shop.ProjectedOnHandOf(ItemId.IronOre, order));
+        }
+
+        // 창고 10 · 매대 2에서 진열 목표를 올리거나 내려도 합계(12)는 그대로다 —
+        // 진열은 창고와 매대 사이를 오갈 뿐, 합계에는 영향을 주지 않는다는 것이 이 메서드의 요지다.
+        [Test]
+        public void ProjectedOnHandOf_Product_UnaffectedByRaisingDisplayTarget()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000, stallCapacity: 1000);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 2); // 매대 2, 창고 0
+            DomainTestFactory.GiveStock(shop, ItemId.IronSword, 10);    // 창고 10 · 매대 2
+            var order = DomainTestFactory.Order(shop);                  // 목표 = 현재 매대(2)
+            order.SetDisplay(ItemId.IronSword, 5);                      // 목표를 5로 올린다
+
+            Assert.AreEqual(12, shop.ProjectedOnHandOf(ItemId.IronSword, order));
+        }
+
+        [Test]
+        public void ProjectedOnHandOf_Product_UnaffectedByLoweringDisplayTarget()
+        {
+            var shop = DomainTestFactory.Shop(storageCapacity: 1000, stallCapacity: 1000);
+            DomainTestFactory.GiveDisplayed(shop, ItemId.IronSword, 2); // 매대 2, 창고 0
+            DomainTestFactory.GiveStock(shop, ItemId.IronSword, 10);    // 창고 10 · 매대 2
+            var order = DomainTestFactory.Order(shop);                  // 목표 = 현재 매대(2)
+            order.SetDisplay(ItemId.IronSword, 4);                      // 목표를 4로 내린다
+
+            Assert.AreEqual(12, shop.ProjectedOnHandOf(ItemId.IronSword, order));
+        }
+
+        #endregion
     }
 }

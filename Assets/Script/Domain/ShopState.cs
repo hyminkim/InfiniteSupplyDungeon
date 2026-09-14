@@ -534,6 +534,53 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         /// <summary>
+        /// 오늘 이 재료를 최대 몇 개까지 가공 지시로 넣을 수 있는지. 슬라이더 maxValue에 그대로 쓴다.
+        /// 진열과 달리 창고 용량은 걸리지 않는다 — 재료 1 : 상품 1이라 가공이 창고 총량을 바꾸지 않기 때문이다.
+        /// </summary>
+        public int MaxCraftable(ItemId material, PlayerOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+            if (!ItemIds.IsMaterial(material)) return 0;
+
+            int mine = order.CraftOf(material);
+            int otherCraft = order.TotalCraftQuantity - mine;
+
+            // 공방 처리량은 모든 재료가 나눠 쓰는 공유 자원이다
+            int byWorkshop = WorkshopFree - otherCraft;
+            // 오늘 매입분은 밤이 오기 전에 창고에 들어와 있다
+            int byStock = stock[(int)material] + order.BuyOf(material);
+
+            return Math.Max(0, Math.Min(byWorkshop, byStock));
+        }
+
+        /// <summary>
+        /// 주문을 확정하면 이 품목의 창고 재고가 얼마가 되는지. 가공은 계산에 넣지 않는다 —
+        /// 가공 투입은 ⑤밤이고, 재료 1 : 상품 1이라 창고 총량은 그대로다(품목 구성만 밤사이 바뀐다).
+        /// </summary>
+        public int ProjectedStockOf(ItemId id, PlayerOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+
+            if (ItemIds.IsMaterial(id)) return stock[(int)id] + order.BuyOf(id);
+            if (ItemIds.IsProduct(id)) return stock[(int)id] - DisplayDeltaOf(id, order);
+            return stock[(int)id];
+        }
+
+        /// <summary>
+        /// 주문을 확정하면 이 품목을 창고 + 매대를 합쳐 총 몇 개 쥐고 있게 되는지.
+        /// 진열 목표를 올리든 내리든 창고와 매대 사이를 오갈 뿐이라 **합계는 진열 결정에
+        /// 영향받지 않는다** — 오늘 이 품목을 실제로 몇 개 쥐고 있는지만 보여준다.
+        /// </summary>
+        public int ProjectedOnHandOf(ItemId id, PlayerOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+
+            int onHand = ProjectedStockOf(id, order);
+            if (ItemIds.IsProduct(id)) onHand += order.DisplayOf(id); // 재료는 매대에 오르지 않는다
+            return onHand;
+        }
+
+        /// <summary>
         /// 주문을 적용하면 어떻게 되는지 미리 계산한다. **상태를 바꾸지 않는다.**
         /// 슬라이더를 드래그하는 동안 UI는 이 값만 읽고, 확정은 Decide 때 <see cref="Apply"/>로 한 번만 한다.
         ///
@@ -592,6 +639,19 @@ namespace InfiniteSupplyDungeon.Domain
                 }
             }
 
+            int craftQuantity = 0;
+            foreach (var material in ItemIds.Materials)
+            {
+                int q = order.CraftOf(material);
+                if (q == 0) continue;
+                craftQuantity += q;
+                if (q > stock[(int)material] + order.BuyOf(material))
+                {
+                    faults |= OrderFault.CraftShort;
+                    if (!faultItemSet) { faultItem = material; faultItemSet = true; }
+                }
+            }
+
             long goldAfter = Gold - buyCost;
             int storageUsedAfter = StorageUsed + buyQuantity - up + down;
             int stallUsedAfter = target;
@@ -599,6 +659,8 @@ namespace InfiniteSupplyDungeon.Domain
             if (goldAfter < 0) faults |= OrderFault.NotAffordable;
             if (storageUsedAfter > StorageCapacity) faults |= OrderFault.StorageOver;
             if (stallUsedAfter > StallCapacity) faults |= OrderFault.StallOver;
+            // 공방은 밤에는 비어 있으므로 가공 지시 총합이 곧 그날 밤의 공방 사용량이다.
+            if (craftQuantity > WorkshopFree) faults |= OrderFault.WorkshopOver;
 
             return new OrderPreview(
                 buyQuantity, buyCost, target,
@@ -606,6 +668,7 @@ namespace InfiniteSupplyDungeon.Domain
                 goldAfter,
                 storageUsedAfter, StorageCapacity,
                 stallUsedAfter, StallCapacity,
+                craftQuantity, craftQuantity, WorkshopCapacity,
                 faults, faultItem);
         }
 
@@ -622,6 +685,8 @@ namespace InfiniteSupplyDungeon.Domain
         ///
         /// 순서를 ①→②→③으로 유지하는 이유는 정확성이 아니라 **매대가 중간에 용량을 넘지 않는
         /// 유일한 순서**라서다(나중에 단계 사이 불변식 검증을 넣을 여지로 남겨 둔다).
+        ///
+        /// 가공 지시는 여기서 다루지 않는다 — 가공 투입은 ⑤밤에 EconomySimulation이 한다.
         /// </summary>
         public void Apply(PlayerOrder order, DailyQuote quote)
         {

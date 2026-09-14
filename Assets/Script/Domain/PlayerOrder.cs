@@ -3,8 +3,9 @@ using System;
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
-    /// ③영업 단계에서 플레이어가 내린 결정 묶음. "오늘 무엇을 몇 개 살 것인가 / 몇 개를 진열할 것인가".
-    /// 기획서 §4.1 — 플레이어의 유일한 레버가 물량이므로, 하루치 입력은 이 두 배열이 전부다.
+    /// ③영업 단계에서 플레이어가 내린 결정 묶음. "오늘 무엇을 몇 개 살 것인가 / 몇 개를 진열할 것인가 / 몇 개를 가공할 것인가".
+    /// 기획서 §4.1 — 플레이어의 유일한 레버가 물량이므로, 하루치 입력은 이 세 배열(매입 · 진열 목표 · 가공 지시)이 전부다.
+    /// 가공 지시는 ③영업에서 정하지만 실제 투입은 ⑤밤에 일어난다 — EconomySimulation이 그날 밤 재고 사정에 맞춰 지시를 조인다.
     ///
     /// Domain 계층 — UnityEngine에 의존하지 않는다.
     ///
@@ -22,23 +23,29 @@ namespace InfiniteSupplyDungeon.Domain
     {
         readonly int[] buyQuantities;     // 재료만 의미가 있다
         readonly int[] displayQuantities; // 완제품만 의미가 있다
+        readonly int[] craftQuantities;   // 재료만 의미가 있다
 
         public PlayerOrder()
         {
             buyQuantities = new int[ItemIds.Count];
             displayQuantities = new int[ItemIds.Count];
+            craftQuantities = new int[ItemIds.Count];
         }
 
         // ── 조회 ────────────────────────────────────────────────
 
         public int BuyOf(ItemId material) => buyQuantities[(int)material];
         public int DisplayOf(ItemId product) => displayQuantities[(int)product];
+        public int CraftOf(ItemId material) => craftQuantities[(int)material];
 
         /// <summary>오늘 사기로 한 총 개수. 그만큼 창고를 채운다.</summary>
         public int TotalBuyQuantity => Sum(buyQuantities);
 
         /// <summary>매대에 올려둘 목표 총합. 현재 진열량과의 차이만큼만 실제로 움직인다.</summary>
         public int TotalDisplayQuantity => Sum(displayQuantities);
+
+        /// <summary>오늘 가공 지시로 넣은 총 개수. 실제 투입은 ⑤밤에 일어난다.</summary>
+        public int TotalCraftQuantity => Sum(craftQuantities);
 
         /// <summary>
         /// 오늘 지불할 총 매입 대금.
@@ -86,6 +93,16 @@ namespace InfiniteSupplyDungeon.Domain
             displayQuantities[(int)product] = quantity;
         }
 
+        /// <summary>이 재료를 몇 개 가공에 넣을지 정한다. 상한 검증은 <see cref="ShopState.MaxCraftable"/>이 한다.</summary>
+        public void SetCraft(ItemId material, int quantity)
+        {
+            RequireNonNegative(quantity);
+            if (!ItemIds.IsMaterial(material))
+                throw new ArgumentException($"{material}은(는) 재료가 아니라 가공 대상이 아니다.", nameof(material));
+
+            craftQuantities[(int)material] = quantity;
+        }
+
         /// <summary>
         /// 하루가 끝나면 비우고 다음 날 그대로 재사용한다.
         /// ⚠️ 목표 수량 계약에서 전부 0은 "건드리지 않음"이 아니라 "매대를 비워라"다.
@@ -95,6 +112,7 @@ namespace InfiniteSupplyDungeon.Domain
         {
             Array.Clear(buyQuantities, 0, buyQuantities.Length);
             Array.Clear(displayQuantities, 0, displayQuantities.Length);
+            Array.Clear(craftQuantities, 0, craftQuantities.Length);
         }
 
         // ── 내부 ────────────────────────────────────────────────

@@ -34,8 +34,11 @@ namespace InfiniteSupplyDungeon.App
         [Header("패널")]
         [SerializeField] TradePanel buyPanel;
         [SerializeField] TradePanel sellPanel;
+        [SerializeField] TradePanel craftPanel;
         [SerializeField] UIManager uiManager;
         [SerializeField] ExpansionPanel expansionPanel;
+        [SerializeField] TradeStatusBoard statusBoard;
+        [SerializeField] TradePanelSwitcher panelSwitcher;
 
         [Header("헤더")]
         [SerializeField] TMP_Text dayText;
@@ -96,7 +99,7 @@ namespace InfiniteSupplyDungeon.App
             {
                 new MorningPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),      // ①아침
                 new PriceFixingPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),  // ②오전 공시
-                new TradingPhase(buyPanel, sellPanel, decideButton, uiManager, expansionPanel, expansionCosts), // ③영업
+                new TradingPhase(buyPanel, sellPanel, craftPanel, decideButton, uiManager, expansionPanel, expansionCosts, statusBoard, panelSwitcher), // ③영업
                 new SettlementPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),   // ④결산
                 new NightPhase(() => minSecondsBeforeAdvance, uiManager, AdvanceRequested),        // ⑤밤
             };

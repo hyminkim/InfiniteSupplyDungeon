@@ -1,0 +1,938 @@
+{
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "# 스크립트 관계도 v3 — 실제 코드 기준 (2026-09-14)\nv2는 *목표* 아키텍처 스케치였고, **이 v3는 디스크에 있는 46개 .cs 파일을 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 실제 호출/참조 방향.\n회색 박스는 아직 본문이 없거나 씬에 배선되지 않은 것.",
+      "x": 0,
+      "y": -1280,
+      "width": 1000,
+      "height": 180
+    },
+    {
+      "id": "legend",
+      "type": "text",
+      "text": "**읽는 법**\n· 계층은 위 → 아래로만 의존한다. 아래 계층은 위 계층의 존재를 모른다.\n· 색 = 계층(보라 ①Presentation / 하늘 ②Application / 초록 ③Domain / 노랑 ④Data).\n· asmdef 4개가 이 방향을 컴파일 단계에서 강제한다 — 주석이 아니라 빌드 에러로 막힌다.\n· ⚠️ v2와 달라진 곳: **Domain은 Data를 참조하지 않는다**(Domain.asmdef references: []).\n  SO를 읽는 건 App의 변환기 4개뿐이고, Domain은 순수 struct만 받는다.",
+      "x": 1040,
+      "y": -1280,
+      "width": 820,
+      "height": 180
+    },
+    {
+      "id": "grp_pres",
+      "type": "group",
+      "label": "① Presentation — MonoBehaviour · 씬에 존재 · asmdef: InfiniteSupplyDungeon.Presentation",
+      "x": -40,
+      "y": -1040,
+      "width": 1960,
+      "height": 560,
+      "color": "6"
+    },
+    {
+      "id": "p_uimanager",
+      "type": "text",
+      "text": "**UIManager** · MonoBehaviour\n`Presentation/UIManager.cs`\n패널 루트 5개를 **배타적으로** 켠다(ActivateOnly).\n`ShowMorning/ShowQuote/ShowTrading/ShowSettlement/ShowNight` — 페이즈가 값을 밀어 넣는 **push API**라 패널 쪽 구독이 0이다.",
+      "x": 0,
+      "y": -960,
+      "width": 420,
+      "height": 150,
+      "color": "6"
+    },
+    {
+      "id": "p_note_rule",
+      "type": "text",
+      "text": "**규칙** — UI는 시스템을 알아도 되지만 시스템은 UI를 절대 모른다.\nPresentation은 App을 참조할 수 없으므로(asmdef 방향) 패널은 `GameContext`를 못 본다.\n그래서 페이즈가 Domain 값 타입(DayResult·DailyQuote·ShopState)을 인자로 넘긴다.",
+      "x": 1440,
+      "y": -960,
+      "width": 420,
+      "height": 150
+    },
+    {
+      "id": "p_trade",
+      "type": "text",
+      "text": "**TradePanel** (+`TradeMode`) · MB\n`Presentation/TradePanel.cs`\n매입/진열 두 모드를 한 클래스로. 품목 행을 만들고 주문을 모은다.",
+      "x": 0,
+      "y": -780,
+      "width": 260,
+      "height": 150,
+      "color": "6"
+    },
+    {
+      "id": "p_price",
+      "type": "text",
+      "text": "**PriceBoard** · MB\n`Presentation/PriceBoard.cs`\n②공시 시세표 ▲▼. 행은 PriceRowView.",
+      "x": 290,
+      "y": -780,
+      "width": 260,
+      "height": 150,
+      "color": "6"
+    },
+    {
+      "id": "p_receipt",
+      "type": "text",
+      "text": "**ReceiptPanel** · MB\n`Presentation/ReceiptPanel.cs`\n④결산 영수증 — 매출·매입·유지비·세금·순익·가공.",
+      "x": 580,
+      "y": -780,
+      "width": 260,
+      "height": 150,
+      "color": "6"
+    },
+    {
+      "id": "p_news",
+      "type": "text",
+      "text": "**NewsBoard** · MB\n`Presentation/NewsBoard.cs`\n①아침 소문 게시판 + ①′ 약탈 손실 보고.",
+      "x": 870,
+      "y": -780,
+      "width": 260,
+      "height": 150,
+      "color": "6"
+    },
+    {
+      "id": "p_expansion",
+      "type": "text",
+      "text": "**ExpansionPanel** · MB\n`Presentation/ExpansionPanel.cs`\n창고/매대/공방 확장 — **요청만 발행**하고 ShopState는 직접 안 건드린다.",
+      "x": 1160,
+      "y": -780,
+      "width": 260,
+      "height": 150,
+      "color": "6"
+    },
+    {
+      "id": "p_sceneview",
+      "type": "text",
+      "text": "**SceneView** · MB · ⬤ 뼈대\n`Presentation/SceneView.cs`\n탑뷰 상점 3분할 · 카메라 · 방문 연출.\n계약만 고정: `Refresh(ShopState)` / `PlayVisit(DayResult)`. **본문 비어 있고 씬 미배선** — 아트 대기.",
+      "x": 1450,
+      "y": -780,
+      "width": 410,
+      "height": 150
+    },
+    {
+      "id": "p_itemrow",
+      "type": "text",
+      "text": "**ItemRowView** · MB\n`Presentation/ItemRowView.cs`\n품목 한 줄(슬라이더·상한·차단 표시). TradePanel이 복제해 쓴다.",
+      "x": 0,
+      "y": -600,
+      "width": 360,
+      "height": 100,
+      "color": "6"
+    },
+    {
+      "id": "p_pricerow",
+      "type": "text",
+      "text": "**PriceRowView** · MB\n`Presentation/PriceRowView.cs`\n시세표 한 줄(가격·등락).",
+      "x": 380,
+      "y": -600,
+      "width": 360,
+      "height": 100,
+      "color": "6"
+    },
+    {
+      "id": "p_itemlabels",
+      "type": "text",
+      "text": "**ItemLabels** · static\n`Presentation/ItemLabels.cs`\n표시 이름 폴백(ItemTable 없으면 enum 이름).",
+      "x": 760,
+      "y": -600,
+      "width": 360,
+      "height": 100,
+      "color": "6"
+    },
+    {
+      "id": "p_switcher",
+      "type": "text",
+      "text": "**TradePanelSwitcher** · MB\n`Presentation/TradePanelSwitcher.cs`\n③영업 안에서 드롭다운으로 매입/진열 패널을 갈아 끼운다. 옵션 순서 = 패널 배열 순서.",
+      "x": 1140,
+      "y": -600,
+      "width": 360,
+      "height": 100,
+      "color": "6"
+    },
+    {
+      "id": "p_note_prefab",
+      "type": "text",
+      "text": "6개 패널은 `Assets/Prefabs/UI/` 프리팹이다(씬은 머지가 안 되므로).\n레이아웃은 프로그래머 임시안 — 교체 대상은 레이아웃이지 스크립트가 아니다.",
+      "x": 1530,
+      "y": -600,
+      "width": 330,
+      "height": 100
+    },
+    {
+      "id": "grp_app",
+      "type": "group",
+      "label": "② Application — 하루 상태 머신 · **GameManager만 MonoBehaviour**, 나머지는 순수 C#(그래서 EditMode 테스트 가능) · asmdef: InfiniteSupplyDungeon.App",
+      "x": -40,
+      "y": -420,
+      "width": 1960,
+      "height": 620,
+      "color": "5"
+    },
+    {
+      "id": "a_gamemanager",
+      "type": "text",
+      "text": "**GameManager** · MonoBehaviour\n`App/GameManager.cs`\n유일한 조립 지점(composition root). 인스펙터 배선이 전부 여기 모인다.\n`IDayPhase[5]`를 순서대로 돌리고, **클릭 입력을 프레임당 한 번 읽어** 델리게이트로 넘긴다.",
+      "x": 0,
+      "y": -350,
+      "width": 440,
+      "height": 160,
+      "color": "5"
+    },
+    {
+      "id": "a_gamecontext",
+      "type": "text",
+      "text": "**GameContext** · 순수 C#\n`App/GameContext.cs`\n5개 페이즈가 공유하는 상태 묶음(Shop·Order·Simulation).\n★ Domain을 부르는 지점은 `ResolveDay()` **하나뿐** — 하루가 두 번 진행되는 사고를 구조로 막는다.",
+      "x": 470,
+      "y": -350,
+      "width": 440,
+      "height": 160,
+      "color": "5"
+    },
+    {
+      "id": "a_idayphase",
+      "type": "text",
+      "text": "**IDayPhase** / **StagingPhase** · 순수 C#\n`App/IDayPhase.cs`\n`Enter/Tick/Exit` + `event Completed`.\n`StagingPhase`는 입력 없는 연출 페이즈 뼈대 — **최소 노출 시간이 지난 뒤 클릭**을 기다린다(`Func<bool>`이 null이면 시간만으로 진행 = 테스트 경로).",
+      "x": 940,
+      "y": -350,
+      "width": 440,
+      "height": 160,
+      "color": "5"
+    },
+    {
+      "id": "a_note_input",
+      "type": "text",
+      "text": "**입력을 읽는 곳은 GameManager 한 곳뿐**\n새 Input System(`Mouse`/`Keyboard`)을 여기서만 읽고 페이즈에는 `Func<bool>`로 넘긴다.\n→ 페이즈가 InputSystem에 의존하지 않아 EditMode에서 그대로 생성된다.\n전환 루프가 끝나면 플래그를 지운다 — 확정 버튼 클릭 하나가 다음 페이즈까지 밀지 않게.",
+      "x": 1410,
+      "y": -350,
+      "width": 450,
+      "height": 160
+    },
+    {
+      "id": "a_p1",
+      "type": "text",
+      "text": "① **MorningPhase**\n`App/Phases/MorningPhase.cs`\n어젯밤 결과 요약 + 소문 문구. 첫날엔 지나간 밤이 없다(null 안전).",
+      "x": 0,
+      "y": -160,
+      "width": 345,
+      "height": 130,
+      "color": "5"
+    },
+    {
+      "id": "a_p2",
+      "type": "text",
+      "text": "② **PriceFixingPhase**\n`App/Phases/PriceFixingPhase.cs`\n오늘 시세 일방 공시.",
+      "x": 375,
+      "y": -160,
+      "width": 345,
+      "height": 130,
+      "color": "5"
+    },
+    {
+      "id": "a_p3",
+      "type": "text",
+      "text": "③ **TradingPhase**\n`App/Phases/TradingPhase.cs`\n**유일한 입력 구간.** 슬라이더·확장 요청, 확정 버튼이 완료 조건.",
+      "x": 750,
+      "y": -160,
+      "width": 345,
+      "height": 130,
+      "color": "5"
+    },
+    {
+      "id": "a_p4",
+      "type": "text",
+      "text": "④ **SettlementPhase**\n`App/Phases/SettlementPhase.cs`\n결산 재생(판정은 이미 끝났다).",
+      "x": 1125,
+      "y": -160,
+      "width": 345,
+      "height": 130,
+      "color": "5"
+    },
+    {
+      "id": "a_p5",
+      "type": "text",
+      "text": "⑤ **NightPhase**\n`App/Phases/NightPhase.cs`\n전투·가공 결과 재생.",
+      "x": 1500,
+      "y": -160,
+      "width": 345,
+      "height": 130,
+      "color": "5"
+    },
+    {
+      "id": "a_c1",
+      "type": "text",
+      "text": "**BalanceTableConverter**\nBalanceTable → `SimulationParameters`",
+      "x": 0,
+      "y": 10,
+      "width": 345,
+      "height": 90,
+      "color": "5"
+    },
+    {
+      "id": "a_c2",
+      "type": "text",
+      "text": "**RecipeTableConverter**\nRecipeTable → `CraftingRecipe[]`",
+      "x": 375,
+      "y": 10,
+      "width": 345,
+      "height": 90,
+      "color": "5"
+    },
+    {
+      "id": "a_c3",
+      "type": "text",
+      "text": "**EventTableConverter**\nEventTable → `NewsPhraseEntry[]`",
+      "x": 750,
+      "y": 10,
+      "width": 345,
+      "height": 90,
+      "color": "5"
+    },
+    {
+      "id": "a_c4",
+      "type": "text",
+      "text": "**CostCurveConverter**\nCostCurve → `ExpansionCostTable`",
+      "x": 1125,
+      "y": 10,
+      "width": 345,
+      "height": 90,
+      "color": "5"
+    },
+    {
+      "id": "a_note_conv",
+      "type": "text",
+      "text": "**변환기 4개 = Data와 Domain을 둘 다 볼 수 있는 유일한 지점.**\nSO를 Domain에 직접 넘기지 않는 규칙이 여기서 지켜진다.",
+      "x": 1500,
+      "y": 10,
+      "width": 360,
+      "height": 90
+    },
+    {
+      "id": "grp_domain",
+      "type": "group",
+      "label": "③ Domain — 순수 C# · MonoBehaviour 아님 · **UnityEngine 참조 금지**(noEngineReferences) · asmdef: InfiniteSupplyDungeon.Domain",
+      "x": -40,
+      "y": 240,
+      "width": 1960,
+      "height": 830,
+      "color": "4"
+    },
+    {
+      "id": "d_sim",
+      "type": "text",
+      "text": "**EconomySimulation** · 입구\n`Domain/EconomySimulation.cs`\n**`AdvanceDay(PlayerOrder) → DayResult`** — 하루 전체가 이 함수 하나로 진행된다.\n밸런싱은 이 함수를 루프로 돌려서만 검증한다. `System.Random`은 시드 고정.",
+      "x": 0,
+      "y": 300,
+      "width": 900,
+      "height": 140,
+      "color": "4"
+    },
+    {
+      "id": "d_note_loop",
+      "type": "text",
+      "text": "**폐쇄 순환계(기획서 §5.1)의 4노드가 전부 이 계층에 있다**\n상점 → (장비 공급) → 모험가 집단 → (던전 정복) → 던전 → (약탈) → 창고 → 상점.\n⚠️ 미해결: 이 계에는 돈 유입원이 없어 소지금이 내려가기만 한다(로드맵 §4-15).",
+      "x": 940,
+      "y": 300,
+      "width": 920,
+      "height": 140
+    },
+    {
+      "id": "d_shop",
+      "type": "text",
+      "text": "**ShopState**\n`Domain/ShopState.cs`\n소지금 · 창고/매대/공방 용량과 내용물 · 매입/진열/가공/확장/축소.",
+      "x": 0,
+      "y": 470,
+      "width": 290,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "d_party",
+      "type": "text",
+      "text": "**AdventurerParty**\n`Domain/AdventurerParty.cs`\n인구 · 전투력 · 소지금 · 사망/보충 규칙.",
+      "x": 314,
+      "y": 470,
+      "width": 290,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "d_dungeon",
+      "type": "text",
+      "text": "**DungeonState**\n`Domain/DungeonState.cs`\n위험도(가속 상승, 상한 있음) · 자원량.",
+      "x": 628,
+      "y": 470,
+      "width": 290,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "d_combat",
+      "type": "text",
+      "text": "**CombatResolver**\n`Domain/CombatResolver.cs`\n장비 → 정복 성패 → 자원 유입 · 약탈 발생.",
+      "x": 942,
+      "y": 470,
+      "width": 290,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "d_market",
+      "type": "text",
+      "text": "**MarketModel**\n`Domain/MarketModel.cs`\n공시가 결정(전날 전투 결과 + 재고·수요).",
+      "x": 1256,
+      "y": 470,
+      "width": 290,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "d_news",
+      "type": "text",
+      "text": "**NewsModel**\n`Domain/NewsModel.cs`\n사건 → 문구 매핑. **효과와 문구를 분리**한다.",
+      "x": 1570,
+      "y": 470,
+      "width": 290,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "grp_values",
+      "type": "group",
+      "label": "값 타입 · enum — 계층 사이를 오가는 순수 데이터",
+      "x": 0,
+      "y": 640,
+      "width": 1860,
+      "height": 400,
+      "color": "4"
+    },
+    {
+      "id": "v_order",
+      "type": "text",
+      "text": "**PlayerOrder** (class)\n페이즈 ③이 하루 동안 채우는 가변 누적기 — 목표 수량 계약.",
+      "x": 10,
+      "y": 700,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_dayresult",
+      "type": "text",
+      "text": "**DayResult** (class)\n하루 결과 한 뭉치(≈20 init 속성). UI 요구에서 역산해 설계.",
+      "x": 320,
+      "y": 700,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_quote",
+      "type": "text",
+      "text": "**DailyQuote** / `ItemQuote`\n오늘 공시가. Presentation·Domain 양쪽이 읽는다.",
+      "x": 630,
+      "y": 700,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_preview",
+      "type": "text",
+      "text": "**OrderPreview** / `OrderFault`\n슬라이더 미리보기의 단일 진실 — 경고·상한.",
+      "x": 940,
+      "y": 700,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_tally",
+      "type": "text",
+      "text": "**ItemTally**\n품목별 수량/금액 합(판매 수량, 매대 잔량 …).",
+      "x": 1250,
+      "y": 700,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_raid",
+      "type": "text",
+      "text": "**RaidLoss**\n품목별 약탈·폐기 + 용량 손실(아침 손실 보고용).",
+      "x": 1560,
+      "y": 700,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_combatout",
+      "type": "text",
+      "text": "**CombatOutcome**\n밤 전투 판정 결과. 원인 수치는 UI·로그에 내보내지 않는다(기획서 §4.3).",
+      "x": 10,
+      "y": 850,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_recipe",
+      "type": "text",
+      "text": "**CraftingRecipe**\n재료 1 : 완제품 1 고정.",
+      "x": 320,
+      "y": 850,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_itemid",
+      "type": "text",
+      "text": "**ItemId** / `ItemIds`\n도메인의 핵심 어휘. 배열 인덱스 + 재료/완제품 분류. **추가 전용**(값 바꾸면 SO가 깨진다).",
+      "x": 630,
+      "y": 850,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_params",
+      "type": "text",
+      "text": "**SimulationParameters**\n밸런스 상수 struct. BalanceTable에서 변환돼 들어온다.",
+      "x": 940,
+      "y": 850,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_expansion",
+      "type": "text",
+      "text": "**ExpansionCurve** / `ExpansionCostTable` / `ExpansionZone`\n확장 비용 공식. 숫자는 Data의 CostCurve에서.",
+      "x": 1250,
+      "y": 850,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "v_init",
+      "type": "text",
+      "text": "**IsExternalInit**\n`init` 속성을 C# 9 미만 런타임에서 쓰기 위한 컴파일러 셔틀(로드맵 §4-13).",
+      "x": 1560,
+      "y": 850,
+      "width": 285,
+      "height": 130,
+      "color": "4"
+    },
+    {
+      "id": "grp_data",
+      "type": "group",
+      "label": "④ Data — ScriptableObject · asmdef: InfiniteSupplyDungeon.Data (Domain만 참조)",
+      "x": -40,
+      "y": 1110,
+      "width": 1960,
+      "height": 260,
+      "color": "3"
+    },
+    {
+      "id": "t_item",
+      "type": "text",
+      "text": "**ItemTable**\n`Data/ItemTable.cs`\n재료 3종 / 완제품 3종 + 표시 이름.",
+      "x": 0,
+      "y": 1170,
+      "width": 290,
+      "height": 130,
+      "color": "3"
+    },
+    {
+      "id": "t_recipe",
+      "type": "text",
+      "text": "**RecipeTable**\n`Data/RecipeTable.cs`\n재료 1 : 완제품 1 대응표.",
+      "x": 314,
+      "y": 1170,
+      "width": 290,
+      "height": 130,
+      "color": "3"
+    },
+    {
+      "id": "t_event",
+      "type": "text",
+      "text": "**EventTable**\n`Data/EventTable.cs`\n{영향 변수, 강도, 지속 턴} + 공유 문구 풀(현재 7개).",
+      "x": 628,
+      "y": 1170,
+      "width": 290,
+      "height": 130,
+      "color": "3"
+    },
+    {
+      "id": "t_balance",
+      "type": "text",
+      "text": "**BalanceTable**\n`Data/BalanceTable.cs`\n경제 밸런스 상수 전부.",
+      "x": 942,
+      "y": 1170,
+      "width": 290,
+      "height": 130,
+      "color": "3"
+    },
+    {
+      "id": "t_cost",
+      "type": "text",
+      "text": "**CostCurve**\n`Data/CostCurve.cs`\n확장 비용 곡선만. 값은 전부 `TODO(기획)` 자리표시자.",
+      "x": 1256,
+      "y": 1170,
+      "width": 290,
+      "height": 130,
+      "color": "3"
+    },
+    {
+      "id": "t_note",
+      "type": "text",
+      "text": "⚠️ **SO를 Domain에 직접 넘기지 말 것.**\n순수 struct로 바꿔서 주입해야 Domain이 UnityEngine에서 독립을 유지한다.",
+      "x": 1570,
+      "y": 1170,
+      "width": 290,
+      "height": 130
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_l_1to2",
+      "fromNode": "grp_pres",
+      "fromSide": "bottom",
+      "toNode": "grp_app",
+      "toSide": "top",
+      "label": "호출 — 입력 전달(UI가 시스템을 안다)"
+    },
+    {
+      "id": "e_l_2to1",
+      "fromNode": "a_p2",
+      "fromSide": "top",
+      "toNode": "p_uimanager",
+      "toSide": "bottom",
+      "label": "페이즈가 UIManager.Show*()로 값을 push",
+      "color": "6"
+    },
+    {
+      "id": "e_l_2to3",
+      "fromNode": "a_gamecontext",
+      "fromSide": "bottom",
+      "toNode": "d_sim",
+      "toSide": "top",
+      "label": "ResolveDay() → AdvanceDay(order)"
+    },
+    {
+      "id": "e_l_3to2",
+      "fromNode": "d_sim",
+      "fromSide": "right",
+      "toNode": "grp_app",
+      "toSide": "right",
+      "label": "DayResult 반환값으로만",
+      "color": "4"
+    },
+    {
+      "id": "e_l_2to4",
+      "fromNode": "grp_app",
+      "fromSide": "bottom",
+      "toNode": "grp_data",
+      "toSide": "top",
+      "label": "변환기만 SO를 읽는다 (Domain은 Data를 모른다)",
+      "color": "3"
+    },
+    {
+      "id": "e_gm_ctx",
+      "fromNode": "a_gamemanager",
+      "fromSide": "right",
+      "toNode": "a_gamecontext",
+      "toSide": "left",
+      "label": "생성·주입"
+    },
+    {
+      "id": "e_gm_phase",
+      "fromNode": "a_gamemanager",
+      "fromSide": "bottom",
+      "toNode": "a_p1",
+      "toSide": "top",
+      "label": "IDayPhase[5]를 순서대로"
+    },
+    {
+      "id": "e_iface",
+      "fromNode": "a_idayphase",
+      "fromSide": "bottom",
+      "toNode": "a_p2",
+      "toSide": "top",
+      "label": "구현"
+    },
+    {
+      "id": "e_p1_p2",
+      "fromNode": "a_p1",
+      "fromSide": "right",
+      "toNode": "a_p2",
+      "toSide": "left",
+      "label": "클릭"
+    },
+    {
+      "id": "e_p2_p3",
+      "fromNode": "a_p2",
+      "fromSide": "right",
+      "toNode": "a_p3",
+      "toSide": "left",
+      "label": "클릭"
+    },
+    {
+      "id": "e_p3_p4",
+      "fromNode": "a_p3",
+      "fromSide": "right",
+      "toNode": "a_p4",
+      "toSide": "left",
+      "label": "확정 버튼"
+    },
+    {
+      "id": "e_p4_p5",
+      "fromNode": "a_p4",
+      "fromSide": "right",
+      "toNode": "a_p5",
+      "toSide": "left",
+      "label": "클릭"
+    },
+    {
+      "id": "e_p5_p1",
+      "fromNode": "a_p5",
+      "fromSide": "bottom",
+      "toNode": "a_p1",
+      "toSide": "bottom",
+      "label": "클릭 → 다음 날"
+    },
+    {
+      "id": "e_p3_trade",
+      "fromNode": "a_p3",
+      "fromSide": "top",
+      "toNode": "p_trade",
+      "toSide": "bottom",
+      "label": "Initialize/SetQuote/Refresh",
+      "color": "6"
+    },
+    {
+      "id": "e_p3_exp",
+      "fromNode": "a_p3",
+      "fromSide": "top",
+      "toNode": "p_expansion",
+      "toSide": "bottom",
+      "label": "ExpandRequested 구독",
+      "color": "6"
+    },
+    {
+      "id": "e_ui_news",
+      "fromNode": "p_uimanager",
+      "fromSide": "bottom",
+      "toNode": "p_news",
+      "toSide": "top",
+      "label": "ShowMorning"
+    },
+    {
+      "id": "e_ui_price",
+      "fromNode": "p_uimanager",
+      "fromSide": "bottom",
+      "toNode": "p_price",
+      "toSide": "top",
+      "label": "ShowQuote"
+    },
+    {
+      "id": "e_ui_receipt",
+      "fromNode": "p_uimanager",
+      "fromSide": "bottom",
+      "toNode": "p_receipt",
+      "toSide": "top",
+      "label": "ShowSettlement"
+    },
+    {
+      "id": "e_ui_trade",
+      "fromNode": "p_uimanager",
+      "fromSide": "right",
+      "toNode": "p_trade",
+      "toSide": "top",
+      "label": "루트만 켠다(참조 없음)"
+    },
+    {
+      "id": "e_ui_scene",
+      "fromNode": "p_uimanager",
+      "fromSide": "right",
+      "toNode": "p_sceneview",
+      "toSide": "left",
+      "label": "아직 연결 안 됨 — 배타 활성화 대상도 아니다"
+    },
+    {
+      "id": "e_trade_row",
+      "fromNode": "p_trade",
+      "fromSide": "bottom",
+      "toNode": "p_itemrow",
+      "toSide": "top",
+      "label": "행 복제"
+    },
+    {
+      "id": "e_price_row",
+      "fromNode": "p_price",
+      "fromSide": "bottom",
+      "toNode": "p_pricerow",
+      "toSide": "top",
+      "label": "행 복제"
+    },
+    {
+      "id": "e_labels",
+      "fromNode": "p_news",
+      "fromSide": "bottom",
+      "toNode": "p_itemlabels",
+      "toSide": "top",
+      "label": "표시 이름"
+    },
+    {
+      "id": "e_switch_trade",
+      "fromNode": "p_switcher",
+      "fromSide": "top",
+      "toNode": "p_trade",
+      "toSide": "bottom",
+      "label": "형제 패널 전환 (TradingRoot 안)"
+    },
+    {
+      "id": "e_c1_t",
+      "fromNode": "a_c1",
+      "fromSide": "bottom",
+      "toNode": "t_balance",
+      "toSide": "top"
+    },
+    {
+      "id": "e_c2_t",
+      "fromNode": "a_c2",
+      "fromSide": "bottom",
+      "toNode": "t_recipe",
+      "toSide": "top"
+    },
+    {
+      "id": "e_c3_t",
+      "fromNode": "a_c3",
+      "fromSide": "bottom",
+      "toNode": "t_event",
+      "toSide": "top"
+    },
+    {
+      "id": "e_c4_t",
+      "fromNode": "a_c4",
+      "fromSide": "bottom",
+      "toNode": "t_cost",
+      "toSide": "top"
+    },
+    {
+      "id": "e_c1_v",
+      "fromNode": "a_c1",
+      "fromSide": "right",
+      "toNode": "v_params",
+      "toSide": "top",
+      "label": "struct로 변환",
+      "color": "4"
+    },
+    {
+      "id": "e_c4_v",
+      "fromNode": "a_c4",
+      "fromSide": "right",
+      "toNode": "v_expansion",
+      "toSide": "top",
+      "label": "struct로 변환",
+      "color": "4"
+    },
+    {
+      "id": "e_sim_shop",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "d_shop",
+      "toSide": "top"
+    },
+    {
+      "id": "e_sim_party",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "d_party",
+      "toSide": "top"
+    },
+    {
+      "id": "e_sim_dungeon",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "d_dungeon",
+      "toSide": "top"
+    },
+    {
+      "id": "e_sim_combat",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "d_combat",
+      "toSide": "top"
+    },
+    {
+      "id": "e_sim_market",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "d_market",
+      "toSide": "top"
+    },
+    {
+      "id": "e_sim_news",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "d_news",
+      "toSide": "top"
+    },
+    {
+      "id": "e_combat_party",
+      "fromNode": "d_combat",
+      "fromSide": "top",
+      "toNode": "d_party",
+      "toSide": "top",
+      "label": "사상자"
+    },
+    {
+      "id": "e_combat_dungeon",
+      "fromNode": "d_combat",
+      "fromSide": "bottom",
+      "toNode": "d_dungeon",
+      "toSide": "bottom",
+      "label": "자원 유입"
+    },
+    {
+      "id": "e_combat_market",
+      "fromNode": "d_combat",
+      "fromSide": "right",
+      "toNode": "d_market",
+      "toSide": "left",
+      "label": "내일 공시 입력"
+    },
+    {
+      "id": "e_sim_result",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "v_dayresult",
+      "toSide": "top",
+      "label": "DayResult 조립",
+      "color": "4"
+    },
+    {
+      "id": "e_shop_order",
+      "fromNode": "d_shop",
+      "fromSide": "bottom",
+      "toNode": "v_order",
+      "toSide": "top",
+      "label": "Apply/Preview"
+    },
+    {
+      "id": "e_market_quote",
+      "fromNode": "d_market",
+      "fromSide": "bottom",
+      "toNode": "v_quote",
+      "toSide": "top"
+    },
+    {
+      "id": "e_combat_outcome",
+      "fromNode": "d_combat",
+      "fromSide": "bottom",
+      "toNode": "v_combatout",
+      "toSide": "top",
+      "label": "판정 결과"
+    }
+  ]
+}

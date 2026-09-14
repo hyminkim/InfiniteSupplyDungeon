@@ -362,8 +362,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         #region 자동 주문 봇
 
         /// <summary>
-        /// 매일 유효한 주문을 자동으로 만든다. ShopState.MaxDisplayable/MaxBuyable을 최대치로
-        /// 채워, 매대·창고·지갑 세 상한을 매일 다르게 건드리는 공격적인 봇이다.
+        /// 매일 유효한 주문을 자동으로 만든다. ShopState.MaxDisplayable/MaxBuyable/MaxCraftable을
+        /// 최대치로 채워, 매대·창고·지갑·공방 네 상한을 매일 다르게 건드리는 공격적인 봇이다.
         /// </summary>
         static void AutoOrder(ShopState shop, PlayerOrder order, DailyQuote quote)
         {
@@ -377,6 +377,105 @@ namespace InfiniteSupplyDungeon.Tests.Domain
                 int max = shop.MaxBuyable(material, order, quote);
                 order.SetBuy(material, max);
             }
+            // 가공 지시가 없으면 완제품이 영영 생기지 않아 루프가 판매 경로를 못 밟는다.
+            foreach (var material in ItemIds.Materials)
+                order.SetCraft(material, shop.MaxCraftable(material, order));
+        }
+
+        #endregion
+
+        #region 가공 지시
+
+        [Test]
+        public void AdvanceDay_NoCraftOrder_CraftsNothing()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10);
+            var sim = new EconomySimulation(DomainTestFactory.Params(), shop, new Random(1));
+            sim.Initialize();
+            var order = DomainTestFactory.Order(shop); // SetCraft를 부르지 않는다
+
+            var result = sim.AdvanceDay(order);
+
+            Assert.AreEqual(0, result.CraftedQuantity, "가공 지시가 없으면 가공된 개수는 0이어야 한다.");
+            Assert.AreEqual(0, shop.StockOf(ItemId.IronSword), "가공 지시가 없으면 철검이 생기면 안 된다.");
+            Assert.AreEqual(10, shop.StockOf(ItemId.IronOre), "가공하지 않은 철광석은 창고에 그대로 있어야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_CraftOrder_CraftsExactlyOrderedAmount()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500, workshopCapacity: 50);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10);
+            var sim = new EconomySimulation(DomainTestFactory.Params(), shop, new Random(1));
+            sim.Initialize();
+            var order = DomainTestFactory.Order(shop);
+            order.SetCraft(ItemId.IronOre, 4);
+
+            var result = sim.AdvanceDay(order);
+
+            Assert.AreEqual(4, result.CraftedQuantity, "지시한 만큼 가공돼야 한다.");
+            Assert.AreEqual(4, shop.StockOf(ItemId.IronSword), "가공된 철검이 창고에 들어와야 한다.");
+            Assert.AreEqual(6, shop.StockOf(ItemId.IronOre), "가공에 쓰인 철광석만큼 재고가 줄어야 한다.");
+        }
+
+        [Test]
+        public void AdvanceDay_CraftOrder_IsClearedNextDay()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500, workshopCapacity: 50);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10);
+            var sim = new EconomySimulation(DomainTestFactory.Params(), shop, new Random(1));
+            sim.Initialize();
+            var order = DomainTestFactory.Order(shop);
+            order.SetCraft(ItemId.IronOre, 4);
+
+            sim.AdvanceDay(order);
+
+            foreach (var material in ItemIds.Materials)
+                Assert.AreEqual(0, order.CraftOf(material), $"{material}의 가공 지시가 다음 날로 남으면 안 된다.");
+        }
+
+        [Test]
+        public void Preview_CraftOverWorkshopCapacity_IsWorkshopOver()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500, workshopCapacity: 5);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 10);
+            var quote = DomainTestFactory.Quote();
+            var order = DomainTestFactory.Order(shop);
+            order.SetCraft(ItemId.IronOre, 10); // 공방 처리량(5)을 넘는다
+
+            var preview = shop.Preview(order, quote);
+
+            Assert.IsTrue(preview.IsWorkshopOver, "공방 처리량을 넘는 가공 지시는 WorkshopOver여야 한다.");
+            Assert.IsFalse(preview.IsValid, "WorkshopOver가 서면 주문 전체가 유효하지 않아야 한다.");
+        }
+
+        [Test]
+        public void Preview_CraftMoreThanStock_IsCraftShort()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500, workshopCapacity: 50);
+            DomainTestFactory.GiveStock(shop, ItemId.IronOre, 3);
+            var quote = DomainTestFactory.Quote();
+            var order = DomainTestFactory.Order(shop);
+            order.SetCraft(ItemId.IronOre, 10); // 재고(3)+매입(0)보다 많다
+
+            var preview = shop.Preview(order, quote);
+
+            Assert.IsTrue(preview.IsCraftShort, "재고보다 많은 가공 지시는 CraftShort여야 한다.");
+        }
+
+        [Test]
+        public void MaxCraftable_CountsTodaysPurchase()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, storageCapacity: 500, workshopCapacity: 5);
+            var quote = DomainTestFactory.Quote(price: 1, marketStock: 1000);
+            var order = DomainTestFactory.Order(shop); // 재고 0
+
+            int n = 3;
+            order.SetBuy(ItemId.IronOre, n);
+
+            int expected = Math.Min(n, shop.WorkshopCapacity);
+            Assert.AreEqual(expected, shop.MaxCraftable(ItemId.IronOre, order), "오늘 매입분까지 가공 사정권에 들어가야 한다.");
         }
 
         #endregion
