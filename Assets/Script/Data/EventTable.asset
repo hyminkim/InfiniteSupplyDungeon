@@ -41,4 +41,22 @@ MonoBehaviour:
     source: "\uD589\uC0C1\uC778"
     text: "\uC2DC\uC7A5\uC774 \uC774\uC0C1\uD558\uB9AC\uB9CC\uCE58 \uC870\uC6A9\uD558\uB2E4."
     topics: 7
-  events: []
+  events:
+  - id: mine_collapse
+    displayName: "갱도 붕괴"
+    affectedVariable: 0
+    targetItem: 0
+    intensity: -40
+    durationTurns: 3
+    phraseIds:
+    - ground_shaking
+    - crows
+  - id: earthquake
+    displayName: "지진"
+    affectedVariable: 2
+    targetItem: 0
+    intensity: 30
+    durationTurns: 2
+    phraseIds:
+    - ground_shaking
+    - blood_trail

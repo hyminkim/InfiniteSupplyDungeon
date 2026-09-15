@@ -63,10 +63,9 @@ namespace InfiniteSupplyDungeon.Data
     /// Data 계층 — Presentation(NewsBoard 등)이 직접 참조해도 되지만, Domain(NewsModel 등)에는
     /// 이 SO 자체를 넘기지 않는다. 순수 struct로 변환해 주입해야 Domain이 UnityEngine 무의존을 유지한다.
     ///
-    /// ✅ Stage 3에서 소비자가 생겼다 — `NewsModel`(Domain)이 `EventTableConverter`(App)를 거쳐
-    ///    문구 풀을 받는다. 다만 `events` 목록은 아직 소비자가 없다(이벤트 충격 시스템 미구현) —
-    ///    그쪽은 계속 키우지 말 것.
-    ///    — Docs/스크립트_구조_평가.md §5-3
+    /// ✅ 두 목록 모두 소비자가 있다 — `NewsModel`(Domain)이 `EventTableConverter.ToNewsPhrases()`로
+    ///    문구 풀을, `EventScheduler`(Domain)가 `ToEventDefinitions()`로 `events` 목록을 받는다
+    ///    (Stage 3에서 문구 풀, Stage 7에서 이벤트 충격).
     /// </summary>
     [CreateAssetMenu(fileName = "EventTable", menuName = "InfiniteSupplyDungeon/Event Table")]
     public class EventTable : ScriptableObject
