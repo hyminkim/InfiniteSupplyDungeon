@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compiles Assets/Script/Domain (+ Session once it exists) and their EditMode tests with the plain
+    .NET compiler, so the pure-C# layers are verified without the Unity editor.
+    NUnit is pinned to 3.x: the tests use the classic Assert.AreEqual / IsTrue API that NUnit 4 removed.
+    LangVersion 9 matches what Unity 6 compiles, so nothing newer sneaks in here and breaks there.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../Assets/Script/Domain/**/*.cs" LinkBase="Domain" />
+    <Compile Include="../../../Assets/Script/Session/**/*.cs" LinkBase="Session" />
+    <Compile Include="../../../Assets/Tests/Domain/**/*.cs" LinkBase="Tests/Domain" />
+    <Compile Include="../../../Assets/Tests/Session/**/*.cs" LinkBase="Tests/Session" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+
+</Project>
