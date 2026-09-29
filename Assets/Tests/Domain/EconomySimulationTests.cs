@@ -400,7 +400,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void OpenBusiness_SellsFromTheCounterAndCrafts()
         {
-            var sim = NewSim();
+            // CompetitorInitialShelf의 기본값은 Step 4에서 식량 100이 됐다 — 진열대가 빈 기획서 값을 명시적으로 고정한다
+            // (아니면 경쟁 상점이 식량 수요를 나눠 가져 "플레이어가 20개 다 판다"가 성립하지 않는다).
+            var sim = NewSim(p: new SimulationParameters { CompetitorInitialShelf = new int[ItemIds.Count] });
             sim.Shop.AddToWarehouse(ItemId.Rations, 20);
             sim.SetCounter(ItemId.Rations, 20);
             int herbQty = Math.Min(10, sim.RemainingQuotaOf(ItemId.Herb));

@@ -49,15 +49,33 @@ namespace InfiniteSupplyDungeon.Domain
             return Math.Pow(cpItem, beta) / Math.Max(1, price);
         }
 
-        /// <summary>
-        /// ★ Formula: 두 상점 사이의 배분. playerQty = min(playerOffer, floor(qty · playerOffer / totalOffer)),
-        /// 나머지는 경쟁 상점(진열 재고 한도), 모자라는 몫은 재고가 남은 쪽에서 채운다(플레이어 먼저).
-        /// 호출자가 qty ≤ totalOffer를 보장한다.
-        /// </summary>
+        /// <summary>기본 지수(k = 1, 재고에 비례)로 나눈다. <see cref="Allocate(int,int,int,double,out int,out int)"/> 참고.</summary>
         public static void Allocate(int qty, int playerOffer, int competitorOffer, out int fromPlayer, out int fromCompetitor)
         {
-            long total = (long)playerOffer + competitorOffer;
-            fromPlayer = total == 0 ? 0 : (int)Math.Min(playerOffer, (long)qty * playerOffer / total);
+            Allocate(qty, playerOffer, competitorOffer, 1.0, out fromPlayer, out fromCompetitor);
+        }
+
+        /// <summary>
+        /// ★ Formula: 두 상점 사이의 배분. playerQty = min(playerOffer, floor(qty · wP / (wP + wC))), w = offer^k
+        /// (k = <see cref="SimulationParameters.SalesSplitOfferExponent"/>; k = 1이면 재고에 비례, k = 0이면 재고가 있는 쪽끼리 절반씩).
+        /// 나머지는 경쟁 상점(진열 재고 한도), 모자라는 몫은 재고가 남은 쪽에서 채운다(플레이어 먼저).
+        /// 재고가 0인 상점의 가중치는 k가 얼마든 0이다(0^0을 1로 세면 빈 매대가 몫을 가져간다). 호출자가 qty ≤ totalOffer를 보장한다.
+        /// k = 1은 예전 정수 경로를 그대로 타서 기본 동작이 비트까지 같다. 나눗셈 내림이 경쟁 상점 쪽으로 기운다(홀수 qty의 k = 0에서 플레이어 몫이 한 개 적다).
+        /// </summary>
+        public static void Allocate(int qty, int playerOffer, int competitorOffer, double offerExponent, out int fromPlayer, out int fromCompetitor)
+        {
+            if (offerExponent == 1.0)
+            {
+                long total = (long)playerOffer + competitorOffer;
+                fromPlayer = total == 0 ? 0 : (int)Math.Min(playerOffer, (long)qty * playerOffer / total);
+            }
+            else
+            {
+                double weightPlayer = playerOffer > 0 ? Math.Pow(playerOffer, offerExponent) : 0.0;
+                double weightCompetitor = competitorOffer > 0 ? Math.Pow(competitorOffer, offerExponent) : 0.0;
+                double weightTotal = weightPlayer + weightCompetitor;
+                fromPlayer = weightTotal > 0 ? (int)Math.Min(playerOffer, Math.Floor(qty * weightPlayer / weightTotal)) : 0;
+            }
             fromCompetitor = Math.Min(competitorOffer, qty - fromPlayer);
 
             int shortfall = qty - fromPlayer - fromCompetitor;
@@ -137,7 +155,7 @@ namespace InfiniteSupplyDungeon.Domain
                 int qty = (int)Math.Max(0L, qtyLong);
                 if (qty == 0) continue;
 
-                Allocate(qty, playerOffer, competitorOffer, out int fromPlayer, out int fromCompetitor);
+                Allocate(qty, playerOffer, competitorOffer, p.SalesSplitOfferExponent, out int fromPlayer, out int fromCompetitor);
 
                 long paidToPlayer = fromPlayer > 0 ? player.SellFromCounter(product, fromPlayer, price) : 0;
                 long paidToCompetitor = fromCompetitor > 0 ? competitor.SellFromShelf(product, fromCompetitor, price) : 0;

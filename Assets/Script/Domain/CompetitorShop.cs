@@ -25,6 +25,10 @@ namespace InfiniteSupplyDungeon.Domain
         public CompetitorShop(SimulationParameters p)
             : this(p.CompetitorInitialCash)
         {
+            // 밸런싱 손잡이(기본 식량 100, 기획서 전부 0): 시작 진열대 재고. 현금은 움직이지 않는다.
+            if (p.CompetitorInitialShelf == null) return;
+            foreach (var product in ItemIds.Products)
+                shelf[(int)product] = p.CompetitorInitialShelf[(int)product];
         }
 
         /// <summary>테스트·세이브 복원용.</summary>
@@ -125,6 +129,26 @@ namespace InfiniteSupplyDungeon.Domain
                 craftedBuilder.Add(recipe.Product, products);
             }
             return craftedBuilder.Build();
+        }
+
+        /// <summary>
+        /// 정산 감모: 진열대 품목마다 ★ floor(재고 · rate)개를 없앤다(폐기·떨이 — 골드는 오가지 않는다).
+        /// 밸런싱 손잡이(<see cref="SimulationParameters.CompetitorShelfDecayRate"/>, 기본 0.1, 기획서 0)라 rate가 0이면 아무것도 하지 않는다.
+        /// 없어진 총 개수를 돌려준다.
+        /// </summary>
+        public int DecayShelf(double rate)
+        {
+            if (rate < 0 || double.IsNaN(rate)) throw new ArgumentOutOfRangeException(nameof(rate));
+            if (rate == 0) return 0;
+
+            int removedTotal = 0;
+            foreach (var product in ItemIds.Products)
+            {
+                int removed = (int)Math.Min(shelf[(int)product], Math.Floor(shelf[(int)product] * rate));
+                shelf[(int)product] -= removed;
+                removedTotal += removed;
+            }
+            return removedTotal;
         }
 
         /// <summary>진열대에서 팔린다. 받은 돈을 현금에 더하고 그 금액을 돌려준다. 모험가 구매가 부른다.</summary>

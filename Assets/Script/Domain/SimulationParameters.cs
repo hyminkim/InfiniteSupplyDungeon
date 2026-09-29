@@ -64,6 +64,12 @@ namespace InfiniteSupplyDungeon.Domain
         // TODO(design) Q7
         public double ReductionGreat { get; init; } = 0.20;
         public double ReductionSuccess { get; init; } = 0.10;
+        /// <summary>
+        /// 실패한 밤의 위험도 감소율. 밸런싱 손잡이 — 기획서에 없다. 기본값 = Step 4 제안값 0.05(기획서: 0, 실패하면 위험도가 안 깎인다).
+        /// 0보다 크면 실패해도 던전이 조금 약해져 "위험도가 한 번 오르면 못 내려오는" 발산을 늦춘다.
+        /// </summary>
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 0 — 이유: 0이면 연패가 되돌릴 수 없다(인구·위험도 감소가 승리에서만 움직인다).
+        public double DangerReductionOnFail { get; init; } = 0.05;
         // TODO(design) 초기 시장의 R_cp ≈ 1이 되도록 잡은 값.
         public long InitialDanger { get; init; } = 1600;
         // TODO(design) 기획서 예시 0.10은 100명을 못 먹여서 1.0으로 뒀다. Step 4에서 튜닝.
@@ -73,6 +79,12 @@ namespace InfiniteSupplyDungeon.Domain
         public double SupplyMultFail { get; init; } = 0.5;
         // TODO(design) 문서에 값이 없다. 재료 비중 w_i = floor + U(0,1)이 [0.5, 1.5]에 놓이도록 0.5.
         public double SupplyRatioFloor { get; init; } = 0.5;
+        /// <summary>
+        /// 재료별 공급 비중 가중치. ItemId를 인덱스로 쓰며 재료 칸만 읽는다. ★ w_i = BaseWeight_i · (SupplyRatioFloor + U(0,1)).
+        /// 밸런싱 손잡이 — 기획서에 없다. 기본값 = 기획서(모든 재료 1.0 → 곱셈을 건너뛰어 비트까지 같다).
+        /// 굶주림이 병목이면 Foodstuff 가중치만 올려 식량 공급을 늘려 볼 수 있다. rng 뽑기 수는 그대로 4회다.
+        /// </summary>
+        public double[] SupplyRatioBaseWeight { get; init; } = MakeWeightArray();
 
         // ── 길드 할당 (§3.2) ─────────────────────────────────────
         public double CompetitorQuota { get; init; } = 0.5;
@@ -113,6 +125,10 @@ namespace InfiniteSupplyDungeon.Domain
         public double PopulationRateGreat { get; init; } = 0.08;
         public double PopulationRateSuccess { get; init; } = 0.04;
         public double PopulationAlpha { get; init; } = 0.05;
+        /// <summary>
+        /// 실패한 밤의 인구 성장률 r. 밸런싱 손잡이 — 기획서에 없다. 기본값 = 기획서(ΔN = 0: 실패하면 성장하지 않는다).
+        /// </summary>
+        public double PopulationRateOnFail { get; init; } = 0;
 
         // ── 공시가 (§3.6) ────────────────────────────────────────
         // TODO(design) 탄력·클램프·완충.
@@ -127,8 +143,9 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── 모험가 구매 (§3.7) ───────────────────────────────────
         public double SpendPropensity { get; init; } = 0.4;
-        // TODO(design)
-        public double MarketScale { get; init; } = 10000;
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 10000 — 이유: 고정 상한은 시장이 커지면 장비·물약 구매를 굶긴다(N≈1,400에서 현금 8M이 놀았다).
+        // 상한을 사실상 없애면 V_effective = min(V_demand, 현금·α)가 현금을 따라간다. (기획서 값은 러너 `--preset spec`으로 재현.)
+        public double MarketScale { get; init; } = 1_000_000_000;
         public double ReservationTheta { get; init; } = 0.5;
         /// <summary>전투력이 CP_opt에 못 미칠 때의 장비 선호 지수(성능 중시).</summary>
         public double PreferenceBetaLow { get; init; } = 1.5;
@@ -138,6 +155,24 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 경쟁 상점 (§3.8) ─────────────────────────────────────
         // TODO(design) 문서에 값이 없다. 플레이어 시작 골드와 같게 뒀다.
         public long CompetitorInitialCash { get; init; } = 5000;
+        /// <summary>
+        /// 경쟁 상점의 시작 진열대 재고. ItemId를 인덱스로 쓰며 완제품 칸만 쓴다. 밸런싱 손잡이 — 기획서에 없다.
+        /// 기본값 = Step 4 제안값(식량 100, 나머지 0; 기획서: 전부 0, 1일차 진열대는 비어 있다). 현금은 움직이지 않는다(공짜 재고).
+        /// </summary>
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 전부 0 — 이유: 경쟁 상점 진열대가 비어 시작해 1일차를 굶은 채 싸웠다.
+        public int[] CompetitorInitialShelf { get; init; } = MakeItemArray((ItemId.Rations, 100));
+        /// <summary>
+        /// 경쟁 상점 진열대의 하루 감소율. 밸런싱 손잡이 — 기획서에 없다. 기본값 = Step 4 제안값 0.1(기획서: 0, 팔릴 때까지 그대로 남는다).
+        /// ★ 정산 때 경쟁 상점이 제작한 직후 품목마다 floor(진열 재고 · rate)개가 사라진다(폐기·떨이 — 골드는 오가지 않는다).
+        /// 경쟁 상점의 재고가 무한히 쌓여 플레이어 매출을 잠식하는 것을 막는 밸브다.
+        /// </summary>
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 0 — 이유: 무제한 진열대가 60만 개까지 쌓여 검·갑옷 가격을 ~99%의 날 하한에 못 박았다.
+        public double CompetitorShelfDecayRate { get; init; } = 0.1;
+        /// <summary>
+        /// 모험가가 두 상점에 나눠 사는 몫의 진열 재고 지수 k. 밸런싱 손잡이 — 기획서에 없다. 기본값 = 기획서(1.0: 재고에 비례).
+        /// ★ 플레이어 몫 가중치 = playerOffer^k, 경쟁 상점 = competitorOffer^k. k = 0이면 재고가 있는 두 상점이 똑같이 나눈다.
+        /// </summary>
+        public double SalesSplitOfferExponent { get; init; } = 1.0;
 
         // ── 플레이어 상점 (§3.9) ─────────────────────────────────
         public double DamagedWarehouseRate { get; init; } = 0.6;
@@ -187,14 +222,14 @@ namespace InfiniteSupplyDungeon.Domain
         public int EventRiskBonusCap { get; init; } = 5000;
 
         // ── 등급별 조회 ──────────────────────────────────────────
-        /// <summary>승리 시 위험도 감소율. 실패는 0.</summary>
+        /// <summary>승리 시 위험도 감소율. 실패는 <see cref="DangerReductionOnFail"/>(기본 0.05, 기획서 0).</summary>
         public double DangerReductionOf(OutcomeGrade grade)
         {
             switch (grade)
             {
                 case OutcomeGrade.GreatSuccess: return ReductionGreat;
                 case OutcomeGrade.Success: return ReductionSuccess;
-                default: return 0;
+                default: return DangerReductionOnFail;
             }
         }
 
@@ -219,14 +254,14 @@ namespace InfiniteSupplyDungeon.Domain
             }
         }
 
-        /// <summary>인구 성장률 r. 실패는 0(승리에만 성장한다).</summary>
+        /// <summary>인구 성장률 r. 실패는 <see cref="PopulationRateOnFail"/>(기본 0: 승리에만 성장한다).</summary>
         public double PopulationRateOf(OutcomeGrade grade)
         {
             switch (grade)
             {
                 case OutcomeGrade.GreatSuccess: return PopulationRateGreat;
                 case OutcomeGrade.Success: return PopulationRateSuccess;
-                default: return 0;
+                default: return PopulationRateOnFail;
             }
         }
 
@@ -255,6 +290,12 @@ namespace InfiniteSupplyDungeon.Domain
 
             Require(CompetitorQuota >= 0 && CompetitorQuota <= 1, nameof(CompetitorQuota), "0..1이어야 한다.");
             Require(SupplyRatioFloor >= 0, nameof(SupplyRatioFloor), "음수일 수 없다.");
+            ValidateSupplyWeights();
+            ValidateCompetitorShelf();
+            Require(IsFinite(DangerReductionOnFail) && DangerReductionOnFail >= 0 && DangerReductionOnFail <= 1, nameof(DangerReductionOnFail), "0..1이어야 한다.");
+            Require(IsFinite(PopulationRateOnFail) && PopulationRateOnFail >= 0, nameof(PopulationRateOnFail), "음수·NaN일 수 없다.");
+            Require(IsFinite(CompetitorShelfDecayRate) && CompetitorShelfDecayRate >= 0 && CompetitorShelfDecayRate <= 1, nameof(CompetitorShelfDecayRate), "0..1이어야 한다.");
+            Require(IsFinite(SalesSplitOfferExponent) && SalesSplitOfferExponent >= 0, nameof(SalesSplitOfferExponent), "음수·NaN일 수 없다.");
             Require(SpendPropensity >= 0 && SpendPropensity <= 1, nameof(SpendPropensity), "0..1이어야 한다.");
             Require(DamagedWarehouseRate >= 0 && DamagedWarehouseRate <= 1, nameof(DamagedWarehouseRate), "0..1이어야 한다.");
             Require(RaidLossRate >= 0 && RaidLossRate <= 1, nameof(RaidLossRate), "0..1이어야 한다.");
@@ -266,6 +307,45 @@ namespace InfiniteSupplyDungeon.Domain
             Require(EventSupplyFloorPercent <= EventSupplyCeilingPercent, nameof(EventSupplyFloorPercent), "하한 <= 상한이어야 한다.");
             Require(EventDemandFloorPercent <= EventDemandCeilingPercent, nameof(EventDemandFloorPercent), "하한 <= 상한이어야 한다.");
             Require(MaxConcurrentEvents >= 0, nameof(MaxConcurrentEvents), "음수일 수 없다.");
+        }
+
+        static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+        void ValidateSupplyWeights()
+        {
+            if (SupplyRatioBaseWeight == null) throw new ArgumentNullException(nameof(SupplyRatioBaseWeight));
+            if (SupplyRatioBaseWeight.Length != ItemIds.Count)
+                throw new ArgumentException($"{nameof(SupplyRatioBaseWeight)} 배열은 {ItemIds.Count}칸이어야 하는데 {SupplyRatioBaseWeight.Length}칸이다.", nameof(SupplyRatioBaseWeight));
+
+            bool anyPositive = false;
+            foreach (var material in ItemIds.Materials)
+            {
+                double weight = SupplyRatioBaseWeight[(int)material];
+                Require(IsFinite(weight) && weight >= 0, nameof(SupplyRatioBaseWeight), $"[{material}]는 음수·NaN일 수 없다(값 {weight}).");
+                if (weight > 0) anyPositive = true;
+            }
+            Require(anyPositive, nameof(SupplyRatioBaseWeight), "재료 가중치가 전부 0이면 공급이 사라진다.");
+        }
+
+        void ValidateCompetitorShelf()
+        {
+            if (CompetitorInitialShelf == null) throw new ArgumentNullException(nameof(CompetitorInitialShelf));
+            if (CompetitorInitialShelf.Length != ItemIds.Count)
+                throw new ArgumentException($"{nameof(CompetitorInitialShelf)} 배열은 {ItemIds.Count}칸이어야 하는데 {CompetitorInitialShelf.Length}칸이다.", nameof(CompetitorInitialShelf));
+
+            for (int i = 0; i < CompetitorInitialShelf.Length; i++)
+            {
+                int quantity = CompetitorInitialShelf[i];
+                Require(quantity >= 0, nameof(CompetitorInitialShelf), $"[{(ItemId)i}]는 음수일 수 없다(값 {quantity}).");
+                Require(quantity == 0 || ItemIds.IsProduct((ItemId)i), nameof(CompetitorInitialShelf), $"[{(ItemId)i}]는 완제품이 아니라 진열대에 올릴 수 없다.");
+            }
+        }
+
+        static double[] MakeWeightArray()
+        {
+            var weights = new double[ItemIds.Count];
+            for (int i = 0; i < weights.Length; i++) weights[i] = 1.0;
+            return weights;
         }
 
         static void Require(bool condition, string name, string message)

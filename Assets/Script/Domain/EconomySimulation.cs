@@ -325,6 +325,8 @@ namespace InfiniteSupplyDungeon.Domain
 
             var craft = Shop.Craft(recipes);
             var competitorCrafted = Competitor.CraftAll(recipes);
+            // 밸런싱 손잡이(기본 0.1, 기획서 0): 제작 직후 진열대 감모. rate가 0이면 아무 일도 없다.
+            Competitor.DecayShelf(p.CompetitorShelfDecayRate);
 
             Stage = DayStage.Settlement;
             LastBusiness = new BusinessResult

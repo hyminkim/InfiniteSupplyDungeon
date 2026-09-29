@@ -39,7 +39,7 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         /// <summary>
-        /// ★ Formula: 승리하면 Danger -= floor(Danger · Reduction[grade]) (Great 0.20 / Success 0.10 / Fail 0, Q7).
+        /// ★ Formula: 승리하면(실패는 DangerReductionOnFail) Danger -= floor(Danger · Reduction[grade]) (Great 0.20 / Success 0.10 / Fail 0.05(Step 4 기본값; 기획서 0), Q7).
         /// </summary>
         public void ApplyOutcome(OutcomeGrade grade, SimulationParameters p)
         {
@@ -54,7 +54,7 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         /// <summary>
-        /// ★ Formula: value = Danger · SupplyValueRate · SupplyMult[grade]; 재료별 비중 w_i = SupplyRatioFloor + U(0,1);
+        /// ★ Formula: value = Danger · SupplyValueRate · SupplyMult[grade]; 재료별 비중 w_i = BaseWeight_i · (SupplyRatioFloor + U(0,1)) (BaseWeight 기본 1.0);
         /// qty_i = floor(value · w_i/Σw / BaseBuyPrice_i); 공급 충격은 qty_i · SupplyMultiplierPercent(i) / 100.
         ///
         /// ★ rng는 <see cref="ItemIds.Materials"/> 순서로 **정확히 재료 수(4)만큼 NextDouble**을 부른다 —
@@ -70,6 +70,9 @@ namespace InfiniteSupplyDungeon.Domain
             for (int i = 0; i < materials.Length; i++)
             {
                 weights[i] = p.SupplyRatioFloor + rng.NextDouble();
+                // 밸런싱 손잡이: 재료별 가중치. 1.0이면 곱셈을 건너뛰어 기본 결과가 비트까지 같다.
+                double baseWeight = p.SupplyRatioBaseWeight[(int)materials[i]];
+                if (baseWeight != 1.0) weights[i] *= baseWeight;
                 sum += weights[i];
             }
 

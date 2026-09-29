@@ -14,6 +14,10 @@ namespace Sim.Runner
     /// 하루: 봇(거래) → OpenBusiness → 봇(정산) → Continue(EndDay). 매일 불변식(골드 보존·NaN·음수)을 검사하고 깨지면 exit 1.
     ///
     ///   dotnet run --project Tools/Sim/Sim.Runner -- --days 1000 --seed 20260911 --bot greedy --out Tools/Sim/out/greedy.csv
+    ///
+    /// 밸런싱 옵션: --preset spec은 Step 4 이전의 기획서 값(네 손잡이)을 복원한다(--set보다 먼저 적용).
+    /// --set Name=Value(반복 가능, 배열은 Name[ItemId]=Value)로 SimulationParameters를 덮어쓰고,
+    /// --summary-only는 CSV를 쓰지 않는다. 요약 끝의 `metrics:` 줄은 key=value 목록이라 스크립트가 바로 읽는다.
     /// </summary>
     public static class Program
     {
@@ -29,28 +33,81 @@ namespace Sim.Runner
             public int Seed = 20260911;
             public string BotName = "greedy";
             public string OutPath;
+            public bool SummaryOnly;
+            public readonly List<string> Sets = new List<string>();
+            public string Preset;
         }
+
+        /// <summary>
+        /// 이름 붙은 덮어쓰기 묶음. `spec`은 Step 4 이전의 기획서 값(기본값이 바뀐 네 손잡이)이라 기획서 기준선을 그대로 재현한다.
+        /// --set보다 먼저 적용되므로 --set이 이긴다.
+        /// </summary>
+        static readonly Dictionary<string, string[]> Presets = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["spec"] = new[] { "MarketScale=10000", "DangerReductionOnFail=0", "CompetitorInitialShelf[Rations]=0", "CompetitorShelfDecayRate=0" },
+        };
 
         public static int Main(string[] args)
         {
+            // 오류 메시지에 한국어(Domain 검증 문구)가 섞여 나오므로 stderr를 UTF-8로 고정한다.
+            Console.SetError(new StreamWriter(Console.OpenStandardError(), new UTF8Encoding(false)) { AutoFlush = true });
+
             var options = ParseArgs(args, out string error);
             if (options == null)
             {
                 Console.Error.WriteLine(error);
-                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy] [--out file.csv]");
+                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader] [--out file.csv] [--summary-only] [--preset spec] [--set Name=Value]...");
                 return ExitBadArgs;
             }
 
             IBot bot = CreateBot(options.BotName);
             if (bot == null)
             {
-                Console.Error.WriteLine($"unknown bot '{options.BotName}' (idle|buyall|greedy)");
+                Console.Error.WriteLine($"unknown bot '{options.BotName}' (idle|buyall|greedy|smart|trader)");
+                return ExitBadArgs;
+            }
+
+            var allSets = new List<string>();
+            if (options.Preset != null)
+            {
+                if (!Presets.TryGetValue(options.Preset, out var presetSets))
+                {
+                    Console.Error.WriteLine($"unknown preset '{options.Preset}' ({string.Join("|", Presets.Keys)})");
+                    return ExitBadArgs;
+                }
+                allSets.AddRange(presetSets); // 프리셋이 먼저, --set이 그 위에 덮는다.
+            }
+            int presetCount = allSets.Count;
+            allSets.AddRange(options.Sets);
+
+            SimulationParameters parameters;
+            List<string> applied;
+            try
+            {
+                parameters = ParameterOverrides.Build(allSets, out applied);
+                if (options.Preset != null)
+                {
+                    applied.RemoveRange(0, presetCount); // 프리셋 항목은 이름 하나로 요약해 앞에 붙인다.
+                    applied.Insert(0, "preset=" + options.Preset.ToLowerInvariant());
+                }
+                parameters.Validate();
+            }
+            catch (ParameterOverrides.OverrideException e)
+            {
+                Console.Error.WriteLine($"error: {e.Message}");
+                Console.Error.WriteLine("valid parameter names:");
+                foreach (string name in ParameterOverrides.ValidNames()) Console.Error.WriteLine("  " + name);
+                return ExitBadArgs;
+            }
+            catch (ArgumentException e)
+            {
+                Console.Error.WriteLine($"error: invalid parameter combination: {e.Message}");
                 return ExitBadArgs;
             }
 
             try
             {
-                return Run(options, bot);
+                return Run(options, bot, parameters, applied);
             }
             catch (Exception e)
             {
@@ -67,6 +124,7 @@ namespace Sim.Runner
             for (int i = 0; i < args.Length; i++)
             {
                 string key = args[i];
+                if (key == "--summary-only") { options.SummaryOnly = true; continue; }
                 if (i + 1 >= args.Length) { error = $"missing value for {key}"; return null; }
                 string value = args[++i];
                 switch (key)
@@ -85,6 +143,12 @@ namespace Sim.Runner
                     case "--out":
                         options.OutPath = value;
                         break;
+                    case "--set":
+                        options.Sets.Add(value);
+                        break;
+                    case "--preset":
+                        options.Preset = value;
+                        break;
                     default:
                         error = $"unknown option '{key}'";
                         return null;
@@ -100,17 +164,19 @@ namespace Sim.Runner
                 case "idle": return new IdleBot();
                 case "buyall": return new BuyAllBot();
                 case "greedy": return new GreedyBot();
+                case "smart": return new SmartBot();
+                case "trader": return new TraderBot();
                 default: return null;
             }
         }
 
-        static int Run(Options options, IBot bot)
+        static int Run(Options options, IBot bot, SimulationParameters parameters, List<string> overrides)
         {
-            var sim = new EconomySimulation(SimulationParameters.Default, new Random(options.Seed));
+            var sim = new EconomySimulation(parameters, new Random(options.Seed));
             var session = new GameSession(sim); // Initialize도 여기서 한다.
 
             StreamWriter csv = null;
-            if (options.OutPath != null)
+            if (options.OutPath != null && !options.SummaryOnly)
             {
                 string dir = Path.GetDirectoryName(Path.GetFullPath(options.OutPath));
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -128,6 +194,8 @@ namespace Sim.Runner
             long playerRevenueTotal = 0;
             long competitorRevenueTotal = 0;
             bool ledgerOk = true;
+            var metrics = new RunMetrics(options.Days, sim);
+            var researchBeforeTrade = new int[ItemIds.Count];
 
             try
             {
@@ -136,8 +204,10 @@ namespace Sim.Runner
                     // 봇은 세션으로만 움직인다. 러너가 sim을 따로 쥔 것은 CSV·불변식의 숨은 값(위험도·인구·자금·장부)을 읽기 위해서다.
                     while (session.Phase != GamePhase.ShopOps) BotUtil.Require(session.Continue(), "Continue");
 
-                    bot.Trade(session);
+                    foreach (var product in ItemIds.Products) researchBeforeTrade[(int)product] = sim.Research.Level(product);
                     var quoteToday = sim.CurrentQuote; // 밤이 지나면 시세표가 바뀌므로 오늘 것을 잡아 둔다.
+                    int populationBeforeBusiness = sim.Adventurers.Population;
+                    bot.Trade(session);
                     BotUtil.Require(session.OpenBusiness(), "OpenBusiness");
                     var business = sim.LastBusiness;
                     BotUtil.Require(session.Continue(), "Continue");   // Business → Settlement
@@ -165,6 +235,7 @@ namespace Sim.Runner
                         return ExitViolation;
                     }
 
+                    metrics.Record(night.Day, sim, night, business, quoteToday, populationBeforeBusiness, researchBeforeTrade);
                     csv?.WriteLine(Row(sim, night, business, quoteToday));
                 }
             }
@@ -185,6 +256,8 @@ namespace Sim.Runner
                 maxDanger, minPopulation, maxAdventurerCash, minPlayerGold, maxPlayerGold, sim.Competitor.Cash, sim.Adventurers.Cash,
                 playerRevenueTotal, competitorRevenueTotal, sim.ManaGoldTotal, sim.LivingCostTotal, sim.UpkeepPaidTotal,
                 sim.ExpansionSpentTotal, sim.ResearchSpentTotal, sim.RepairSpentTotal));
+            Console.WriteLine("  overrides: " + (overrides.Count == 0 ? "none" : string.Join(" ", overrides)));
+            Console.WriteLine(metrics.Format(sim));
             return ExitOk;
         }
 

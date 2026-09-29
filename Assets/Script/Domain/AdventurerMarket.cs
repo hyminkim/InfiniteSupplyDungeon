@@ -169,7 +169,7 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>
         /// ★ Formula: 승리 시 ΔN = floor(r[grade] · N · (1 − N/N_max)), N_max = max(1, floor(PopulationAlpha · Danger)).
         /// N &gt; N_max면 ΔN이 음수다(내림이라 더 음수쪽). N은 0 아래로 내려가지 않고, 장비 수는 N으로 잘린다.
-        /// 실패는 0. 실제로 바뀐 인구 차이를 돌려준다. <paramref name="danger"/>는 위험도 감소 이전 값이다.
+        /// 실패의 r은 PopulationRateOnFail(기본 0)이다. 실제로 바뀐 인구 차이를 돌려준다. <paramref name="danger"/>는 위험도 감소 이전 값이다.
         /// </summary>
         public int Grow(OutcomeGrade grade, long danger, SimulationParameters p)
         {

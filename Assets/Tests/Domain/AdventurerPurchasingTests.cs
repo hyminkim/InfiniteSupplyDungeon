@@ -37,8 +37,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         static PurchaseResult Run(AdventurerMarket market, DailyQuote quote, PlayerShop player, CompetitorShop competitor,
-            long danger = HighDanger, double cp = LowCp, EventScheduler events = null, ResearchState research = null)
-            => AdventurerPurchasing.Run(market, quote, player, competitor, research ?? new ResearchState(), danger, cp, events, P);
+            long danger = HighDanger, double cp = LowCp, EventScheduler events = null, ResearchState research = null,
+            SimulationParameters p = null)
+            => AdventurerPurchasing.Run(market, quote, player, competitor, research ?? new ResearchState(), danger, cp, events, p ?? P);
 
         static long TotalGold(AdventurerMarket m, PlayerShop s, CompetitorShop c) => m.Cash + s.Gold + c.Cash;
 
@@ -108,7 +109,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var market = DomainTestFactory.Market(population: 100, cash: 20000, weapons: 60, armors: 40);
             var player = ShopWith((ItemId.IronSword, 100), (ItemId.LeatherArmor, 100), (ItemId.Potion, 100));
 
-            var result = Run(market, Prices(), player, CompetitorWith(), danger: 1600, cp: 1900);
+            // MarketScale의 기본값은 Step 4에서 사실상 무제한(1e9)이 됐다 — 상한이 걸리는 기획서 값(10000)을 명시적으로 고정한다.
+            var spec = new SimulationParameters { MarketScale = 10000 };
+            var result = Run(market, Prices(), player, CompetitorWith(), danger: 1600, cp: 1900, p: spec);
 
             Assert.AreEqual(1, result.PlayerSold[ItemId.LeatherArmor]);
             Assert.AreEqual(0, result.PlayerSold[ItemId.IronSword], "남은 상한 14골드");

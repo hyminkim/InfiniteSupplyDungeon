@@ -36,13 +36,15 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void ApplyOutcome_ReducesDangerByGradeRate()
         {
+            // DangerReductionOnFail의 기본값은 Step 4에서 0.05로 바뀌었다 — 기획서 값(0)을 명시적으로 고정한다.
+            var spec = new SimulationParameters { DangerReductionOnFail = 0 };
             var great = new DungeonState(1000);
             var success = new DungeonState(1000);
             var fail = new DungeonState(1000);
 
-            great.ApplyOutcome(OutcomeGrade.GreatSuccess, P);
-            success.ApplyOutcome(OutcomeGrade.Success, P);
-            fail.ApplyOutcome(OutcomeGrade.Fail, P);
+            great.ApplyOutcome(OutcomeGrade.GreatSuccess, spec);
+            success.ApplyOutcome(OutcomeGrade.Success, spec);
+            fail.ApplyOutcome(OutcomeGrade.Fail, spec);
 
             Assert.AreEqual(800, great.Danger);
             Assert.AreEqual(900, success.Danger);
