@@ -27,7 +27,8 @@ namespace InfiniteSupplyDungeon.Domain
         int activeCount;
 
         readonly List<int> firedPhraseIds = new List<int>();
-        readonly List<int> emptyPhraseIds = new List<int>(); // FiredPhraseIds가 항상 같은 타입을 돌려주게 하는 재사용 빈 목록
+        readonly List<int> firedAmbiguousPhraseIds = new List<int>();
+        readonly List<int> emptyPhraseIds = new List<int>(); // FiredPhraseIds/FiredAmbiguousPhraseIds가 항상 같은 타입을 돌려주게 하는 재사용 빈 목록
 
         public int FiredEventId { get; private set; } = NoEvent;
 
@@ -37,11 +38,17 @@ namespace InfiniteSupplyDungeon.Domain
         /// ⚠️ 재사용 버퍼다 — <see cref="Advance"/>가 매일 이 목록의 내용을 덮어쓴다
         /// (<c>ItemTally.Builder</c>와 같은 이유로 매일 도는 경로에서 새 List를 만들지 않으려는
         /// 것). 그래서 이 값은 "다음 Advance 호출 전까지"만 유효하다 — 그날 안에 한 번 읽고
-        /// 쓰는 용도(<c>NewsModel.SelectPhrase</c>가 그날 바로 소비)라면 안전하지만, 나중에 다시
+        /// 쓰는 용도(<c>NewsModel.SelectRumours</c>가 그날 바로 소비)라면 안전하지만, 나중에 다시
         /// 읽으려고 이 목록 자체를 들고 있으면 안 된다. 들고 있어야 한다면 호출자가 직접 복사해야
         /// 한다.
         /// </summary>
         public IReadOnlyList<int> FiredPhraseIds { get; private set; }
+
+        /// <summary>
+        /// 오늘 발동한 이벤트의 모호한 문구 풀(<see cref="EventDefinitionData.AmbiguousPhraseIds"/>). 발동이 없거나
+        /// 비어 있으면 빈 목록. <see cref="FiredPhraseIds"/>와 같은 재사용 버퍼 규칙이 적용된다.
+        /// </summary>
+        public IReadOnlyList<int> FiredAmbiguousPhraseIds { get; private set; }
 
         public int ActiveCount => activeCount;
 
@@ -60,6 +67,7 @@ namespace InfiniteSupplyDungeon.Domain
 
             active = new ActiveEvent[Math.Max(1, p.MaxConcurrentEvents)];
             FiredPhraseIds = emptyPhraseIds;
+            FiredAmbiguousPhraseIds = emptyPhraseIds;
         }
 
         /// <summary>
@@ -103,6 +111,7 @@ namespace InfiniteSupplyDungeon.Domain
             {
                 FiredEventId = NoEvent;
                 FiredPhraseIds = emptyPhraseIds;
+                FiredAmbiguousPhraseIds = emptyPhraseIds;
                 return;
             }
 
@@ -125,11 +134,18 @@ namespace InfiniteSupplyDungeon.Domain
                 for (int i = 0; i < ids.Length; i++)
                     firedPhraseIds.Add(ids[i]);
                 FiredPhraseIds = firedPhraseIds;
+
+                firedAmbiguousPhraseIds.Clear();
+                var ambiguous = def.AmbiguousPhraseIds;
+                for (int i = 0; i < ambiguous.Length; i++)
+                    firedAmbiguousPhraseIds.Add(ambiguous[i]);
+                FiredAmbiguousPhraseIds = firedAmbiguousPhraseIds;
             }
             else
             {
                 FiredEventId = NoEvent;
                 FiredPhraseIds = emptyPhraseIds;
+                FiredAmbiguousPhraseIds = emptyPhraseIds;
             }
         }
 
@@ -163,8 +179,8 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>
         /// 확정 4: 위험도 이벤트 충격은 턴제 일시 보정이다. 반환값은
         /// <see cref="CombatResolver.Resolve"/> 호출 한 번에만 쓰는 값이고, 절대
-        /// <see cref="DungeonState.RiskLevel"/>에 다시 쓰지 않는다(RiskLevel은 매일 복리로
-        /// 오르는 영구 상태라, 여기 값을 써 넣으면 durationTurns가 의미를 잃는다).
+        /// <see cref="DungeonState.Danger"/>에 다시 쓰지 않는다(Danger는 매일 오르는 영구 상태라,
+        /// 여기 값을 써 넣으면 durationTurns가 의미를 잃는다). Danger는 long이므로 호출자가 int로 클램프해서 넘긴다.
         /// 상태를 바꾸지 않는 순수 함수다 — 몇 번을 불러도 같은 riskLevel에 같은 결과를 준다.
         /// </summary>
         public int EffectiveRisk(int riskLevel)

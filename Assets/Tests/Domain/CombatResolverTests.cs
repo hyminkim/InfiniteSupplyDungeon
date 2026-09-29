@@ -7,162 +7,254 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     [TestFixture]
     public class CombatResolverTests
     {
-        static ItemTally Equipment(int ironSword = 0, int leatherArmor = 0, int potion = 0)
+        static readonly SimulationParameters P = SimulationParameters.Default;
+
+        // N100 W60 A40에 식량을 다 먹여 CP_total = 1700이 되는 모험가.
+        static AdventurerMarket FedMarket()
         {
-            var builder = new ItemTally.Builder();
-            builder.Add(ItemId.IronSword, ironSword);
-            builder.Add(ItemId.LeatherArmor, leatherArmor);
-            builder.Add(ItemId.Potion, potion);
-            return builder.Build();
+            var market = new AdventurerMarket(P);
+            market.AddRations(100);
+            return market;
+        }
+
+        #region ★ 확률표
+
+        // R = 0.5, 1.0, 1.5, 2.0, 3.0 에서의 (fail, success, great).
+        [TestCase(0.5, 0.95, 0.05, 0.00)]
+        [TestCase(1.0, 0.05, 0.95, 0.00)]
+        [TestCase(1.5, 0.05, 0.75, 0.20)]
+        [TestCase(2.0, 0.05, 0.55, 0.40)]
+        [TestCase(3.0, 0.05, 0.55, 0.40)]
+        public void ChancesAt_MatchesTheSpecTable(double ratio, double fail, double success, double great)
+        {
+            var c = CombatResolver.ChancesAt(ratio, P);
+
+            Assert.AreEqual(fail, c.Fail, 1e-9, "fail");
+            Assert.AreEqual(success, c.Success, 1e-9, "success");
+            Assert.AreEqual(great, c.Great, 1e-9, "great");
+            Assert.AreEqual(1.0, c.Fail + c.Success + c.Great, 1e-9);
         }
 
         [Test]
-        public void Resolve_MoreEquipment_RaisesSuccessChance()
+        public void ChancesAt_ZeroRatio_HitsFailCeiling()
         {
-            // 위험도를 파티 기본 전투력과 비슷하게 맞춰서 성공률이 상한(95)에 바로 붙지 않게 한다 —
-            // 그래야 장비 보정이 실제로 성공률을 밀어 올리는지 구분할 수 있다.
-            var p = DomainTestFactory.Params(dungeonInitialRisk: 1000);
-            var resolver = new CombatResolver(p);
+            var c = CombatResolver.ChancesAt(0.0, P);
 
-            var dungeonA = new DungeonState(p);
-            var partyA = new AdventurerParty(p);
-            var outcomeA = resolver.Resolve(dungeonA, partyA, ItemTally.Empty, new Random(1));
-
-            var dungeonB = new DungeonState(p);
-            var partyB = new AdventurerParty(p);
-            var outcomeB = resolver.Resolve(dungeonB, partyB, Equipment(ironSword: 5), new Random(1));
-
-            Assert.Greater(outcomeB.SuccessChancePercent, outcomeA.SuccessChancePercent);
+            Assert.AreEqual(0.95, c.Fail, 1e-9);
+            Assert.AreEqual(0.05, c.Success, 1e-9);
         }
 
         [Test]
-        public void Resolve_Casualties_NeverExceedPopulationBeforeCombat()
+        public void RaidChanceOf_ScalesWithDangerOverPower_AndIsCapped()
         {
-            var p = DomainTestFactory.Params();
-            var resolver = new CombatResolver(p);
-            var dungeon = new DungeonState(p);
-            var party = new AdventurerParty(p);
-            int populationBefore = party.Population;
+            Assert.AreEqual(0.35, CombatResolver.RaidChanceOf(1600, 800, P), 1e-9); // 0.15 + 0.1 · 2
+            Assert.AreEqual(0.80, CombatResolver.RaidChanceOf(1000000, 1, P), 1e-9);
+        }
 
-            var outcome = resolver.Resolve(dungeon, party, ItemTally.Empty, new Random(42));
+        #endregion
 
-            Assert.LessOrEqual(outcome.Casualties, populationBefore);
+        #region 등급 판정
+
+        [Test]
+        public void Resolve_GradeFollowsTheFirstRoll()
+        {
+            var dungeon = new DungeonState(1700); // R = 1.0 → fail 0.05, great 0
+            Assert.AreEqual(OutcomeGrade.Fail, CombatResolver.Resolve(FedMarket(), dungeon, new ResearchState(), null, new ScriptedRandom(0.04, 0.99), P).Grade);
+            Assert.AreEqual(OutcomeGrade.Success, CombatResolver.Resolve(FedMarket(), dungeon, new ResearchState(), null, new ScriptedRandom(0.06, 0.99), P).Grade);
+
+            var weak = new DungeonState(1000); // R = 1.7 → fail 0.05, great 0.28
+            Assert.AreEqual(OutcomeGrade.GreatSuccess, CombatResolver.Resolve(FedMarket(), weak, new ResearchState(), null, new ScriptedRandom(0.06, 0.99), P).Grade);
+            Assert.AreEqual(OutcomeGrade.Success, CombatResolver.Resolve(FedMarket(), weak, new ResearchState(), null, new ScriptedRandom(0.5, 0.99), P).Grade);
         }
 
         [Test]
-        public void Resolve_ResourceInflow_NeverExceedsDungeonResources()
+        public void Resolve_ReportsInputsAndProbabilities()
         {
-            var p = DomainTestFactory.Params(dungeonInitialResources: 5);
-            var resolver = new CombatResolver(p);
-            var dungeon = new DungeonState(p);
-            var party = new AdventurerParty(p);
+            var outcome = CombatResolver.Resolve(FedMarket(), new DungeonState(1700), new ResearchState(), null, new ScriptedRandom(0.5, 0.5), P);
 
-            var outcome = resolver.Resolve(dungeon, party, ItemTally.Empty, new Random(7));
-
-            Assert.LessOrEqual(outcome.TotalResourceInflow, 5);
+            Assert.AreEqual(1700.0, outcome.CpTotal, 1e-9);
+            Assert.AreEqual(1700, outcome.EffectiveDanger);
+            Assert.AreEqual(1.0, outcome.Ratio, 1e-9);
+            Assert.AreEqual(0.05, outcome.FailChance, 1e-9);
+            Assert.AreEqual(0.95, outcome.SuccessChance, 1e-9);
+            Assert.AreEqual(0.0, outcome.GreatChance, 1e-9);
+            Assert.AreEqual(0.25, outcome.RaidChance, 1e-9, "0.15 + 0.1 · 1700/1700");
         }
 
         [Test]
-        public void Resolve_ResourceInflowTotal_ExactlyMatchesDungeonExtraction()
+        public void Resolve_RaidOnlyHappensOnFailAndOnlyWhenTheRaidRollHits()
         {
-            var p = DomainTestFactory.Params();
-            var resolver = new CombatResolver(p);
-            var dungeon = new DungeonState(p);
-            var party = new AdventurerParty(p);
-            int resourcesBefore = dungeon.Resources;
+            var dungeon = new DungeonState(1700);
+            var research = new ResearchState();
 
-            var outcome = resolver.Resolve(dungeon, party, ItemTally.Empty, new Random(99));
+            var failAndHit = CombatResolver.Resolve(FedMarket(), dungeon, research, null, new ScriptedRandom(0.0, 0.0), P);
+            var failAndMiss = CombatResolver.Resolve(FedMarket(), dungeon, research, null, new ScriptedRandom(0.0, 0.99), P);
+            var winButRollHits = CombatResolver.Resolve(FedMarket(), dungeon, research, null, new ScriptedRandom(0.5, 0.0), P);
 
-            int actualExtracted = resourcesBefore - dungeon.Resources;
-            Assert.AreEqual(actualExtracted, outcome.TotalResourceInflow);
+            Assert.AreEqual(OutcomeGrade.Fail, failAndHit.Grade);
+            Assert.IsTrue(failAndHit.RaidTriggered);
+            Assert.IsFalse(failAndMiss.RaidTriggered);
+            Assert.AreEqual(OutcomeGrade.Success, winButRollHits.Grade);
+            Assert.IsFalse(winButRollHits.RaidTriggered, "승리하면 습격 굴림이 나와도 습격은 없다");
         }
 
         [Test]
-        public void Resolve_ResourceInflow_ProductSlotsAreZero()
+        public void Resolve_EventRiskShockRaisesEffectiveDanger_ButNotDangerItself()
         {
-            var p = DomainTestFactory.Params();
-            var resolver = new CombatResolver(p);
-            var dungeon = new DungeonState(p);
-            var party = new AdventurerParty(p);
+            var events = new EventScheduler(DomainTestFactory.Params(eventDailyChancePerMyriad: 10000),
+                new[] { new EventDefinitionData(0, ShockVariable.Risk, ItemId.IronOre, 50, 3, null) });
+            events.Advance(FixedRandom.AlwaysRoll(0));
+            var dungeon = new DungeonState(1600);
 
-            var outcome = resolver.Resolve(dungeon, party, ItemTally.Empty, new Random(3));
+            var outcome = CombatResolver.Resolve(FedMarket(), dungeon, new ResearchState(), events, new Random(1), P);
 
-            foreach (var product in ItemIds.Products)
-                Assert.AreEqual(0, outcome.ResourceInflow[product], $"{product} 칸에 채취량이 들어갔다.");
+            Assert.AreEqual(2400, outcome.EffectiveDanger);
+            Assert.AreEqual(1600, dungeon.Danger);
         }
 
         [Test]
-        public void Resolve_OnFailure_RaidIsTriggered()
+        public void Resolve_ZeroDanger_DoesNotDivideByZero()
         {
-            var p = DomainTestFactory.Params();
-            var resolver = new CombatResolver(p);
-            var dungeon = new DungeonState(p);
-            var party = new AdventurerParty(p);
+            var outcome = CombatResolver.Resolve(FedMarket(), new DungeonState(0), new ResearchState(), null, new Random(1), P);
 
-            var outcome = resolver.Resolve(dungeon, party, ItemTally.Empty, FixedRandom.AlwaysRoll(99));
+            Assert.GreaterOrEqual(outcome.EffectiveDanger, 1);
+            Assert.IsFalse(double.IsNaN(outcome.Ratio));
+        }
 
-            Assert.IsFalse(outcome.Succeeded);
-            Assert.IsTrue(outcome.RaidTriggered);
+        #endregion
+
+        #region ★ rng 소비
+
+        [Test]
+        public void Resolve_ConsumesExactlyThreeDraws_ForEveryGradeAndRaidBranch()
+        {
+            // 서로 다른 R(=서로 다른 등급 분포)과 시드를 훑는다. 분기와 무관하게 3회여야 한다.
+            foreach (long danger in new long[] { 300, 1700, 5000, 100000 })
+            {
+                for (int seed = 0; seed < 20; seed++)
+                {
+                    var rng = new DrawCountingRandom(seed);
+
+                    CombatResolver.Resolve(FedMarket(), new DungeonState(danger), new ResearchState(), null, rng, P);
+
+                    Assert.AreEqual(3, rng.Draws, $"danger {danger}, seed {seed}");
+                }
+            }
         }
 
         [Test]
-        public void Resolve_WipedOutParty_NoExceptionZeroCasualtiesZeroYield()
+        public void Resolve_LeavesTheStreamExactlyThreeStepsAhead()
         {
-            var p = DomainTestFactory.Params();
-            var resolver = new CombatResolver(p);
-            var dungeon = new DungeonState(p);
-            var party = new AdventurerParty(0, 100, 0);
+            foreach (long danger in new long[] { 300, 1700, 100000 })
+            {
+                var used = new Random(7);
+                var reference = new Random(7);
 
-            CombatOutcome outcome = default;
-            Assert.DoesNotThrow(() => outcome = resolver.Resolve(dungeon, party, ItemTally.Empty, new Random(1)));
-            Assert.AreEqual(0, outcome.Casualties);
-            Assert.AreEqual(0, outcome.TotalResourceInflow);
+                CombatResolver.Resolve(FedMarket(), new DungeonState(danger), new ResearchState(), null, used, P);
+                reference.NextDouble();
+                reference.NextDouble();
+                reference.Next();
+
+                Assert.AreEqual(reference.Next(), used.Next(), $"danger {danger}");
+            }
         }
 
         [Test]
-        public void Resolve_SameSeedTwice_ProducesIdenticalResults()
+        public void Resolve_SameSeed_SameOutcomeAndLog()
         {
-            var p = DomainTestFactory.Params();
+            var a = CombatResolver.Resolve(FedMarket(), new DungeonState(1700), new ResearchState(), null, new Random(11), P);
+            var b = CombatResolver.Resolve(FedMarket(), new DungeonState(1700), new ResearchState(), null, new Random(11), P);
 
-            var resolverA = new CombatResolver(p);
-            var dungeonA = new DungeonState(p);
-            var partyA = new AdventurerParty(p);
-            var outcomeA = resolverA.Resolve(dungeonA, partyA, ItemTally.Empty, new Random(2026));
+            Assert.AreEqual(a.Grade, b.Grade);
+            Assert.AreEqual(a.Log.Count, b.Log.Count);
+            for (int i = 0; i < a.Log.Count; i++)
+            {
+                Assert.AreEqual(a.Log.Rounds[i].AdventurerHp, b.Log.Rounds[i].AdventurerHp);
+                Assert.AreEqual(a.Log.Rounds[i].MonsterHp, b.Log.Rounds[i].MonsterHp);
+            }
+        }
 
-            var resolverB = new CombatResolver(p);
-            var dungeonB = new DungeonState(p);
-            var partyB = new AdventurerParty(p);
-            var outcomeB = resolverB.Resolve(dungeonB, partyB, ItemTally.Empty, new Random(2026));
+        #endregion
 
-            Assert.AreEqual(outcomeA.Succeeded, outcomeB.Succeeded);
-            Assert.AreEqual(outcomeA.Casualties, outcomeB.Casualties);
-            Assert.AreEqual(outcomeA.TotalResourceInflow, outcomeB.TotalResourceInflow);
-            Assert.AreEqual(outcomeA.SuccessChancePercent, outcomeB.SuccessChancePercent);
-            Assert.AreEqual(dungeonA.Resources, dungeonB.Resources);
-            Assert.AreEqual(partyA.Population, partyB.Population);
+        #region 로그
+
+        [TestCase(OutcomeGrade.GreatSuccess)]
+        [TestCase(OutcomeGrade.Success)]
+        [TestCase(OutcomeGrade.Fail)]
+        public void CombatLog_EndsConsistentWithGrade_ForManySeedsAndInputs(OutcomeGrade grade)
+        {
+            foreach (double cp in new[] { 10.0, 850.0, 1700.0, 6000.0 })
+            {
+                foreach (int potions in new[] { 0, 3, 200 })
+                {
+                    for (int seed = 0; seed < 60; seed++)
+                    {
+                        var log = CombatLog.Generate(grade, cp, 1700, potions, new Random(seed));
+                        string ctx = $"{grade} cp {cp} potions {potions} seed {seed}";
+
+                        Assert.GreaterOrEqual(log.Count, 3, ctx);
+                        Assert.LessOrEqual(log.Count, CombatLog.MaxRounds, ctx);
+
+                        var last = log.Rounds[log.Count - 1];
+                        switch (grade)
+                        {
+                            case OutcomeGrade.GreatSuccess:
+                                Assert.AreEqual(0, last.MonsterHp, ctx);
+                                Assert.Greater(last.AdventurerHp, 0, ctx);
+                                break;
+                            case OutcomeGrade.Success:
+                                Assert.Greater(last.MonsterHp, 0, ctx);
+                                Assert.Greater(last.AdventurerHp, 0, ctx);
+                                break;
+                            default:
+                                Assert.AreEqual(0, last.AdventurerHp, ctx);
+                                Assert.Greater(last.MonsterHp, 0, ctx);
+                                break;
+                        }
+
+                        for (int i = 0; i < log.Count; i++)
+                        {
+                            var r = log.Rounds[i];
+                            Assert.AreEqual(i + 1, r.Round, ctx);
+                            Assert.IsTrue(r.AdventurerHp >= 0 && r.AdventurerHp <= 100, ctx);
+                            Assert.IsTrue(r.MonsterHp >= 0 && r.MonsterHp <= 100, ctx);
+                            if (i < log.Count - 1)
+                            {
+                                Assert.Greater(r.AdventurerHp, 0, ctx + " — 마지막 전에 쓰러지면 안 된다");
+                                Assert.Greater(r.MonsterHp, 0, ctx + " — 마지막 전에 쓰러지면 안 된다");
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         [Test]
-        public void Resolve_FixedSuccessVsFailure_AppliesDifferentCasualtyRate()
+        public void CombatLog_PotionsAreUsedOnlyWhenAvailable()
         {
-            // 성공률을 상한(95)에 붙이지 않아야 (100 - chance) 항이 0이 아니게 남아
-            // 성공/실패 계수 차이가 사상자 수 차이로 드러난다.
-            var p = DomainTestFactory.Params(dungeonInitialRisk: 1000);
-            var resolver = new CombatResolver(p);
-
-            var dungeonSuccess = new DungeonState(p);
-            var partySuccess = new AdventurerParty(p);
-            var outcomeSuccess = resolver.Resolve(dungeonSuccess, partySuccess, ItemTally.Empty, FixedRandom.AlwaysRoll(0));
-
-            var dungeonFailure = new DungeonState(p);
-            var partyFailure = new AdventurerParty(p);
-            var outcomeFailure = resolver.Resolve(dungeonFailure, partyFailure, ItemTally.Empty, FixedRandom.AlwaysRoll(99));
-
-            Assert.IsTrue(outcomeSuccess.Succeeded);
-            Assert.IsFalse(outcomeFailure.Succeeded);
-            // 성공/실패 계수(CasualtyPercentOnSuccess=20 vs CasualtyPercentOnFailure=60)가 다르므로
-            // 같은 조건에서 실패 쪽 사상자가 성공 쪽보다 많거나 같아야 한다.
-            Assert.GreaterOrEqual(outcomeFailure.Casualties, outcomeSuccess.Casualties);
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var none = CombatLog.Generate(OutcomeGrade.Fail, 100, 1700, 0, new Random(seed));
+                foreach (var round in none.Rounds)
+                    Assert.IsFalse(round.PotionUsed, $"seed {seed}");
+            }
         }
+
+        [Test]
+        public void Resolve_LogEndsConsistentWithTheResolvedGrade()
+        {
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var outcome = CombatResolver.Resolve(FedMarket(), new DungeonState(1700), new ResearchState(), null, new Random(seed), P);
+                var last = outcome.Log.Rounds[outcome.Log.Count - 1];
+
+                if (outcome.Grade == OutcomeGrade.Fail) Assert.AreEqual(0, last.AdventurerHp, $"seed {seed}");
+                else Assert.Greater(last.AdventurerHp, 0, $"seed {seed}");
+                if (outcome.Grade == OutcomeGrade.GreatSuccess) Assert.AreEqual(0, last.MonsterHp, $"seed {seed}");
+                else Assert.Greater(last.MonsterHp, 0, $"seed {seed}");
+            }
+        }
+
+        #endregion
     }
 }

@@ -2,94 +2,95 @@ using System;
 
 namespace InfiniteSupplyDungeon.Domain
 {
+    /// <summary>등급별 확률 세 개. 합은 1이다.</summary>
+    public readonly struct CombatChances
+    {
+        public readonly double Fail;
+        public readonly double Success;
+        public readonly double Great;
+
+        public CombatChances(double fail, double success, double great)
+        {
+            Fail = fail;
+            Success = success;
+            Great = great;
+        }
+    }
+
     /// <summary>
-    /// 밤 전투 판정. 던전 위험도와 모험가 전투력을 비교해 성공/실패를 굴리고, 사상자와 채취량을 계산한다.
-    ///
-    /// ⚠️ 위험도를 올리지 않는다 — 그건 <see cref="DungeonState.AdvanceNight"/>의 몫이고,
-    /// Stage 3의 `EconomySimulation`이 부른다. `Resolve`는 "오늘 밤의 판정"만 담당하고,
-    /// "내일을 위한 던전 갱신"은 별도 호출로 분리되어 있다.
+    /// 밤 전투 판정(도메인_모델.md §3.4). 모험가의 총 전투력과 (이벤트 보정된) 던전 위험도의 비율 R로
+    /// 등급 확률을 정하고, 굴림 한 번으로 등급을 뽑는다.
     ///
     /// Domain 계층 — UnityEngine에 의존하지 않는다.
     /// </summary>
-    public sealed class CombatResolver
+    public static class CombatResolver
     {
-        readonly SimulationParameters p;
-        // 매일 새 배열을 만들지 않으려고 재사용한다 — ShopState.Loot과 같은 패턴.
-        readonly ItemTally.Builder inflowBuilder = new ItemTally.Builder();
-
-        public CombatResolver(SimulationParameters parameters)
+        /// <summary>
+        /// ★ Formula: P_fail = clamp(FailBase − FailSlope·R, FailMin, FailMax);
+        /// P_great = R &lt; 1 ? 0 : min(GreatCap, GreatSlope·(R − 1)); P_success = 1 − P_fail − P_great.
+        /// 확률 공식의 유일한 지점이다. R이 음수/NaN이면 0으로 본다.
+        /// </summary>
+        public static CombatChances ChancesAt(double ratio, SimulationParameters p)
         {
-            p = parameters;
+            if (double.IsNaN(ratio) || ratio < 0) ratio = 0;
+
+            double fail = Math.Min(p.FailMax, Math.Max(p.FailMin, p.FailBase - p.FailSlope * ratio));
+            double great = ratio < 1.0 ? 0.0 : Math.Min(p.GreatCap, p.GreatSlope * (ratio - 1.0));
+            // Fail이 하한까지 내려가고 Great가 상한이어도 합이 1을 넘지 않는 기본 파라미터에서는 문제가 없다.
+            // 파라미터를 극단으로 바꿔 넘칠 때만 Success를 0으로 붙잡는다(음수 확률 방지).
+            double success = Math.Max(0.0, 1.0 - fail - great);
+            return new CombatChances(fail, success, great);
+        }
+
+        /// <summary>★ Formula: P_raid = min(RaidCap, RaidBase + RaidSlope · EffectiveDanger / max(1, CP_total)). 실패했을 때만 쓰인다.</summary>
+        public static double RaidChanceOf(long effectiveDanger, double cpTotal, SimulationParameters p)
+        {
+            return Math.Min(p.RaidCap, p.RaidBase + p.RaidSlope * effectiveDanger / Math.Max(1.0, cpTotal));
         }
 
         /// <summary>
-        /// ★ 전투 판정 공식의 유일한 지점. <paramref name="events"/>는 선택 인자다(Stage 7
-        /// 4단계 이전의 모든 기존 호출부가 4개 인자만 넘기고도 그대로 컴파일돼야 한다) — null이면
-        /// 위험도 충격이 전혀 없는 것처럼 동작한다.
+        /// 하룻밤 전투를 굴린다. 이벤트 충격이 있으면 위험도가 잠깐 보정된다(<see cref="EventScheduler.EffectiveRisk"/> —
+        /// 순수 함수이며 Danger 자체는 건드리지 않는다). <paramref name="events"/>는 null 허용.
+        ///
+        /// ★ rng는 결과와 무관하게 **정확히 3회**: NextDouble(등급), NextDouble(습격 — 실패일 때만 쓰지만 항상 뽑는다),
+        /// Next()(로그 시드). 분기에 따라 호출 수가 달라지면 같은 시드로도 이후 난수열이 갈라진다.
+        /// 로그는 자기 Random으로 만들어 길이가 메인 난수열을 밀지 않는다.
         /// </summary>
-        public CombatOutcome Resolve(DungeonState dungeon, AdventurerParty party, ItemTally suppliedEquipment, Random rng, EventScheduler events = null)
+        public static CombatOutcome Resolve(AdventurerMarket adventurers, DungeonState dungeon, ResearchState research,
+            EventScheduler events, Random rng, SimulationParameters p)
         {
-            if (dungeon == null) throw new ArgumentNullException(nameof(dungeon));
-            if (party == null) throw new ArgumentNullException(nameof(party));
             if (rng == null) throw new ArgumentNullException(nameof(rng));
 
-            int equipPower = 0;
-            foreach (var id in ItemIds.Products)
-                equipPower += suppliedEquipment[id] * p.EquipmentPowerOf(id);
+            double cpTotal = adventurers.CpTotal(research, p);
+            long effectiveDanger = EffectiveDangerOf(dungeon.Danger, events);
+            double ratio = cpTotal / effectiveDanger;
 
-            int partyPower = party.BasePower + equipPower;
+            var chances = ChancesAt(ratio, p);
+            double raidChance = RaidChanceOf(effectiveDanger, cpTotal, p);
 
-            // 확정 4(EventScheduler.EffectiveRisk 문서 참조): 위험도 충격은 이번 판정 한 번에만
-            // 쓰는 턴제 일시 보정이다. events가 null이 아니면 EffectiveRisk가 이미 Math.Max(1, …)
-            // 클램프를 적용해 돌려주므로 여기서 다시 감싸지 않는다. 이 값은 절대
-            // DungeonState.RiskLevel에 다시 쓰지 않는다 — RiskLevel은 매일 복리로 오르는 영구
-            // 상태라, 여기서 만든 일시 보정값을 써 넣으면 durationTurns가 의미를 잃는다.
-            int risk = events == null
-                ? Math.Max(1, dungeon.RiskLevel) // 0 나눗셈 방지
-                : events.EffectiveRisk(dungeon.RiskLevel);
+            double gradeRoll = rng.NextDouble();
+            double raidRoll = rng.NextDouble();
+            int logSeed = rng.Next();
 
-            long rawChance = p.CombatBaseSuccessPercent + (long)(partyPower - risk) * 100 / risk;
-            int chance = Math.Min(p.CombatMaxSuccessPercent, Math.Max(p.CombatMinSuccessPercent, (int)rawChance));
+            OutcomeGrade grade;
+            if (gradeRoll < chances.Fail) grade = OutcomeGrade.Fail;
+            else if (gradeRoll < chances.Fail + chances.Great) grade = OutcomeGrade.GreatSuccess;
+            else grade = OutcomeGrade.Success;
 
-            // ★ rng 호출은 이 한 번뿐이고, 분기보다 먼저 호출된다. 호출 횟수가 분기(성공/실패)에
-            // 따라 달라지면 같은 시드로 돌려도 이후 난수열이 어긋난다 — 결정성 검증(같은 시드 →
-            // 같은 결과)이 여기서 깨지기 가장 쉽다.
-            bool succeeded = rng.Next(100) < chance;
+            bool raid = grade == OutcomeGrade.Fail && raidRoll < raidChance;
+            var log = CombatLog.Generate(grade, cpTotal, effectiveDanger, adventurers.PotionsToday, new Random(logSeed));
 
-            int casualtyRate = succeeded ? p.CasualtyPercentOnSuccess : p.CasualtyPercentOnFailure;
-            long rawCasualties = (long)party.Population * (100 - chance) * casualtyRate / 10000;
-            int casualties = Math.Min(party.Population, Math.Max(0, (int)rawCasualties));
-            int actualCasualties = party.Kill(casualties);
+            return new CombatOutcome(grade, chances.Fail, chances.Success, chances.Great,
+                ratio, cpTotal, effectiveDanger, raid, raidChance, log);
+        }
 
-            int survivors = party.Population; // Kill 이후의 값
-            int yieldPercent = succeeded ? 100 : p.FailureYieldPercent;
-            int yieldTotal = (int)((long)survivors * p.ResourceYieldPerCapita * yieldPercent / 100);
-            int extracted = dungeon.Extract(yieldTotal);
+        /// <summary>이벤트 보정이 반영된 위험도. EventScheduler가 int를 받으므로 Danger를 먼저 int로 잘라 넣는다. 항상 1 이상.</summary>
+        public static long EffectiveDangerOf(long danger, EventScheduler events)
+        {
+            if (events == null) return Math.Max(1L, danger);
 
-            inflowBuilder.Clear();
-            int distributed = 0;
-            foreach (var material in ItemIds.Materials)
-            {
-                int share = extracted * p.ResourceYieldWeightOf(material) / 100;
-                inflowBuilder.Add(material, share);
-                distributed += share;
-            }
-            // 정수 나눗셈으로 남는 나머지는 ItemIds.Materials[0]에 몰아준다 — 총량이 extracted와
-            // 정확히 일치해야 던전 매장량 회계(Extract로 빠진 양 == ResourceInflow.Total)가 맞는다.
-            int remainder = extracted - distributed;
-            if (remainder != 0)
-                inflowBuilder.Add(ItemIds.Materials[0], remainder);
-
-            var resourceInflow = inflowBuilder.Build();
-
-            return new CombatOutcome(
-                succeeded,
-                actualCasualties,
-                resourceInflow,
-                raidTriggered: !succeeded,
-                partyPower: partyPower,
-                dungeonRisk: risk,
-                successChancePercent: chance);
+            int clamped = (int)Math.Min(int.MaxValue, Math.Max(0L, danger));
+            return events.EffectiveRisk(clamped);
         }
     }
 }

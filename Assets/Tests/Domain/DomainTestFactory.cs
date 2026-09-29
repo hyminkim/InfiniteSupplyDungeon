@@ -3,135 +3,49 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
-    // Domain 테스트의 공용 픽스처. ShopState는 생성자 인자가 5개이고 재고를 채우는 경로가
-    // 공개 API뿐이라, 테스트마다 준비 코드를 쓰면 검증하려는 조건이 준비 코드에 묻힌다.
+    // Domain 테스트의 공용 픽스처. 준비 코드가 검증하려는 조건을 가리지 않게, 자주 흔드는 값만 선택 인자로 열어 둔다.
     //
     // 이 어셈블리는 Domain과 달리 noEngineReferences를 쓸 수 없다 — UnityEngine.TestRunner가
     // UnityEngine을 참조하기 때문이다. Domain.asmdef 자신은 계속 true이므로
     // "Domain 폴더만 떼어내 콘솔 프로젝트에서 컴파일된다"(스크립트_구조.md §③)는 기준은 그대로다.
     internal static class DomainTestFactory
     {
-        // 기본 1:1 레시피 3종. 기획서 §2.1 "재료 1 : 상품 1 고정"을 그대로 옮긴 것이다.
-        public static CraftingRecipe[] DefaultRecipes()
-            => new[]
-            {
-                new CraftingRecipe(ItemId.IronOre, ItemId.IronSword),
-                new CraftingRecipe(ItemId.Leather, ItemId.LeatherArmor),
-                new CraftingRecipe(ItemId.Herb, ItemId.Potion),
-            };
-
-        // 기본값은 "어느 한도에도 먼저 걸리지 않는" 넉넉한 상점이다.
-        // 한도를 검증하는 테스트가 그 한도만 좁혀 쓸 수 있게 한다.
-        public static ShopState Shop(
-            int gold = 1000,
-            int storageCapacity = 100,
-            int stallCapacity = 20,
-            int workshopCapacity = 10,
-            CraftingRecipe[] recipes = null)
-            => new ShopState(gold, storageCapacity, stallCapacity, workshopCapacity,
-                             recipes ?? DefaultRecipes());
-
-        // 창고에 재고를 공짜로 꽂는다. 단가 0의 Buy라서 소지금이 줄지 않는다 —
-        // 준비 단계가 검증 대상(소지금)을 오염시키지 않게 하려는 것이다.
-        //
-        // ⚠️ Buy는 완제품도 받는다(재료 검사가 없다). 그 성질에 기대고 있으므로,
-        //    나중에 Buy에 IsMaterial 검사가 붙으면 이 메서드 하나만 고치면 된다.
-        public static void GiveStock(ShopState shop, ItemId id, int quantity)
-            => shop.Buy(id, quantity, 0);
-
-        // 창고를 거치지 않고 곧바로 매대에 재고를 꽂는다. GiveStock + Display를 매번 쓰지 않게 한다.
-        public static void GiveDisplayed(ShopState shop, ItemId product, int quantity)
-        {
-            GiveStock(shop, product, quantity);
-            shop.Display(product, quantity);
-        }
-
-        // ResetOrder된 PlayerOrder. "하루의 시작" 상태(매입 0, 진열 목표 = 지금 매대)를
-        // 준비 코드 한 줄로 만든다 — 목표 수량 계약에서는 `new PlayerOrder()`가 아니라
-        // 이 상태가 진짜 기본값이다.
-        public static PlayerOrder Order(ShopState shop)
-        {
-            var order = new PlayerOrder();
-            shop.ResetOrder(order);
-            return order;
-        }
-
-        // 모든 품목이 같은 가격 · 같은 시장 물량인 시세표.
-        public static DailyQuote Quote(int day = 1, int price = 10, int delta = 0, int marketStock = 1000)
-        {
-            var quotes = new ItemQuote[ItemIds.Count];
-            for (int i = 0; i < quotes.Length; i++)
-                quotes[i] = new ItemQuote(price, delta, marketStock);
-            return new DailyQuote(day, quotes);
-        }
-
-        // BalanceTable.cs의 기본값과 같은 값을 갖는 SimulationParameters. 자주 흔들 값들만
-        // 선택 인자로 열어 두고 나머지는 고정한다 — 테스트마다 30개 필드를 전부 나열하지 않게 한다.
-        public static SimulationParameters Params(
-            int dungeonInitialRisk = 100,
-            int dungeonInitialResources = 5000,
-            int adventurerInitialPopulation = 10,
-            int adventurerInitialPower = 100,
-            int adventurerPopulationCap = 30,
-            int combatBaseSuccessPercent = 50,
-            int dungeonRiskGrowthRate = 1,
-            int dungeonRiskGrowthPercent = 2,
-            int eventDailyChancePerMyriad = 2000,
-            int maxConcurrentEvents = 2)
+        // 문서 기본값 그대로의 파라미터. 이벤트 두 값만 열어 둔다(EventScheduler 테스트가 흔든다).
+        public static SimulationParameters Params(int eventDailyChancePerMyriad = 2000, int maxConcurrentEvents = 2)
         {
             var p = new SimulationParameters
             {
-                UpkeepPerDay = 50,
-                TaxRatePercent = 10,
-                BasePrice = new[] { 45, 32, 15, 1200, 800, 50 },
-                BaseStock = new[] { 80, 40, 12, 0, 0, 0 },
-                PriceSwingPercent = 20,
-                RaidLootCountMin = 1,
-                RaidLootCountMax = 10,
-                StorageCapacityLossMin = 0,
-                StorageCapacityLossMax = 20,
-                StallCapacityLossMin = 0,
-                StallCapacityLossMax = 5,
-                DungeonRiskGrowthRate = dungeonRiskGrowthRate,
-                AdventurerInitialPopulation = adventurerInitialPopulation,
-                AdventurerInitialPower = adventurerInitialPower,
-                AdventurerInitialGold = 500,
-                DungeonInitialRisk = dungeonInitialRisk,
-                DungeonRiskGrowthPercent = dungeonRiskGrowthPercent,
-                DungeonRiskCap = 1000000,
-                DungeonInitialResources = dungeonInitialResources,
-                DungeonResourceRegenPerDay = 200,
-                AdventurerReplenishPerDay = 1,
-                AdventurerPopulationCap = adventurerPopulationCap,
-                EquipmentPower = new[] { 0, 0, 0, 30, 20, 5 },
-                CombatBaseSuccessPercent = combatBaseSuccessPercent,
-                CombatMinSuccessPercent = 5,
-                CombatMaxSuccessPercent = 95,
-                CasualtyPercentOnSuccess = 20,
-                CasualtyPercentOnFailure = 60,
-                ResourceYieldPerCapita = 6,
-                ResourceYieldWeight = new[] { 50, 30, 20, 0, 0, 0 },
-                FailureYieldPercent = 30,
-                MarketSupplySensitivityPercent = 80,
-                MarketDemandSensitivityPercent = 60,
-                MarketDeathPressurePercent = 5,
-                MarketProductDemandReference = 5,
                 EventDailyChancePerMyriad = eventDailyChancePerMyriad,
                 MaxConcurrentEvents = maxConcurrentEvents,
-                EventSupplyFloorPercent = 20,
-                EventSupplyCeilingPercent = 200,
-                EventDemandFloorPercent = 20,
-                EventDemandCeilingPercent = 200,
-                EventRiskBonusCap = 5000,
             };
             p.Validate();
             return p;
         }
+
+        // 기본값은 "어느 한도에도 먼저 걸리지 않는" 넉넉한 상점이다. 한도를 검증하는 테스트가 그 한도만 좁혀 쓴다.
+        public static PlayerShop Shop(long gold = 100000, int craftCapacity = 20, int counterCapacity = 30,
+            int warehouseCapacity = 100, SimulationParameters p = null)
+            => new PlayerShop(p ?? SimulationParameters.Default, gold, craftCapacity, counterCapacity, warehouseCapacity);
+
+        public static AdventurerMarket Market(int population = 100, long cash = 20000, int weapons = 60, int armors = 40)
+            => new AdventurerMarket(population, cash, weapons, armors);
+
+        public static CompetitorShop Competitor(long cash = 100000) => new CompetitorShop(cash);
+
+        // 모든 품목이 같은 가격 · 같은 시장 물량인 시세표.
+        public static DailyQuote Quote(int day = 1, int price = 10, int delta = 0, int marketStock = 1000)
+            => QuoteBuilder.Default(day, price, delta, marketStock).Build();
+
+        public static ItemTally Tally(params (ItemId id, int qty)[] entries)
+        {
+            var builder = new ItemTally.Builder();
+            foreach (var (id, qty) in entries) builder.Add(id, qty);
+            return builder.Build();
+        }
     }
 
-    // Next(int maxValue)를 고정값으로 override한다. 전투 판정의 성공/실패 분기를 시드 뽑기 없이
-    // 고정하려는 것이다 — CombatResolver.Resolve는 rng.Next(100) 한 번만 부르므로,
-    // 이 값 하나로 성공/실패를 확정할 수 있다.
+    // Next(int maxValue)를 고정값으로 override한다. EventScheduler는 Next(int) 두 번만 부르므로,
+    // 이 값 하나로 발동/미발동을 시드 뽑기 없이 확정할 수 있다.
     internal sealed class FixedRandom : Random
     {
         readonly int value;
@@ -167,6 +81,43 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         public static CountingRandom AlwaysRoll(int value) => new CountingRandom(value);
+    }
+
+    // 모든 추첨 경로(Next() / Next(int) / NextDouble())의 호출 횟수를 세는 Random. 실제 난수는 시드 Random에 위임한다.
+    // "정확히 N번 뽑는다"는 결정성 불변식을 분기와 무관하게 검증하는 데 쓴다.
+    internal sealed class DrawCountingRandom : Random
+    {
+        readonly Random inner;
+
+        public int Draws { get; private set; }
+
+        public DrawCountingRandom(int seed)
+        {
+            inner = new Random(seed);
+        }
+
+        public override int Next() { Draws++; return inner.Next(); }
+        public override int Next(int maxValue) { Draws++; return inner.Next(maxValue); }
+        public override int Next(int minValue, int maxValue) { Draws++; return inner.Next(minValue, maxValue); }
+        public override double NextDouble() { Draws++; return inner.NextDouble(); }
+        protected override double Sample() { Draws++; return inner.NextDouble(); }
+    }
+
+    // NextDouble()이 주어진 값을 순서대로 돌려주는 Random(소진되면 마지막 값 반복). 확률 경계를 시드 뽑기 없이 찌르는 데 쓴다.
+    internal sealed class ScriptedRandom : Random
+    {
+        readonly double[] doubles;
+        int index;
+
+        public ScriptedRandom(params double[] doubles)
+        {
+            this.doubles = doubles;
+        }
+
+        public override double NextDouble() => doubles[Math.Min(index++, doubles.Length - 1)];
+        protected override double Sample() => NextDouble();
+        public override int Next() => 12345;
+        public override int Next(int maxValue) => 0;
     }
 
     // 품목별로 가격·물량을 달리 줘야 할 때 쓴다. 체이닝.

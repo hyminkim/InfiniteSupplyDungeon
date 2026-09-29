@@ -3,151 +3,292 @@ using System;
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
-    /// Domain이 받는 순수 밸런스 상수 묶음. `BalanceTable`(Data, ScriptableObject)을
-    /// `BalanceTableConverter`(App)가 이 struct로 변환해 주입한다 — `CraftingRecipe[]`를
-    /// `ShopState`에 주입하는 것과 같은 경로다.
+    /// Domain이 받는 밸런스 상수 묶음(도메인_모델.md §3). 기본값이 곧 문서의 값이다 — 기획서가 정한 값은
+    /// 그대로, 기획이 비운 값은 <c>TODO(design)</c>로 표시해 답이 오면 프로퍼티 하나만 바꾸면 되게 한다.
     ///
-    /// ⚠️ 대부분의 값이 기획 미확정이다(프로젝트_개요 §11). grep 한 번으로 전부 찾을 수 있도록
-    /// 미확정 필드에는 전부 <c>TODO(기획)</c> 표식을 달아 둔다. Stage 1~3이 실제로 쓰는 값으로만
-    /// 한정했다 — 아직 쓰이지 않는 밸런스 항목(연구 R&D, 신용 거래 등)은 넣지 않는다.
-    ///
-    /// ⚠️ 위치 인자 생성자를 없애고 전부 `init` 프로퍼티로 바꿨다. 필드가 30개를 넘는데
-    /// 전부 `int`라, 위치 인자 생성자는 두 필드의 순서가 뒤바뀌어도 컴파일 에러가 나지 않는다
-    /// (예: RaidLootCountMax와 StorageCapacityLossMin이 바뀌어도 둘 다 int라 조용히 통과한다).
-    /// `DayResult`를 `init` 프로퍼티로 만든 것과 같은 판단이다 — 이름으로 짝을 맞추는 객체
-    /// 초기화 구문이 위치로 맞추는 생성자 호출보다 안전하다.
-    ///
-    /// 생성자가 사라졌으므로 검증(배열 null·길이 체크)은 호출자 책임이다 — <see cref="Validate"/>를
-    /// `BalanceTableConverter`가 변환 직후 부른다.
+    /// 공식 본문에는 상수를 직접 쓰지 않고 전부 여기서 읽는다. `init` 프로퍼티인 이유: 필드가 60개쯤이고
+    /// 대부분 double이라 위치 인자 생성자는 순서가 뒤바뀌어도 컴파일이 통과한다 — 이름으로 짝을 맞추는
+    /// 객체 초기화가 안전하다. 그래서 검증은 생성자가 아니라 <see cref="Validate"/>가 맡는다.
     ///
     /// Domain 계층 — UnityEngine에 의존하지 않는다.
     /// </summary>
-    public readonly struct SimulationParameters
+    public sealed class SimulationParameters
     {
-        // ── 유지비 · 세율 ───────────────────────────────────────
-        // TODO(기획) 창고 유지비 산정 방식 미확정 — 지금은 일 단위 고정 지출로 가정했다.
-        public int UpkeepPerDay { get; init; }
-        // TODO(기획) 세율 미확정.
-        public int TaxRatePercent { get; init; }
+        /// <summary>기본값 묶음. 호출마다 새 인스턴스라 배열 프로퍼티를 바꿔도 다른 호출자에게 새지 않는다.</summary>
+        public static SimulationParameters Default => new SimulationParameters();
 
-        // ── 시세 ────────────────────────────────────────────────
-        /// <summary>품목별 기준가. ItemId를 인덱스로 쓴다.</summary>
-        public int[] BasePrice { get; init; }
-        /// <summary>품목별 기준 물량 (완제품은 0 — TradingPhaseDriver.MakeQuote와 같은 관례).</summary>
-        public int[] BaseStock { get; init; }
-        // TODO(기획) 시세 변동 폭(스윙 비율) 미확정 — TradingPhaseDriver는 임시로 ±20%를 쓰고 있다.
-        public int PriceSwingPercent { get; init; }
+        // ── 품목 (§1) ────────────────────────────────────────────
+        // TODO(design) 가격/가치: 기획서 예시끼리 서로 모순이라 자리표. 레시피(투입량)와 CP는 기획서 값이다.
 
-        public int BasePriceOf(ItemId id) => BasePrice[(int)id];
-        public int BaseStockOf(ItemId id) => BaseStock[(int)id];
+        /// <summary>재료 기준 매입가. ItemId를 인덱스로 쓰며 완제품 칸은 0.</summary>
+        public int[] BaseBuyPrice { get; init; } = MakeItemArray((ItemId.IronOre, 10), (ItemId.Leather, 12), (ItemId.Herb, 8), (ItemId.Foodstuff, 5));
 
-        // ── 습격 ────────────────────────────────────────────────
-        // TODO(기획) 습격 손실 "규모" 산정 방식 미확정(§11). 대상 선정만 확정 4번으로 완전 랜덤이다.
-        public int RaidLootCountMin { get; init; }
-        public int RaidLootCountMax { get; init; }
-        // TODO(기획) 창고 용량 파괴량 범위 미확정.
-        public int StorageCapacityLossMin { get; init; }
-        public int StorageCapacityLossMax { get; init; }
-        // TODO(기획) 매대 용량 파괴량 범위 미확정.
-        public int StallCapacityLossMin { get; init; }
-        public int StallCapacityLossMax { get; init; }
+        /// <summary>완제품 기준 가치(판매가의 기준). ItemId를 인덱스로 쓰며 재료 칸은 0.</summary>
+        public int[] BaseValue { get; init; } = MakeItemArray((ItemId.IronSword, 60), (ItemId.LeatherArmor, 90), (ItemId.Potion, 15), (ItemId.Rations, 8));
 
-        // ── 던전 · 모험가 (기존) ────────────────────────────────
-        // TODO(기획) 던전 위험도 상승 곡선의 구체 함수 미확정 — 지금은 계수 하나로 가정한 선형/가속 근사치.
-        public int DungeonRiskGrowthRate { get; init; }
-        // TODO(기획) 모험가 집단 모델(인구/전투력/현금의 갱신 규칙, 사망·충원 규칙) 미확정 — 초기값만 잡아 둔다.
-        public int AdventurerInitialPopulation { get; init; }
-        public int AdventurerInitialPower { get; init; }
-        public int AdventurerInitialGold { get; init; }
+        /// <summary>철검 1개의 전투력(ATK). 기획서 §5.2.</summary>
+        public double CpSword { get; init; } = 10;
+        /// <summary>가죽 갑옷 1개의 전투력(DEF). 기획서 §5.2.</summary>
+        public double CpArmor { get; init; } = 15;
+        /// <summary>맨몸 1인의 전투력. 기획서 §5.2.</summary>
+        public double CpBare { get; init; } = 5;
 
-        // ── 던전 (신규) ─────────────────────────────────────────
-        // TODO(기획) 던전 위험도 초기값.
-        public int DungeonInitialRisk { get; init; }
-        // TODO(기획) 매일 현재 위험도의 몇 %가 추가로 붙는지(가속분).
-        public int DungeonRiskGrowthPercent { get; init; }
-        // TODO(기획) 위험도 상한. **없으면 가속 상승이 1000일 만에 int를 오버플로한다.**
-        // 기획 공식이 오면 상한 자체가 사라질 수도 있다.
-        public int DungeonRiskCap { get; init; }
-        // TODO(기획) 던전 자원 매장량 초기값. **회복 상한으로도 쓰인다.**
-        public int DungeonInitialResources { get; init; }
-        // TODO(기획) 하루에 회복되는 자원량.
-        public int DungeonResourceRegenPerDay { get; init; }
+        public int BaseBuyPriceOf(ItemId material) => BaseBuyPrice[(int)material];
+        public int BaseValueOf(ItemId product) => BaseValue[(int)product];
 
-        // ── 모험가 (신규) ───────────────────────────────────────
-        // TODO(기획) 하루 충원 인원.
-        public int AdventurerReplenishPerDay { get; init; }
-        // TODO(기획) 인구 상한.
-        public int AdventurerPopulationCap { get; init; }
+        /// <summary>장비 1개의 기본 전투력(연구 전). 무기·방어구가 아니면 0.</summary>
+        public double CpOf(ItemId product)
+        {
+            switch (product)
+            {
+                case ItemId.IronSword: return CpSword;
+                case ItemId.LeatherArmor: return CpArmor;
+                default: return 0;
+            }
+        }
 
-        // ── 전투 ────────────────────────────────────────────────
-        /// <summary>완제품 1개가 더해 주는 전투력. ItemId를 인덱스로 쓰며 재료 칸은 0.</summary>
-        // TODO(기획) 장비별 전투력 수치 미확정.
-        public int[] EquipmentPower { get; init; }
-        // TODO(기획) 전투력과 위험도가 같을 때의 기본 성공률.
-        public int CombatBaseSuccessPercent { get; init; }
-        // TODO(기획) 성공률 하한. 확정 패배를 막는다.
-        public int CombatMinSuccessPercent { get; init; }
-        // TODO(기획) 성공률 상한. 확정 승리를 막는다.
-        public int CombatMaxSuccessPercent { get; init; }
-        // TODO(기획) 성공 시 사상률 계수.
-        public int CasualtyPercentOnSuccess { get; init; }
-        // TODO(기획) 실패 시 사상률 계수.
-        public int CasualtyPercentOnFailure { get; init; }
-        // TODO(기획) 생존자 1인당 채취량.
-        public int ResourceYieldPerCapita { get; init; }
-        /// <summary>채취량을 재료별로 나누는 비중(%). 완제품 칸은 0, 재료 칸 합이 100.</summary>
-        // TODO(기획) 재료별 채취 비중 미확정.
-        public int[] ResourceYieldWeight { get; init; }
-        // TODO(기획) 실패했을 때 채취량이 성공 대비 몇 %인지.
-        public int FailureYieldPercent { get; init; }
+        /// <summary>완제품 기준 가치의 평균(AvgCost). 모험가 구매력 · 소문 토픽의 기준선이다.</summary>
+        public double AverageProductValue
+        {
+            get
+            {
+                double sum = 0;
+                foreach (var product in ItemIds.Products) sum += BaseValue[(int)product];
+                return sum / ItemIds.Products.Length;
+            }
+        }
 
-        public int EquipmentPowerOf(ItemId id) => EquipmentPower[(int)id];
-        public int ResourceYieldWeightOf(ItemId id) => ResourceYieldWeight[(int)id];
+        // ── 던전 (§3.1) ──────────────────────────────────────────
+        public double RegenBase { get; init; } = 100;
+        public double RegenGamma { get; init; } = 2;
+        // TODO(design) Q7
+        public double ReductionGreat { get; init; } = 0.20;
+        public double ReductionSuccess { get; init; } = 0.10;
+        // TODO(design) 초기 시장의 R_cp ≈ 1이 되도록 잡은 값.
+        public long InitialDanger { get; init; } = 1600;
+        // TODO(design) 기획서 예시 0.10은 100명을 못 먹여서 1.0으로 뒀다. Step 4에서 튜닝.
+        public double SupplyValueRate { get; init; } = 1.0;
+        public double SupplyMultGreat { get; init; } = 1.5;
+        public double SupplyMultSuccess { get; init; } = 1.0;
+        public double SupplyMultFail { get; init; } = 0.5;
+        // TODO(design) 문서에 값이 없다. 재료 비중 w_i = floor + U(0,1)이 [0.5, 1.5]에 놓이도록 0.5.
+        public double SupplyRatioFloor { get; init; } = 0.5;
 
-        // ── 시세 (신규) ─────────────────────────────────────────
-        // TODO(기획) 시장 물량 편차가 재료가에 반영되는 강도.
-        public int MarketSupplySensitivityPercent { get; init; }
-        // TODO(기획) 전날 판매량 편차가 완제품가에 반영되는 강도.
-        public int MarketDemandSensitivityPercent { get; init; }
-        // TODO(기획) 사망자 1명당 완제품가가 오르는 %.
-        public int MarketDeathPressurePercent { get; init; }
-        // TODO(기획) 완제품 1종의 하루 기준 판매량(수요 편차의 기준선).
-        public int MarketProductDemandReference { get; init; }
+        // ── 길드 할당 (§3.2) ─────────────────────────────────────
+        public double CompetitorQuota { get; init; } = 0.5;
 
-        // ── 이벤트 ──────────────────────────────────────────────
-        // TODO(기획) 하루 이벤트 발동 확률(1/10000 단위) 미확정 — 지금 값은 관측용으로 높게 잡았다.
-        public int EventDailyChancePerMyriad { get; init; }
-        // TODO(기획) 동시 활성 이벤트 상한 미확정.
-        public int MaxConcurrentEvents { get; init; }
-        // TODO(기획) 공급 배율 클램프 하한(%) 미확정.
-        public int EventSupplyFloorPercent { get; init; }
-        // TODO(기획) 공급 배율 클램프 상한(%) 미확정.
-        public int EventSupplyCeilingPercent { get; init; }
-        // TODO(기획) 수요 배율 클램프 하한(%) 미확정.
-        public int EventDemandFloorPercent { get; init; }
-        // TODO(기획) 수요 배율 클램프 상한(%) 미확정.
-        public int EventDemandCeilingPercent { get; init; }
-        // TODO(기획) 위험도 일시 보정의 절대 상한 미확정.
-        public int EventRiskBonusCap { get; init; }
+        // ── 전투력 (§3.3) ────────────────────────────────────────
+        // TODO(design) 연구 레벨당 장비 전투력 증가율.
+        public double ResearchCpBonus { get; init; } = 0.20;
+        public double PotionBonusRate { get; init; } = 0.10;
+        public double RationPenalty { get; init; } = 0.5;
+        // TODO(design) 초기 시장.
+        public int InitialPopulation { get; init; } = 100;
+        public int InitialWeapons { get; init; } = 60;
+        public int InitialArmors { get; init; } = 40;
+        public long InitialAdventurerCash { get; init; } = 20000;
+
+        // ── 전투 판정 (§3.4) ─────────────────────────────────────
+        public double FailBase { get; init; } = 1.85;
+        public double FailSlope { get; init; } = 1.80;
+        public double FailMin { get; init; } = 0.05;
+        public double FailMax { get; init; } = 0.95;
+        public double GreatCap { get; init; } = 0.40;
+        public double GreatSlope { get; init; } = 0.40;
+        public double RaidBase { get; init; } = 0.15;
+        public double RaidSlope { get; init; } = 0.10;
+        public double RaidCap { get; init; } = 0.80;
+
+        // ── 전투 후 (§3.5) ───────────────────────────────────────
+        public double WeaponBreakRate { get; init; } = 0.05;
+        public double ArmorBreakRate { get; init; } = 0.08;
+        // TODO(design) 마석 금화.
+        public double BaseGold { get; init; } = 2000;
+        public double GoldExponent { get; init; } = 1.2;
+        public double GoldMultGreat { get; init; } = 1.5;
+        public double GoldMultSuccess { get; init; } = 1.0;
+        // TODO(design) 생활비(입장료·세금).
+        public int LivingCostPerCapita { get; init; } = 3;
+        // TODO(design) Q7: HP_dungeon = Danger.
+        public double PopulationRateGreat { get; init; } = 0.08;
+        public double PopulationRateSuccess { get; init; } = 0.04;
+        public double PopulationAlpha { get; init; } = 0.05;
+
+        // ── 공시가 (§3.6) ────────────────────────────────────────
+        // TODO(design) 탄력·클램프·완충.
+        public double PriceElasticity { get; init; } = 0.5;
+        public double PriceFloor { get; init; } = 0.5;
+        public double PriceCeiling { get; init; } = 2.0;
+        public double PriceSmoothing { get; init; } = 0.5;
+        // TODO(design) 연구 레벨당 완제품 가치 증가율.
+        public double ResearchValueBonus { get; init; } = 0.25;
+        /// <summary>CP_opt = Danger · 이 값. 기획서 §5.2.</summary>
+        public double CpOptMultiplier { get; init; } = 1.2;
+
+        // ── 모험가 구매 (§3.7) ───────────────────────────────────
+        public double SpendPropensity { get; init; } = 0.4;
+        // TODO(design)
+        public double MarketScale { get; init; } = 10000;
+        public double ReservationTheta { get; init; } = 0.5;
+        /// <summary>전투력이 CP_opt에 못 미칠 때의 장비 선호 지수(성능 중시).</summary>
+        public double PreferenceBetaLow { get; init; } = 1.5;
+        /// <summary>전투력이 CP_opt 이상일 때의 장비 선호 지수(가격 중시).</summary>
+        public double PreferenceBetaHigh { get; init; } = 0.5;
+
+        // ── 경쟁 상점 (§3.8) ─────────────────────────────────────
+        // TODO(design) 문서에 값이 없다. 플레이어 시작 골드와 같게 뒀다.
+        public long CompetitorInitialCash { get; init; } = 5000;
+
+        // ── 플레이어 상점 (§3.9) ─────────────────────────────────
+        public double DamagedWarehouseRate { get; init; } = 0.6;
+        public double RaidLossRate { get; init; } = 0.30;
+        // TODO(design)
+        public double EmergencyExpansionMultiplier { get; init; } = 1.5;
+        public long BaseRepairFee { get; init; } = 200;
+        // TODO(design) §5.3의 유지비 식이 깨져 있다(Q4).
+        public double BaseUpkeep { get; init; } = 20;
+        public double UpkeepPerSlot { get; init; } = 0.5;
+        // TODO(design) 초기 상점.
+        public long InitialPlayerGold { get; init; } = 5000;
+        public int InitialCraftCapacity { get; init; } = 20;
+        public int InitialCounterCapacity { get; init; } = 30;
+        public int InitialWarehouseCapacity { get; init; } = 100;
 
         /// <summary>
-        /// 생성자가 하던 검증을 여기로 옮겼다 — `init` 프로퍼티는 생성자를 통하지 않고도
-        /// 값을 채울 수 있어서, 배열 null·길이 체크를 생성자 안에 둘 수 없다.
-        /// 생성자가 사라졌으므로 검증은 호출자 책임이다 — `BalanceTableConverter`가 변환 직후 부른다.
+        /// 확장 비용 곡선. TODO(design) — 곡선 형태·값 모두 자리표(기획서에 없다). 곡선 모양의 스왑 지점은
+        /// <see cref="ExpansionCurve.UnitCostAt"/> 하나다.
+        /// </summary>
+        public ExpansionCostTable ExpansionCosts { get; init; } = new ExpansionCostTable(
+            warehouse: new ExpansionCurve(stepAmount: 10, baseUnitCost: 20, growthPerHundredCapacity: 20),
+            counter: new ExpansionCurve(stepAmount: 5, baseUnitCost: 60, growthPerHundredCapacity: 60),
+            workshop: new ExpansionCurve(stepAmount: 1, baseUnitCost: 150, growthPerHundredCapacity: 100));
+
+        // ── 연구 (§3.10) ─────────────────────────────────────────
+        // TODO(design)
+        public long ResearchBaseCost { get; init; } = 1000;
+
+        // ── 소문 (§5) ────────────────────────────────────────────
+        // TODO(design)
+        public double AmbiguityHighChance { get; init; } = 0.5;
+        /// <summary>공급 추이 판정 대역(±). 기획서/문서 §5.</summary>
+        public double SupplyTrendBand { get; init; } = 0.15;
+        public double CashRichMultiple { get; init; } = 3;
+        public double CashPoorMultiple { get; init; } = 1;
+        public double ThreatDeficit { get; init; } = 0.2;
+
+        // ── 이벤트 (EventScheduler가 읽는다 — 이름 유지) ─────────
+        // TODO(design) 이벤트 수치 전부 미확정.
+        public int EventDailyChancePerMyriad { get; init; } = 2000;
+        public int MaxConcurrentEvents { get; init; } = 2;
+        public int EventSupplyFloorPercent { get; init; } = 20;
+        public int EventSupplyCeilingPercent { get; init; } = 200;
+        public int EventDemandFloorPercent { get; init; } = 20;
+        public int EventDemandCeilingPercent { get; init; } = 200;
+        public int EventRiskBonusCap { get; init; } = 5000;
+
+        // ── 등급별 조회 ──────────────────────────────────────────
+        /// <summary>승리 시 위험도 감소율. 실패는 0.</summary>
+        public double DangerReductionOf(OutcomeGrade grade)
+        {
+            switch (grade)
+            {
+                case OutcomeGrade.GreatSuccess: return ReductionGreat;
+                case OutcomeGrade.Success: return ReductionSuccess;
+                default: return 0;
+            }
+        }
+
+        public double SupplyMultOf(OutcomeGrade grade)
+        {
+            switch (grade)
+            {
+                case OutcomeGrade.GreatSuccess: return SupplyMultGreat;
+                case OutcomeGrade.Success: return SupplyMultSuccess;
+                default: return SupplyMultFail;
+            }
+        }
+
+        /// <summary>마석 금화 배율. 실패는 0(승리에만 나온다).</summary>
+        public double GoldMultOf(OutcomeGrade grade)
+        {
+            switch (grade)
+            {
+                case OutcomeGrade.GreatSuccess: return GoldMultGreat;
+                case OutcomeGrade.Success: return GoldMultSuccess;
+                default: return 0;
+            }
+        }
+
+        /// <summary>인구 성장률 r. 실패는 0(승리에만 성장한다).</summary>
+        public double PopulationRateOf(OutcomeGrade grade)
+        {
+            switch (grade)
+            {
+                case OutcomeGrade.GreatSuccess: return PopulationRateGreat;
+                case OutcomeGrade.Success: return PopulationRateSuccess;
+                default: return 0;
+            }
+        }
+
+        /// <summary>
+        /// 값의 정합성을 검사한다. `init` 프로퍼티는 생성자를 거치지 않고 채울 수 있어서 검증을 여기 모았다.
+        /// 어긋나면 ArgumentException / InvalidOperationException.
         /// </summary>
         public void Validate()
         {
-            ValidateItemArray(BasePrice, nameof(BasePrice));
-            ValidateItemArray(BaseStock, nameof(BaseStock));
-            ValidateItemArray(EquipmentPower, nameof(EquipmentPower));
-            ValidateItemArray(ResourceYieldWeight, nameof(ResourceYieldWeight));
+            ValidateItemArray(BaseBuyPrice, nameof(BaseBuyPrice), ItemIds.Materials);
+            ValidateItemArray(BaseValue, nameof(BaseValue), ItemIds.Products);
+
+            Require(InitialDanger >= 1, nameof(InitialDanger), "1 이상이어야 한다.");
+            Require(InitialPopulation >= 0, nameof(InitialPopulation), "음수일 수 없다.");
+            Require(InitialWeapons >= 0 && InitialWeapons <= InitialPopulation, nameof(InitialWeapons), "0..인구여야 한다.");
+            Require(InitialArmors >= 0 && InitialArmors <= InitialPopulation, nameof(InitialArmors), "0..인구여야 한다.");
+            Require(InitialAdventurerCash >= 0 && InitialPlayerGold >= 0 && CompetitorInitialCash >= 0, nameof(InitialAdventurerCash), "초기 골드는 음수일 수 없다.");
+
+            Require(PriceFloor > 0 && PriceFloor <= PriceCeiling, nameof(PriceFloor), "0 < 하한 <= 상한이어야 한다.");
+            Require(PriceElasticity >= 0, nameof(PriceElasticity), "음수일 수 없다.");
+            Require(PriceSmoothing >= 0 && PriceSmoothing <= 1, nameof(PriceSmoothing), "0..1이어야 한다.");
+
+            Require(FailMin >= 0 && FailMin <= FailMax && FailMax <= 1, nameof(FailMin), "0 <= 하한 <= 상한 <= 1이어야 한다.");
+            Require(GreatCap >= 0 && GreatCap <= 1, nameof(GreatCap), "0..1이어야 한다.");
+            Require(RaidCap >= 0 && RaidCap <= 1, nameof(RaidCap), "0..1이어야 한다.");
+
+            Require(CompetitorQuota >= 0 && CompetitorQuota <= 1, nameof(CompetitorQuota), "0..1이어야 한다.");
+            Require(SupplyRatioFloor >= 0, nameof(SupplyRatioFloor), "음수일 수 없다.");
+            Require(SpendPropensity >= 0 && SpendPropensity <= 1, nameof(SpendPropensity), "0..1이어야 한다.");
+            Require(DamagedWarehouseRate >= 0 && DamagedWarehouseRate <= 1, nameof(DamagedWarehouseRate), "0..1이어야 한다.");
+            Require(RaidLossRate >= 0 && RaidLossRate <= 1, nameof(RaidLossRate), "0..1이어야 한다.");
+            Require(RationPenalty >= 0 && RationPenalty <= 1, nameof(RationPenalty), "0..1이어야 한다.");
+            Require(AmbiguityHighChance >= 0 && AmbiguityHighChance <= 1, nameof(AmbiguityHighChance), "0..1이어야 한다.");
+            Require(PopulationAlpha > 0, nameof(PopulationAlpha), "0보다 커야 한다.");
+            Require(ExpansionCosts != null, nameof(ExpansionCosts), "null일 수 없다.");
+
+            Require(EventSupplyFloorPercent <= EventSupplyCeilingPercent, nameof(EventSupplyFloorPercent), "하한 <= 상한이어야 한다.");
+            Require(EventDemandFloorPercent <= EventDemandCeilingPercent, nameof(EventDemandFloorPercent), "하한 <= 상한이어야 한다.");
+            Require(MaxConcurrentEvents >= 0, nameof(MaxConcurrentEvents), "음수일 수 없다.");
         }
 
-        static void ValidateItemArray(int[] values, string name)
+        static void Require(bool condition, string name, string message)
+        {
+            if (!condition) throw new ArgumentException($"{name}: {message}", name);
+        }
+
+        // 지정한 품목들이 전부 1 이상이고, 나머지 칸은 쓰이지 않는다.
+        static void ValidateItemArray(int[] values, string name, ItemId[] required)
         {
             if (values == null) throw new ArgumentNullException(name);
             if (values.Length != ItemIds.Count)
                 throw new ArgumentException($"{name} 배열은 {ItemIds.Count}칸이어야 하는데 {values.Length}칸이다.", name);
+            foreach (var id in required)
+                if (values[(int)id] < 1)
+                    throw new ArgumentException($"{name}[{id}]는 1 이상이어야 한다(값 {values[(int)id]}).", name);
+        }
+
+        static int[] MakeItemArray(params (ItemId id, int value)[] entries)
+        {
+            var array = new int[ItemIds.Count];
+            foreach (var (id, value) in entries) array[(int)id] = value;
+            return array;
         }
     }
 }

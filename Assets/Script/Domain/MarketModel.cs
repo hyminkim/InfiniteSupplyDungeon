@@ -3,13 +3,31 @@ using System;
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
-    /// 시세 산정. 전날 전투 결과 · 재고 · 수요를 받아 오늘의 <see cref="DailyQuote"/>를 만든다(기획서 §5.2).
-    ///
-    /// **난수를 받지 않는다.** 기획서 §5.2가 정한 입력은 전날 전투 결과 · 재고 · 수요뿐이고 난수가
-    /// 아니다. 시세를 확정된 상태의 순수 함수로 두면 확정 3번("시세는 확정된 상태의 순수 함수")이
-    /// 타입 수준에서 지켜지고, Stage 3의 "같은 시드로 두 번 돌리면 같은 DayResult" 검증이 공짜로 성립한다.
-    ///
-    /// Domain 계층 — UnityEngine에 의존하지 않는다.
+    /// 하루치 시세를 만드는 데 필요한 어제·오늘의 관측값(도메인_모델.md §3.6). 파라미터가 많아 메서드 인자로
+    /// 풀어 쓰면 순서를 헷갈리기 쉬워서 묶었다. 값만 담는다 — 계산은 <see cref="MarketModel"/>이 한다.
+    /// </summary>
+    public readonly struct MarketInputs
+    {
+        /// <summary>재료별, 어제 두 상점이 산 수량(재료 가격의 수요 쪽).</summary>
+        public ItemTally MaterialDemandYesterday { get; init; }
+        /// <summary>재료별, 오늘의 전체 공급(길드 할당 두 몫의 합).</summary>
+        public ItemTally TotalSupplyToday { get; init; }
+        /// <summary>재료별, 오늘 플레이어 몫 — 시세표의 MarketStock이 된다.</summary>
+        public ItemTally PlayerSupplyToday { get; init; }
+        /// <summary>완제품별, 시세 시점의 진열 재고(플레이어 매대 + 경쟁 상점 진열대).</summary>
+        public ItemTally ShelvedProducts { get; init; }
+        public int Population { get; init; }
+        public int EquippedWeapons { get; init; }
+        public int EquippedArmors { get; init; }
+        public double CpTotal { get; init; }
+        public long Danger { get; init; }
+        public ResearchState Research { get; init; }
+    }
+
+    /// <summary>
+    /// 공시가 산정(기획서 §4.2-2, Q3). 목표가를 먼저 구하고, 어제 가격에서 그쪽으로 완충해 다가가게 한 뒤
+    /// 클램프한다. 재료는 수급(수요/공급), 완제품은 모험가의 필요/진열 재고가 목표를 정한다.
+    /// 상태를 들지 않는다 — 어제 시세표(<see cref="DailyQuote"/>)가 곧 상태다.
     /// </summary>
     public sealed class MarketModel
     {
@@ -17,80 +35,105 @@ namespace InfiniteSupplyDungeon.Domain
 
         public MarketModel(SimulationParameters parameters)
         {
-            p = parameters;
+            p = parameters ?? throw new ArgumentNullException(nameof(parameters));
         }
 
-        /// <summary>첫날 공시. 전투 결과가 없으므로 기준가 그대로다.</summary>
-        public DailyQuote Initial(int day)
+        /// <summary>
+        /// 1일차 시세. 재료는 기준 매입가, 완제품은 (연구 반영) 기준 가치 그대로이고 등락은 0이다.
+        /// <paramref name="playerSupply"/>는 플레이어 몫 공급(MarketStock).
+        /// </summary>
+        public DailyQuote Initial(int day, ItemTally playerSupply, ResearchState research)
         {
             var quotes = new ItemQuote[ItemIds.Count];
-            for (int i = 0; i < ItemIds.Count; i++)
+            foreach (var material in ItemIds.Materials)
+                quotes[(int)material] = new ItemQuote(p.BaseBuyPriceOf(material), 0, playerSupply[material]);
+            foreach (var product in ItemIds.Products)
+                quotes[(int)product] = new ItemQuote(Math.Max(1, (int)Math.Round(research.ValueOf(product, p), MidpointRounding.AwayFromZero)), 0, 0);
+            return new DailyQuote(day, quotes);
+        }
+
+        /// <summary>어제 시세표에서 오늘 시세표를 만든다.</summary>
+        public DailyQuote Next(int day, DailyQuote previous, in MarketInputs inputs)
+        {
+            var quotes = new ItemQuote[ItemIds.Count];
+            double deficit = AdventurerMarket.Deficit(inputs.CpTotal, inputs.Danger, p);
+
+            foreach (var material in ItemIds.Materials)
             {
-                var id = (ItemId)i;
-                int price = p.BasePriceOf(id);
-                int marketStock = ItemIds.IsMaterial(id) ? p.BaseStockOf(id) : 0;
-                quotes[i] = new ItemQuote(price, 0, marketStock);
+                int basePrice = p.BaseBuyPriceOf(material);
+                double target = MaterialTarget(basePrice, inputs.MaterialDemandYesterday[material], inputs.TotalSupplyToday[material]);
+                int prev = previous[material].Price;
+                int price = SmoothedPrice(prev, target, basePrice);
+                quotes[(int)material] = new ItemQuote(price, price - prev, inputs.PlayerSupplyToday[material]);
             }
+
+            foreach (var product in ItemIds.Products)
+            {
+                double value = inputs.Research.ValueOf(product, p);
+                double need = ProductNeed(product, inputs, deficit);
+                double target = ProductTarget(value, need, inputs.ShelvedProducts[product]);
+                int prev = previous[product].Price;
+                int price = SmoothedPrice(prev, target, value);
+                quotes[(int)product] = new ItemQuote(price, price - prev, 0);
+            }
+
             return new DailyQuote(day, quotes);
         }
 
         /// <summary>
-        /// 전날 시세·전투 결과·판매량으로 오늘 공시를 만든다. <paramref name="events"/>는 선택
-        /// 인자다(Stage 7 3단계 이전의 모든 기존 호출부가 4개 인자만 넘기고도 그대로 컴파일돼야
-        /// 한다) — null이면 이벤트 충격이 전혀 없는 것처럼 동작한다.
+        /// ★ Formula (재료 목표가): target = Base · clamp((DemandPrev / max(1, SupplyToday))^Elasticity, Floor, Ceiling).
+        /// 어제 많이 팔렸는데 오늘 공급이 적으면(희소) 오르고, 공급이 넘치면(과잉) 내린다.
         /// </summary>
-        public DailyQuote Next(int day, DailyQuote previous, CombatOutcome outcome, ItemTally soldYesterday, EventScheduler events = null)
+        public double MaterialTarget(int basePrice, double demandPrev, double supplyToday)
         {
-            var quotes = new ItemQuote[ItemIds.Count];
-            for (int i = 0; i < ItemIds.Count; i++)
-            {
-                var id = (ItemId)i;
-                int marketStock = ItemIds.IsMaterial(id) ? outcome.ResourceInflow[id] : 0;
-                // 확정 3(기획서 §7): 공급 충격은 물량과 가격을 같은 아침에 같이 움직인다. 여기서
-                // marketStock을 먼저 줄이고 그 값을 그대로 ComputePrice와 ItemQuote.MarketStock에
-                // 둘 다 넘기는 이유다 — 플레이어가 그날 아침 소문 게시판에서 품귀 소식을 읽었는데
-                // 매대에는 여전히 물량이 그대로 쌓여 있으면(가격만 오르고 살 수 있는 양은 안
-                // 줄면) 소문과 화면이 어긋나 보인다. 완제품에는 공급 충격을 걸지 않는다(재료만
-                // Data가 캐는 대상이라 Supply 이벤트의 TargetItem도 항상 재료다).
-                if (events != null && ItemIds.IsMaterial(id))
-                    marketStock = marketStock * events.SupplyMultiplierPercent(id) / 100;
-
-                int price = ComputePrice(id, marketStock, outcome, soldYesterday);
-                int delta = price - previous[id].Price;
-                quotes[i] = new ItemQuote(price, delta, marketStock);
-            }
-            return new DailyQuote(day, quotes);
+            return basePrice * ClampedPressure(demandPrev / Math.Max(1.0, supplyToday));
         }
 
-        /// <summary>★ 가격 공식의 유일한 지점.</summary>
-        int ComputePrice(ItemId id, int marketStock, CombatOutcome outcome, ItemTally soldYesterday)
+        /// <summary>
+        /// ★ Formula (완제품 목표가): target = Value · clamp((Need / max(1, Shelved))^Elasticity, Floor, Ceiling).
+        /// 모험가가 필요로 하는데 진열된 게 적으면 오르고, 재고가 넘치면 내린다.
+        /// </summary>
+        public double ProductTarget(double value, double need, double shelved)
         {
-            int b = p.BasePriceOf(id);
-            int pressure;
+            return value * ClampedPressure(need / Math.Max(1.0, shelved));
+        }
 
-            if (ItemIds.IsMaterial(id))
+        /// <summary>
+        /// ★ Formula (필요량 Need): 무기 (N−W)·(1+deficit), 방어구 (N−A)·(1+deficit), 식량 N, 포션 N·(1+deficit).
+        /// deficit은 전투력이 권장치에 못 미친 정도(<see cref="AdventurerMarket.Deficit"/>)다.
+        /// </summary>
+        public double ProductNeed(ItemId product, in MarketInputs inputs, double deficit)
+        {
+            switch (ItemIds.CategoryOf(product))
             {
-                // 물량이 적을수록 pressure가 커진다(품귀 → 가격 상승).
-                int baseStock = Math.Max(1, p.BaseStockOf(id));
-                pressure = (baseStock - marketStock) * p.MarketSupplySensitivityPercent / baseStock;
+                case ProductCategory.Weapon: return Math.Max(0, inputs.Population - inputs.EquippedWeapons) * (1.0 + deficit);
+                case ProductCategory.Armor: return Math.Max(0, inputs.Population - inputs.EquippedArmors) * (1.0 + deficit);
+                case ProductCategory.Rations: return inputs.Population;
+                default: return inputs.Population * (1.0 + deficit);
             }
-            else
-            {
-                int reference = Math.Max(1, p.MarketProductDemandReference);
-                int demandPressure = (soldYesterday[id] - reference) * p.MarketDemandSensitivityPercent / reference;
-                // 모험가가 죽을수록 장비값이 뛴다 — 기획서의 "던전이 평화로우면 돈을 못 번다"를
-                // 그대로 옮긴 것이다.
-                int deathPressure = outcome.Casualties * p.MarketDeathPressurePercent;
-                pressure = demandPressure + deathPressure;
-            }
+        }
 
-            long price = b + (long)b * pressure / 100;
-            // 이 밴드가 가격 발산을 막는 유일한 장치다(§6 검증 항목 "발산 없음").
-            long lo = Math.Max(1, b * (100 - p.PriceSwingPercent) / 100);
-            long hi = Math.Max(lo, b * (100 + p.PriceSwingPercent) / 100);
-            price = Math.Max(lo, Math.Min(hi, price));
+        /// <summary>
+        /// ★ Formula (완충 + 클램프): price = prev + round(Smoothing · (target − prev)), [ceil(Base·Floor), floor(Base·Ceiling)]로 자르고 최소 1.
+        /// 하한은 올림, 상한은 내림이라 정수 가격이 실수 구간 밖으로 나가지 않는다. Base는 재료면 기준 매입가, 완제품이면 (연구 반영) 가치.
+        /// 보폭(step)을 반올림하고 .5는 0에서 먼 쪽으로 — 문서의 round(prev + step)와 같지만, 동률(.5)일 때 항상 목표 쪽으로
+        /// 굴러서 가격이 목표 바로 앞에서 멈추지 않는다(값을 통째로 반올림하면 내려가는 쪽만 한 칸 앞에서 멈춘다).
+        /// </summary>
+        public int SmoothedPrice(int previous, double target, double basePrice)
+        {
+            int price = previous + (int)Math.Round(p.PriceSmoothing * (target - previous), MidpointRounding.AwayFromZero);
 
-            return (int)price;
+            int low = Math.Max(1, (int)Math.Ceiling(basePrice * p.PriceFloor));
+            int high = Math.Max(low, (int)Math.Floor(basePrice * p.PriceCeiling));
+            if (price < low) price = low;
+            if (price > high) price = high;
+            return price;
+        }
+
+        double ClampedPressure(double ratio)
+        {
+            double pressure = Math.Pow(ratio, p.PriceElasticity);
+            return Math.Min(p.PriceCeiling, Math.Max(p.PriceFloor, pressure));
         }
     }
 }

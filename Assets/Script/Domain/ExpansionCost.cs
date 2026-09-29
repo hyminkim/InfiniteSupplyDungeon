@@ -2,11 +2,11 @@ using System;
 
 namespace InfiniteSupplyDungeon.Domain
 {
-    /// <summary>확장 가능한 3대 수용량 — ShopState의 StorageCapacity/StallCapacity/WorkshopCapacity와 1:1 대응.</summary>
+    /// <summary>확장 가능한 3대 수용량 — PlayerShop의 WarehouseBaseCapacity/CounterCapacity/CraftCapacity와 1:1 대응.</summary>
     public enum ExpansionZone
     {
-        Storage,
-        Stall,
+        Warehouse,
+        Counter,
         Workshop,
     }
 
@@ -56,14 +56,14 @@ namespace InfiniteSupplyDungeon.Domain
     /// <summary>세 구역의 ExpansionCurve를 묶어 존별 분기를 한 곳에 모은다.</summary>
     public sealed class ExpansionCostTable
     {
-        readonly ExpansionCurve storage;
-        readonly ExpansionCurve stall;
+        readonly ExpansionCurve warehouse;
+        readonly ExpansionCurve counter;
         readonly ExpansionCurve workshop;
 
-        public ExpansionCostTable(ExpansionCurve storage, ExpansionCurve stall, ExpansionCurve workshop)
+        public ExpansionCostTable(ExpansionCurve warehouse, ExpansionCurve counter, ExpansionCurve workshop)
         {
-            this.storage = storage;
-            this.stall = stall;
+            this.warehouse = warehouse;
+            this.counter = counter;
             this.workshop = workshop;
         }
 
@@ -71,8 +71,8 @@ namespace InfiniteSupplyDungeon.Domain
         {
             switch (zone)
             {
-                case ExpansionZone.Storage: return storage;
-                case ExpansionZone.Stall: return stall;
+                case ExpansionZone.Warehouse: return warehouse;
+                case ExpansionZone.Counter: return counter;
                 case ExpansionZone.Workshop: return workshop;
                 default: throw new ArgumentOutOfRangeException(nameof(zone), zone, null);
             }

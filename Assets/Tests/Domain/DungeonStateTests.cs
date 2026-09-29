@@ -7,157 +7,162 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     [TestFixture]
     public class DungeonStateTests
     {
-        #region 생성
+        static readonly SimulationParameters P = SimulationParameters.Default;
+
+        #region Regen
 
         [Test]
-        public void Constructor_NegativeRiskLevel_Throws()
+        public void Regen_IsBasePlusGammaTimesDay()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new DungeonState(-1, 0));
+            Assert.AreEqual(102, DungeonState.Regen(1, P));
+            Assert.AreEqual(120, DungeonState.Regen(10, P));
+            Assert.AreEqual(300, DungeonState.Regen(100, P));
         }
 
         [Test]
-        public void Constructor_NegativeResources_Throws()
+        public void Regenerate_AddsRegenOfTheGivenDay()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new DungeonState(0, -1));
-        }
+            var dungeon = new DungeonState(1000);
 
-        [Test]
-        public void Constructor_FromParameters_UsesInitialValues()
-        {
-            var p = DomainTestFactory.Params(dungeonInitialRisk: 123, dungeonInitialResources: 456);
-            var dungeon = new DungeonState(p);
+            dungeon.Regenerate(10, P);
 
-            Assert.AreEqual(123, dungeon.RiskLevel);
-            Assert.AreEqual(456, dungeon.Resources);
+            Assert.AreEqual(1120, dungeon.Danger);
         }
 
         #endregion
 
-        #region 위험도 상승
+        #region 승리 시 감소
 
         [Test]
-        public void GrowRisk_EveryDay_StrictlyIncreases()
+        public void ApplyOutcome_ReducesDangerByGradeRate()
         {
-            var p = DomainTestFactory.Params();
-            var dungeon = new DungeonState(p);
+            var great = new DungeonState(1000);
+            var success = new DungeonState(1000);
+            var fail = new DungeonState(1000);
 
-            int previous = dungeon.RiskLevel;
-            for (int i = 0; i < 30; i++)
+            great.ApplyOutcome(OutcomeGrade.GreatSuccess, P);
+            success.ApplyOutcome(OutcomeGrade.Success, P);
+            fail.ApplyOutcome(OutcomeGrade.Fail, P);
+
+            Assert.AreEqual(800, great.Danger);
+            Assert.AreEqual(900, success.Danger);
+            Assert.AreEqual(1000, fail.Danger, "실패하면 위험도는 그대로다.");
+        }
+
+        [Test]
+        public void ApplyOutcome_FloorsTheReduction()
+        {
+            var dungeon = new DungeonState(1005);
+
+            dungeon.ApplyOutcome(OutcomeGrade.Success, P); // floor(100.5) = 100
+
+            Assert.AreEqual(905, dungeon.Danger);
+        }
+
+        [Test]
+        public void Constructor_UsesInitialDangerFromParameters()
+        {
+            Assert.AreEqual(P.InitialDanger, new DungeonState(P).Danger);
+        }
+
+        [Test]
+        public void Constructor_NegativeDanger_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new DungeonState(-1));
+        }
+
+        #endregion
+
+        #region 공급
+
+        [Test]
+        public void ProduceSupply_ConsumesExactlyFourDraws_RegardlessOfDangerOrEvents()
+        {
+            foreach (long danger in new long[] { 0, 1600, 5000000 })
             {
-                dungeon.GrowRisk(p);
-                Assert.Greater(dungeon.RiskLevel, previous, $"{i}일째 위험도가 증가하지 않았다.");
-                previous = dungeon.RiskLevel;
+                var rng = new DrawCountingRandom(1);
+
+                new DungeonState(danger).ProduceSupply(1.0, rng, null, P);
+
+                Assert.AreEqual(4, rng.Draws, $"danger {danger}");
             }
         }
 
         [Test]
-        public void GrowRisk_1000Days_NeverOverflowsOrGoesNegativeAndStaysWithinCap()
+        public void ProduceSupply_EqualWeights_SplitsValueByBasePrice()
         {
-            var p = DomainTestFactory.Params();
-            var dungeon = new DungeonState(p);
+            // 네 번 모두 0.5 → w_i가 전부 같다 → 비율 0.25. value = 1600 → 재료당 400골드어치.
+            var dungeon = new DungeonState(1600);
 
-            for (int i = 0; i < 1000; i++)
+            var supply = dungeon.ProduceSupply(1.0, new ScriptedRandom(0.5), null, P);
+
+            Assert.AreEqual(40, supply[ItemId.IronOre]);   // 400 / 10
+            Assert.AreEqual(33, supply[ItemId.Leather]);   // 400 / 12 = 33.3 → 내림
+            Assert.AreEqual(50, supply[ItemId.Herb]);      // 400 / 8
+            Assert.AreEqual(80, supply[ItemId.Foodstuff]); // 400 / 5
+        }
+
+        [Test]
+        public void ProduceSupply_GradeMultiplierScalesValue()
+        {
+            var dungeon = new DungeonState(1600);
+
+            var great = dungeon.ProduceSupply(P.SupplyMultOf(OutcomeGrade.GreatSuccess), new ScriptedRandom(0.5), null, P);
+            var fail = dungeon.ProduceSupply(P.SupplyMultOf(OutcomeGrade.Fail), new ScriptedRandom(0.5), null, P);
+
+            Assert.AreEqual(60, great[ItemId.IronOre]); // 2400 · 0.25 / 10
+            Assert.AreEqual(20, fail[ItemId.IronOre]);  // 800 · 0.25 / 10
+        }
+
+        [Test]
+        public void ProduceSupply_SupplyShockScalesOnlyItsMaterial()
+        {
+            var events = new EventScheduler(DomainTestFactory.Params(eventDailyChancePerMyriad: 10000),
+                new[] { new EventDefinitionData(0, ShockVariable.Supply, ItemId.IronOre, -50, 3, null) });
+            events.Advance(FixedRandom.AlwaysRoll(0));
+            var dungeon = new DungeonState(1600);
+
+            var supply = dungeon.ProduceSupply(1.0, new ScriptedRandom(0.5), events, P);
+
+            Assert.AreEqual(20, supply[ItemId.IronOre], "40 · 50%");
+            Assert.AreEqual(33, supply[ItemId.Leather]);
+        }
+
+        [Test]
+        public void ProduceSupply_ZeroDanger_YieldsNothing()
+        {
+            var supply = new DungeonState(0).ProduceSupply(1.0, new Random(3), null, P);
+
+            Assert.IsTrue(supply.IsEmpty);
+        }
+
+        [Test]
+        public void ProduceSupply_SameSeed_SameSupply_AndValueNeverExceedsBudget()
+        {
+            var dungeon = new DungeonState(1600);
+
+            var a = dungeon.ProduceSupply(1.0, new Random(42), null, P);
+            var b = dungeon.ProduceSupply(1.0, new Random(42), null, P);
+
+            long value = 0;
+            foreach (var m in ItemIds.Materials)
             {
-                dungeon.GrowRisk(p);
-                Assert.GreaterOrEqual(dungeon.RiskLevel, 0, $"{i}일째 위험도가 음수다(오버플로 의심).");
-                Assert.LessOrEqual(dungeon.RiskLevel, p.DungeonRiskCap, $"{i}일째 위험도가 상한을 넘었다.");
+                Assert.AreEqual(a[m], b[m]);
+                value += (long)a[m] * P.BaseBuyPriceOf(m);
             }
+            Assert.LessOrEqual(value, 1600, "내림이라 공급 총가치는 던전 위험도 · SupplyValueRate를 넘지 않는다.");
         }
 
         [Test]
-        public void GrowRisk_AtCap_DoesNotExceedCap()
+        public void ProduceSupply_ReturnedTallyIsNotAffectedByLaterCalls()
         {
-            var p = DomainTestFactory.Params();
-            var dungeon = new DungeonState(p.DungeonRiskCap, 0);
+            var dungeon = new DungeonState(1600);
+            var first = dungeon.ProduceSupply(1.0, new ScriptedRandom(0.5), null, P);
+            int ore = first[ItemId.IronOre];
 
-            dungeon.GrowRisk(p);
+            dungeon.ProduceSupply(0.5, new ScriptedRandom(0.5), null, P); // 내부 누산기를 재사용한다
 
-            Assert.AreEqual(p.DungeonRiskCap, dungeon.RiskLevel);
-        }
-
-        #endregion
-
-        #region 채취
-
-        [Test]
-        public void Extract_NegativeAmount_Throws()
-        {
-            var dungeon = new DungeonState(0, 100);
-            Assert.Throws<ArgumentOutOfRangeException>(() => dungeon.Extract(-1));
-        }
-
-        [Test]
-        public void Extract_LessThanResources_ReturnsRequestedAndReducesResources()
-        {
-            var dungeon = new DungeonState(0, 100);
-
-            int taken = dungeon.Extract(30);
-
-            Assert.AreEqual(30, taken);
-            Assert.AreEqual(70, dungeon.Resources);
-        }
-
-        [Test]
-        public void Extract_MoreThanResources_ClampsToRemaining()
-        {
-            var dungeon = new DungeonState(0, 20);
-
-            int taken = dungeon.Extract(100);
-
-            Assert.AreEqual(20, taken);
-            Assert.AreEqual(0, dungeon.Resources);
-        }
-
-        [Test]
-        public void Extract_WhenEmpty_ReturnsZero()
-        {
-            var dungeon = new DungeonState(0, 0);
-
-            int taken = dungeon.Extract(10);
-
-            Assert.AreEqual(0, taken);
-            Assert.AreEqual(0, dungeon.Resources);
-        }
-
-        #endregion
-
-        #region 회복
-
-        [Test]
-        public void Regenerate_CapsAtInitialResources()
-        {
-            var p = DomainTestFactory.Params(dungeonInitialResources: 100);
-            var dungeon = new DungeonState(0, 90);
-
-            dungeon.Regenerate(p); // +200이지만 상한 100
-
-            Assert.AreEqual(100, dungeon.Resources);
-        }
-
-        [Test]
-        public void Regenerate_BelowCap_AddsRegenAmount()
-        {
-            var p = DomainTestFactory.Params(dungeonInitialResources: 5000);
-            var dungeon = new DungeonState(0, 100);
-
-            dungeon.Regenerate(p);
-
-            Assert.AreEqual(100 + p.DungeonResourceRegenPerDay, dungeon.Resources);
-        }
-
-        [Test]
-        public void AdvanceNight_GrowsRiskAndRegeneratesResources()
-        {
-            var p = DomainTestFactory.Params();
-            var dungeon = new DungeonState(p);
-            dungeon.Extract(1000);
-            int riskBefore = dungeon.RiskLevel;
-            int resourcesBefore = dungeon.Resources;
-
-            dungeon.AdvanceNight(p);
-
-            Assert.Greater(dungeon.RiskLevel, riskBefore);
-            Assert.Greater(dungeon.Resources, resourcesBefore);
+            Assert.AreEqual(ore, first[ItemId.IronOre]);
         }
 
         #endregion

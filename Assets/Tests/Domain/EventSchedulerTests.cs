@@ -344,6 +344,40 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             CollectionAssert.AreEqual(new[] { 3, 4 }, scheduler.FiredPhraseIds);
         }
 
+        [Test]
+        public void FiredAmbiguousPhraseIds_WhenEventFires_MatchesItsAmbiguousPool()
+        {
+            var defs = new[] { new EventDefinitionData(0, ShockVariable.Supply, ItemId.IronOre, -30, 3, new[] { 3, 4 }, new[] { 8, 9 }) };
+            var scheduler = new EventScheduler(DomainTestFactory.Params(eventDailyChancePerMyriad: 10000), defs);
+
+            scheduler.Advance(FixedRandom.AlwaysRoll(0));
+
+            CollectionAssert.AreEqual(new[] { 8, 9 }, scheduler.FiredAmbiguousPhraseIds);
+            CollectionAssert.AreEqual(new[] { 3, 4 }, scheduler.FiredPhraseIds);
+        }
+
+        [Test]
+        public void FiredAmbiguousPhraseIds_DefaultsToEmpty_AndClearsWhenNothingFires()
+        {
+            var defs = new[] { new EventDefinitionData(0, ShockVariable.Supply, ItemId.IronOre, -30, 3, new[] { 3 }, new[] { 8 }) };
+            var scheduler = new EventScheduler(DomainTestFactory.Params(eventDailyChancePerMyriad: 5000, maxConcurrentEvents: 1), defs);
+            Assert.AreEqual(0, scheduler.FiredAmbiguousPhraseIds.Count, "Advance 전에는 비어 있다");
+
+            scheduler.Advance(FixedRandom.AlwaysRoll(0));
+            Assert.AreEqual(1, scheduler.FiredAmbiguousPhraseIds.Count);
+
+            scheduler.Advance(FixedRandom.AlwaysRoll(9999)); // 미발동
+            Assert.AreEqual(0, scheduler.FiredAmbiguousPhraseIds.Count, "다음 Advance에서 미발동이면 비워진다");
+        }
+
+        [Test]
+        public void EventDefinitionData_OmittedAmbiguousPhraseIds_IsEmptyArray()
+        {
+            var def = new EventDefinitionData(0, ShockVariable.Supply, ItemId.IronOre, -10, 1, new[] { 1 });
+
+            Assert.AreEqual(0, def.AmbiguousPhraseIds.Length);
+        }
+
         #endregion
 
         #region 생성자 검증

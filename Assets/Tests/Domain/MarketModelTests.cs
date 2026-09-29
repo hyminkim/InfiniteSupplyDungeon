@@ -6,236 +6,234 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     [TestFixture]
     public class MarketModelTests
     {
-        static ItemTally Inflow(int ironOre = 0, int leather = 0, int herb = 0)
-        {
-            var builder = new ItemTally.Builder();
-            builder.Add(ItemId.IronOre, ironOre);
-            builder.Add(ItemId.Leather, leather);
-            builder.Add(ItemId.Herb, herb);
-            return builder.Build();
-        }
+        static readonly SimulationParameters P = SimulationParameters.Default;
+        static readonly MarketModel Model = new MarketModel(P);
 
-        static CombatOutcome Outcome(bool succeeded, int casualties, ItemTally inflow)
-            => new CombatOutcome(succeeded, casualties, inflow, raidTriggered: !succeeded, partyPower: 0, dungeonRisk: 1, successChancePercent: 50);
-
-        #region Initial
-
-        [Test]
-        public void Initial_PricesMatchBasePrice()
-        {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-
-            var quote = market.Initial(1);
-
-            for (int i = 0; i < ItemIds.Count; i++)
+        // 균형 상태의 기본 입력: 어제 수요 = 오늘 공급, 진열 재고 = 필요량, 결핍 없음.
+        static MarketInputs Inputs(ItemTally demand = default, ItemTally supply = default, ItemTally shelved = default,
+            ResearchState research = null, double cpTotal = 1920, long danger = 1600, ItemTally playerSupply = default)
+            => new MarketInputs
             {
-                var id = (ItemId)i;
-                Assert.AreEqual(p.BasePriceOf(id), quote[id].Price, $"{id} 기준가가 다르다.");
-            }
-        }
+                MaterialDemandYesterday = demand,
+                TotalSupplyToday = supply,
+                PlayerSupplyToday = playerSupply,
+                ShelvedProducts = shelved,
+                Population = 100,
+                EquippedWeapons = 60,
+                EquippedArmors = 40,
+                CpTotal = cpTotal,
+                Danger = danger,
+                Research = research ?? new ResearchState(),
+            };
+
+        static DailyQuote Day1() => Model.Initial(1, ItemTally.Empty, new ResearchState());
+
+        #region 1일차
 
         [Test]
-        public void Initial_DeltaIsZero()
+        public void Initial_UsesBasePricesAndValues_WithZeroDelta()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
+            var quote = Model.Initial(1, DomainTestFactory.Tally((ItemId.IronOre, 30)), new ResearchState());
 
-            var quote = market.Initial(1);
-
+            Assert.AreEqual(10, quote[ItemId.IronOre].Price);
+            Assert.AreEqual(12, quote[ItemId.Leather].Price);
+            Assert.AreEqual(8, quote[ItemId.Herb].Price);
+            Assert.AreEqual(5, quote[ItemId.Foodstuff].Price);
+            Assert.AreEqual(60, quote[ItemId.IronSword].Price);
+            Assert.AreEqual(90, quote[ItemId.LeatherArmor].Price);
+            Assert.AreEqual(15, quote[ItemId.Potion].Price);
+            Assert.AreEqual(8, quote[ItemId.Rations].Price);
             foreach (var id in ItemIds.Materials) Assert.AreEqual(0, quote[id].Delta);
-            foreach (var id in ItemIds.Products) Assert.AreEqual(0, quote[id].Delta);
+            Assert.AreEqual(30, quote[ItemId.IronOre].MarketStock, "플레이어 몫 공급이 MarketStock");
+            Assert.AreEqual(0, quote[ItemId.IronSword].MarketStock);
         }
 
         [Test]
-        public void Initial_MaterialMarketStock_EqualsBaseStock()
+        public void Initial_ProductValueIncludesResearch()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
+            var research = new ResearchState();
+            research.Advance(ItemId.IronSword);
+            research.Advance(ItemId.IronSword); // ×1.5
 
-            var quote = market.Initial(1);
-
-            foreach (var material in ItemIds.Materials)
-                Assert.AreEqual(p.BaseStockOf(material), quote[material].MarketStock, $"{material} 초기 물량이 다르다.");
-        }
-
-        [Test]
-        public void Initial_ProductMarketStock_IsZero()
-        {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-
-            var quote = market.Initial(1);
-
-            foreach (var product in ItemIds.Products)
-                Assert.AreEqual(0, quote[product].MarketStock);
+            Assert.AreEqual(90, Model.Initial(1, ItemTally.Empty, research)[ItemId.IronSword].Price);
         }
 
         #endregion
 
-        #region Next — 가격 반응
+        #region 재료: 희소 / 과잉
 
         [Test]
-        public void Next_LessMaterialStock_RaisesPrice()
+        public void MaterialTarget_Scarcity_RaisesAndGlutLowers()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var previous = market.Initial(1);
-
-            var scarce = Outcome(true, 0, Inflow(ironOre: p.BaseStockOf(ItemId.IronOre) / 4));
-            var plentiful = Outcome(true, 0, Inflow(ironOre: p.BaseStockOf(ItemId.IronOre) * 2));
-
-            var quoteScarce = market.Next(2, previous, scarce, ItemTally.Empty);
-            var quotePlentiful = market.Next(2, previous, plentiful, ItemTally.Empty);
-
-            Assert.Greater(quoteScarce[ItemId.IronOre].Price, quotePlentiful[ItemId.IronOre].Price);
+            Assert.AreEqual(20.0, Model.MaterialTarget(10, 4, 1), 1e-9, "수요 4배 → √4 = 2배");
+            Assert.AreEqual(10.0, Model.MaterialTarget(10, 1, 1), 1e-9, "균형");
+            Assert.AreEqual(5.0, Model.MaterialTarget(10, 1, 4), 1e-9, "공급 4배 → 절반");
         }
 
         [Test]
-        public void Next_MoreCasualties_RaisesProductPrice()
+        public void MaterialTarget_IsClampedToFloorAndCeiling_AndSurvivesZeroSupply()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var previous = market.Initial(1);
-
-            // 판매량을 기준선(MarketProductDemandReference)과 똑같이 맞춰 수요 압력을 0으로 고정한다.
-            // 그래야 casualties 차이만으로 가격이 갈리는지 순수하게 볼 수 있다.
-            var soldAtReference = SoldAtReference(p.MarketProductDemandReference);
-            var fewCasualties = Outcome(true, 0, ItemTally.Empty);
-            var manyCasualties = Outcome(true, 5, ItemTally.Empty);
-
-            var quoteFew = market.Next(2, previous, fewCasualties, soldAtReference);
-            var quoteMany = market.Next(2, previous, manyCasualties, soldAtReference);
-
-            Assert.Greater(quoteMany[ItemId.IronSword].Price, quoteFew[ItemId.IronSword].Price);
+            Assert.AreEqual(20.0, Model.MaterialTarget(10, 1000, 1), 1e-9);
+            Assert.AreEqual(5.0, Model.MaterialTarget(10, 0, 1000), 1e-9);
+            Assert.AreEqual(20.0, Model.MaterialTarget(10, 50, 0), 1e-9, "공급 0은 max(1, ·)로 받는다");
         }
 
         [Test]
-        public void Next_Price_NeverLeavesSwingBand()
+        public void Next_ScarceMaterial_PriceRisesTowardCeiling_WithPositiveDelta()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var previous = market.Initial(1);
+            var inputs = Inputs(demand: DomainTestFactory.Tally((ItemId.IronOre, 100)), supply: DomainTestFactory.Tally((ItemId.IronOre, 10)));
 
-            var extreme = Outcome(false, 1000000, Inflow(ironOre: 1000000, leather: 1000000, herb: 1000000));
-            var soldExtreme = ExtremeSales();
+            var quote = Model.Next(2, Day1(), inputs);
 
-            var quote = market.Next(2, previous, extreme, soldExtreme);
-
-            for (int i = 0; i < ItemIds.Count; i++)
-            {
-                var id = (ItemId)i;
-                int b = p.BasePriceOf(id);
-                int lo = System.Math.Max(1, b * (100 - p.PriceSwingPercent) / 100);
-                int hi = System.Math.Max(lo, b * (100 + p.PriceSwingPercent) / 100);
-                Assert.GreaterOrEqual(quote[id].Price, lo, $"{id} 가격이 하한을 벗어났다.");
-                Assert.LessOrEqual(quote[id].Price, hi, $"{id} 가격이 상한을 벗어났다.");
-            }
+            Assert.AreEqual(15, quote[ItemId.IronOre].Price, "10 + 0.5 · (20 − 10)");
+            Assert.AreEqual(5, quote[ItemId.IronOre].Delta);
         }
 
         [Test]
-        public void Next_Price_AlwaysAtLeastOne()
+        public void Next_GluttedMaterial_PriceFalls_WithNegativeDelta()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var previous = market.Initial(1);
+            var inputs = Inputs(supply: DomainTestFactory.Tally((ItemId.IronOre, 100)));
 
-            var outcome = Outcome(true, 0, Inflow(ironOre: 1000000, leather: 1000000, herb: 1000000));
-            var quote = market.Next(2, previous, outcome, ItemTally.Empty);
+            var quote = Model.Next(2, Day1(), inputs);
 
-            for (int i = 0; i < ItemIds.Count; i++)
-                Assert.GreaterOrEqual(quote[(ItemId)i].Price, 1);
+            Assert.AreEqual(7, quote[ItemId.IronOre].Price, "10 + round(0.5 · (5 − 10)) = 10 − 3 (.5는 목표 쪽으로)");
+            Assert.AreEqual(-3, quote[ItemId.IronOre].Delta);
         }
 
         [Test]
-        public void Next_Delta_MatchesPriceMinusPrevious()
+        public void Next_MaterialMarketStock_IsThePlayersShare()
         {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var previous = market.Initial(1);
+            var inputs = Inputs(playerSupply: DomainTestFactory.Tally((ItemId.Herb, 17)));
 
-            var outcome = Outcome(true, 2, Inflow(ironOre: 10, leather: 5, herb: 3));
-            var quote = market.Next(2, previous, outcome, ItemTally.Empty);
-
-            for (int i = 0; i < ItemIds.Count; i++)
-            {
-                var id = (ItemId)i;
-                Assert.AreEqual(quote[id].Price - previous[id].Price, quote[id].Delta, $"{id} delta 불일치.");
-            }
-        }
-
-        [Test]
-        public void Next_1000DaysInARow_StaysWithinBand()
-        {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var quote = market.Initial(1);
-            var outcome = Outcome(false, 3, Inflow(ironOre: 100, leather: 50, herb: 20));
-            var sold = QuoteBuilderSales();
-
-            for (int day = 2; day <= 1000; day++)
-            {
-                quote = market.Next(day, quote, outcome, sold);
-
-                for (int i = 0; i < ItemIds.Count; i++)
-                {
-                    var id = (ItemId)i;
-                    int b = p.BasePriceOf(id);
-                    int lo = System.Math.Max(1, b * (100 - p.PriceSwingPercent) / 100);
-                    int hi = System.Math.Max(lo, b * (100 + p.PriceSwingPercent) / 100);
-                    Assert.GreaterOrEqual(quote[id].Price, lo, $"{day}일째 {id} 가격이 하한을 벗어났다(발산 의심).");
-                    Assert.LessOrEqual(quote[id].Price, hi, $"{day}일째 {id} 가격이 상한을 벗어났다(발산 의심).");
-                }
-            }
-        }
-
-        [Test]
-        public void Next_SameInputs_ProducesSameOutput()
-        {
-            var p = DomainTestFactory.Params();
-            var market = new MarketModel(p);
-            var previous = market.Initial(1);
-            var outcome = Outcome(true, 1, Inflow(ironOre: 20, leather: 10, herb: 5));
-            var sold = QuoteBuilderSales();
-
-            var quoteA = market.Next(2, previous, outcome, sold);
-            var quoteB = market.Next(2, previous, outcome, sold);
-
-            for (int i = 0; i < ItemIds.Count; i++)
-            {
-                var id = (ItemId)i;
-                Assert.AreEqual(quoteA[id].Price, quoteB[id].Price);
-                Assert.AreEqual(quoteA[id].Delta, quoteB[id].Delta);
-                Assert.AreEqual(quoteA[id].MarketStock, quoteB[id].MarketStock);
-            }
+            Assert.AreEqual(17, Model.Next(2, Day1(), inputs)[ItemId.Herb].MarketStock);
         }
 
         #endregion
 
-        static ItemTally ExtremeSales()
+        #region 완충 · 클램프
+
+        [Test]
+        public void SmoothedPrice_MovesHalfWayByDefault_AndFullyOrNotAtAllAtTheExtremes()
         {
-            var builder = new ItemTally.Builder();
-            builder.Add(ItemId.IronSword, 1000000);
-            builder.Add(ItemId.LeatherArmor, 1000000);
-            builder.Add(ItemId.Potion, 1000000);
-            return builder.Build();
+            Assert.AreEqual(15, Model.SmoothedPrice(10, 20.0, 10));
+
+            var instant = new MarketModel(new SimulationParameters { PriceSmoothing = 1.0 });
+            var frozen = new MarketModel(new SimulationParameters { PriceSmoothing = 0.0 });
+            Assert.AreEqual(20, instant.SmoothedPrice(10, 20.0, 10));
+            Assert.AreEqual(10, frozen.SmoothedPrice(10, 20.0, 10));
         }
 
-        static ItemTally SoldAtReference(int reference)
+        [Test]
+        public void SmoothedPrice_IsClampedToBaseTimesFloorAndCeiling()
         {
-            var builder = new ItemTally.Builder();
-            foreach (var product in ItemIds.Products)
-                builder.Add(product, reference);
-            return builder.Build();
+            Assert.AreEqual(20, Model.SmoothedPrice(20, 1000.0, 10), "상한 = 10 · 2");
+            Assert.AreEqual(5, Model.SmoothedPrice(5, -1000.0, 10), "하한 = 10 · 0.5");
+            Assert.AreEqual(20, Model.SmoothedPrice(100, 100.0, 10), "이전 값이 범위 밖이어도 범위로 끌려온다");
         }
 
-        static ItemTally QuoteBuilderSales()
+        [Test]
+        public void SmoothedPrice_NeverBelowOne()
         {
-            var builder = new ItemTally.Builder();
-            builder.Add(ItemId.IronSword, 4);
-            builder.Add(ItemId.LeatherArmor, 6);
-            builder.Add(ItemId.Potion, 5);
-            return builder.Build();
+            var cheap = new MarketModel(new SimulationParameters { PriceFloor = 0.01 });
+
+            Assert.AreEqual(1, cheap.SmoothedPrice(1, 0.0, 1));
         }
+
+        [Test]
+        public void Next_RepeatedScarcity_ConvergesToCeilingAndStaysThere()
+        {
+            var inputs = Inputs(demand: DomainTestFactory.Tally((ItemId.IronOre, 1000)), supply: DomainTestFactory.Tally((ItemId.IronOre, 1)));
+            var quote = Day1();
+
+            for (int day = 2; day < 30; day++)
+                quote = Model.Next(day, quote, inputs);
+
+            Assert.AreEqual(20, quote[ItemId.IronOre].Price);
+            Assert.AreEqual(0, quote[ItemId.IronOre].Delta);
+        }
+
+        [Test]
+        public void Next_RepeatedGlut_ConvergesToFloor()
+        {
+            var inputs = Inputs(supply: DomainTestFactory.Tally((ItemId.IronOre, 1000)));
+            var quote = Day1();
+
+            for (int day = 2; day < 30; day++)
+                quote = Model.Next(day, quote, inputs);
+
+            Assert.AreEqual(5, quote[ItemId.IronOre].Price, "하한(10 · 0.5)까지 내려가 멈춘다");
+        }
+
+        #endregion
+
+        #region 완제품
+
+        [Test]
+        public void ProductNeed_PerCategory()
+        {
+            var inputs = Inputs();
+
+            Assert.AreEqual(60.0, Model.ProductNeed(ItemId.IronSword, inputs, 0.5), 1e-9, "(100 − 60) · 1.5");
+            Assert.AreEqual(90.0, Model.ProductNeed(ItemId.LeatherArmor, inputs, 0.5), 1e-9, "(100 − 40) · 1.5");
+            Assert.AreEqual(100.0, Model.ProductNeed(ItemId.Rations, inputs, 0.5), 1e-9, "식량은 결핍과 무관하게 N");
+            Assert.AreEqual(150.0, Model.ProductNeed(ItemId.Potion, inputs, 0.5), 1e-9, "N · 1.5");
+        }
+
+        [Test]
+        public void ProductTarget_NeedOverShelved_DrivesThePrice()
+        {
+            Assert.AreEqual(120.0, Model.ProductTarget(60, 400, 1), 1e-9, "수요 폭발 → 상한 ×2");
+            Assert.AreEqual(60.0, Model.ProductTarget(60, 10, 10), 1e-9);
+            Assert.AreEqual(30.0, Model.ProductTarget(60, 10, 1000), 1e-9, "재고 과잉 → 하한 ×0.5");
+        }
+
+        [Test]
+        public void Next_UnstockedRations_PriceRises_StockedRations_PriceFalls()
+        {
+            var scarce = Model.Next(2, Day1(), Inputs(shelved: ItemTally.Empty));
+            var glut = Model.Next(2, Day1(), Inputs(shelved: DomainTestFactory.Tally((ItemId.Rations, 1000))));
+
+            Assert.AreEqual(12, scarce[ItemId.Rations].Price, "8 + 0.5 · (16 − 8)");
+            Assert.AreEqual(6, glut[ItemId.Rations].Price, "8 + 0.5 · (4 − 8)");
+            Assert.AreEqual(4, scarce[ItemId.Rations].Delta);
+            Assert.AreEqual(-2, glut[ItemId.Rations].Delta);
+        }
+
+        [Test]
+        public void Next_WeaponNeedGrowsWithDeficit()
+        {
+            var shelved = DomainTestFactory.Tally((ItemId.IronSword, 45));
+            // 결핍 없음: need 40 / shelved 45 → √0.89 = 0.943 → target 56.6 → 60 + round(0.5 · −3.4) = 58
+            var calm = Model.Next(2, Day1(), Inputs(shelved: shelved, cpTotal: 1920));
+            // 결핍 0.5(CP_total 960 / CP_opt 1920): need 60 / 45 → √1.33 = 1.155 → target 69.3 → 60 + round(4.6) = 65
+            var threatened = Model.Next(2, Day1(), Inputs(shelved: shelved, cpTotal: 960));
+
+            Assert.Less(calm[ItemId.IronSword].Price, 60);
+            Assert.Greater(threatened[ItemId.IronSword].Price, 60);
+        }
+
+        [Test]
+        public void Next_ResearchRaisesTheProductPriceCeiling()
+        {
+            var research = new ResearchState();
+            for (int i = 0; i < 4; i++) research.Advance(ItemId.Rations); // value 8 · 2 = 16 → 상한 32
+            var inputs = Inputs(research: research, shelved: ItemTally.Empty);
+            var quote = Day1(); // Initial은 연구 없는 8원
+
+            for (int day = 2; day < 30; day++)
+                quote = Model.Next(day, quote, inputs);
+
+            Assert.AreEqual(32, quote[ItemId.Rations].Price);
+        }
+
+        [Test]
+        public void Next_ProductMarketStockIsZero()
+        {
+            var quote = Model.Next(2, Day1(), Inputs());
+
+            foreach (var id in ItemIds.Products) Assert.AreEqual(0, quote[id].MarketStock);
+        }
+
+        #endregion
     }
 }

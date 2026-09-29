@@ -3,74 +3,91 @@ using System;
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
-    /// 던전의 상태. 위험도(RiskLevel)와 남은 자원 매장량(Resources) 두 수치로 압축된다.
+    /// 던전의 상태. 위험도(Danger) 하나로 압축된다(도메인_모델.md §3.1). 이 값이 밤 전투의 적 전력이자
+    /// 다음 날 재료 공급량의 원천이다 — 폐쇄 순환계의 축이다(기획서 §5.1).
     ///
     /// Domain 계층 — UnityEngine에 의존하지 않는다.
     /// </summary>
     public sealed class DungeonState
     {
-        /// <summary>위험도. 매일 밤 가속 상승한다(기획서 §6).</summary>
-        public int RiskLevel { get; private set; }
-        /// <summary>남은 매장량.</summary>
-        public int Resources { get; private set; }
+        // 매일 도는 경로(§4-3 성능 감각)라 재료별 임시 배열·누산기를 인스턴스에 두고 재사용한다.
+        readonly ItemTally.Builder supplyBuilder = new ItemTally.Builder();
+        readonly double[] weights = new double[ItemIds.Materials.Length];
+
+        /// <summary>던전 위험도. 매일 밤 Regen만큼 오르고 승리하면 일부 깎인다.</summary>
+        public long Danger { get; private set; }
 
         public DungeonState(SimulationParameters p)
-            : this(p.DungeonInitialRisk, p.DungeonInitialResources)
+            : this(p.InitialDanger)
         {
         }
 
         /// <summary>테스트·세이브 복원용.</summary>
-        public DungeonState(int riskLevel, int resources)
+        public DungeonState(long danger)
         {
-            if (riskLevel < 0) throw new ArgumentOutOfRangeException(nameof(riskLevel));
-            if (resources < 0) throw new ArgumentOutOfRangeException(nameof(resources));
-
-            RiskLevel = riskLevel;
-            Resources = resources;
+            if (danger < 0) throw new ArgumentOutOfRangeException(nameof(danger), danger, "위험도는 음수일 수 없다.");
+            Danger = danger;
         }
 
         /// <summary>
-        /// ★ 위험도 공식의 유일한 지점. 기획 답변이 오면 이 메서드 본문만 갈아 끼운다.
-        /// 중간 계산을 long으로 하는 이유: `riskLevel * p.DungeonRiskGrowthPercent`가 위험도가
-        /// 커질수록 int 범위를 넘어설 수 있다(가속 상승이므로 초반보다 후반 값이 훨씬 크다) —
-        /// 클램프를 걸기 전에 오버플로가 나면 클램프 자체가 무의미해진다.
+        /// ★ Formula: Regen(t) = RegenBase + RegenGamma · t (기획서 §5.1: 100, 2). 매일 밤 전투 후에 더한다.
+        /// 위험도 회복 곡선을 바꾸려면 이 메서드만 고친다.
         /// </summary>
-        public static int NextRiskLevel(int riskLevel, SimulationParameters p)
+        public static long Regen(int day, SimulationParameters p)
         {
-            long next = (long)riskLevel + p.DungeonRiskGrowthRate + (long)riskLevel * p.DungeonRiskGrowthPercent / 100;
-            next = Math.Min(next, p.DungeonRiskCap);
-            return (int)next;
-        }
-
-        /// <summary>위험도 상승 + 자원 회복을 한 번에 처리한다.</summary>
-        public void AdvanceNight(SimulationParameters p)
-        {
-            GrowRisk(p);
-            Regenerate(p);
-        }
-
-        public void GrowRisk(SimulationParameters p)
-        {
-            RiskLevel = NextRiskLevel(RiskLevel, p);
+            return (long)Math.Floor(p.RegenBase + p.RegenGamma * day);
         }
 
         /// <summary>
-        /// 자원을 회복한다. 초기 매장량(<see cref="SimulationParameters.DungeonInitialResources"/>)이
-        /// 그대로 회복 상한이다 — 던전이 원래 매장량 이상으로 불어나지는 않는다는 뜻이다.
+        /// ★ Formula: 승리하면 Danger -= floor(Danger · Reduction[grade]) (Great 0.20 / Success 0.10 / Fail 0, Q7).
         /// </summary>
-        public void Regenerate(SimulationParameters p)
+        public void ApplyOutcome(OutcomeGrade grade, SimulationParameters p)
         {
-            Resources = Math.Min(p.DungeonInitialResources, Resources + p.DungeonResourceRegenPerDay);
+            long reduction = (long)Math.Floor(Danger * p.DangerReductionOf(grade));
+            Danger -= reduction;
         }
 
-        /// <summary>실제로 뽑힌 양을 반환한다. 잔량보다 많이 요구하면 있는 만큼만 뽑힌다.</summary>
-        public int Extract(int amount)
+        /// <summary>하룻밤의 위험도 회복. <paramref name="day"/>는 방금 끝난 날이다(Regen(t)의 t).</summary>
+        public void Regenerate(int day, SimulationParameters p)
         {
-            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+            Danger += Regen(day, p);
+        }
 
-            int taken = Math.Min(amount, Resources);
-            Resources -= taken;
-            return taken;
+        /// <summary>
+        /// ★ Formula: value = Danger · SupplyValueRate · SupplyMult[grade]; 재료별 비중 w_i = SupplyRatioFloor + U(0,1);
+        /// qty_i = floor(value · w_i/Σw / BaseBuyPrice_i); 공급 충격은 qty_i · SupplyMultiplierPercent(i) / 100.
+        ///
+        /// ★ rng는 <see cref="ItemIds.Materials"/> 순서로 **정확히 재료 수(4)만큼 NextDouble**을 부른다 —
+        /// 던전이 비었든, 이벤트가 있든 없든 같다(결정성). <paramref name="events"/>는 null이면 충격 없음.
+        /// 반환 값은 길드 할당 이전의 전체 공급이다(<see cref="GuildQuota.Split"/>이 나눈다).
+        /// </summary>
+        public ItemTally ProduceSupply(double supplyMultiplier, Random rng, EventScheduler events, SimulationParameters p)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+
+            var materials = ItemIds.Materials;
+            double sum = 0;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                weights[i] = p.SupplyRatioFloor + rng.NextDouble();
+                sum += weights[i];
+            }
+
+            double value = Danger * p.SupplyValueRate * supplyMultiplier;
+
+            supplyBuilder.Clear();
+            for (int i = 0; i < materials.Length; i++)
+            {
+                var material = materials[i];
+                double share = sum > 0 ? weights[i] / sum : 0;
+                long qty = (long)Math.Floor(value * share / p.BaseBuyPriceOf(material));
+
+                if (events != null)
+                    qty = qty * events.SupplyMultiplierPercent(material) / 100;
+
+                supplyBuilder.Add(material, (int)Math.Min(qty, int.MaxValue));
+            }
+            return supplyBuilder.Build();
         }
     }
 }

@@ -35,9 +35,14 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly int DurationTurns;
         /// <summary>문구 풀 인덱스. 생성자에 null을 넘기면 빈 배열로 취급한다.</summary>
         public readonly int[] PhraseIds;
+        /// <summary>
+        /// 같은 사건을 더 모호하게 암시하는 문구 풀(도메인_모델.md §5). 정보원이 확률적으로 이쪽을 쓴다.
+        /// 비어 있으면 <see cref="PhraseIds"/>로 대체된다. 생성자에 null을 넘기면 빈 배열로 취급한다.
+        /// </summary>
+        public readonly int[] AmbiguousPhraseIds;
 
         public EventDefinitionData(int eventId, ShockVariable variable, ItemId targetItem,
-            int intensityPercent, int durationTurns, int[] phraseIds)
+            int intensityPercent, int durationTurns, int[] phraseIds, int[] ambiguousPhraseIds = null)
         {
             if (eventId < 0) throw new ArgumentOutOfRangeException(nameof(eventId));
             if (durationTurns < 1) throw new ArgumentOutOfRangeException(nameof(durationTurns));
@@ -48,6 +53,7 @@ namespace InfiniteSupplyDungeon.Domain
             IntensityPercent = intensityPercent;
             DurationTurns = durationTurns;
             PhraseIds = phraseIds ?? Array.Empty<int>();
+            AmbiguousPhraseIds = ambiguousPhraseIds ?? Array.Empty<int>();
         }
     }
 }
