@@ -1,0 +1,798 @@
+{
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-29)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session을 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. **회색 박스 = 아직 없는 것(예정) 또는 레거시**.",
+      "x": 0,
+      "y": 0,
+      "width": 1000,
+      "height": 194
+    },
+    {
+      "id": "legend",
+      "type": "text",
+      "text": "**읽는 법**\n· 색 = 계층(보라 ①Presentation / 하늘 ②Session / 초록 ③Domain / 노랑 ④Data / 주황 ⑤App). 회색 박스 = 예정 또는 레거시.\n· 의존은 **Presentation → Session → Domain** 한 방향이다. App은 Session·Domain·Data를 알고, 아무도 App·Presentation을 참조하지 않는다.\n· asmdef가 이 방향을 컴파일 단계에서 강제한다. **Domain·Session은 noEngineReferences** — UnityEngine을 못 쓴다.\n· ⚠️ **Presentation과 App은 지금 없다**(Step 5 예정). 덱 시절 것은 삭제됐고 git 태그 `legacy-pc-prototype`에서 복원할 수 있다.",
+      "x": 1040,
+      "y": 0,
+      "width": 840,
+      "height": 306
+    },
+    {
+      "id": "p_debug",
+      "type": "text",
+      "text": "**IMGUI 디버그 뷰 (임시)** · MonoBehaviour · ⬤ 예정\n`Presentation/…` (Step 5에서 신설)\n`ISessionView` 구현. 버린다는 전제의 최소 뷰 — 스냅샷을 글자로 찍고 버튼으로 명령을 부른다. 개발 전용으로 `DebugSnapshot`도 읽는다.",
+      "x": 30,
+      "y": 446,
+      "width": 440,
+      "height": 240
+    },
+    {
+      "id": "p_mobile",
+      "type": "text",
+      "text": "**모바일 UI (이후)** · MonoBehaviour · ⬤ 예정\n`Presentation/…`\n레이아웃이 아직 미정이다. `ISessionView`만 지키면 디버그 뷰와 갈아 끼울 수 있다. 일반 UI는 `DebugSnapshot`을 읽지 않는다.",
+      "x": 490,
+      "y": 446,
+      "width": 440,
+      "height": 240
+    },
+    {
+      "id": "p_pattern",
+      "type": "text",
+      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `Shop` `BuyDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session만 참조한다 — Domain 객체는 스냅샷에 들어 있지 않다.",
+      "x": 950,
+      "y": 446,
+      "width": 900,
+      "height": 240
+    },
+    {
+      "id": "grp_pres",
+      "type": "group",
+      "label": "① Presentation — ⚠️ 아직 없음 · Step 5 예정 · asmdef 예정: InfiniteSupplyDungeon.Presentation (Session만 참조)",
+      "x": 0,
+      "y": 376,
+      "width": 1880,
+      "height": 340,
+      "color": "6"
+    },
+    {
+      "id": "s_view",
+      "type": "text",
+      "text": "**ISessionView**\n`Session/ISessionView.cs`\n`Bind(GameSession)` / `Unbind()` — 모든 UI가 붙는 접점. 부트스트랩이 세션을 만든 뒤 뷰마다 Bind를 부른다.",
+      "x": 30,
+      "y": 916,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_phase",
+      "type": "text",
+      "text": "**GamePhase** (enum)\n`Session/GamePhase.cs`\n`Morning → Quote → ShopOps → Business → Settlement → Night`. Domain `DayStage`(둘뿐)보다 잘게 나눈 화면 단계. 1일차는 Quote에서 시작.",
+      "x": 490,
+      "y": 916,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_cmd",
+      "type": "text",
+      "text": "**CommandResult**\n`Session/CommandResult.cs`\n명령의 성패. 실수는 예외가 아니라 값이고, 사유는 Domain `DomainError`를 그대로 쓴다. default = 성공.",
+      "x": 950,
+      "y": 916,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_amount",
+      "type": "text",
+      "text": "**ItemAmount**\n`Snapshots/ItemAmount.cs`\n품목 + 수량 한 줄. 습격 손실 같은 \"품목별 숫자\" 목록에 쓴다.",
+      "x": 1410,
+      "y": 916,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_morning",
+      "type": "text",
+      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고. 소문은 문구 텍스트 대신 `PhraseId`만 담고, 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보.",
+      "x": 30,
+      "y": 1148,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_quote",
+      "type": "text",
+      "text": "**QuoteBoard** (+`QuoteRow`)\n`Snapshots/QuoteBoard.cs`\n오늘의 시세표: 가격 + 전일 대비 등락 + 재료의 잔여 할당. 등락의 원인은 끝까지 공개하지 않는다.",
+      "x": 490,
+      "y": 1148,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_shop",
+      "type": "text",
+      "text": "**ShopSnapshot** (+`WarehouseView`, `SpaceView`, `ShopItemRow`)\n`Snapshots/ShopSnapshot.cs`\n플레이어 상점: 골드, 창고 게이지(손상·과적 반영), 매대·공방 자리, 품목별 재고.",
+      "x": 950,
+      "y": 1148,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_buy",
+      "type": "text",
+      "text": "**BuyPreview** (+`BuyLine`)\n`Snapshots/BuyPreview.cs`\n매입 초안 미리보기. 슬라이더 최대치, 총 결제 금액, 예상 적재량.",
+      "x": 1410,
+      "y": 1148,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_display",
+      "type": "text",
+      "text": "**DisplayPreview** (+`DisplayLine`)\n`Snapshots/DisplayPreview.cs`\n진열 초안 미리보기. 슬라이더 최대치, 매대 사용량, 기대 수익. 확정 전까지 매대는 그대로.",
+      "x": 30,
+      "y": 1380,
+      "width": 440,
+      "height": 156,
+      "color": "5"
+    },
+    {
+      "id": "s_business",
+      "type": "text",
+      "text": "**BusinessReport** (+`SoldRow`)\n`Snapshots/BusinessReport.cs`\n영업 결과(연출 재료). ★플레이어 몫만 — 경쟁 상점 판매는 알 수 없는 정보.",
+      "x": 490,
+      "y": 1380,
+      "width": 440,
+      "height": 156,
+      "color": "5"
+    },
+    {
+      "id": "s_settle",
+      "type": "text",
+      "text": "**SettlementReport** (+`CraftedRow`)\n`Snapshots/SettlementReport.cs`\n일일 결산. Settlement 단계에서만 존재하고, 비우기·확장·수리 뒤 다시 받으면 갱신된다.",
+      "x": 950,
+      "y": 1380,
+      "width": 440,
+      "height": 156,
+      "color": "5"
+    },
+    {
+      "id": "s_night",
+      "type": "text",
+      "text": "**NightReport** (+`CombatRoundView`)\n`Snapshots/NightReport.cs`\n밤 전투 연출: 등급 + 라운드 로그가 전부. ★습격 여부는 담지 않는다(다음 날 아침에 공개).",
+      "x": 1410,
+      "y": 1380,
+      "width": 440,
+      "height": 156,
+      "color": "5"
+    },
+    {
+      "id": "s_upgrade",
+      "type": "text",
+      "text": "**UpgradeBoard** (+`ZoneUpgrade`, `ResearchRow`, `RepairRow`)\n`Snapshots/UpgradeBoard.cs`\n구역 확장 3 + 연구 4 + 창고 수리. 어느 단계에 어떤 버튼이 열리는지는 명령 쪽이 정한다.",
+      "x": 30,
+      "y": 1556,
+      "width": 440,
+      "height": 184,
+      "color": "5"
+    },
+    {
+      "id": "s_debug",
+      "type": "text",
+      "text": "**DebugSnapshot** · ⚠️ 개발 전용\n`Snapshots/DebugSnapshot.cs`\n위험도·모험가 인구/자금·경쟁 상점·판정 확률 등 **원인 수치**를 담는 유일한 타입. 출시 UI는 읽으면 안 된다.",
+      "x": 490,
+      "y": 1556,
+      "width": 440,
+      "height": 184,
+      "color": "5"
+    },
+    {
+      "id": "s_inforule",
+      "type": "text",
+      "text": "**정보 규칙 (기획서 §4.2-5, §6.1)**\n일반 스냅샷 타입에는 위험도·인구·판정 확률 같은 원인 수치 멤버가 **하나도 없어야 한다**. `InformationRuleTests`가 리플렉션으로 지킨다(DebugSnapshot만 예외). 스냅샷은 불변이라 `SnapshotImmutabilityTests`가 따로 지킨다.",
+      "x": 950,
+      "y": 1556,
+      "width": 900,
+      "height": 184,
+      "color": "5"
+    },
+    {
+      "id": "s_gs",
+      "type": "text",
+      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness` `Discard` `Expand` `Research` `RepairWarehouse`. `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, …)`로 시뮬레이션까지 만든다.",
+      "x": 30,
+      "y": 1760,
+      "width": 900,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_drafts",
+      "type": "text",
+      "text": "**GameSession.Drafts.cs**\n매입·진열 초안: `SetBuy` `SetBuyMax` `ClearBuy` `ConfirmBuy` / `SetDisplay` `SetDisplayMax` `ClearDisplay` `ConfirmDisplay`. **확정할 때만** `sim.Buy` · `sim.SetCounter`를 부른다.",
+      "x": 950,
+      "y": 1760,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "s_snapcs",
+      "type": "text",
+      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 10개: `Morning` `Quote` `Shop` `BuyDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다.",
+      "x": 1410,
+      "y": 1760,
+      "width": 440,
+      "height": 212,
+      "color": "5"
+    },
+    {
+      "id": "grp_session",
+      "type": "group",
+      "label": "② Session — 순수 C# · asmdef: InfiniteSupplyDungeon.Session (Domain만 참조 · noEngineReferences) · 계약 문서: Docs/세션_API.md",
+      "x": 0,
+      "y": 846,
+      "width": 1880,
+      "height": 1156,
+      "color": "5"
+    },
+    {
+      "id": "d_sim",
+      "type": "text",
+      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs`\n**진입점.** 하루 = Trading(시세·매입·진열) → `OpenBusiness()` → `BusinessResult` → Settlement(비우기·확장·연구·수리) → `EndDay()` → `NightResult`(밤 전투·습격·이벤트). 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 골드 원장(상점 + 경쟁 상점 + 모험가 합계)으로 골드 보존을 검증한다. `Random`을 주입받아 시드가 고정된다.",
+      "x": 30,
+      "y": 2202,
+      "width": 1820,
+      "height": 156,
+      "color": "4"
+    },
+    {
+      "id": "d_dungeon",
+      "type": "text",
+      "text": "**DungeonState**\n`Domain/DungeonState.cs`\n던전. 위험도(Danger) 하나로 압축 — 밤 전투의 적 전력이자 다음 날 재료 공급의 원천.",
+      "x": 50,
+      "y": 2488,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_adv",
+      "type": "text",
+      "text": "**AdventurerMarket**\n`Domain/AdventurerMarket.cs`\n모험가 집단 = 시장 하나(인구·공용 현금·무기/방어구 수). 골드의 **유일한 원천**(마석 금화)이자 생활비 싱크.",
+      "x": 490,
+      "y": 2488,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_shop",
+      "type": "text",
+      "text": "**PlayerShop** (+`CraftResult`)\n`Domain/PlayerShop.cs`\n플레이어 상점. 골드와 창고·매대·공방의 용량·재고. 매입·진열·제작·비우기·확장·수리를 다룬다.",
+      "x": 50,
+      "y": 2692,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_comp",
+      "type": "text",
+      "text": "**CompetitorShop**\n`Domain/CompetitorShop.cs`\n경쟁 상점. 같은 시세로 사고팔지만 **용량 제한이 없다**. 아침에 길드 할당 안에서 사고 정산 때 전부 제작해 진열.",
+      "x": 490,
+      "y": 2692,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_research",
+      "type": "text",
+      "text": "**ResearchState**\n`Domain/ResearchState.cs`\n완제품별 연구 레벨. 장비 전투력(`CpMultiplierOf`)과 완제품 가치(`ValueOf`)를 올린다. 연구비 지불은 호출자 몫.",
+      "x": 50,
+      "y": 2896,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_loop",
+      "type": "text",
+      "text": "**폐쇄 순환계 (기획서 §5.1)**\n상점 → 장비 → 모험가 → 밤 전투 → 던전 위험도·재료 공급 → 길드 할당 → 상점. 습격은 창고만 턴다. 골드 원천은 마석 하나, 싱크는 생활비·유지비·확장·연구·수리.",
+      "x": 490,
+      "y": 2896,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_quota",
+      "type": "text",
+      "text": "**GuildQuota** (static)\n`Domain/GuildQuota.cs`\n하루 공급을 경쟁 상점과 플레이어에게 나눈다. 플레이어 몫이 시세표의 `MarketStock`.",
+      "x": 970,
+      "y": 2488,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_market",
+      "type": "text",
+      "text": "**MarketModel** (+`MarketInputs`)\n`Domain/MarketModel.cs`\n하루치 시세(재료 매입가·완제품 판매가·전일 등락). 어제·오늘 관측값은 `MarketInputs`로 묶어 받는다.",
+      "x": 1410,
+      "y": 2488,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_purchase",
+      "type": "text",
+      "text": "**AdventurerPurchasing** (+`PurchaseResult`)\n`Domain/AdventurerPurchasing.cs`\n영업 개시 때의 모험가 구매: ①보급 식량 ②장비 ③포션(티어순). 결과는 플레이어·경쟁 매출을 분리해 돌려준다.",
+      "x": 970,
+      "y": 2692,
+      "width": 420,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_combat",
+      "type": "text",
+      "text": "**CombatResolver** (+`CombatChances`)\n`Domain/CombatResolver.cs`\n밤 전투 판정. 총 전투력 대 (이벤트 보정) 위험도 비율로 등급 확률을 정하고 굴림 한 번으로 뽑는다.",
+      "x": 1410,
+      "y": 2692,
+      "width": 420,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_outcome",
+      "type": "text",
+      "text": "**CombatOutcome** (+`OutcomeGrade`) · **CombatLog** (+`CombatRound`)\n`Domain/CombatOutcome.cs` · `CombatLog.cs`\n판정 결과와 그 입력(로그·테스트 전용). `CombatLog`는 연출용이라 판정에 관여하지 않고 자기 `Random`을 쓴다.",
+      "x": 970,
+      "y": 2924,
+      "width": 420,
+      "height": 240,
+      "color": "4"
+    },
+    {
+      "id": "d_news",
+      "type": "text",
+      "text": "**NewsModel** (+`Rumour`, `RumourSource`, `NewsTopic`, `NewsPhraseEntry`)\n`Domain/NewsModel.cs`\n소문 문구 표와 토픽 매핑. **효과와 문구를 분리**해 같은 문구가 여러 상황에 걸린다.",
+      "x": 1410,
+      "y": 2924,
+      "width": 420,
+      "height": 240,
+      "color": "4"
+    },
+    {
+      "id": "d_events",
+      "type": "text",
+      "text": "**EventScheduler** (+`EventShock.cs`: `ShockVariable`, `EventDefinitionData`)\n`Domain/EventScheduler.cs`\n이벤트 발동·지속·소멸과 공급/수요/위험도 배율 getter. 배율은 Market·Econ·Combat이 가져다 쓴다.",
+      "x": 970,
+      "y": 3184,
+      "width": 420,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_tally",
+      "type": "text",
+      "text": "**ItemTally** (+`Builder`) · **RaidLoss**\n`Domain/ItemTally.cs` · `RaidLoss.cs`\n품목별 개수 묶음(불변, 빌더로 만든다)과 습격 손실 리포트(창고분만).",
+      "x": 1410,
+      "y": 3184,
+      "width": 420,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "grp_actors",
+      "type": "group",
+      "label": "상태를 가진 행위자 (5)",
+      "x": 30,
+      "y": 2428,
+      "width": 900,
+      "height": 988,
+      "color": "4"
+    },
+    {
+      "id": "grp_models",
+      "type": "group",
+      "label": "순수 계산 모델·규칙",
+      "x": 950,
+      "y": 2428,
+      "width": 900,
+      "height": 988,
+      "color": "4"
+    },
+    {
+      "id": "d_itemid",
+      "type": "text",
+      "text": "**ItemId** · `ProductCategory` · `ItemIds`\n`Domain/ItemId.cs`\n재료 4 + 완제품 4. 창고 배열의 인덱스이자 재료/완제품 판정의 기준. Data가 이 enum을 쓰므로 Domain에 있다.",
+      "x": 50,
+      "y": 3546,
+      "width": 430,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_recipe",
+      "type": "text",
+      "text": "**CraftingRecipe** · `RecipeBook`\n`Domain/CraftingRecipe.cs`\n재료 N개 → 완제품 1개 규칙 한 줄과 그 묶음.",
+      "x": 500,
+      "y": 3546,
+      "width": 430,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_quote",
+      "type": "text",
+      "text": "**DailyQuote** · `ItemQuote`\n`Domain/DailyQuote.cs`\n오늘의 공시 시세. 가격 + 전일 등락(+재료의 시장 공급량).",
+      "x": 950,
+      "y": 3546,
+      "width": 430,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_expansion",
+      "type": "text",
+      "text": "**ExpansionCost** (`ExpansionZone`, `ExpansionCurve`, `ExpansionCostTable`)\n`Domain/ExpansionCost.cs`\n창고/매대/공방 확장 비용 곡선. 곡선 형태는 자리표(TODO 기획).",
+      "x": 1400,
+      "y": 3546,
+      "width": 430,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_params",
+      "type": "text",
+      "text": "**SimulationParameters**\n`Domain/SimulationParameters.cs`\n밸런스 상수 묶음(`init` 프로퍼티 60개쯤). 기본값이 문서 값이고 기획 미정은 `TODO(design)`.",
+      "x": 50,
+      "y": 3778,
+      "width": 430,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_error",
+      "type": "text",
+      "text": "**DomainError** · `DomainErrors`\n`Domain/DomainError.cs`\n명령 거절 사유. `CanXxx`가 돌려주고 `Xxx`는 같은 조건에서 예외를 던진다.",
+      "x": 500,
+      "y": 3778,
+      "width": 430,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_shim",
+      "type": "text",
+      "text": "**IsExternalInit** (shim)\n`Domain/IsExternalInit.cs`\n`init` 접근자를 쓰기 위한 컴파일러 보조 타입(LangVersion 9). 로직 없음.",
+      "x": 950,
+      "y": 3778,
+      "width": 430,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_pass",
+      "type": "text",
+      "text": "**✅ 통과 기준**\n`Domain` 폴더만 떼어 콘솔 프로젝트에 넣어도 컴파일된다. `Domain.asmdef` references는 비어 있어 SO는 보이지도 않는다.",
+      "x": 1400,
+      "y": 3778,
+      "width": 430,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "grp_values",
+      "type": "group",
+      "label": "값 타입 · 보조",
+      "x": 30,
+      "y": 3486,
+      "width": 1820,
+      "height": 496,
+      "color": "4"
+    },
+    {
+      "id": "grp_domain",
+      "type": "group",
+      "label": "③ Domain — 순수 C# · asmdef: InfiniteSupplyDungeon.Domain (references: [] · noEngineReferences) · 수식 문서: Docs/도메인_모델.md",
+      "x": 0,
+      "y": 2132,
+      "width": 1880,
+      "height": 1880,
+      "color": "4"
+    },
+    {
+      "id": "a_boot",
+      "type": "text",
+      "text": "**AppBootstrap** · MonoBehaviour · ⬤ 예정(Step 5)\n`App/…`\nData SO를 읽어 Domain 값으로 바꾸고 `GameSession.Create(...)`로 세션을 만든 뒤, 씬의 `ISessionView` 구현을 전부 찾아 `Bind(session)`한다.",
+      "x": 1990,
+      "y": 446,
+      "width": 460,
+      "height": 212
+    },
+    {
+      "id": "a_conv",
+      "type": "text",
+      "text": "**Data → Domain 변환기** · ⬤ 예정(Step 5)\n`App/…`\nSO → `SimulationParameters`, `RecipeBook`, `EventDefinitionData[]`, `NewsPhraseEntry[]` 등 순수 값. **SO를 읽는 유일한 곳**이라 Domain은 Data를 모른다.",
+      "x": 1990,
+      "y": 678,
+      "width": 460,
+      "height": 212
+    },
+    {
+      "id": "grp_app",
+      "type": "group",
+      "label": "⑤ App 부트스트랩 — ⚠️ 아직 없음 · Step 5 예정 (Session·Domain·Data 참조)",
+      "x": 1960,
+      "y": 376,
+      "width": 520,
+      "height": 544,
+      "color": "2"
+    },
+    {
+      "id": "x_item",
+      "type": "text",
+      "text": "**ItemTable** (SO)\n`Data/ItemTable.cs`\n품목 표시 정의. `ItemId`로 컴파일되지만 필드는 옛 모델 기준.",
+      "x": 1990,
+      "y": 2202,
+      "width": 460,
+      "height": 156
+    },
+    {
+      "id": "x_recipe",
+      "type": "text",
+      "text": "**RecipeTable** (SO)\n`Data/RecipeTable.cs`\n옛 레시피 표. `ItemId` 필드만 새 모델과 맞닿는다.",
+      "x": 1990,
+      "y": 2378,
+      "width": 460,
+      "height": 156
+    },
+    {
+      "id": "x_balance",
+      "type": "text",
+      "text": "**BalanceTable** (SO)\n`Data/BalanceTable.cs`\n옛 밸런스 상수. 새 `SimulationParameters`로 바꾸는 코드는 아직 없다.",
+      "x": 1990,
+      "y": 2554,
+      "width": 460,
+      "height": 156
+    },
+    {
+      "id": "x_event",
+      "type": "text",
+      "text": "**EventTable** (SO)\n`Data/EventTable.cs`\n옛 이벤트 + 문구 풀. 새 `EventDefinitionData`와 매핑 코드 없음.",
+      "x": 1990,
+      "y": 2730,
+      "width": 460,
+      "height": 156
+    },
+    {
+      "id": "x_cost",
+      "type": "text",
+      "text": "**CostCurve** (SO)\n`Data/CostCurve.cs`\n옛 확장 비용 곡선. 새 `ExpansionCurve`와 매핑 코드 없음.",
+      "x": 1990,
+      "y": 2906,
+      "width": 460,
+      "height": 156
+    },
+    {
+      "id": "x_note",
+      "type": "text",
+      "text": "**⚠️ 레거시 — Step 5에서 재작성**\n이전 프로토타입에서 남은 5개 SO. 컴파일은 되지만 필드는 옛 모델을 설명하고, **지금은 아무 코드도 이것들을 변환하지 않는다.** 새 모델에 맞게 다시 만든 뒤 App 변환기가 Domain 값으로 바꿔 넣는다.",
+      "x": 1990,
+      "y": 3082,
+      "width": 460,
+      "height": 212
+    },
+    {
+      "id": "grp_data",
+      "type": "group",
+      "label": "④ Data — ScriptableObject · asmdef: InfiniteSupplyDungeon.Data (Domain 참조) · ⬤ 레거시, 재작성 예정",
+      "x": 1960,
+      "y": 2132,
+      "width": 520,
+      "height": 1192,
+      "color": "3"
+    },
+    {
+      "id": "t_tests",
+      "type": "text",
+      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 285개 통과. 테스트 원본은 `Assets/Tests/Domain`, `Assets/Tests/Session`.",
+      "x": 1990,
+      "y": 3474,
+      "width": 460,
+      "height": 212
+    },
+    {
+      "id": "t_runner",
+      "type": "text",
+      "text": "**Sim.Runner** · dotnet\n`Tools/Sim/Sim.Runner` (`Program.cs`, `Bots/`)\n봇(`idle` `buyall` `greedy`)이 **GameSession 명령만으로** N일을 헤드리스로 굴려 하루 한 줄씩 CSV를 남긴다. 밸런싱 도구. `EconomySimulation` 생성과 불변식 검사는 여기서만 직접 한다.",
+      "x": 1990,
+      "y": 3706,
+      "width": 460,
+      "height": 240
+    },
+    {
+      "id": "grp_tools",
+      "type": "group",
+      "label": "Tools/Sim — Unity 밖(Assets 바깥이라 임포트되지 않음)",
+      "x": 1960,
+      "y": 3404,
+      "width": 520,
+      "height": 572
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_pres_ses",
+      "fromNode": "grp_pres",
+      "fromSide": "bottom",
+      "toNode": "grp_session",
+      "toSide": "top",
+      "label": "의존 ↓ — 스냅샷 읽기 · 명령 호출 (되돌려 받는 길은 Changed 이벤트 하나). Presentation은 Session만 안다",
+      "color": "6"
+    },
+    {
+      "id": "e_ses_dom",
+      "fromNode": "grp_session",
+      "fromSide": "bottom",
+      "toNode": "grp_domain",
+      "toSide": "top",
+      "label": "의존 ↓ — Session이 EconomySimulation을 소유·호출. 스냅샷·명령 결과는 Domain의 ItemId·DomainError를 재사용",
+      "color": "5"
+    },
+    {
+      "id": "e_view_i1",
+      "fromNode": "p_debug",
+      "fromSide": "bottom",
+      "toNode": "s_view",
+      "toSide": "top",
+      "label": "implements"
+    },
+    {
+      "id": "e_view_i2",
+      "fromNode": "p_mobile",
+      "fromSide": "bottom",
+      "toNode": "s_view",
+      "toSide": "top",
+      "label": "implements"
+    },
+    {
+      "id": "e_gs_sim",
+      "fromNode": "s_gs",
+      "fromSide": "bottom",
+      "toNode": "d_sim",
+      "toSide": "top",
+      "label": "OpenBusiness() · EndDay() — 각각 GameSession 안 단일 호출처\n(Continue / OpenBusiness 명령이 부른다)",
+      "color": "5"
+    },
+    {
+      "id": "e_dr_sim",
+      "fromNode": "s_drafts",
+      "fromSide": "bottom",
+      "toNode": "d_sim",
+      "toSide": "top",
+      "label": "ConfirmBuy → Buy() · ConfirmDisplay → SetCounter()",
+      "color": "5"
+    },
+    {
+      "id": "e_sim_act",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "grp_actors",
+      "toSide": "top",
+      "label": "상태를 바꾼다 — 매입·진열·제작·확장·전투 후 갱신",
+      "color": "4"
+    },
+    {
+      "id": "e_sim_mod",
+      "fromNode": "d_sim",
+      "fromSide": "bottom",
+      "toNode": "grp_models",
+      "toSide": "top",
+      "label": "순수 계산을 부른다 — 시세·구매·전투·소문·이벤트",
+      "color": "4"
+    },
+    {
+      "id": "e_mod_act",
+      "fromNode": "grp_models",
+      "fromSide": "left",
+      "toNode": "grp_actors",
+      "toSide": "right",
+      "label": "읽고 갱신 — 전투력·위험도·현금·재고",
+      "color": "4"
+    },
+    {
+      "id": "e_act_val",
+      "fromNode": "grp_actors",
+      "fromSide": "bottom",
+      "toNode": "grp_values",
+      "toSide": "top",
+      "label": "값 타입 사용",
+      "color": "4"
+    },
+    {
+      "id": "e_mod_val",
+      "fromNode": "grp_models",
+      "fromSide": "bottom",
+      "toNode": "grp_values",
+      "toSide": "top",
+      "label": "값 타입 사용 (DailyQuote·ItemTally 등)",
+      "color": "4"
+    },
+    {
+      "id": "e_app_ses",
+      "fromNode": "grp_app",
+      "fromSide": "left",
+      "toNode": "grp_session",
+      "toSide": "right",
+      "label": "참조 — GameSession.Create(parameters, seed, …)",
+      "color": "2"
+    },
+    {
+      "id": "e_app_pres",
+      "fromNode": "grp_app",
+      "fromSide": "left",
+      "toNode": "grp_pres",
+      "toSide": "right",
+      "label": "씬의 ISessionView를 전부 찾아 Bind(session)",
+      "color": "2"
+    },
+    {
+      "id": "e_app_dom",
+      "fromNode": "a_conv",
+      "fromSide": "left",
+      "toNode": "grp_domain",
+      "toSide": "right",
+      "label": "Data를 SimulationParameters 등 순수 값으로 변환해 주입",
+      "color": "2"
+    },
+    {
+      "id": "e_app_data",
+      "fromNode": "grp_app",
+      "fromSide": "bottom",
+      "toNode": "grp_data",
+      "toSide": "top",
+      "label": "SO 로드 — 변환기만 SO를 읽는다",
+      "color": "3"
+    },
+    {
+      "id": "e_data_dom",
+      "fromNode": "grp_data",
+      "fromSide": "left",
+      "toNode": "grp_domain",
+      "toSide": "right",
+      "label": "참조 — ItemId만 (SO 필드 타입)",
+      "color": "3"
+    },
+    {
+      "id": "e_tests_dom",
+      "fromNode": "t_tests",
+      "fromSide": "left",
+      "toNode": "grp_domain",
+      "toSide": "right",
+      "label": "소스 링크 → dotnet test"
+    },
+    {
+      "id": "e_run_ses",
+      "fromNode": "t_runner",
+      "fromSide": "left",
+      "toNode": "grp_session",
+      "toSide": "right",
+      "label": "봇은 GameSession 명령·스냅샷만 사용"
+    }
+  ]
+}

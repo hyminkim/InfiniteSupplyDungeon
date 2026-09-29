@@ -45,7 +45,7 @@ When asked a planning/design question, read `@Docs/프로젝트_개요.md` first
 ## When Script Structure Needs to Be Understood
 
 When creating a new script or deciding which layer it belongs in, read `@Docs/스크립트_구조.md` first.
-The source of truth is `Docs/스크립트 관계도 v2 (레이어 구조).canvas`; update the md whenever the canvas changes.
+The source of truth is `Docs/스크립트 관계도 v4 (레이어 구조).canvas`; update the md whenever the canvas changes.
 
 ## Commits
 

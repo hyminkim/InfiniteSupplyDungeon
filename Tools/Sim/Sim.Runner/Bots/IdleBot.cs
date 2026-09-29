@@ -1,4 +1,4 @@
-using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Session;
 
 namespace Sim.Runner.Bots
 {
@@ -7,8 +7,8 @@ namespace Sim.Runner.Bots
     {
         public string Name => "idle";
 
-        public void Trade(EconomySimulation sim) => BotUtil.ClearOverflow(sim);
+        public void Trade(GameSession session) => BotUtil.ClearOverflow(session);
 
-        public void Settle(EconomySimulation sim) => BotUtil.ClearOverflow(sim);
+        public void Settle(GameSession session) => BotUtil.ClearOverflow(session);
     }
 }

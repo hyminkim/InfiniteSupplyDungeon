@@ -4,13 +4,14 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Session;
 using Sim.Runner.Bots;
 
 namespace Sim.Runner
 {
     /// <summary>
-    /// 헤드리스 경제 시뮬레이터. 봇이 공개 명령으로만 EconomySimulation을 N일 굴리고, 하루 한 줄씩 CSV를 남긴다.
-    /// 하루: 봇(거래) → OpenBusiness → 봇(정산) → EndDay. 매일 불변식(골드 보존·NaN·음수)을 검사하고 깨지면 exit 1.
+    /// 헤드리스 경제 시뮬레이터. 봇이 GameSession의 명령으로만 게임을 N일 굴리고, 하루 한 줄씩 CSV를 남긴다.
+    /// 하루: 봇(거래) → OpenBusiness → 봇(정산) → Continue(EndDay). 매일 불변식(골드 보존·NaN·음수)을 검사하고 깨지면 exit 1.
     ///
     ///   dotnet run --project Tools/Sim/Sim.Runner -- --days 1000 --seed 20260911 --bot greedy --out Tools/Sim/out/greedy.csv
     /// </summary>
@@ -106,7 +107,7 @@ namespace Sim.Runner
         static int Run(Options options, IBot bot)
         {
             var sim = new EconomySimulation(SimulationParameters.Default, new Random(options.Seed));
-            sim.Initialize();
+            var session = new GameSession(sim); // Initialize도 여기서 한다.
 
             StreamWriter csv = null;
             if (options.OutPath != null)
@@ -132,11 +133,17 @@ namespace Sim.Runner
             {
                 for (int i = 0; i < options.Days; i++)
                 {
-                    bot.Trade(sim);
+                    // 봇은 세션으로만 움직인다. 러너가 sim을 따로 쥔 것은 CSV·불변식의 숨은 값(위험도·인구·자금·장부)을 읽기 위해서다.
+                    while (session.Phase != GamePhase.ShopOps) BotUtil.Require(session.Continue(), "Continue");
+
+                    bot.Trade(session);
                     var quoteToday = sim.CurrentQuote; // 밤이 지나면 시세표가 바뀌므로 오늘 것을 잡아 둔다.
-                    var business = sim.OpenBusiness();
-                    bot.Settle(sim);
-                    var night = sim.EndDay();
+                    BotUtil.Require(session.OpenBusiness(), "OpenBusiness");
+                    var business = sim.LastBusiness;
+                    BotUtil.Require(session.Continue(), "Continue");   // Business → Settlement
+                    bot.Settle(session);
+                    BotUtil.Require(session.Continue(), "Continue");   // Settlement → Night (EndDay)
+                    var night = sim.LastNight;
 
                     gradeCounts[(int)night.Combat.Grade]++;
                     if (night.Combat.RaidTriggered) raids++;
