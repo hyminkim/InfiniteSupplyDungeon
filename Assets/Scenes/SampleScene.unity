@@ -360,7 +360,7 @@ RectTransform:
   - {fileID: 1630027330}
   - {fileID: 107794557}
   - {fileID: 557553834}
-  m_Father: {fileID: 523785704}
+  m_Father: {fileID: 1448530112}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -759,12 +759,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 199198540}
-  - {fileID: 1043871188}
-  - {fileID: 170786362}
-  - {fileID: 1874773078}
-  - {fileID: 1344069199}
-  - {fileID: 1851578301}
+  - {fileID: 1448530112}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -1798,6 +1793,61 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 4554567238305747070, guid: f2300c8905a05e44b9ba6994a59b8b88, type: 3}
   m_PrefabInstance: {fileID: 555037017478790962}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1448530111
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1448530112}
+  - component: {fileID: 1448530113}
+  m_Layer: 0
+  m_Name: SafeFrame
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1448530112
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1448530111}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.99930984, y: 0.99930984, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 199198540}
+  - {fileID: 1043871188}
+  - {fileID: 170786362}
+  - {fileID: 1874773078}
+  - {fileID: 1344069199}
+  - {fileID: 1851578301}
+  m_Father: {fileID: 523785704}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 800, y: 450}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1448530113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1448530111}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2de92d2ee5021f74aae25bd3f0dd69ed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: InfiniteSupplyDungeon.Presentation::InfiniteSupplyDungeon.Presentation.UiSafeFrame
+  designSize: {x: 800, y: 450}
 --- !u!1 &1514816082
 GameObject:
   m_ObjectHideFlags: 0
@@ -2472,7 +2522,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 523785704}
+  m_Father: {fileID: 1448530112}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
@@ -3252,7 +3302,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 523785704}
+    m_TransformParent: {fileID: 1448530112}
     m_Modifications:
     - target: {fileID: 2594725927727092111, guid: f2300c8905a05e44b9ba6994a59b8b88, type: 3}
       propertyPath: m_AnchorMax.y
@@ -3397,7 +3447,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 523785704}
+    m_TransformParent: {fileID: 1448530112}
     m_Modifications:
     - target: {fileID: 1131501077010899013, guid: 0b0a91e55dbecf54f9127ab0ad7d8290, type: 3}
       propertyPath: m_Name
@@ -3966,7 +4016,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 523785704}
+    m_TransformParent: {fileID: 1448530112}
     m_Modifications:
     - target: {fileID: 681817663141167961, guid: 44d6bcbf00a32c34e839be22c967fc07, type: 3}
       propertyPath: m_AnchorMax.y
@@ -4243,7 +4293,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 523785704}
+    m_TransformParent: {fileID: 1448530112}
     m_Modifications:
     - target: {fileID: 205746231115672800, guid: ed2f3b5896beeb343bb64819161fad62, type: 3}
       propertyPath: m_AnchorMax.y
