@@ -1,206 +1,476 @@
+using System;
+using System.Collections.Generic;
 using InfiniteSupplyDungeon.Domain;
 using UnityEngine;
 
 namespace InfiniteSupplyDungeon.Data
 {
+    /// <summary>재료 한 줄: 기준 매입가와 공급 비중 가중치. <see cref="SimulationParameters.BaseBuyPrice"/> · <c>SupplyRatioBaseWeight</c>의 한 칸이 된다.</summary>
+    [Serializable]
+    public class MaterialBalance
+    {
+        public ItemId id;
+        [Tooltip("재료 기준 매입가(1 이상).")]
+        public int baseBuyPrice;
+        [Tooltip("공급 비중 가중치. w_i = 가중치 · (SupplyRatioFloor + U(0,1)). 기본 1.0 = 기획서.")]
+        public double supplyWeight = 1.0;
+    }
+
+    /// <summary>완제품 한 줄: 기준 가치와 경쟁 상점 시작 진열 재고. <see cref="SimulationParameters.BaseValue"/> · <c>CompetitorInitialShelf</c>의 한 칸이 된다.</summary>
+    [Serializable]
+    public class ProductBalance
+    {
+        public ItemId id;
+        [Tooltip("완제품 기준 가치(판매가의 기준, 1 이상).")]
+        public int baseValue;
+        [Tooltip("경쟁 상점의 시작 진열 재고. 밸런싱 손잡이(기획서 값 0). 현금은 움직이지 않는다(공짜 재고).")]
+        public int competitorInitialShelf;
+    }
+
+    /// <summary>확장 곡선 한 줄: <see cref="ExpansionCurve"/>의 세 값. UnitCostAt = baseUnitCost + 용량 · growthPerHundredCapacity / 100.</summary>
+    [Serializable]
+    public class ExpansionCurveRow
+    {
+        [Tooltip("버튼 한 번이 사는 칸 수(1 이상).")]
+        public int stepAmount;
+        [Tooltip("용량 0일 때의 칸당 가격.")]
+        public int baseUnitCost;
+        [Tooltip("기존 용량 100당 칸당 가격에 더해지는 증가분.")]
+        public int growthPerHundredCapacity;
+
+        public ExpansionCurveRow() { }
+
+        public ExpansionCurveRow(int stepAmount, int baseUnitCost, int growthPerHundredCapacity)
+        {
+            this.stepAmount = stepAmount;
+            this.baseUnitCost = baseUnitCost;
+            this.growthPerHundredCapacity = growthPerHundredCapacity;
+        }
+    }
+
     /// <summary>
-    /// 경제 시뮬레이션 밸런스 상수 테이블. `BalanceTableConverter`(App)가 `SimulationParameters`
-    /// (Domain)로 변환해 주입한다 — `RecipeTable`과 같은 역할 분담이다.
+    /// 경제 시뮬레이션 밸런스 상수 테이블 — <see cref="SimulationParameters"/>(Domain)의 ScriptableObject 거울.
+    /// 스칼라 한 개당 필드 하나(이름 = 프로퍼티 이름의 camelCase, 자료형 동일)이고, 기본값은 <c>SimulationParameters</c>의
+    /// 기본값과 같다(<c>ScriptableObject.CreateInstance</c>만 해도 전체 기본 내용이 나온다). 품목별 배열은 이름 붙은 행
+    /// (<see cref="MaterialBalance"/> · <see cref="ProductBalance"/>)으로, 확장 곡선은 <see cref="ExpansionCurveRow"/>로 푼다.
     ///
-    /// Data 계층 — Presentation이 직접 참조해도 되지만, Domain에는 이 SO 자체를 넘기지 않는다.
+    /// Data 계층 — Domain에는 이 SO 자체를 넘기지 않는다. App의 <c>BalanceTableConverter</c>가 <c>SimulationParameters</c>로
+    /// 바꿔 주입하고, 값의 정합성 검증은 <c>SimulationParameters.Validate</c>(EconomySimulation 생성자)가 맡는다.
+    /// 필드 ↔ 프로퍼티 짝은 App 테스트(BalanceTableConverterTests)가 리플렉션으로 지킨다.
     ///
-    /// ⚠️ 값 대부분이 기획 미확정이다(프로젝트_개요 §11). 기본값은 TradingPhaseDriver의 현재
-    /// 하드코딩 값(§5.3 덱 샘플 수치)을 옮긴 것이거나, 합리적으로 추측한 임시값이다.
+    /// ⚠️ 값 대부분이 기획 미확정이다(프로젝트_개요 §11). 미확정 값은 <c>TODO(design)</c> 주석을 SimulationParameters와 같이 달았다.
     /// </summary>
     [CreateAssetMenu(fileName = "BalanceTable", menuName = "InfiniteSupplyDungeon/Balance Table")]
     public class BalanceTable : ScriptableObject
     {
-        [Header("유지비 · 세율 (TODO(기획) 미확정)")]
-        // 매일 정산에서 그대로 차감되는 고정 유지비. 식 없음 → EconomySimulation.AdvanceDay ④결산
-        [Tooltip("매일 고정으로 나가는 유지비")]
-        [SerializeField] int upkeepPerDay = 50;
-        // 세금 = 총매출 × 이 값 / 100 → EconomySimulation.AdvanceDay ④결산
-        [Tooltip("매출에 매기는 세율(%)")]
-        [SerializeField] int taxRatePercent = 10;
+        // ── 품목별 행 (§1) ───────────────────────────────────────
+        // TODO(design) 가격/가치: 기획서 예시끼리 서로 모순이라 자리표. 레시피(투입량)와 CP는 기획서 값이다.
+        [Header("품목별 행")]
+        [Tooltip("재료 4종의 기준 매입가와 공급 비중 가중치. 재료마다 정확히 한 줄.")]
+        [SerializeField] List<MaterialBalance> materials = new()
+        {
+            new MaterialBalance { id = ItemId.IronOre, baseBuyPrice = 10, supplyWeight = 1.0 },
+            new MaterialBalance { id = ItemId.Leather, baseBuyPrice = 12, supplyWeight = 1.0 },
+            new MaterialBalance { id = ItemId.Herb, baseBuyPrice = 8, supplyWeight = 1.0 },
+            new MaterialBalance { id = ItemId.Foodstuff, baseBuyPrice = 5, supplyWeight = 1.0 },
+        };
 
-        [Header("시세 — 품목 순서는 ItemId와 같다 (IronOre·Leather·Herb·IronSword·LeatherArmor·Potion)")]
-        // 모든 시세 계산의 기준값 b. 최종가 = b + b × 압력 / 100 → MarketModel.ComputePrice
-        [Tooltip("품목별 기준 가격")]
-        [SerializeField] int[] basePrice = { 45, 32, 15, 1200, 800, 50 };
-        // 재료 공급 압력의 기준 재고. 압력 = (baseStock − 당일유입) × marketSupplySensitivityPercent / baseStock → MarketModel.ComputePrice
-        [Tooltip("품목별 기준 재고량")]
-        [SerializeField] int[] baseStock = { 80, 40, 12, 0, 0, 0 };
-        // 최종가를 b×(100−이 값)/100 ~ b×(100+이 값)/100 으로 클램프한다. 가격 발산을 막는 유일한 장치 → MarketModel.ComputePrice
-        [Tooltip("가격이 기준가에서 얼마나 벗어날 수 있는지(%)")]
-        [SerializeField] int priceSwingPercent = 20;
+        // Step 4 밸런싱 제안값(2026-09-29). 경쟁 상점 시작 진열 — 기획서 값: 전부 0 — 이유: 경쟁 상점 진열대가 비어 시작해 1일차를 굶은 채 싸웠다.
+        [Tooltip("완제품 4종의 기준 가치와 경쟁 상점 시작 진열 재고. 완제품마다 정확히 한 줄.")]
+        [SerializeField] List<ProductBalance> products = new()
+        {
+            new ProductBalance { id = ItemId.IronSword, baseValue = 60, competitorInitialShelf = 0 },
+            new ProductBalance { id = ItemId.LeatherArmor, baseValue = 90, competitorInitialShelf = 0 },
+            new ProductBalance { id = ItemId.Potion, baseValue = 15, competitorInitialShelf = 0 },
+            new ProductBalance { id = ItemId.Rations, baseValue = 8, competitorInitialShelf = 100 },
+        };
 
-        [Header("습격 (TODO(기획) 손실 규모 산정 방식 미확정)")]
-        // 습격 시 약탈 수량을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
-        [Tooltip("습격 시 약탈당하는 수량의 최솟값")]
-        [SerializeField] int raidLootCountMin = 1;
-        // 습격 시 약탈 수량을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
-        [Tooltip("습격 시 약탈당하는 수량의 최댓값")]
-        [SerializeField] int raidLootCountMax = 10;
-        // 습격 시 창고 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
-        [Tooltip("습격 시 창고 용량이 줄어드는 최솟값")]
-        [SerializeField] int storageCapacityLossMin = 0;
-        // 습격 시 창고 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
-        [Tooltip("습격 시 창고 용량이 줄어드는 최댓값")]
-        [SerializeField] int storageCapacityLossMax = 20;
-        // 습격 시 매대 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
-        [Tooltip("습격 시 매대 용량이 줄어드는 최솟값")]
-        [SerializeField] int stallCapacityLossMin = 0;
-        // 습격 시 매대 용량 손실을 이 범위에서 난수로 뽑는다(max 포함) → EconomySimulation.AdvanceDay ⑤밤
-        [Tooltip("습격 시 매대 용량이 줄어드는 최댓값")]
-        [SerializeField] int stallCapacityLossMax = 5;
+        // ── 확장 비용 곡선 (§3.9) ────────────────────────────────
+        // TODO(design) — 곡선 형태·값 모두 자리표(기획서에 없다). 곡선 모양의 스왑 지점은 ExpansionCurve.UnitCostAt 하나다.
+        [Header("확장 비용 곡선")]
+        [SerializeField] ExpansionCurveRow warehouseExpansion = new ExpansionCurveRow(10, 20, 20);
+        [SerializeField] ExpansionCurveRow counterExpansion = new ExpansionCurveRow(5, 60, 60);
+        [SerializeField] ExpansionCurveRow workshopExpansion = new ExpansionCurveRow(1, 150, 100);
 
-        [Header("던전 · 모험가 (TODO(기획) 모델 미확정)")]
-        // 위험도 증가식의 정액 항. 다음위험도 = 현재 + 이 값 + 현재 × dungeonRiskGrowthPercent / 100 → DungeonState.AdvanceNight
-        [Tooltip("매일 위험도에 더해지는 고정값")]
-        [SerializeField] int dungeonRiskGrowthRate = 1;
-        // 파티 초기 인원. 제품 수요 스케일의 분모로도 쓰인다: 수요 = marketProductDemandReference × 현재인원 / 이 값 → AdventurerParty 생성자, EconomySimulation
-        [Tooltip("파티의 시작 인원 수")]
-        [SerializeField] int adventurerInitialPopulation = 10;
-        // 1인당 기본 전력(PowerPerCapita)의 초기값. 파티전력 = 인원 × 이 값 + Σ(공급장비 수량 × equipmentPower)
-        // → AdventurerParty.BasePower, CombatResolver.Resolve
-        [Tooltip("모험가 1인당 기본 전력. 파티 기본 전력은 여기에 인원을 곱한 값이다")]
-        [SerializeField] int adventurerInitialPower = 100;
-        // 파티 초기 보유 금액. 식 없음 → AdventurerParty 생성자
-        [Tooltip("파티가 처음에 갖고 시작하는 골드")]
-        [SerializeField] int adventurerInitialGold = 500;
+        // ── 스칼라 상수 ──────────────────────────────────────────
 
-        [Header("던전 (TODO(기획) 위험도·매장량 공식 미확정)")]
-        // 위험도 시작값 → DungeonState 생성자
-        [Tooltip("던전의 시작 위험도")]
-        [SerializeField] int dungeonInitialRisk = 100;
-        // 위험도 증가식의 복리 항(%). 이 값 때문에 위험도가 지수적으로 오른다 → DungeonState.AdvanceNight
-        [Tooltip("위험도가 매일 복리로 오르는 비율(%)")]
-        [SerializeField] int dungeonRiskGrowthPercent = 2;
-        // 위험도 상한. 증가 후 이 값에서 잘린다 → DungeonState.AdvanceNight
-        [Tooltip("위험도가 오를 수 있는 최댓값")]
-        [SerializeField] int dungeonRiskCap = 1000000;
-        // 매장량 시작값이자 회복 상한 → DungeonState
-        [Tooltip("던전 매장량의 시작값이자 회복 상한")]
-        [SerializeField] int dungeonInitialResources = 5000;
-        // 매일 회복하는 매장량. 단 dungeonInitialResources를 넘지 않는다 → DungeonState.AdvanceNight
-        [Tooltip("매일 자연 회복되는 매장량")]
-        [SerializeField] int dungeonResourceRegenPerDay = 200;
+        [Header("품목")]
+        [Tooltip("철검 1개의 전투력(ATK). 기획서 §5.2.")]
+        [SerializeField] double cpSword = 10;
 
-        [Header("모험가 (TODO(기획) 충원·상한 규칙 미확정)")]
-        // 하루 충원 인원. 실제 충원 = min(이 값, adventurerPopulationCap − 현재인원) → AdventurerParty.Replenish
-        [Tooltip("매일 새로 충원되는 인원 수")]
-        [SerializeField] int adventurerReplenishPerDay = 1;
-        // 파티 인원 상한 → AdventurerParty.Replenish
-        [Tooltip("파티가 가질 수 있는 최대 인원")]
-        [SerializeField] int adventurerPopulationCap = 30;
+        [Tooltip("가죽 갑옷 1개의 전투력(DEF). 기획서 §5.2.")]
+        [SerializeField] double cpArmor = 15;
 
-        [Header("전투 (TODO(기획) 판정 계수 미확정)")]
-        // 품목별 전력 기여. 파티전력 = 인원 × adventurerInitialPower + Σ(공급수량 × 이 값) → CombatResolver.Resolve
-        [Tooltip("품목별로 파티 전력에 더해주는 값")]
-        [SerializeField] int[] equipmentPower = { 0, 0, 0, 30, 20, 5 };
-        // 성공률 = 이 값 + (파티전력 − 위험도) × 100 / 위험도 → CombatResolver.Resolve
-        [Tooltip("전투 성공률 계산의 기준값")]
-        [SerializeField] int combatBaseSuccessPercent = 50;
-        // 위 성공률을 이 범위로 클램프한다 → CombatResolver.Resolve
-        [Tooltip("전투 성공률의 최솟값")]
-        [SerializeField] int combatMinSuccessPercent = 5;
-        // 위 성공률을 이 범위로 클램프한다 → CombatResolver.Resolve
-        [Tooltip("전투 성공률의 최댓값")]
-        [SerializeField] int combatMaxSuccessPercent = 95;
-        // 사망자 = 인원 × (100 − 성공률) × 이 값 / 10000. 성공이면 전자, 실패면 후자를 쓴다 → CombatResolver.Resolve
-        [Tooltip("전투 성공 시 사망률에 곱하는 계수")]
-        [SerializeField] int casualtyPercentOnSuccess = 20;
-        // 사망자 = 인원 × (100 − 성공률) × 이 값 / 10000. 성공이면 전자, 실패면 후자를 쓴다 → CombatResolver.Resolve
-        [Tooltip("전투 실패 시 사망률에 곱하는 계수")]
-        [SerializeField] int casualtyPercentOnFailure = 60;
-        // 채취 시도량 = 생존자 × 이 값 × (성공 100 / 실패 failureYieldPercent) / 100 → CombatResolver.Resolve
-        [Tooltip("생존자 1인당 채취하는 자원량")]
-        [SerializeField] int resourceYieldPerCapita = 6;
-        // 채취량을 재료별로 나누는 비율(%). 재료 칸 합은 100이어야 하고, 정수 나눗셈 나머지는 첫 재료에 몰아준다 → CombatResolver.Resolve
-        [Tooltip("채취량을 재료별로 나누는 비율")]
-        [SerializeField] int[] resourceYieldWeight = { 50, 30, 20, 0, 0, 0 };
-        // 전투 실패 시 채취량에 곱하는 비율(%) → CombatResolver.Resolve
-        [Tooltip("전투 실패 시 채취량에 곱하는 비율(%)")]
-        [SerializeField] int failureYieldPercent = 30;
+        [Tooltip("맨몸 1인의 전투력. 기획서 §5.2.")]
+        [SerializeField] double cpBare = 5;
 
-        [Header("시세 (TODO(기획) 민감도 계수 미확정)")]
-        // 재료 공급 압력의 강도(%). 압력 = (baseStock − 당일유입) × 이 값 / baseStock → MarketModel.ComputePrice
-        [Tooltip("재료 공급량이 가격에 미치는 민감도(%)")]
-        [SerializeField] int marketSupplySensitivityPercent = 80;
-        // 제품 수요 압력의 강도(%). 압력 = (어제판매량 − marketProductDemandReference) × 이 값 / marketProductDemandReference → MarketModel.ComputePrice
-        [Tooltip("제품 수요량이 가격에 미치는 민감도(%)")]
-        [SerializeField] int marketDemandSensitivityPercent = 60;
-        // 사망자 1명당 제품 가격 압력(%). 압력에 사망자 × 이 값이 더해진다 → MarketModel.ComputePrice
-        [Tooltip("사망자 1명당 제품 가격에 더해지는 압력(%)")]
-        [SerializeField] int marketDeathPressurePercent = 5;
-        // 제품 수요의 기준 판매량. 수요 압력의 기준이자, 수요 = 이 값 × 현재인원 / adventurerInitialPopulation 의 계수 → MarketModel.ComputePrice, EconomySimulation
-        [Tooltip("제품 수요를 계산하는 기준 판매량")]
-        [SerializeField] int marketProductDemandReference = 5;
+        [Header("던전")]
+        [Tooltip("던전 위험도 재생 기본량.")]
+        [SerializeField] double regenBase = 100;
 
-        [Header("이벤트 (TODO(기획) 전부 관측용 자리표)")]
-        // 매일 이 값보다 작은 값을 rng.Next(10000)로 뽑으면 발동한다(1/10000 단위) → EventScheduler.Advance
-        // 2000(=20%/day)은 밸런싱된 값이 아니라 "발동이 되는지 눈으로 확인"하려고 일부러 높게 잡은 값이다.
-        [Tooltip("하루 이벤트 발동 확률(1/10000 단위). 2000 = 20%")]
+        [Tooltip("던전 위험도 재생 지수.")]
+        [SerializeField] double regenGamma = 2;
+
+        // TODO(design) Q7
+        [Tooltip("대성공한 밤의 위험도 감소율.")]
+        [SerializeField] double reductionGreat = 0.20;
+
+        [Tooltip("성공한 밤의 위험도 감소율.")]
+        [SerializeField] double reductionSuccess = 0.10;
+
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 0 — 이유: 0이면 연패가 되돌릴 수 없다(인구·위험도 감소가 승리에서만 움직인다).
+        [Tooltip("실패한 밤의 위험도 감소율. 밸런싱 손잡이(기획서 값 0).")]
+        [SerializeField] double dangerReductionOnFail = 0.05;
+
+        // TODO(design) 초기 시장의 R_cp ≈ 1이 되도록 잡은 값.
+        [Tooltip("시작 위험도.")]
+        [SerializeField] long initialDanger = 1600;
+
+        // TODO(design) 기획서 예시 0.10은 100명을 못 먹여서 1.0으로 뒀다. Step 4에서 튜닝.
+        [Tooltip("위험도 대비 하루 공급 가치 비율.")]
+        [SerializeField] double supplyValueRate = 1.0;
+
+        [Tooltip("대성공한 밤의 공급 배율.")]
+        [SerializeField] double supplyMultGreat = 1.5;
+
+        [Tooltip("성공한 밤의 공급 배율.")]
+        [SerializeField] double supplyMultSuccess = 1.0;
+
+        [Tooltip("실패한 밤의 공급 배율.")]
+        [SerializeField] double supplyMultFail = 0.5;
+
+        // TODO(design) 문서에 값이 없다. 재료 비중 w_i = floor + U(0,1)이 [0.5, 1.5]에 놓이도록 0.5.
+        [Tooltip("재료 비중 w_i = 가중치 · (floor + U(0,1))의 floor.")]
+        [SerializeField] double supplyRatioFloor = 0.5;
+
+        [Header("길드 할당")]
+        [Tooltip("길드가 경쟁 상점에 배정하는 물량 비율.")]
+        [SerializeField] double competitorQuota = 0.5;
+
+        [Header("전투력")]
+        // TODO(design) 연구 레벨당 장비 전투력 증가율.
+        [Tooltip("연구 1레벨당 장비 전투력 증가율.")]
+        [SerializeField] double researchCpBonus = 0.20;
+
+        [Tooltip("포션 보유 시 전투력 보너스 비율.")]
+        [SerializeField] double potionBonusRate = 0.10;
+
+        [Tooltip("식량이 없을 때의 전투력 감소율.")]
+        [SerializeField] double rationPenalty = 0.5;
+
+        // TODO(design) 초기 시장.
+        [Tooltip("시작 모험가 인구.")]
+        [SerializeField] int initialPopulation = 100;
+
+        [Tooltip("시작 무기 보유 수(인구 이하).")]
+        [SerializeField] int initialWeapons = 60;
+
+        [Tooltip("시작 방어구 보유 수(인구 이하).")]
+        [SerializeField] int initialArmors = 40;
+
+        [Tooltip("모험가 전체의 시작 현금.")]
+        [SerializeField] long initialAdventurerCash = 20000;
+
+        [Header("전투 판정")]
+        [Tooltip("실패 확률 식의 절편.")]
+        [SerializeField] double failBase = 1.85;
+
+        [Tooltip("실패 확률 식의 기울기.")]
+        [SerializeField] double failSlope = 1.80;
+
+        [Tooltip("실패 확률 하한.")]
+        [SerializeField] double failMin = 0.05;
+
+        [Tooltip("실패 확률 상한.")]
+        [SerializeField] double failMax = 0.95;
+
+        [Tooltip("대성공 확률 상한.")]
+        [SerializeField] double greatCap = 0.40;
+
+        [Tooltip("대성공 확률 기울기.")]
+        [SerializeField] double greatSlope = 0.40;
+
+        [Tooltip("습격 확률 절편.")]
+        [SerializeField] double raidBase = 0.15;
+
+        [Tooltip("습격 확률 기울기.")]
+        [SerializeField] double raidSlope = 0.10;
+
+        [Tooltip("습격 확률 상한.")]
+        [SerializeField] double raidCap = 0.80;
+
+        [Header("전투 후")]
+        [Tooltip("전투 후 무기 파손율.")]
+        [SerializeField] double weaponBreakRate = 0.05;
+
+        [Tooltip("전투 후 방어구 파손율.")]
+        [SerializeField] double armorBreakRate = 0.08;
+
+        // TODO(design) 마석 금화.
+        [Tooltip("마석 금화 기본량.")]
+        [SerializeField] double baseGold = 2000;
+
+        [Tooltip("마석 금화의 위험도 지수.")]
+        [SerializeField] double goldExponent = 1.2;
+
+        [Tooltip("대성공 시 금화 배율.")]
+        [SerializeField] double goldMultGreat = 1.5;
+
+        [Tooltip("성공 시 금화 배율.")]
+        [SerializeField] double goldMultSuccess = 1.0;
+
+        // TODO(design) 생활비(입장료·세금).
+        [Tooltip("모험가 1인당 하루 생활비(입장료·세금).")]
+        [SerializeField] int livingCostPerCapita = 3;
+
+        // TODO(design) Q7: HP_dungeon = Danger.
+        [Tooltip("대성공한 밤의 인구 성장률.")]
+        [SerializeField] double populationRateGreat = 0.08;
+
+        [Tooltip("성공한 밤의 인구 성장률.")]
+        [SerializeField] double populationRateSuccess = 0.04;
+
+        [Tooltip("인구 성장의 포화 계수(0보다 커야 한다).")]
+        [SerializeField] double populationAlpha = 0.05;
+
+        [Tooltip("실패한 밤의 인구 성장률. 밸런싱 손잡이(기획서 값 0).")]
+        [SerializeField] double populationRateOnFail = 0;
+
+        [Header("공시가")]
+        // TODO(design) 탄력·클램프·완충.
+        [Tooltip("가격 탄력.")]
+        [SerializeField] double priceElasticity = 0.5;
+
+        [Tooltip("기준가 대비 하한 배율.")]
+        [SerializeField] double priceFloor = 0.5;
+
+        [Tooltip("기준가 대비 상한 배율.")]
+        [SerializeField] double priceCeiling = 2.0;
+
+        [Tooltip("어제 가격과의 완충 비율(0..1).")]
+        [SerializeField] double priceSmoothing = 0.5;
+
+        // TODO(design) 연구 레벨당 완제품 가치 증가율.
+        [Tooltip("연구 1레벨당 완제품 가치 증가율.")]
+        [SerializeField] double researchValueBonus = 0.25;
+
+        [Tooltip("권장 전투력 CP_opt = 위험도 · 이 값. 기획서 §5.2.")]
+        [SerializeField] double cpOptMultiplier = 1.2;
+
+        [Header("모험가 구매")]
+        [Tooltip("모험가가 현금 중 쓰는 비율(0..1).")]
+        [SerializeField] double spendPropensity = 0.4;
+
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 10000 — 이유: 고정 상한은 시장이 커지면 장비·물약 구매를 굶긴다(N≈1,400에서 현금 8M이 놀았다).
+        // 상한을 사실상 없애면 V_effective = min(V_demand, 현금·α)가 현금을 따라간다. (기획서 값은 러너 `--preset spec`으로 재현.)
+        [Tooltip("시장 규모 상한. 밸런싱 손잡이(기획서 값 10000).")]
+        [SerializeField] double marketScale = 1_000_000_000;
+
+        [Tooltip("모험가의 구매 유보 계수.")]
+        [SerializeField] double reservationTheta = 0.5;
+
+        [Tooltip("전투력이 CP_opt에 못 미칠 때의 장비 선호 지수(성능 중시).")]
+        [SerializeField] double preferenceBetaLow = 1.5;
+
+        [Tooltip("전투력이 CP_opt 이상일 때의 장비 선호 지수(가격 중시).")]
+        [SerializeField] double preferenceBetaHigh = 0.5;
+
+        [Header("경쟁 상점")]
+        // TODO(design) 문서에 값이 없다. 플레이어 시작 골드와 같게 뒀다.
+        [Tooltip("경쟁 상점 시작 현금.")]
+        [SerializeField] long competitorInitialCash = 5000;
+
+        // Step 4 밸런싱 제안값(2026-09-29). 기획서 값: 0 — 이유: 무제한 진열대가 60만 개까지 쌓여 검·갑옷 가격을 ~99%의 날 하한에 못 박았다.
+        [Tooltip("경쟁 상점 진열대의 하루 감소율. 밸런싱 손잡이(기획서 값 0).")]
+        [SerializeField] double competitorShelfDecayRate = 0.1;
+
+        [Tooltip("모험가가 두 상점에 나눠 사는 몫의 진열 재고 지수 k. 밸런싱 손잡이.")]
+        [SerializeField] double salesSplitOfferExponent = 1.0;
+
+        [Header("플레이어 상점")]
+        [Tooltip("창고가 파손됐을 때 남는 용량 비율(0..1).")]
+        [SerializeField] double damagedWarehouseRate = 0.6;
+
+        [Tooltip("습격 시 재고 손실 비율(0..1).")]
+        [SerializeField] double raidLossRate = 0.30;
+
+        // TODO(design)
+        [Tooltip("창고 과적 중 확장 비용 배율.")]
+        [SerializeField] double emergencyExpansionMultiplier = 1.5;
+
+        [Tooltip("창고 수리 기본 비용.")]
+        [SerializeField] long baseRepairFee = 200;
+
+        // TODO(design) §5.3의 유지비 식이 깨져 있다(Q4).
+        [Tooltip("하루 고정 유지비.")]
+        [SerializeField] double baseUpkeep = 20;
+
+        [Tooltip("칸당 하루 유지비.")]
+        [SerializeField] double upkeepPerSlot = 0.5;
+
+        // TODO(design) 초기 상점.
+        [Tooltip("플레이어 시작 골드.")]
+        [SerializeField] long initialPlayerGold = 5000;
+
+        [Tooltip("시작 작업장 용량.")]
+        [SerializeField] int initialCraftCapacity = 20;
+
+        [Tooltip("시작 매대 용량.")]
+        [SerializeField] int initialCounterCapacity = 30;
+
+        [Tooltip("시작 창고 용량.")]
+        [SerializeField] int initialWarehouseCapacity = 100;
+
+        [Header("연구")]
+        // TODO(design)
+        [Tooltip("연구 기본 비용.")]
+        [SerializeField] long researchBaseCost = 1000;
+
+        [Header("소문")]
+        // TODO(design)
+        [Tooltip("정보원이 모호한 문구를 쓸 확률(0..1).")]
+        [SerializeField] double ambiguityHighChance = 0.5;
+
+        [Tooltip("공급 추이 판정 대역(±).")]
+        [SerializeField] double supplyTrendBand = 0.15;
+
+        [Tooltip("1인당 현금이 평균 가치의 이 배수 이상이면 넉넉함.")]
+        [SerializeField] double cashRichMultiple = 3;
+
+        [Tooltip("1인당 현금이 평균 가치의 이 배수 미만이면 쪼들림.")]
+        [SerializeField] double cashPoorMultiple = 1;
+
+        [Tooltip("전투력 부족률이 이 값을 넘으면 위협 토픽.")]
+        [SerializeField] double threatDeficit = 0.2;
+
+        [Header("이벤트")]
+        // TODO(design) 이벤트 수치 전부 미확정.
+        [Tooltip("하루 이벤트 발동 확률(만분율).")]
         [SerializeField] int eventDailyChancePerMyriad = 2000;
-        // 동시에 활성화될 수 있는 이벤트 수의 상한 → EventScheduler.Advance
-        [Tooltip("동시 활성 이벤트 상한")]
+
+        [Tooltip("동시에 유지되는 이벤트 최대 수.")]
         [SerializeField] int maxConcurrentEvents = 2;
-        // 공급 배율 = clamp(100 + Σintensity, 이 값, eventSupplyCeilingPercent) → EventScheduler.SupplyMultiplierPercent
-        [Tooltip("공급 배율 클램프 하한(%)")]
+
+        [Tooltip("이벤트 충격 뒤 공급 배율 하한(%).")]
         [SerializeField] int eventSupplyFloorPercent = 20;
-        // 공급 배율 = clamp(100 + Σintensity, eventSupplyFloorPercent, 이 값) → EventScheduler.SupplyMultiplierPercent
-        [Tooltip("공급 배율 클램프 상한(%)")]
+
+        [Tooltip("이벤트 충격 뒤 공급 배율 상한(%).")]
         [SerializeField] int eventSupplyCeilingPercent = 200;
-        // 수요 배율 = clamp(100 + Σintensity, 이 값, eventDemandCeilingPercent) → EventScheduler.DemandMultiplierPercent
-        [Tooltip("수요 배율 클램프 하한(%)")]
+
+        [Tooltip("이벤트 충격 뒤 수요 배율 하한(%).")]
         [SerializeField] int eventDemandFloorPercent = 20;
-        // 수요 배율 = clamp(100 + Σintensity, eventDemandFloorPercent, 이 값) → EventScheduler.DemandMultiplierPercent
-        [Tooltip("수요 배율 클램프 상한(%)")]
+
+        [Tooltip("이벤트 충격 뒤 수요 배율 상한(%).")]
         [SerializeField] int eventDemandCeilingPercent = 200;
-        // 유효위험도 = riskLevel + min(riskLevel × Σintensity / 100, 이 값) → EventScheduler.EffectiveRisk
-        [Tooltip("위험도 일시 보정의 절대 상한")]
+
+        [Tooltip("이벤트가 더할 수 있는 위험도 보너스 상한.")]
         [SerializeField] int eventRiskBonusCap = 5000;
 
-        public int UpkeepPerDay => upkeepPerDay;
-        public int TaxRatePercent => taxRatePercent;
-        public int[] BasePrice => basePrice;
-        public int[] BaseStock => baseStock;
-        public int PriceSwingPercent => priceSwingPercent;
-        public int RaidLootCountMin => raidLootCountMin;
-        public int RaidLootCountMax => raidLootCountMax;
-        public int StorageCapacityLossMin => storageCapacityLossMin;
-        public int StorageCapacityLossMax => storageCapacityLossMax;
-        public int StallCapacityLossMin => stallCapacityLossMin;
-        public int StallCapacityLossMax => stallCapacityLossMax;
-        public int DungeonRiskGrowthRate => dungeonRiskGrowthRate;
-        public int AdventurerInitialPopulation => adventurerInitialPopulation;
-        public int AdventurerInitialPower => adventurerInitialPower;
-        public int AdventurerInitialGold => adventurerInitialGold;
+        // ── 읽기 전용 접근자 (App 컨버터용) ──────────────────────
 
-        public int DungeonInitialRisk => dungeonInitialRisk;
-        public int DungeonRiskGrowthPercent => dungeonRiskGrowthPercent;
-        public int DungeonRiskCap => dungeonRiskCap;
-        public int DungeonInitialResources => dungeonInitialResources;
-        public int DungeonResourceRegenPerDay => dungeonResourceRegenPerDay;
+        public IReadOnlyList<MaterialBalance> Materials => materials;
+        public IReadOnlyList<ProductBalance> Products => products;
+        public ExpansionCurveRow WarehouseExpansion => warehouseExpansion;
+        public ExpansionCurveRow CounterExpansion => counterExpansion;
+        public ExpansionCurveRow WorkshopExpansion => workshopExpansion;
 
-        public int AdventurerReplenishPerDay => adventurerReplenishPerDay;
-        public int AdventurerPopulationCap => adventurerPopulationCap;
+        // 품목
+        public double CpSword => cpSword;
+        public double CpArmor => cpArmor;
+        public double CpBare => cpBare;
 
-        public int[] EquipmentPower => equipmentPower;
-        public int CombatBaseSuccessPercent => combatBaseSuccessPercent;
-        public int CombatMinSuccessPercent => combatMinSuccessPercent;
-        public int CombatMaxSuccessPercent => combatMaxSuccessPercent;
-        public int CasualtyPercentOnSuccess => casualtyPercentOnSuccess;
-        public int CasualtyPercentOnFailure => casualtyPercentOnFailure;
-        public int ResourceYieldPerCapita => resourceYieldPerCapita;
-        public int[] ResourceYieldWeight => resourceYieldWeight;
-        public int FailureYieldPercent => failureYieldPercent;
+        // 던전
+        public double RegenBase => regenBase;
+        public double RegenGamma => regenGamma;
+        public double ReductionGreat => reductionGreat;
+        public double ReductionSuccess => reductionSuccess;
+        public double DangerReductionOnFail => dangerReductionOnFail;
+        public long InitialDanger => initialDanger;
+        public double SupplyValueRate => supplyValueRate;
+        public double SupplyMultGreat => supplyMultGreat;
+        public double SupplyMultSuccess => supplyMultSuccess;
+        public double SupplyMultFail => supplyMultFail;
+        public double SupplyRatioFloor => supplyRatioFloor;
 
-        public int MarketSupplySensitivityPercent => marketSupplySensitivityPercent;
-        public int MarketDemandSensitivityPercent => marketDemandSensitivityPercent;
-        public int MarketDeathPressurePercent => marketDeathPressurePercent;
-        public int MarketProductDemandReference => marketProductDemandReference;
+        // 길드 할당
+        public double CompetitorQuota => competitorQuota;
 
+        // 전투력
+        public double ResearchCpBonus => researchCpBonus;
+        public double PotionBonusRate => potionBonusRate;
+        public double RationPenalty => rationPenalty;
+        public int InitialPopulation => initialPopulation;
+        public int InitialWeapons => initialWeapons;
+        public int InitialArmors => initialArmors;
+        public long InitialAdventurerCash => initialAdventurerCash;
+
+        // 전투 판정
+        public double FailBase => failBase;
+        public double FailSlope => failSlope;
+        public double FailMin => failMin;
+        public double FailMax => failMax;
+        public double GreatCap => greatCap;
+        public double GreatSlope => greatSlope;
+        public double RaidBase => raidBase;
+        public double RaidSlope => raidSlope;
+        public double RaidCap => raidCap;
+
+        // 전투 후
+        public double WeaponBreakRate => weaponBreakRate;
+        public double ArmorBreakRate => armorBreakRate;
+        public double BaseGold => baseGold;
+        public double GoldExponent => goldExponent;
+        public double GoldMultGreat => goldMultGreat;
+        public double GoldMultSuccess => goldMultSuccess;
+        public int LivingCostPerCapita => livingCostPerCapita;
+        public double PopulationRateGreat => populationRateGreat;
+        public double PopulationRateSuccess => populationRateSuccess;
+        public double PopulationAlpha => populationAlpha;
+        public double PopulationRateOnFail => populationRateOnFail;
+
+        // 공시가
+        public double PriceElasticity => priceElasticity;
+        public double PriceFloor => priceFloor;
+        public double PriceCeiling => priceCeiling;
+        public double PriceSmoothing => priceSmoothing;
+        public double ResearchValueBonus => researchValueBonus;
+        public double CpOptMultiplier => cpOptMultiplier;
+
+        // 모험가 구매
+        public double SpendPropensity => spendPropensity;
+        public double MarketScale => marketScale;
+        public double ReservationTheta => reservationTheta;
+        public double PreferenceBetaLow => preferenceBetaLow;
+        public double PreferenceBetaHigh => preferenceBetaHigh;
+
+        // 경쟁 상점
+        public long CompetitorInitialCash => competitorInitialCash;
+        public double CompetitorShelfDecayRate => competitorShelfDecayRate;
+        public double SalesSplitOfferExponent => salesSplitOfferExponent;
+
+        // 플레이어 상점
+        public double DamagedWarehouseRate => damagedWarehouseRate;
+        public double RaidLossRate => raidLossRate;
+        public double EmergencyExpansionMultiplier => emergencyExpansionMultiplier;
+        public long BaseRepairFee => baseRepairFee;
+        public double BaseUpkeep => baseUpkeep;
+        public double UpkeepPerSlot => upkeepPerSlot;
+        public long InitialPlayerGold => initialPlayerGold;
+        public int InitialCraftCapacity => initialCraftCapacity;
+        public int InitialCounterCapacity => initialCounterCapacity;
+        public int InitialWarehouseCapacity => initialWarehouseCapacity;
+
+        // 연구
+        public long ResearchBaseCost => researchBaseCost;
+
+        // 소문
+        public double AmbiguityHighChance => ambiguityHighChance;
+        public double SupplyTrendBand => supplyTrendBand;
+        public double CashRichMultiple => cashRichMultiple;
+        public double CashPoorMultiple => cashPoorMultiple;
+        public double ThreatDeficit => threatDeficit;
+
+        // 이벤트
         public int EventDailyChancePerMyriad => eventDailyChancePerMyriad;
         public int MaxConcurrentEvents => maxConcurrentEvents;
         public int EventSupplyFloorPercent => eventSupplyFloorPercent;
@@ -208,93 +478,31 @@ namespace InfiniteSupplyDungeon.Data
         public int EventDemandFloorPercent => eventDemandFloorPercent;
         public int EventDemandCeilingPercent => eventDemandCeilingPercent;
         public int EventRiskBonusCap => eventRiskBonusCap;
-
 #if UNITY_EDITOR
         void OnValidate()
         {
-            if (upkeepPerDay < 0) Debug.LogWarning("[BalanceTable] upkeepPerDay는 음수일 수 없다.", this);
-            if (taxRatePercent < 0) Debug.LogWarning("[BalanceTable] taxRatePercent는 음수일 수 없다.", this);
-
-            CheckItemArray(basePrice, nameof(basePrice));
-            CheckItemArray(baseStock, nameof(baseStock));
-            if (priceSwingPercent < 0) Debug.LogWarning("[BalanceTable] priceSwingPercent는 음수일 수 없다.", this);
-
-            CheckRange(raidLootCountMin, raidLootCountMax, nameof(raidLootCountMin), nameof(raidLootCountMax));
-            CheckRange(storageCapacityLossMin, storageCapacityLossMax, nameof(storageCapacityLossMin), nameof(storageCapacityLossMax));
-            CheckRange(stallCapacityLossMin, stallCapacityLossMax, nameof(stallCapacityLossMin), nameof(stallCapacityLossMax));
-
-            if (dungeonRiskGrowthRate < 0) Debug.LogWarning("[BalanceTable] dungeonRiskGrowthRate는 음수일 수 없다.", this);
-            if (adventurerInitialPopulation < 0) Debug.LogWarning("[BalanceTable] adventurerInitialPopulation은 음수일 수 없다.", this);
-            if (adventurerInitialPower < 0) Debug.LogWarning("[BalanceTable] adventurerInitialPower는 음수일 수 없다.", this);
-            if (adventurerInitialGold < 0) Debug.LogWarning("[BalanceTable] adventurerInitialGold는 음수일 수 없다.", this);
-
-            if (dungeonInitialRisk < 0) Debug.LogWarning("[BalanceTable] dungeonInitialRisk는 음수일 수 없다.", this);
-            if (dungeonRiskGrowthPercent < 0) Debug.LogWarning("[BalanceTable] dungeonRiskGrowthPercent는 음수일 수 없다.", this);
-            if (dungeonRiskCap < 0) Debug.LogWarning("[BalanceTable] dungeonRiskCap은 음수일 수 없다.", this);
-            if (dungeonInitialResources < 0) Debug.LogWarning("[BalanceTable] dungeonInitialResources는 음수일 수 없다.", this);
-            if (dungeonResourceRegenPerDay < 0) Debug.LogWarning("[BalanceTable] dungeonResourceRegenPerDay는 음수일 수 없다.", this);
-
-            if (adventurerReplenishPerDay < 0) Debug.LogWarning("[BalanceTable] adventurerReplenishPerDay는 음수일 수 없다.", this);
-            if (adventurerPopulationCap < 0) Debug.LogWarning("[BalanceTable] adventurerPopulationCap은 음수일 수 없다.", this);
-
-            CheckItemArray(equipmentPower, nameof(equipmentPower));
-            if (combatBaseSuccessPercent < 0) Debug.LogWarning("[BalanceTable] combatBaseSuccessPercent는 음수일 수 없다.", this);
-            CheckRange(combatMinSuccessPercent, combatMaxSuccessPercent, nameof(combatMinSuccessPercent), nameof(combatMaxSuccessPercent));
-            if (casualtyPercentOnSuccess < 0) Debug.LogWarning("[BalanceTable] casualtyPercentOnSuccess는 음수일 수 없다.", this);
-            if (casualtyPercentOnFailure < 0) Debug.LogWarning("[BalanceTable] casualtyPercentOnFailure는 음수일 수 없다.", this);
-            if (resourceYieldPerCapita < 0) Debug.LogWarning("[BalanceTable] resourceYieldPerCapita는 음수일 수 없다.", this);
-            CheckItemArray(resourceYieldWeight, nameof(resourceYieldWeight));
-            CheckMaterialWeightSum(resourceYieldWeight, nameof(resourceYieldWeight));
-            if (failureYieldPercent < 0) Debug.LogWarning("[BalanceTable] failureYieldPercent는 음수일 수 없다.", this);
-
-            if (marketSupplySensitivityPercent < 0) Debug.LogWarning("[BalanceTable] marketSupplySensitivityPercent는 음수일 수 없다.", this);
-            if (marketDemandSensitivityPercent < 0) Debug.LogWarning("[BalanceTable] marketDemandSensitivityPercent는 음수일 수 없다.", this);
-            if (marketDeathPressurePercent < 0) Debug.LogWarning("[BalanceTable] marketDeathPressurePercent는 음수일 수 없다.", this);
-            if (marketProductDemandReference < 0) Debug.LogWarning("[BalanceTable] marketProductDemandReference는 음수일 수 없다.", this);
-
-            if (eventDailyChancePerMyriad < 0) Debug.LogWarning("[BalanceTable] eventDailyChancePerMyriad는 음수일 수 없다.", this);
-            if (maxConcurrentEvents < 0) Debug.LogWarning("[BalanceTable] maxConcurrentEvents는 음수일 수 없다.", this);
-            CheckRange(eventSupplyFloorPercent, eventSupplyCeilingPercent, nameof(eventSupplyFloorPercent), nameof(eventSupplyCeilingPercent));
-            CheckRange(eventDemandFloorPercent, eventDemandCeilingPercent, nameof(eventDemandFloorPercent), nameof(eventDemandCeilingPercent));
-            if (eventRiskBonusCap < 0) Debug.LogWarning("[BalanceTable] eventRiskBonusCap은 음수일 수 없다.", this);
+            WarnRows("materials", ItemIds.Materials, "재료", materials, m => m == null ? (ItemId?)null : m.id);
+            WarnRows("products", ItemIds.Products, "완제품", products, p => p == null ? (ItemId?)null : p.id);
         }
 
-        // resourceYieldWeight의 재료 칸 합이 100이 아니면 채취량 배분이 어긋난다(CombatResolver §11).
-        void CheckMaterialWeightSum(int[] values, string fieldName)
+        // 필요한 품목마다 정확히 한 줄이 있는지, 엉뚱한 종류의 ItemId가 끼지 않았는지 본다.
+        void WarnRows<T>(string listName, ItemId[] required, string kind, List<T> rows, Func<T, ItemId?> idOf)
         {
-            if (values == null || values.Length != ItemIds.Count) return;
-
-            int sum = 0;
-            foreach (var material in ItemIds.Materials)
-                sum += values[(int)material];
-
-            if (sum != 100)
-                Debug.LogWarning($"[BalanceTable] {fieldName}의 재료 칸 합은 100이어야 하는데 {sum}이다.", this);
-        }
-
-        void CheckItemArray(int[] values, string fieldName)
-        {
-            if (values == null || values.Length != ItemIds.Count)
+            var seen = new HashSet<ItemId>();
+            foreach (var row in rows)
             {
-                Debug.LogWarning($"[BalanceTable] {fieldName}은(는) {ItemIds.Count}칸이어야 한다.", this);
-                return;
+                var id = idOf(row);
+                if (!id.HasValue) continue;
+
+                if (Array.IndexOf(required, id.Value) < 0)
+                    Debug.LogWarning($"[BalanceTable] {listName}의 {id.Value}은(는) {kind}가 아니다.", this);
+                else if (!seen.Add(id.Value))
+                    Debug.LogWarning($"[BalanceTable] {listName}에 {id.Value} 행이 중복됐다.", this);
             }
 
-            foreach (var v in values)
-            {
-                if (v < 0)
-                {
-                    Debug.LogWarning($"[BalanceTable] {fieldName}에 음수 값이 있다.", this);
-                    break;
-                }
-            }
-        }
-
-        void CheckRange(int min, int max, string minName, string maxName)
-        {
-            if (min < 0) Debug.LogWarning($"[BalanceTable] {minName}은(는) 음수일 수 없다.", this);
-            if (max < 0) Debug.LogWarning($"[BalanceTable] {maxName}은(는) 음수일 수 없다.", this);
-            if (min > max) Debug.LogWarning($"[BalanceTable] {minName}이(가) {maxName}보다 크다.", this);
+            foreach (var id in required)
+                if (!seen.Contains(id))
+                    Debug.LogWarning($"[BalanceTable] {listName}에 {id} 행이 빠졌다. ({kind} 전종 필요)", this);
         }
 #endif
     }

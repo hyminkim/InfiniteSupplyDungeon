@@ -66,7 +66,10 @@ under you. Do not cache a snapshot across `Changed`.
 ## Attaching a view
 
 A Unity bootstrap owns the `GameSession` (`GameSession.Create(params, seed, phrases, events)` or `new GameSession(sim)`)
-and attaches each UI implementation through `ISessionView`:
+and attaches each UI implementation through `ISessionView`. The real one is `Assets/Script/App/GameBootstrap.cs`: in `Start`
+it converts the Data ScriptableObjects into Domain values, builds the `EconomySimulation` (seeded) and the `GameSession`,
+then finds every `ISessionView` in the scene and calls `Bind` (and `Unbind` in `OnDestroy`). A view therefore never creates
+or looks up the session itself — it only implements the interface and sits in the scene.
 
 ```csharp
 public interface ISessionView { void Bind(GameSession session); void Unbind(); }
@@ -93,6 +96,13 @@ public sealed class BuyPanel : MonoBehaviour, ISessionView
     public void OnConfirm() { var r = session.ConfirmBuy(); if (!r.Ok) ShowError(r.Error); }
 }
 ```
+
+Display text is not in snapshots: rumours carry only a `PhraseId`, resolved with `EventTable.PhraseTextOf(PhraseId)`, and item names
+come from `ItemTable.DisplayNameOf(ItemId)` (both in `Assets/Script/Data`; a view may read these two tables, nothing else in Data).
+
+**Tip for immediate-mode UIs (IMGUI).** Do not call a command from inside `OnGUI`. A command raises `Changed`, and the handler
+re-reads the snapshots, so the data (and the number of controls drawn) can change between IMGUI's Layout and Repaint passes, which throws.
+Queue the click and run it in `Update` instead, and draw from cached snapshots. `Presentation/DebugSessionView.cs` does exactly this.
 
 ## Headless use
 

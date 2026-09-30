@@ -3,7 +3,7 @@
     {
       "id": "title",
       "type": "text",
-      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-29)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session을 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. **회색 박스 = 아직 없는 것(예정) 또는 레거시**.",
+      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-30)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session과, Step 5에서 지은 App·Data·IMGUI 디버그 뷰를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. **회색 박스 = 아직 없는 것(예정)** — 지금은 모바일 UI(Step 6)뿐이다.",
       "x": 0,
       "y": 0,
       "width": 1000,
@@ -12,20 +12,21 @@
     {
       "id": "legend",
       "type": "text",
-      "text": "**읽는 법**\n· 색 = 계층(보라 ①Presentation / 하늘 ②Session / 초록 ③Domain / 노랑 ④Data / 주황 ⑤App). 회색 박스 = 예정 또는 레거시.\n· 의존은 **Presentation → Session → Domain** 한 방향이다. App은 Session·Domain·Data를 알고, 아무도 App·Presentation을 참조하지 않는다.\n· asmdef가 이 방향을 컴파일 단계에서 강제한다. **Domain·Session은 noEngineReferences** — UnityEngine을 못 쓴다.\n· ⚠️ **Presentation과 App은 지금 없다**(Step 5 예정). 덱 시절 것은 삭제됐고 git 태그 `legacy-pc-prototype`에서 복원할 수 있다.",
+      "text": "**읽는 법**\n· 색 = 계층(보라 ①Presentation / 하늘 ②Session / 초록 ③Domain / 노랑 ④Data / 주황 ⑤App). 회색 박스 = 예정.\n· 의존은 **Presentation → Session → Domain** 한 방향이다. Presentation은 예외적으로 Domain(스냅샷이 싣고 오는 값 enum만)과 Data(표시 텍스트만)도 참조하지만 Domain 서비스는 만들지도 부르지도 않는다. App은 Session·Domain·Data를 알고, Session·App은 Presentation을 참조하지 않는다.\n· asmdef가 이 방향을 컴파일 단계에서 강제한다. **Domain·Session은 noEngineReferences** — UnityEngine을 못 쓴다.\n· Step 5까지 끝났다: App·재작성한 Data·IMGUI 디버그 뷰가 있고, 남은 것은 모바일 UI(Step 6, 아트·레이아웃 대기). 덱 시절 것은 삭제됐고 git 태그 `legacy-pc-prototype`에서 복원할 수 있다.",
       "x": 1040,
       "y": 0,
       "width": 840,
-      "height": 306
+      "height": 340
     },
     {
       "id": "p_debug",
       "type": "text",
-      "text": "**IMGUI 디버그 뷰 (임시)** · MonoBehaviour · ⬤ 예정\n`Presentation/…` (Step 5에서 신설)\n`ISessionView` 구현. 버린다는 전제의 최소 뷰 — 스냅샷을 글자로 찍고 버튼으로 명령을 부른다. 개발 전용으로 `DebugSnapshot`도 읽는다.",
+      "text": "**IMGUI 디버그 뷰 (임시)** · MonoBehaviour · ✅ 완료(Step 5)\n`Presentation/DebugSessionView.cs`\n`ISessionView` 구현. 버린다는 전제의 개발 뷰 — 스냅샷을 글자로 찍고 버튼으로 명령을 부른다. 클릭은 큐에 쌓아 Update에서 실행(OnGUI 도중 컨트롤 수가 바뀌면 IMGUI가 예외). `referenceHeight`로 비례 확대. 개발 전용 Debug 토글이 `DebugSnapshot`을 읽는다.",
       "x": 30,
       "y": 446,
       "width": 440,
-      "height": 240
+      "height": 240,
+      "color": "6"
     },
     {
       "id": "p_mobile",
@@ -39,7 +40,7 @@
     {
       "id": "p_pattern",
       "type": "text",
-      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `Shop` `BuyDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session만 참조한다 — Domain 객체는 스냅샷에 들어 있지 않다.",
+      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `Shop` `BuyDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session이 내주는 스냅샷만 읽는다 — Domain 객체는 스냅샷에 들어 있지 않고, Domain은 값 enum(ItemId 등)만, Data는 표시 텍스트(ItemTable·EventTable)만 쓴다.",
       "x": 950,
       "y": 446,
       "width": 900,
@@ -48,7 +49,7 @@
     {
       "id": "grp_pres",
       "type": "group",
-      "label": "① Presentation — ⚠️ 아직 없음 · Step 5 예정 · asmdef 예정: InfiniteSupplyDungeon.Presentation (Session만 참조)",
+      "label": "① Presentation — asmdef: InfiniteSupplyDungeon.Presentation (Session · Domain은 값 enum만 · Data는 표시 텍스트만 참조) · 모바일 UI는 Step 6 예정",
       "x": 0,
       "y": 376,
       "width": 1880,
@@ -518,25 +519,27 @@
     {
       "id": "a_boot",
       "type": "text",
-      "text": "**AppBootstrap** · MonoBehaviour · ⬤ 예정(Step 5)\n`App/…`\nData SO를 읽어 Domain 값으로 바꾸고 `GameSession.Create(...)`로 세션을 만든 뒤, 씬의 `ISessionView` 구현을 전부 찾아 `Bind(session)`한다.",
+      "text": "**GameBootstrap** · MonoBehaviour · ✅ 완료(Step 5)\n`App/GameBootstrap.cs`\n`Start`: 변환 → `EconomySimulation(parameters, Random(seed), recipeBook, phrases, events)` → `GameSession` → 씬의 `ISessionView`를 전부 찾아 `Bind`. `OnDestroy`에서 `Unbind`. 시드 20260911 / `randomizeSeed`, 개발 도구용 읽기 전용 `Session`.",
       "x": 1990,
       "y": 446,
       "width": 460,
-      "height": 212
+      "height": 230,
+      "color": "2"
     },
     {
       "id": "a_conv",
       "type": "text",
-      "text": "**Data → Domain 변환기** · ⬤ 예정(Step 5)\n`App/…`\nSO → `SimulationParameters`, `RecipeBook`, `EventDefinitionData[]`, `NewsPhraseEntry[]` 등 순수 값. **SO를 읽는 유일한 곳**이라 Domain은 Data를 모른다.",
+      "text": "**Data → Domain 변환기 3종** · ✅ 완료(Step 5)\n`App/BalanceTableConverter.cs` · `RecipeTableConverter.cs` · `EventTableConverter.cs`\n`BalanceTable`→`SimulationParameters`, `RecipeTable`→`RecipeBook`, `EventTable`→`NewsPhraseEntry[]`·`EventDefinitionData[]`(목록 인덱스가 PhraseId·EventId). **SO를 읽는 유일한 곳**이라 Domain은 Data를 모른다.",
       "x": 1990,
-      "y": 678,
+      "y": 690,
       "width": 460,
-      "height": 212
+      "height": 220,
+      "color": "2"
     },
     {
       "id": "grp_app",
       "type": "group",
-      "label": "⑤ App 부트스트랩 — ⚠️ 아직 없음 · Step 5 예정 (Session·Domain·Data 참조)",
+      "label": "⑤ App 부트스트랩 — asmdef: InfiniteSupplyDungeon.App (Session·Domain·Data 참조) · ✅ Step 5 완료",
       "x": 1960,
       "y": 376,
       "width": 520,
@@ -546,61 +549,57 @@
     {
       "id": "x_item",
       "type": "text",
-      "text": "**ItemTable** (SO)\n`Data/ItemTable.cs`\n품목 표시 정의. `ItemId`로 컴파일되지만 필드는 옛 모델 기준.",
+      "text": "**ItemTable** (SO)\n`Data/ItemTable.cs`\n8품목 전부의 표시 이름·설명·아이콘. `DisplayNameOf(ItemId)`는 정의가 없으면 enum 이름을 돌려준다. Presentation이 읽는다.",
       "x": 1990,
       "y": 2202,
       "width": 460,
-      "height": 156
+      "height": 156,
+      "color": "3"
     },
     {
       "id": "x_recipe",
       "type": "text",
-      "text": "**RecipeTable** (SO)\n`Data/RecipeTable.cs`\n옛 레시피 표. `ItemId` 필드만 새 모델과 맞닿는다.",
+      "text": "**RecipeTable** (SO)\n`Data/RecipeTable.cs`\n재료→완제품 4건(`inputCount` 포함, 목록 순서 = 제작 순서). 기본값은 `RecipeBook.Default`와 같다.",
       "x": 1990,
       "y": 2378,
       "width": 460,
-      "height": 156
+      "height": 156,
+      "color": "3"
     },
     {
       "id": "x_balance",
       "type": "text",
-      "text": "**BalanceTable** (SO)\n`Data/BalanceTable.cs`\n옛 밸런스 상수. 새 `SimulationParameters`로 바꾸는 코드는 아직 없다.",
+      "text": "**BalanceTable** (SO)\n`Data/BalanceTable.cs`\n`SimulationParameters`의 거울: 스칼라마다 필드 하나(camelCase 이름·같은 자료형·같은 기본값), 품목별 `MaterialBalance` · `ProductBalance` 행, 확장 곡선 `ExpansionCurveRow` 3개(옛 CostCurve를 흡수). 어긋남은 Tests.App 리플렉션 테스트가 잡는다.",
       "x": 1990,
       "y": 2554,
       "width": 460,
-      "height": 156
+      "height": 220,
+      "color": "3"
     },
     {
       "id": "x_event",
       "type": "text",
-      "text": "**EventTable** (SO)\n`Data/EventTable.cs`\n옛 이벤트 + 문구 풀. 새 `EventDefinitionData`와 매핑 코드 없음.",
+      "text": "**EventTable** (SO)\n`Data/EventTable.cs`\n문구 25건(`source`=RumourSource, `topics`=NewsTopic, None = 이벤트 전용)과 이벤트 7건(`ShockVariable` · `intensityPercent` · `phraseIds` + `ambiguousPhraseIds`). PhraseId·EventId = 목록 인덱스. `PhraseTextOf(id)`.",
       "x": 1990,
-      "y": 2730,
+      "y": 2794,
       "width": 460,
-      "height": 156
-    },
-    {
-      "id": "x_cost",
-      "type": "text",
-      "text": "**CostCurve** (SO)\n`Data/CostCurve.cs`\n옛 확장 비용 곡선. 새 `ExpansionCurve`와 매핑 코드 없음.",
-      "x": 1990,
-      "y": 2906,
-      "width": 460,
-      "height": 156
+      "height": 220,
+      "color": "3"
     },
     {
       "id": "x_note",
       "type": "text",
-      "text": "**⚠️ 레거시 — Step 5에서 재작성**\n이전 프로토타입에서 남은 5개 SO. 컴파일은 되지만 필드는 옛 모델을 설명하고, **지금은 아무 코드도 이것들을 변환하지 않는다.** 새 모델에 맞게 다시 만든 뒤 App 변환기가 Domain 값으로 바꿔 넣는다.",
+      "text": "**✅ Step 5에서 재작성 완료**\n옛 프로토타입에서 남았던 SO를 새 모델에 맞게 다시 만들었다(`CostCurve`는 `BalanceTable`에 흡수돼 삭제). App 변환기가 Domain 값으로 바꿔 주입하고, Presentation은 `ItemTable`·`EventTable`의 표시 텍스트만 읽는다(`BalanceTable`·`RecipeTable`은 읽지 않는다).",
       "x": 1990,
-      "y": 3082,
+      "y": 3034,
       "width": 460,
-      "height": 212
+      "height": 240,
+      "color": "3"
     },
     {
       "id": "grp_data",
       "type": "group",
-      "label": "④ Data — ScriptableObject · asmdef: InfiniteSupplyDungeon.Data (Domain 참조) · ⬤ 레거시, 재작성 예정",
+      "label": "④ Data — ScriptableObject · asmdef: InfiniteSupplyDungeon.Data (Domain 참조) · ✅ Step 5에서 재작성",
       "x": 1960,
       "y": 2132,
       "width": 520,
@@ -610,18 +609,18 @@
     {
       "id": "t_tests",
       "type": "text",
-      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 285개 통과. 테스트 원본은 `Assets/Tests/Domain`, `Assets/Tests/Session`.",
+      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 314개 통과. 테스트 원본은 `Assets/Tests/Domain`, `Assets/Tests/Session`. `Assets/Tests/App`(31개)은 UnityEngine이 필요해 Unity EditMode에서만 돈다(Unity 전체 345개).",
       "x": 1990,
       "y": 3474,
       "width": 460,
-      "height": 212
+      "height": 232
     },
     {
       "id": "t_runner",
       "type": "text",
       "text": "**Sim.Runner** · dotnet\n`Tools/Sim/Sim.Runner` (`Program.cs`, `Bots/`)\n봇(`idle` `buyall` `greedy`)이 **GameSession 명령만으로** N일을 헤드리스로 굴려 하루 한 줄씩 CSV를 남긴다. 밸런싱 도구. `EconomySimulation` 생성과 불변식 검사는 여기서만 직접 한다.",
       "x": 1990,
-      "y": 3706,
+      "y": 3726,
       "width": 460,
       "height": 240
     },
@@ -642,7 +641,25 @@
       "fromSide": "bottom",
       "toNode": "grp_session",
       "toSide": "top",
-      "label": "의존 ↓ — 스냅샷 읽기 · 명령 호출 (되돌려 받는 길은 Changed 이벤트 하나). Presentation은 Session만 안다",
+      "label": "의존 ↓ — 스냅샷 읽기 · 명령 호출 (되돌려 받는 길은 Changed 이벤트 하나). Presentation은 Session을 통해서만 게임과 말한다",
+      "color": "6"
+    },
+    {
+      "id": "e_pres_dom",
+      "fromNode": "grp_pres",
+      "fromSide": "left",
+      "toNode": "grp_domain",
+      "toSide": "left",
+      "label": "value enums via snapshots — 스냅샷이 싣고 오는 ItemId·OutcomeGrade·RumourSource·DomainError·ExpansionZone만. Domain 서비스는 만들지도 부르지도 않는다",
+      "color": "6"
+    },
+    {
+      "id": "e_pres_data",
+      "fromNode": "grp_pres",
+      "fromSide": "right",
+      "toNode": "grp_data",
+      "toSide": "left",
+      "label": "display text only — ItemTable 이름·아이콘, EventTable 소문 문구(PhraseTextOf)만. BalanceTable·RecipeTable은 읽지 않는다",
       "color": "6"
     },
     {
@@ -775,7 +792,7 @@
       "fromSide": "left",
       "toNode": "grp_domain",
       "toSide": "right",
-      "label": "참조 — ItemId만 (SO 필드 타입)",
+      "label": "참조 — 값 enum만 (ItemId·RumourSource·NewsTopic·ShockVariable — SO 필드 타입)",
       "color": "3"
     },
     {

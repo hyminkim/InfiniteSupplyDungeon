@@ -12,38 +12,120 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 11631c64f57cf894a8038b1764ad0fe6, type: 3}
   m_Name: BalanceTable
   m_EditorClassIdentifier: InfiniteSupplyDungeon.Data::InfiniteSupplyDungeon.Data.BalanceTable
-  upkeepPerDay: 50
-  taxRatePercent: 10
-  basePrice: 2d000000200000000f000000b00400002003000032000000
-  baseStock: 50000000280000000c000000000000000000000000000000
-  priceSwingPercent: 20
-  raidLootCountMin: 1
-  raidLootCountMax: 10
-  storageCapacityLossMin: 0
-  storageCapacityLossMax: 20
-  stallCapacityLossMin: 0
-  stallCapacityLossMax: 5
-  dungeonRiskGrowthRate: 1
-  adventurerInitialPopulation: 10
-  adventurerInitialPower: 100
-  adventurerInitialGold: 500
-  dungeonInitialRisk: 100
-  dungeonRiskGrowthPercent: 2
-  dungeonRiskCap: 1000000
-  dungeonInitialResources: 5000
-  dungeonResourceRegenPerDay: 200
-  adventurerReplenishPerDay: 1
-  adventurerPopulationCap: 30
-  equipmentPower: 0000000000000000000000001e0000001400000005000000
-  combatBaseSuccessPercent: 50
-  combatMinSuccessPercent: 5
-  combatMaxSuccessPercent: 95
-  casualtyPercentOnSuccess: 20
-  casualtyPercentOnFailure: 60
-  resourceYieldPerCapita: 6
-  resourceYieldWeight: 320000001e00000014000000000000000000000000000000
-  failureYieldPercent: 30
-  marketSupplySensitivityPercent: 80
-  marketDemandSensitivityPercent: 60
-  marketDeathPressurePercent: 5
-  marketProductDemandReference: 5
+  materials:
+  - id: 0
+    baseBuyPrice: 10
+    supplyWeight: 1
+  - id: 1
+    baseBuyPrice: 12
+    supplyWeight: 1
+  - id: 2
+    baseBuyPrice: 8
+    supplyWeight: 1
+  - id: 6
+    baseBuyPrice: 5
+    supplyWeight: 1
+  products:
+  - id: 3
+    baseValue: 60
+    competitorInitialShelf: 0
+  - id: 4
+    baseValue: 90
+    competitorInitialShelf: 0
+  - id: 5
+    baseValue: 15
+    competitorInitialShelf: 0
+  - id: 7
+    baseValue: 8
+    competitorInitialShelf: 100
+  warehouseExpansion:
+    stepAmount: 10
+    baseUnitCost: 20
+    growthPerHundredCapacity: 20
+  counterExpansion:
+    stepAmount: 5
+    baseUnitCost: 60
+    growthPerHundredCapacity: 60
+  workshopExpansion:
+    stepAmount: 1
+    baseUnitCost: 150
+    growthPerHundredCapacity: 100
+  cpSword: 10
+  cpArmor: 15
+  cpBare: 5
+  regenBase: 100
+  regenGamma: 2
+  reductionGreat: 0.2
+  reductionSuccess: 0.1
+  dangerReductionOnFail: 0.05
+  initialDanger: 1600
+  supplyValueRate: 1
+  supplyMultGreat: 1.5
+  supplyMultSuccess: 1
+  supplyMultFail: 0.5
+  supplyRatioFloor: 0.5
+  competitorQuota: 0.5
+  researchCpBonus: 0.2
+  potionBonusRate: 0.1
+  rationPenalty: 0.5
+  initialPopulation: 100
+  initialWeapons: 60
+  initialArmors: 40
+  initialAdventurerCash: 20000
+  failBase: 1.85
+  failSlope: 1.8
+  failMin: 0.05
+  failMax: 0.95
+  greatCap: 0.4
+  greatSlope: 0.4
+  raidBase: 0.15
+  raidSlope: 0.1
+  raidCap: 0.8
+  weaponBreakRate: 0.05
+  armorBreakRate: 0.08
+  baseGold: 2000
+  goldExponent: 1.2
+  goldMultGreat: 1.5
+  goldMultSuccess: 1
+  livingCostPerCapita: 3
+  populationRateGreat: 0.08
+  populationRateSuccess: 0.04
+  populationAlpha: 0.05
+  populationRateOnFail: 0
+  priceElasticity: 0.5
+  priceFloor: 0.5
+  priceCeiling: 2
+  priceSmoothing: 0.5
+  researchValueBonus: 0.25
+  cpOptMultiplier: 1.2
+  spendPropensity: 0.4
+  marketScale: 1000000000
+  reservationTheta: 0.5
+  preferenceBetaLow: 1.5
+  preferenceBetaHigh: 0.5
+  competitorInitialCash: 5000
+  competitorShelfDecayRate: 0.1
+  salesSplitOfferExponent: 1
+  damagedWarehouseRate: 0.6
+  raidLossRate: 0.3
+  emergencyExpansionMultiplier: 1.5
+  baseRepairFee: 200
+  baseUpkeep: 20
+  upkeepPerSlot: 0.5
+  initialPlayerGold: 5000
+  initialCraftCapacity: 20
+  initialCounterCapacity: 30
+  initialWarehouseCapacity: 100
+  researchBaseCost: 1000
+  ambiguityHighChance: 0.5
+  supplyTrendBand: 0.15
+  cashRichMultiple: 3
+  cashPoorMultiple: 1
+  threatDeficit: 0.2
+  eventDailyChancePerMyriad: 2000
+  maxConcurrentEvents: 2
+  eventSupplyFloorPercent: 20
+  eventSupplyCeilingPercent: 200
+  eventDemandFloorPercent: 20
+  eventDemandCeilingPercent: 200
+  eventRiskBonusCap: 5000
