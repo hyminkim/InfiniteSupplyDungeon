@@ -3,7 +3,7 @@
     {
       "id": "title",
       "type": "text",
-      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-30)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session과, Step 5에서 지은 App·Data·IMGUI 디버그 뷰를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. **회색 박스 = 아직 없는 것(예정)** — 지금은 모바일 UI(Step 6)뿐이다.",
+      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-30)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session과, Step 5에서 지은 App·Data·IMGUI 디버그 뷰를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. **회색 박스 = 아직 없는 것(예정)** — 지금은 모바일 UI(Step 6)뿐이다. (2026-10-09: Step 6a 규칙 변경 반영 — 페이즈 4개, 제작 명령, 신규 스냅샷)",
       "x": 0,
       "y": 0,
       "width": 1000,
@@ -40,7 +40,7 @@
     {
       "id": "p_pattern",
       "type": "text",
-      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `Shop` `BuyDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session이 내주는 스냅샷만 읽는다 — Domain 객체는 스냅샷에 들어 있지 않고, Domain은 값 enum(ItemId 등)만, Data는 표시 텍스트(ItemTable·EventTable)만 쓴다.",
+      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session이 내주는 스냅샷만 읽는다 — Domain 객체는 스냅샷에 들어 있지 않고, Domain은 값 enum(ItemId 등)만, Data는 표시 텍스트(ItemTable·EventTable)만 쓴다.",
       "x": 950,
       "y": 446,
       "width": 900,
@@ -69,7 +69,7 @@
     {
       "id": "s_phase",
       "type": "text",
-      "text": "**GamePhase** (enum)\n`Session/GamePhase.cs`\n`Morning → Quote → ShopOps → Business → Settlement → Night`. Domain `DayStage`(둘뿐)보다 잘게 나눈 화면 단계. 1일차는 Quote에서 시작.",
+      "text": "**GamePhase** (enum)\n`Session/GamePhase.cs`\n`ShopOps → Business → Settlement → Night → ShopOps(다음 날)`. Domain `DayStage`(둘뿐)보다 잘게 나눈 화면 단계. 아침 보고·시세표는 별도 단계 없이 ShopOps 안에서 읽는다(정보 메뉴 탭). 1일차는 ShopOps에서 시작.",
       "x": 490,
       "y": 916,
       "width": 440,
@@ -99,7 +99,7 @@
     {
       "id": "s_morning",
       "type": "text",
-      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고. 소문은 문구 텍스트 대신 `PhraseId`만 담고, 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보.",
+      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고(`YesterdayRevenue` 포함). 소문은 문구 텍스트 대신 `PhraseId`만 담고, 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보.",
       "x": 30,
       "y": 1148,
       "width": 440,
@@ -109,7 +109,7 @@
     {
       "id": "s_quote",
       "type": "text",
-      "text": "**QuoteBoard** (+`QuoteRow`)\n`Snapshots/QuoteBoard.cs`\n오늘의 시세표: 가격 + 전일 대비 등락 + 재료의 잔여 할당. 등락의 원인은 끝까지 공개하지 않는다.",
+      "text": "**QuoteBoard** (+`QuoteRow`)\n`Snapshots/QuoteBoard.cs`\n오늘의 시세표: 가격 + 전일 대비 등락 + 재료의 잔여 할당. 등락의 원인은 끝까지 공개하지 않는다. 최근 3일 기록은 `QuoteHistory`(0 = 오늘), 소문 기록은 `RumourBoard`(오래된 날 → 최근 날).",
       "x": 490,
       "y": 1148,
       "width": 440,
@@ -149,7 +149,7 @@
     {
       "id": "s_business",
       "type": "text",
-      "text": "**BusinessReport** (+`SoldRow`)\n`Snapshots/BusinessReport.cs`\n영업 결과(연출 재료). ★플레이어 몫만 — 경쟁 상점 판매는 알 수 없는 정보.",
+      "text": "**BusinessReport** (+`SoldRow`)\n`Snapshots/BusinessReport.cs`\n영업 결과(연출 재료). ★플레이어 몫만 — 경쟁 상점 판매는 알 수 없는 정보. `CustomerCount` = 1 + N/100(N ∈ [인구/2, 인구], 연출 전용 난수 — 사용자 승인된 거친 노출).",
       "x": 490,
       "y": 1380,
       "width": 440,
@@ -159,7 +159,7 @@
     {
       "id": "s_settle",
       "type": "text",
-      "text": "**SettlementReport** (+`CraftedRow`)\n`Snapshots/SettlementReport.cs`\n일일 결산. Settlement 단계에서만 존재하고, 비우기·확장·수리 뒤 다시 받으면 갱신된다.",
+      "text": "**SettlementReport** (+`CraftedRow`)\n`Snapshots/SettlementReport.cs`\n일일 결산(`Sales` `Purchases` `OtherCost` 포함, NetProfit = 매출 − 매입 − 유지비 − 기타비용). Settlement 단계에서만 존재하고, 진열·폐기·수리 뒤 다시 받으면 갱신된다. 완제품은 창고로만 들어온다.",
       "x": 950,
       "y": 1380,
       "width": 440,
@@ -209,7 +209,7 @@
     {
       "id": "s_gs",
       "type": "text",
-      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness` `Discard` `Expand` `Research` `RepairWarehouse`. `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, …)`로 시뮬레이션까지 만든다.",
+      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(바뀐 진열 초안을 먼저 반영) `Discard` `Expand`(ShopOps 전용) `Research` `RepairWarehouse`. `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, …)`로 시뮬레이션까지 만들고, 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
       "x": 30,
       "y": 1760,
       "width": 900,
@@ -219,7 +219,7 @@
     {
       "id": "s_drafts",
       "type": "text",
-      "text": "**GameSession.Drafts.cs**\n매입·진열 초안: `SetBuy` `SetBuyMax` `ClearBuy` `ConfirmBuy` / `SetDisplay` `SetDisplayMax` `ClearDisplay` `ConfirmDisplay`. **확정할 때만** `sim.Buy` · `sim.SetCounter`를 부른다.",
+      "text": "**GameSession.Drafts.cs**\n매입·제작·진열 초안: `SetBuy` `SetBuyMax` `ClearBuy` `ConfirmBuy` / `SetCraft` `SetCraftMax` `ClearCraft` `ConfirmCraft` / `SetDisplay` `SetDisplayMax` `ClearDisplay` `ConfirmDisplay`(정산에서도 가능). **확정할 때만** `sim.Buy` · `sim.LoadWorkshop` · `sim.SetCounter`를 부른다.",
       "x": 950,
       "y": 1760,
       "width": 440,
@@ -229,7 +229,7 @@
     {
       "id": "s_snapcs",
       "type": "text",
-      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 10개: `Morning` `Quote` `Shop` `BuyDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다.",
+      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 13개: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다.",
       "x": 1410,
       "y": 1760,
       "width": 440,
@@ -249,7 +249,7 @@
     {
       "id": "d_sim",
       "type": "text",
-      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs`\n**진입점.** 하루 = Trading(시세·매입·진열) → `OpenBusiness()` → `BusinessResult` → Settlement(비우기·확장·연구·수리) → `EndDay()` → `NightResult`(밤 전투·습격·이벤트). 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 골드 원장(상점 + 경쟁 상점 + 모험가 합계)으로 골드 보존을 검증한다. `Random`을 주입받아 시드가 고정된다.",
+      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs`\n**진입점.** 하루 = Trading(시세·매입·작업장 투입 `LoadWorkshop`·진열·확장·연구) → `OpenBusiness()`(작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()` → `NightResult`(밤 전투·습격·이벤트). 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 골드 원장(상점 + 경쟁 상점 + 모험가 합계)으로 골드 보존을 검증한다. `Random`을 주입받아 시드가 고정된다.",
       "x": 30,
       "y": 2202,
       "width": 1820,
@@ -609,7 +609,7 @@
     {
       "id": "t_tests",
       "type": "text",
-      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 314개 통과. 테스트 원본은 `Assets/Tests/Domain`, `Assets/Tests/Session`. `Assets/Tests/App`(31개)은 UnityEngine이 필요해 Unity EditMode에서만 돈다(Unity 전체 345개).",
+      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 347개 통과. 테스트 원본은 `Assets/Tests/Domain`, `Assets/Tests/Session`. `Assets/Tests/App`은 UnityEngine이 필요해 Unity EditMode에서만 돈다(Unity 전체 378개).",
       "x": 1990,
       "y": 3474,
       "width": 460,

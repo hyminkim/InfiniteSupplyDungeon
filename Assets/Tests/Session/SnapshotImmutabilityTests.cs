@@ -12,9 +12,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Snapshots_taken_earlier_do_not_change_when_the_world_changes_afterwards()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 10);
-            Assert.IsTrue(rig.Session.Continue().Ok);
             var s = rig.Session;
 
             s.SetBuy(ItemId.Herb, 3);
@@ -67,12 +66,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
             s.Continue(); // → Night
             var night = s.Night;
             int rounds = night.Rounds.Count;
-            s.Continue(); // → Morning
+            s.Continue(); // → ShopOps (아침 보고 공개)
             var morning = s.Morning;
             int rumours = morning.Rumours.Count;
 
-            s.Continue(); // → Quote
-            s.Continue(); // → ShopOps
             SessionTestFactory.FinishDayAndOpenShop(s);
             Assert.AreEqual(gold, settlement.GoldNow);
             Assert.AreEqual(rounds, night.Rounds.Count);
@@ -85,6 +82,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
+            AssertReadOnly(s.CraftDraft.Lines, default(CraftLine));
+            AssertReadOnly(s.QuoteHistory.Days, (QuoteBoard)null);
+            AssertReadOnly(s.RumourBoard.Days, (RumourDay)null);
             s.OpenBusiness();
             s.Continue();
 
@@ -94,9 +94,14 @@ namespace InfiniteSupplyDungeon.Tests.Session
             AssertReadOnly(s.Upgrades.Research, default(ResearchRow));
             AssertReadOnly(s.Business.PlayerSold, default(SoldRow));
             AssertReadOnly(s.Settlement.Crafted, default(CraftedRow));
+            AssertReadOnly(s.Settlement.Sales, default(SoldRow));
+            AssertReadOnly(s.Settlement.Purchases, default(CostRow));
             s.Continue();
             AssertReadOnly(s.Night.Rounds, default(CombatRoundView));
             s.Continue();
+            AssertReadOnly(s.RumourBoard.Days, (RumourDay)null);
+            AssertReadOnly(s.RumourBoard.Days[0].Rumours, (RumourView)null);
+            AssertReadOnly(s.QuoteHistory.Days, (QuoteBoard)null);
             AssertReadOnly(s.Morning.Rumours, (RumourView)null);
             AssertReadOnly(s.Morning.PreviousRumours, (RumourView)null);
             AssertReadOnly(s.Morning.Raid.Losses, default(ItemAmount));

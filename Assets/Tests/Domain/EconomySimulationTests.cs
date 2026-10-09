@@ -214,11 +214,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             string before = Fingerprint(sim);
 
             Assert.AreEqual(DomainError.WrongStage, sim.CanBuy(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanSetCounter(ItemId.IronSword, 0));
+            Assert.AreEqual(DomainError.WrongStage, sim.CanLoadWorkshop(ItemId.IronOre, 1));
+            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Counter, 5));
             Assert.AreEqual(DomainError.WrongStage, sim.CanResearchProduct(ItemId.IronSword));
             Assert.AreEqual(DomainError.WrongStage, sim.CanOpenBusiness());
             Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.IronOre, 1));
-            Assert.Throws<InvalidOperationException>(() => sim.SetCounter(ItemId.IronSword, 0));
+            Assert.Throws<InvalidOperationException>(() => sim.LoadWorkshop(ItemId.IronOre, 1));
+            Assert.Throws<InvalidOperationException>(() => sim.Expand(ExpansionZone.Counter, 5));
             Assert.Throws<InvalidOperationException>(() => sim.ResearchProduct(ItemId.IronSword));
             Assert.Throws<InvalidOperationException>(() => sim.OpenBusiness());
 
@@ -238,7 +240,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void DiscardExpandRepair_AreAllowedInBothStages()
+        public void DiscardAndRepair_AreAllowedInBothStages_ExpandOnlyInTrading()
         {
             var sim = NewSim(p: Hostile());
             sim.Shop.AddToWarehouse(ItemId.IronOre, 10);
@@ -248,11 +250,65 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(DomainError.NothingToRepair, sim.CanScheduleRepair(), "단계가 아니라 수리할 게 없어서 거절된다");
 
             sim.OpenBusiness();
-            sim.Shop.AddToWarehouse(ItemId.IronOre, 10); // 정산 제작이 창고 재료를 작업장으로 끌어가므로 다시 채운다
 
             Assert.AreEqual(DomainError.None, sim.CanDiscard(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.None, sim.CanExpand(ExpansionZone.Counter, 5));
+            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Counter, 5), "정산 중 확장은 막힌다");
+            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Warehouse, 10));
             Assert.AreEqual(DomainError.NothingToRepair, sim.CanScheduleRepair());
+        }
+
+        [Test]
+        public void SetCounter_IsAllowedInBothStages()
+        {
+            var sim = NewSim();
+            sim.Shop.AddToWarehouse(ItemId.Potion, 10);
+            sim.SetCounter(ItemId.Potion, 4);
+            sim.OpenBusiness();
+
+            Assert.AreEqual(DayStage.Settlement, sim.Stage);
+            int potions = sim.Shop.CounterOf(ItemId.Potion) + sim.Shop.WarehouseOf(ItemId.Potion);
+            Assert.AreEqual(DomainError.None, sim.CanSetCounter(ItemId.Potion, 0));
+            sim.SetCounter(ItemId.Potion, 0);
+            Assert.AreEqual(0, sim.Shop.CounterOf(ItemId.Potion));
+            Assert.AreEqual(potions, sim.Shop.WarehouseOf(ItemId.Potion), "내린 물건은 창고로");
+            AssertConserved(sim, "SetCounter in Settlement");
+        }
+
+        [Test]
+        public void LoadWorkshop_IsTradingOnly_AndMovesWarehouseStockWithoutTouchingGold()
+        {
+            var sim = NewSim();
+            sim.Shop.AddToWarehouse(ItemId.IronOre, 10);
+            long gold = sim.Shop.Gold;
+
+            Assert.AreEqual(DomainError.NotEnoughStock, sim.CanLoadWorkshop(ItemId.IronOre, 11));
+            sim.LoadWorkshop(ItemId.IronOre, 10);
+            Assert.AreEqual(10, sim.Shop.WorkshopOf(ItemId.IronOre));
+            Assert.AreEqual(0, sim.Shop.WarehouseOf(ItemId.IronOre));
+            Assert.AreEqual(gold, sim.Shop.Gold);
+
+            sim.OpenBusiness();
+            Assert.AreEqual(5, sim.LastBusiness.Craft.Crafted[ItemId.IronSword]);
+            Assert.AreEqual(DomainError.WrongStage, sim.CanLoadWorkshop(ItemId.IronOre, 1));
+        }
+
+        [Test]
+        public void Buy_BeyondTheFreeWarehouseSpace_IsWouldOverflow()
+        {
+            var p = new SimulationParameters { InitialWarehouseCapacity = 10 };
+            var sim = NewSim(p: p);
+            int quota = sim.RemainingQuotaOf(ItemId.Herb);
+            Assert.Greater(quota, 10, "이 시드의 할당은 창고 10칸보다 많다");
+            string before = Fingerprint(sim);
+
+            Assert.AreEqual(DomainError.WouldOverflow, sim.CanBuy(ItemId.Herb, 11));
+            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.Herb, 11));
+            Assert.AreEqual(before, Fingerprint(sim));
+
+            Assert.AreEqual(DomainError.None, sim.CanBuy(ItemId.Herb, 10));
+            sim.Buy(ItemId.Herb, 10);
+            Assert.AreEqual(0, sim.Shop.Overflow);
+            Assert.AreEqual(DomainError.WouldOverflow, sim.CanBuy(ItemId.Herb, 1));
         }
 
         #endregion
@@ -298,7 +354,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(cash + paid, sim.Adventurers.Cash, "낸 돈은 모험가에게 간다(폐쇄계)");
             Assert.AreEqual(total, sim.TotalGold, "이동일 뿐 총량은 그대로");
             Assert.AreEqual(quota - qty, sim.RemainingQuotaOf(ItemId.Herb));
-            Assert.AreEqual(qty, sim.Shop.WorkshopOf(ItemId.Herb), "작업장 빈 자리가 먼저 찬다");
+            Assert.AreEqual(qty, sim.Shop.WarehouseOf(ItemId.Herb), "산 재료는 전부 창고로");
+            Assert.AreEqual(0, sim.Shop.WorkshopOf(ItemId.Herb));
             AssertConserved(sim, "Buy");
         }
 
@@ -408,6 +465,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             int herbQty = Math.Min(10, sim.RemainingQuotaOf(ItemId.Herb));
             Assert.Greater(herbQty, 0);
             sim.Buy(ItemId.Herb, herbQty);
+            sim.LoadWorkshop(ItemId.Herb, herbQty);
             int rationPrice = sim.CurrentQuote[ItemId.Rations].Price;
             long goldBefore = sim.Shop.Gold;
 
@@ -425,7 +483,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             Assert.AreEqual(herbQty, result.Craft.Crafted[ItemId.Potion], "약초 1개 → 포션 1개");
             Assert.AreEqual(0, result.Purchase.PlayerSold[ItemId.Potion], "오늘 만든 건 오늘 팔리지 않는다");
-            Assert.AreEqual(herbQty, sim.Shop.CounterOf(ItemId.Potion));
+            Assert.AreEqual(herbQty, sim.Shop.WarehouseOf(ItemId.Potion), "제작된 완제품은 창고로 들어온다");
+            Assert.AreEqual(0, sim.Shop.CounterOf(ItemId.Potion));
             Assert.Greater(result.CompetitorCrafted.Total, 0, "경쟁 상점도 정산에서 만든다");
             AssertConserved(sim, "OpenBusiness");
         }

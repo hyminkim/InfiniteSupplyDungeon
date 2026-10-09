@@ -48,7 +48,7 @@ namespace InfiniteSupplyDungeon.App
             var eventDefinitions = EventTableConverter.ToEventDefinitions(events);
 
             var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, phrases, eventDefinitions);
-            Session = new GameSession(simulation);
+            Session = new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
 
             foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (behaviour is ISessionView view) boundViews.Add(view);

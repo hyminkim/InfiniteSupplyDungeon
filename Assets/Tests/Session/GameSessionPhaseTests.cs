@@ -10,7 +10,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
     public class GameSessionPhaseTests
     {
         static readonly GamePhase[] AllPhases =
-            { GamePhase.Morning, GamePhase.Quote, GamePhase.ShopOps, GamePhase.Business, GamePhase.Settlement, GamePhase.Night };
+            { GamePhase.ShopOps, GamePhase.Business, GamePhase.Settlement, GamePhase.Night };
 
         sealed class Command
         {
@@ -25,27 +25,31 @@ namespace InfiniteSupplyDungeon.Tests.Session
         static readonly Command[] Commands =
         {
             new Command { Name = "Continue", Call = s => s.Continue(),
-                LegalIn = new[] { GamePhase.Morning, GamePhase.Quote, GamePhase.Business, GamePhase.Settlement, GamePhase.Night } },
+                LegalIn = new[] { GamePhase.Business, GamePhase.Settlement, GamePhase.Night } },
             new Command { Name = "OpenBusiness", Call = s => s.OpenBusiness(), LegalIn = ShopOpsOnly },
             new Command { Name = "SetBuy", Call = s => s.SetBuy(ItemId.IronOre, 1), LegalIn = ShopOpsOnly },
             new Command { Name = "SetBuyMax", Call = s => s.SetBuyMax(ItemId.IronOre), LegalIn = ShopOpsOnly },
             new Command { Name = "ClearBuy", Call = s => s.ClearBuy(), LegalIn = ShopOpsOnly },
             new Command { Name = "ConfirmBuy", Call = s => s.ConfirmBuy(), LegalIn = ShopOpsOnly },
-            new Command { Name = "SetDisplay", Call = s => s.SetDisplay(ItemId.IronSword, 1), LegalIn = ShopOpsOnly },
-            new Command { Name = "SetDisplayMax", Call = s => s.SetDisplayMax(ItemId.IronSword), LegalIn = ShopOpsOnly },
-            new Command { Name = "ClearDisplay", Call = s => s.ClearDisplay(), LegalIn = ShopOpsOnly },
-            new Command { Name = "ConfirmDisplay", Call = s => s.ConfirmDisplay(), LegalIn = ShopOpsOnly },
+            new Command { Name = "SetCraft", Call = s => s.SetCraft(ItemId.IronOre, 2), LegalIn = ShopOpsOnly },
+            new Command { Name = "SetCraftMax", Call = s => s.SetCraftMax(ItemId.IronOre), LegalIn = ShopOpsOnly },
+            new Command { Name = "ClearCraft", Call = s => s.ClearCraft(), LegalIn = ShopOpsOnly },
+            new Command { Name = "ConfirmCraft", Call = s => s.ConfirmCraft(), LegalIn = ShopOpsOnly },
+            new Command { Name = "SetDisplay", Call = s => s.SetDisplay(ItemId.IronSword, 1), LegalIn = ShopOpsOrSettlement },
+            new Command { Name = "SetDisplayMax", Call = s => s.SetDisplayMax(ItemId.IronSword), LegalIn = ShopOpsOrSettlement },
+            new Command { Name = "ClearDisplay", Call = s => s.ClearDisplay(), LegalIn = ShopOpsOrSettlement },
+            new Command { Name = "ConfirmDisplay", Call = s => s.ConfirmDisplay(), LegalIn = ShopOpsOrSettlement },
             new Command { Name = "Research", Call = s => s.Research(ItemId.IronSword), LegalIn = ShopOpsOnly },
             new Command { Name = "Discard", Call = s => s.Discard(ItemId.Potion, 1), LegalIn = ShopOpsOrSettlement },
-            new Command { Name = "Expand", Call = s => s.Expand(ExpansionZone.Workshop), LegalIn = ShopOpsOrSettlement },
+            new Command { Name = "Expand", Call = s => s.Expand(ExpansionZone.Workshop), LegalIn = ShopOpsOnly },
             new Command { Name = "RepairWarehouse", Call = s => s.RepairWarehouse(), LegalIn = ShopOpsOrSettlement },
         };
 
         [Test]
-        public void Session_starts_on_day_1_at_quote_without_a_morning()
+        public void Session_starts_on_day_1_in_ShopOps_without_a_morning()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
-            Assert.AreEqual(GamePhase.Quote, rig.Session.Phase);
+            var rig = SessionTestFactory.NewRig();
+            Assert.AreEqual(GamePhase.ShopOps, rig.Session.Phase);
             Assert.AreEqual(1, rig.Session.Day);
             Assert.IsNull(rig.Session.Morning);
             Assert.AreEqual(DayStage.Trading, rig.Sim.Stage);
@@ -79,19 +83,19 @@ namespace InfiniteSupplyDungeon.Tests.Session
         public void Create_builds_a_session_from_a_seed()
         {
             var session = GameSession.Create(SimulationParameters.Default, 5);
-            Assert.AreEqual(GamePhase.Quote, session.Phase);
+            Assert.AreEqual(GamePhase.ShopOps, session.Phase);
             Assert.AreEqual(1, session.Quote.Day);
         }
 
         [Test]
         public void Phases_advance_in_order_over_three_days_and_Changed_fires_once_per_step()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
             var seen = new List<string>();
             void Note() => seen.Add($"{s.Phase}@{s.Day}");
 
-            Note(); // Quote@1
+            Note(); // ShopOps@1
             int successes = 0;
             void Step(Func<CommandResult> command)
             {
@@ -103,24 +107,49 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             for (int day = 1; day <= 3; day++)
             {
-                if (s.Phase == GamePhase.Quote) Step(() => s.Continue());       // → ShopOps
                 Step(() => s.OpenBusiness());                                   // → Business
                 Step(() => s.Continue());                                       // → Settlement
                 SessionTestFactory.ClearOverflow(s);
                 successes = rig.ChangedCount;                                   // 비우기 성공분은 위 검사에서 빼고 센다
                 Step(() => s.Continue());                                       // → Night
-                Step(() => s.Continue());                                       // → Morning(다음 날)
-                Step(() => s.Continue());                                       // → Quote
+                Step(() => s.Continue());                                       // → 다음 날 ShopOps
             }
 
             CollectionAssert.AreEqual(new[]
             {
-                "Quote@1",
-                "ShopOps@1", "Business@1", "Settlement@1", "Night@1", "Morning@2", "Quote@2",
-                "ShopOps@2", "Business@2", "Settlement@2", "Night@2", "Morning@3", "Quote@3",
-                "ShopOps@3", "Business@3", "Settlement@3", "Night@3", "Morning@4", "Quote@4",
+                "ShopOps@1",
+                "Business@1", "Settlement@1", "Night@1", "ShopOps@2",
+                "Business@2", "Settlement@2", "Night@2", "ShopOps@3",
+                "Business@3", "Settlement@3", "Night@3", "ShopOps@4",
             }, seen);
             Assert.AreEqual(4, rig.Sim.Day);
+        }
+
+        [Test]
+        public void A_night_leads_back_to_ShopOps_of_the_next_day_and_Continue_is_rejected_in_ShopOps()
+        {
+            var rig = SessionTestFactory.NewRig();
+            var s = rig.Session;
+            Assert.AreEqual(GamePhase.ShopOps, s.Phase);
+            Assert.AreEqual(1, s.Day);
+            Assert.AreEqual(DomainError.WrongStage, s.CanContinue().Error);
+            Assert.AreEqual(DomainError.WrongStage, s.Continue().Error);
+
+            Assert.IsTrue(s.OpenBusiness().Ok);
+            Assert.IsTrue(s.Continue().Ok);
+            SessionTestFactory.ClearOverflow(s);
+            Assert.IsTrue(s.Continue().Ok);
+            Assert.AreEqual(GamePhase.Night, s.Phase);
+            Assert.IsTrue(s.CanContinue().Ok);
+
+            rig.ChangedCount = 0;
+            Assert.IsTrue(s.Continue().Ok);
+            Assert.AreEqual(1, rig.ChangedCount);
+            Assert.AreEqual(GamePhase.ShopOps, s.Phase);
+            Assert.AreEqual(2, s.Day);
+            Assert.IsNull(s.Business, "새 날의 ShopOps에서는 어제 영업 결과가 사라진다");
+            Assert.IsNotNull(s.Morning);
+            Assert.AreEqual(DomainError.WrongStage, s.Continue().Error);
         }
 
         [Test]
@@ -141,7 +170,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Every_command_is_rejected_with_WrongStage_outside_its_phases_and_changes_nothing()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
             var visited = new HashSet<GamePhase>();
 
@@ -162,9 +191,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 }
             }
 
-            CheckIllegalHere();                          // Quote (1일차)
-            Assert.IsTrue(s.Continue().Ok);
-            CheckIllegalHere();                          // ShopOps
+            CheckIllegalHere();                          // ShopOps (1일차)
             Assert.IsTrue(s.OpenBusiness().Ok);
             CheckIllegalHere();                          // Business
             Assert.IsTrue(s.Continue().Ok);
@@ -173,23 +200,31 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Continue().Ok);
             CheckIllegalHere();                          // Night
             Assert.IsTrue(s.Continue().Ok);
-            CheckIllegalHere();                          // Morning (2일차)
+            CheckIllegalHere();                          // ShopOps (2일차)
 
             CollectionAssert.AreEquivalent(AllPhases, visited);
         }
 
         [Test]
-        public void Draft_reads_are_only_available_in_ShopOps()
+        public void Buy_and_craft_drafts_exist_only_in_ShopOps_and_the_display_draft_also_in_Settlement()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
-            Assert.IsNull(s.BuyDraft);
-            Assert.IsNull(s.DisplayDraft);
-            s.Continue();
             Assert.IsNotNull(s.BuyDraft);
+            Assert.IsNotNull(s.CraftDraft);
             Assert.IsNotNull(s.DisplayDraft);
             s.OpenBusiness();
             Assert.IsNull(s.BuyDraft);
+            Assert.IsNull(s.CraftDraft);
+            Assert.IsNull(s.DisplayDraft);
+            s.Continue();
+            Assert.AreEqual(GamePhase.Settlement, s.Phase);
+            Assert.IsNull(s.BuyDraft);
+            Assert.IsNull(s.CraftDraft);
+            Assert.IsNotNull(s.DisplayDraft);
+            SessionTestFactory.ClearOverflow(s);
+            s.Continue();
+            Assert.AreEqual(GamePhase.Night, s.Phase);
             Assert.IsNull(s.DisplayDraft);
         }
 
@@ -216,11 +251,17 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.SetBuy(ItemId.Herb, 2).Ok);
             Assert.IsTrue(s.ConfirmBuy().Ok);
             Assert.AreEqual(9, rig.ChangedCount);
+            Assert.IsTrue(s.SetCraftMax(ItemId.Herb).Ok);
+            Assert.IsTrue(s.ConfirmCraft().Ok);
+            Assert.AreEqual(11, rig.ChangedCount);
+            Assert.IsTrue(s.ClearCraft().Ok);
+            Assert.AreEqual(12, rig.ChangedCount);
 
             int before = rig.ChangedCount;
             Assert.IsFalse(s.SetBuy(ItemId.Herb, -1).Ok);
             Assert.IsFalse(s.SetBuy(ItemId.Potion, 1).Ok);
             Assert.IsFalse(s.ConfirmBuy().Ok);             // 빈 초안
+            Assert.IsFalse(s.ConfirmCraft().Ok);           // 빈 초안
             Assert.IsFalse(s.ConfirmDisplay().Ok);         // 바뀐 줄 없음
             Assert.IsFalse(s.Discard(ItemId.Potion, 1).Ok); // 재고 없음
             Assert.IsFalse(s.RepairWarehouse().Ok);        // 손상 아님
@@ -257,8 +298,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Continue().Ok); // → Night: EndDay는 여기서 한 번뿐
             int day = rig.Sim.Day;
             Assert.AreEqual(2, day);
-            Assert.IsTrue(s.Continue().Ok);  // Night → Morning (EndDay를 다시 부르지 않는다)
-            Assert.IsTrue(s.Continue().Ok);  // Morning → Quote
+            Assert.IsTrue(s.Continue().Ok);  // Night → ShopOps (EndDay를 다시 부르지 않는다)
+            Assert.AreEqual(GamePhase.ShopOps, s.Phase);
             Assert.AreEqual(day, rig.Sim.Day);
         }
 

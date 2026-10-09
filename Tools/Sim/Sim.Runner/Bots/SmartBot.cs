@@ -12,7 +12,7 @@ namespace Sim.Runner.Bots
     /// - 진열(티어 순서): 식량 → 철검/갑옷을 한 개씩 번갈아 → 포션, 창고 재고로 매대를 채운다. 이미 매대에 있는 것도 우선순위대로 다시 정한다.
     ///   ★ 매입보다 먼저 한다 — 매입은 창고 여유를 끝까지 쓰므로, 뒤로 미루면 매대 → 창고로 내리는 진열 변경이 창고가 가득 차서 거절된다.
     /// - 매입: 식재료 → 철광석·가죽 → 약초 순. 완제품 시세 ≥ 1.1 · 투입량 · 재료 시세일 때만, 유지비 3일치를 남기고,
-    ///   작업장 빈 자리 + 창고 여유를 넘기지 않게(과적을 만들지 않게). 한 줄씩 확정한다(적용 순서가 작업장/창고 배분을 바꾼다).
+    ///   창고 빈 자리를 넘기지 않게(매입은 전부 창고로 들어온다). 한 줄씩 확정한 뒤 재료를 작업장에 넣을 수 있는 만큼 넣는다.
     /// - 연구: 철검·갑옷을 번갈아, 골드 ≥ 다음 비용 3배 + 유지비 3일치일 때.
     /// - 확장: 진열 뒤에도 매대가 가득이고 골드 ≥ 비용 4배면 매대 한 단계, 매입 뒤에도 작업장이 가득이고 골드 ≥ 비용 4배면 작업장 한 단계.
     /// - 정산 단계: 과적이 있으면 시세가 낮은 것부터 버린다. 유지비는 어제 정산 보고서에서 읽는다(처음에는 추정치).
@@ -40,7 +40,8 @@ namespace Sim.Runner.Bots
             BotUtil.ClearOverflow(session);
             Repair(session);
             bool counterFull = Display(session);
-            bool workshopFull = Buy(session);
+            Buy(session);
+            bool workshopFull = BotUtil.CraftAll(session);
             Research(session);
 
             if (counterFull && ExpandIfRich(session, ExpansionZone.Counter))
@@ -68,8 +69,8 @@ namespace Sim.Runner.Bots
                 session.RepairWarehouse();
         }
 
-        // 매입. 반환: 작업장이 (사고 난 뒤에도) 가득 찼는가.
-        bool Buy(GameSession session)
+        // 매입(전부 창고로). 작업장 투입은 호출자가 CraftAll로 한다.
+        void Buy(GameSession session)
         {
             var quote = session.Quote;
             foreach (var material in BuyPriority)
@@ -81,7 +82,7 @@ namespace Sim.Runner.Bots
 
                 var shop = session.Shop;
                 int freeWarehouse = Math.Max(0, shop.Warehouse.EffectiveCapacity - shop.Warehouse.Used);
-                long fit = (long)shop.Workshop.Free + freeWarehouse;
+                long fit = freeWarehouse;
                 long affordable = Math.Max(0L, shop.Gold - Reserve) / row.Price;
                 int qty = (int)Math.Min(Math.Min(row.AvailableToBuy, fit), affordable);
                 if (qty <= 0) continue;
@@ -89,7 +90,6 @@ namespace Sim.Runner.Bots
                 session.SetBuy(material, qty);
                 if (!session.ConfirmBuy().Ok) session.ClearBuy();
             }
-            return session.Shop.Workshop.Free == 0;
         }
 
         // 진열. 반환: 진열 뒤에도 매대가 가득 찼는가.

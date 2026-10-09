@@ -42,6 +42,7 @@ namespace InfiniteSupplyDungeon.Presentation
         QuoteBoard quote;
         ShopSnapshot shop;
         BuyPreview buyDraft;
+        CraftPreview craftDraft;
         DisplayPreview displayDraft;
         BusinessReport business;
         SettlementReport settlement;
@@ -91,6 +92,7 @@ namespace InfiniteSupplyDungeon.Presentation
             quote = session.Quote;
             shop = session.Shop;
             buyDraft = session.BuyDraft;
+            craftDraft = session.CraftDraft;
             displayDraft = session.DisplayDraft;
             business = session.Business;
             settlement = session.Settlement;
@@ -261,8 +263,6 @@ namespace InfiniteSupplyDungeon.Presentation
         {
             switch (phase)
             {
-                case GamePhase.Morning: DrawMorning(); break;
-                case GamePhase.Quote: DrawQuote(); break;
                 case GamePhase.ShopOps: DrawShopOps(); break;
                 case GamePhase.Business: DrawBusiness(); break;
                 case GamePhase.Settlement: DrawSettlement(); break;
@@ -270,17 +270,17 @@ namespace InfiniteSupplyDungeon.Presentation
             }
         }
 
+        // 아침 보고. 별도 단계가 아니라 ShopOps 맨 위에서 읽는다.
         void DrawMorning()
         {
             Heading("아침 보고");
             if (morning == null)
             {
                 Line("(아침 보고 없음)");
-                ContinueButton();
                 return;
             }
 
-            Line($"전날 밤 결과: <b>{GradeLabel(morning.Grade)}</b>");
+            Line($"전날 밤 결과: <b>{GradeLabel(morning.Grade)}</b> · 어제 매출 {Money(morning.YesterdayRevenue)}G");
 
             var raid = morning.Raid;
             if (raid != null && raid.Occurred)
@@ -305,9 +305,6 @@ namespace InfiniteSupplyDungeon.Presentation
                 Line("지난 소문");
                 foreach (var rumour in morning.PreviousRumours) DrawRumour(rumour);
             }
-
-            GUILayout.Space(6);
-            ContinueButton();
         }
 
         void DrawRumour(RumourView rumour) =>
@@ -322,13 +319,17 @@ namespace InfiniteSupplyDungeon.Presentation
                 string available = row.IsMaterial ? $" · 매입 가능 {row.AvailableToBuy}" : "";
                 Line($"{(row.IsMaterial ? "재료" : "완제품")} {NameOf(row.Item)}: {Money(row.Price)} ({delta}){available}");
             }
-            GUILayout.Space(6);
-            ContinueButton();
         }
 
         void DrawShopOps()
         {
+            DrawMorning();
+            GUILayout.Space(8);
+            DrawQuote();
+            GUILayout.Space(8);
             DrawBuyDraft();
+            GUILayout.Space(8);
+            DrawCraftDraft();
             GUILayout.Space(8);
             DrawDisplayDraft();
             GUILayout.Space(8);
@@ -361,13 +362,44 @@ namespace InfiniteSupplyDungeon.Presentation
             }
 
             Line($"합계 {buyDraft.TotalUnits}개 · {Money(buyDraft.TotalCost)}G → 남는 골드 {Money(buyDraft.GoldAfter)} " +
-                 $"(작업장 {buyDraft.UnitsToWorkshop} / 창고 {buyDraft.UnitsToWarehouse}, 창고 여유 {buyDraft.WarehouseFreeAfter}, 과적 {buyDraft.OverflowAfter})");
+                 $"(창고 {buyDraft.WarehouseUsedAfter}/{buyDraft.WarehouseCapacity})");
 
             GUILayout.BeginHorizontal();
             Cmd("초기화", () => session.ClearBuy());
             Cmd("매입 확정", () => session.ConfirmBuy(), buyDraft.CanConfirm.Ok);
             GUILayout.EndHorizontal();
             if (!buyDraft.CanConfirm.Ok && buyDraft.TotalUnits > 0) ErrorLine($"확정 불가: {buyDraft.CanConfirm.Error}");
+        }
+
+        void DrawCraftDraft()
+        {
+            Heading("제작 (작업장 투입)");
+            if (craftDraft == null) return;
+
+            foreach (var line in craftDraft.Lines)
+            {
+                var material = line.Material;
+                Line($"{NameOf(material)} → {NameOf(line.Product)} (재료 {line.InputCount}개당 1개) — 창고 {line.InWarehouse} · 작업장 {line.InWorkshop} · " +
+                     $"투입 {line.Quantity}/{line.MaxQuantity} · 예상 {line.ExpectedProducts}개");
+                GUILayout.BeginHorizontal();
+                int quantity = line.Quantity;
+                int step = line.InputCount;
+                Cmd("0", () => session.SetCraft(material, 0), small: true);
+                Cmd("-10", () => session.SetCraft(material, Math.Max(0, quantity - 10)), small: true);
+                Cmd($"-{step}", () => session.SetCraft(material, Math.Max(0, quantity - step)), small: true);
+                Cmd($"+{step}", () => session.SetCraft(material, quantity + step), small: true);
+                Cmd("+10", () => session.SetCraft(material, quantity + 10), small: true);
+                Cmd("Max", () => session.SetCraftMax(material), small: true);
+                GUILayout.EndHorizontal();
+            }
+
+            Line($"작업장 {craftDraft.WorkshopUsedAfter}/{craftDraft.WorkshopCapacity} (투입은 되돌릴 수 없다 — 영업 개시 때 만들어진다)");
+
+            GUILayout.BeginHorizontal();
+            Cmd("초기화", () => session.ClearCraft());
+            Cmd("제작 확정", () => session.ConfirmCraft(), craftDraft.CanConfirm.Ok);
+            GUILayout.EndHorizontal();
+            if (!craftDraft.CanConfirm.Ok && craftDraft.WorkshopUsedAfter > shop.Workshop.Used) ErrorLine($"확정 불가: {craftDraft.CanConfirm.Error}");
         }
 
         void DrawDisplayDraft()
@@ -423,22 +455,23 @@ namespace InfiniteSupplyDungeon.Presentation
             GUILayout.Space(6);
         }
 
-        void DrawUpgrades(bool includeResearch)
+        // 확장·연구는 ShopOps에서만 한다(정산 중에는 수리만).
+        void DrawUpgrades(bool shopOps)
         {
             if (upgrades == null) return;
 
             Heading("업그레이드");
-            foreach (var zone in upgrades.Zones)
+            if (shopOps)
             {
-                var z = zone.Zone;
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{ZoneLabel(z)} 용량 {zone.Capacity} (+{zone.Step}) — {Money(zone.NextCost)}G", labelStyle);
-                Cmd("확장", () => session.Expand(z), zone.CanAfford, 70, true);
-                GUILayout.EndHorizontal();
-            }
+                foreach (var zone in upgrades.Zones)
+                {
+                    var z = zone.Zone;
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label($"{ZoneLabel(z)} 용량 {zone.Capacity} (+{zone.Step}) — {Money(zone.NextCost)}G", labelStyle);
+                    Cmd("확장", () => session.Expand(z), zone.CanAfford, 70, true);
+                    GUILayout.EndHorizontal();
+                }
 
-            if (includeResearch)
-            {
                 foreach (var research in upgrades.Research)
                 {
                     var product = research.Product;
@@ -470,7 +503,7 @@ namespace InfiniteSupplyDungeon.Presentation
             {
                 foreach (var sold in business.PlayerSold)
                     Line($"{NameOf(sold.Product)}: {sold.Quantity}개 · {Money(sold.Revenue)}G");
-                Line($"<b>총 매출 {Money(business.TotalRevenue)}G</b>");
+                Line($"<b>총 매출 {Money(business.TotalRevenue)}G</b> · 손님 {business.CustomerCount}명");
             }
             GUILayout.Space(6);
             ContinueButton();
@@ -487,15 +520,23 @@ namespace InfiniteSupplyDungeon.Presentation
             }
 
             Line($"매출 {Money(settlement.Revenue)}G");
+            foreach (var sold in settlement.Sales)
+                if (sold.Quantity > 0) Line($"  {NameOf(sold.Product)} {sold.Quantity}개 · {Money(sold.Revenue)}G");
             Line($"매입비 -{Money(settlement.PurchaseCost)}G");
+            foreach (var bought in settlement.Purchases)
+                if (bought.Quantity > 0) Line($"  {NameOf(bought.Item)} {bought.Quantity}개 · {Money(bought.Cost)}G");
             Line($"유지비 -{Money(settlement.UpkeepPaid)}G{(settlement.UpkeepUnpaid > 0 ? $" (미납 {Money(settlement.UpkeepUnpaid)}G)" : "")}");
+            Line($"연구·확장·수리 -{Money(settlement.OtherCost)}G");
             Line($"<b>순이익 {Signed(settlement.NetProfit)}G</b> → 보유 골드 {Money(settlement.GoldNow)}G");
 
             GUILayout.Space(4);
-            Line("오늘 제작");
+            Line("오늘 제작 (완제품은 창고로 들어온다)");
             if (settlement.Crafted.Count == 0) Line("  (없음)");
             foreach (var crafted in settlement.Crafted)
-                Line($"  {NameOf(crafted.Product)} {crafted.Quantity}개 (매대 {crafted.ToCounter} / 창고 {crafted.ToWarehouse})");
+                Line($"  {NameOf(crafted.Product)} {crafted.Quantity}개");
+
+            GUILayout.Space(4);
+            DrawDisplayDraft();
 
             GUILayout.Space(4);
             if (settlement.Overflow > 0) ErrorLine($"창고 과적 {settlement.Overflow}칸");
@@ -547,8 +588,8 @@ namespace InfiniteSupplyDungeon.Presentation
             {
                 bool isProduct = !quote.RowOf(row.Item).IsMaterial; // 재료/완제품 구분은 시세표 행이 알려 준다(Domain 헬퍼를 부르지 않는다).
                 Line(isProduct
-                    ? $"  {NameOf(row.Item)}: 창고 {row.InWarehouse} · 매대 {row.OnCounter}"
-                    : $"  {NameOf(row.Item)}: 창고 {row.InWarehouse} · 작업장 {row.InWorkshop}");
+                    ? $"  {NameOf(row.Item)}: 창고 {row.InWarehouse} · 매대 {row.OnCounter} · 평균 {Money(row.AverageCost)}"
+                    : $"  {NameOf(row.Item)}: 창고 {row.InWarehouse} · 작업장 {row.InWorkshop} · 평균 {Money(row.AverageCost)}");
             }
         }
 

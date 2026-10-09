@@ -7,18 +7,12 @@ namespace InfiniteSupplyDungeon.Domain
     {
         /// <summary>완제품별 제작 수량.</summary>
         public readonly ItemTally Crafted;
-        /// <summary>그중 매대에 바로 놓인 몫.</summary>
-        public readonly ItemTally PlacedOnCounter;
-        /// <summary>그중 창고로 간 몫(매대가 찬 뒤 남은 것).</summary>
-        public readonly ItemTally PlacedInWarehouse;
         /// <summary>제작 후 창고 과적. 0이 아니면 하루를 끝내기 전에 비워야 한다(§3.3).</summary>
         public readonly int OverflowAfter;
 
-        public CraftResult(ItemTally crafted, ItemTally placedOnCounter, ItemTally placedInWarehouse, int overflowAfter)
+        public CraftResult(ItemTally crafted, int overflowAfter)
         {
             Crafted = crafted;
-            PlacedOnCounter = placedOnCounter;
-            PlacedInWarehouse = placedInWarehouse;
             OverflowAfter = overflowAfter;
         }
     }
@@ -43,8 +37,6 @@ namespace InfiniteSupplyDungeon.Domain
 
         // 제작 정산은 매일 도는 경로라 누산기를 재사용한다(ItemTally.Builder와 같은 이유).
         readonly ItemTally.Builder craftedBuilder = new ItemTally.Builder();
-        readonly ItemTally.Builder counterBuilder = new ItemTally.Builder();
-        readonly ItemTally.Builder warehouseBuilder = new ItemTally.Builder();
         readonly ItemTally.Builder lootBuilder = new ItemTally.Builder();
 
         public long Gold { get; private set; }
@@ -107,30 +99,50 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// 재료 매입 가능 여부. 길드 할당 잔여량(QuotaExceeded)과 단계(WrongStage)는 호출자가 이미 확인했다고 본다.
-        /// 창고 과적은 매입을 막지 않는다 — 영업 개시 전에 비우면 된다(§3.3).
+        /// 매입한 재료는 전부 창고로 들어오므로 창고 빈 자리를 넘겨서는 살 수 없다(WouldOverflow) — 매입으로 과적이 생기지 않는다
+        /// (UI 기획: 슬라이더는 창고 빈 자리를 넘지 못한다).
         /// </summary>
         public DomainError CanBuy(ItemId material, int quantity, int unitPrice)
         {
             if (quantity <= 0 || unitPrice < 1) return DomainError.InvalidQuantity;
             if (!ItemIds.IsMaterial(material)) return DomainError.NotAMaterial;
             if ((long)quantity * unitPrice > Gold) return DomainError.NotEnoughGold;
+            if (WarehouseUsed + quantity > EffectiveWarehouseCapacity) return DomainError.WouldOverflow;
             return DomainError.None;
         }
 
-        /// <summary>
-        /// 매입: 작업장 빈 자리(<see cref="FreeWorkshopSpace"/>)가 먼저 차고 나머지는 창고로 간다.
-        /// 쓴 금액을 돌려준다.
-        /// </summary>
+        /// <summary>매입: 전부 창고로 들어온다(작업장 투입은 <see cref="LoadWorkshop"/>으로 따로 한다). 쓴 금액을 돌려준다.</summary>
         public long Buy(ItemId material, int quantity, int unitPrice)
         {
             DomainErrors.ThrowIfError(CanBuy(material, quantity, unitPrice), nameof(Buy));
 
             long cost = (long)quantity * unitPrice;
-            int toWorkshop = Math.Min(quantity, FreeWorkshopSpace);
-            workshop[(int)material] += toWorkshop;
-            warehouse[(int)material] += quantity - toWorkshop;
+            warehouse[(int)material] += quantity;
             Gold -= cost;
             return cost;
+        }
+
+        // ── 작업장 투입 (수동 제작) ──────────────────────────────
+
+        /// <summary>
+        /// 창고의 재료를 작업장으로 옮길 수 있는지. 작업장 빈 자리가 모자라면 WorkshopFull.
+        /// 단계(Trading)는 호출자의 몫이다.
+        /// </summary>
+        public DomainError CanLoadWorkshop(ItemId material, int quantity)
+        {
+            if (quantity <= 0) return DomainError.InvalidQuantity;
+            if (!ItemIds.IsMaterial(material)) return DomainError.NotAMaterial;
+            if (quantity > warehouse[(int)material]) return DomainError.NotEnoughStock;
+            if (quantity > FreeWorkshopSpace) return DomainError.WorkshopFull;
+            return DomainError.None;
+        }
+
+        /// <summary>창고의 재료를 작업장으로 옮긴다. 되돌리는 명령은 없다(영업 개시 때 제작되고 나머지만 창고로 돌아온다).</summary>
+        public void LoadWorkshop(ItemId material, int quantity)
+        {
+            DomainErrors.ThrowIfError(CanLoadWorkshop(material, quantity), nameof(LoadWorkshop));
+            warehouse[(int)material] -= quantity;
+            workshop[(int)material] += quantity;
         }
 
         // ── 매대 ─────────────────────────────────────────────────
@@ -254,27 +266,15 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 제작 정산 (Q9, Q14) ──────────────────────────────────
 
         /// <summary>
-        /// 정산 때의 제작. 순서:
-        /// ① 작업장 빈 자리만큼 창고의 재료를 자동으로 끌어온다(<see cref="ItemIds.Materials"/> 순서, Q14 기본값);
-        /// ② 재료별 ★ products = floor(units / InputCount), 나머지 재료는 창고로 돌아간다;
-        /// ③ 완제품은 매대 빈 자리부터 채우고 남은 것은 창고로 간다(과적 허용 — 하루 종료 전에 비운다).
+        /// 정산 때의 제작. 작업장에 든 재료만 쓴다 — 창고에서 자동으로 끌어오지 않는다(Q14 확정: 투입은 <see cref="LoadWorkshop"/>).
+        /// 재료별 ★ products = floor(units / InputCount), 나머지 재료는 창고로 돌아간다.
+        /// 완제품은 창고로 들어온다(매대 진열은 플레이어가 한다). 과적은 허용하고 정산에서 비운다.
         /// </summary>
         public CraftResult Craft(RecipeBook recipes)
         {
             if (recipes == null) throw new ArgumentNullException(nameof(recipes));
 
-            // ① 자동 투입. 이미 작업장에 든 재료는 그대로 두고 남는 자리만 채운다.
-            foreach (var material in ItemIds.Materials)
-            {
-                int pull = Math.Min(warehouse[(int)material], FreeWorkshopSpace);
-                if (pull <= 0) continue;
-                warehouse[(int)material] -= pull;
-                workshop[(int)material] += pull;
-            }
-
             craftedBuilder.Clear();
-            counterBuilder.Clear();
-            warehouseBuilder.Clear();
 
             foreach (var material in ItemIds.Materials)
             {
@@ -284,21 +284,15 @@ namespace InfiniteSupplyDungeon.Domain
                 int units = workshop[(int)material];
                 int products = units / recipe.InputCount;
                 workshop[(int)material] = 0;
-                warehouse[(int)material] += units - products * recipe.InputCount; // ② 나머지는 창고로
+                warehouse[(int)material] += units - products * recipe.InputCount; // 나머지는 창고로
 
                 if (products <= 0) continue;
 
-                // ③ 매대 우선. 매대 용량은 전 품목 합계라 만들 때마다 남은 자리를 다시 본다.
-                int toCounter = Math.Min(products, FreeCounterSpace);
-                counter[(int)recipe.Product] += toCounter;
-                warehouse[(int)recipe.Product] += products - toCounter;
-
+                warehouse[(int)recipe.Product] += products;
                 craftedBuilder.Add(recipe.Product, products);
-                counterBuilder.Add(recipe.Product, toCounter);
-                warehouseBuilder.Add(recipe.Product, products - toCounter);
             }
 
-            return new CraftResult(craftedBuilder.Build(), counterBuilder.Build(), warehouseBuilder.Build(), Overflow);
+            return new CraftResult(craftedBuilder.Build(), Overflow);
         }
 
         // ── 습격 / 수리 (§4.3-2, §5.1-2) ─────────────────────────

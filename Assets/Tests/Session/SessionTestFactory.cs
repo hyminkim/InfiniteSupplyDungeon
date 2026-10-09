@@ -38,17 +38,12 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
         public static readonly ItemId[] AllItems = (ItemId[])Enum.GetValues(typeof(ItemId));
 
-        public static Rig NewRig(int seed = 1, SimulationParameters p = null, bool startAtShopOps = true, bool withPhrases = true)
+        // 세션은 1일차 ShopOps에서 바로 시작한다(아침 보고·시세표는 ShopOps 안에서 읽는다).
+        public static Rig NewRig(int seed = 1, SimulationParameters p = null, bool withPhrases = true, int presentationSeed = 0)
         {
             var sim = new EconomySimulation(p ?? SimulationParameters.Default, new Random(seed), null, withPhrases ? Phrases : null, null);
-            var session = new GameSession(sim);
-            var rig = new Rig(session, sim);
-            if (startAtShopOps)
-            {
-                Assert.IsTrue(session.Continue().Ok);
-                rig.ChangedCount = 0;
-            }
-            return rig;
+            var session = new GameSession(sim, presentationSeed);
+            return new Rig(session, sim);
         }
 
         // 거의 매일 지고 자주 습격당하는 세계(EconomySimulationTests.Hostile과 같은 값).
@@ -68,7 +63,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(0, session.Shop.Warehouse.Overflow);
         }
 
-        // ShopOps에서 시작해 다음 날 Quote까지 아무것도 안 하고(과적만 비우고) 하루를 보낸다.
+        // ShopOps에서 시작해 다음 날 ShopOps까지 아무것도 안 하고(과적만 비우고) 하루를 보낸다.
         public static void FinishDay(GameSession session)
         {
             Assert.AreEqual(GamePhase.ShopOps, session.Phase);
@@ -77,15 +72,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(session.Continue().Ok); // Business → Settlement
             ClearOverflow(session);
             Assert.IsTrue(session.Continue().Ok); // → Night
-            Assert.IsTrue(session.Continue().Ok); // → Morning
-            Assert.IsTrue(session.Continue().Ok); // → Quote
+            Assert.IsTrue(session.Continue().Ok); // → 다음 날 ShopOps
         }
 
-        public static void FinishDayAndOpenShop(GameSession session)
-        {
-            FinishDay(session);
-            Assert.IsTrue(session.Continue().Ok); // Quote → ShopOps
-        }
+        public static void FinishDayAndOpenShop(GameSession session) => FinishDay(session);
 
         // 세션이 밖으로 내보내는 상태를 한 줄 문자열로 굳힌다 — "아무것도 안 바뀌었다"를 비교하는 데 쓴다.
         public static string Fingerprint(Rig rig)
@@ -100,7 +90,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
               .Append(shop.Warehouse.Damaged).Append(shop.Warehouse.RepairScheduled).Append('|')
               .Append(shop.Counter.Used).Append('/').Append(shop.Counter.Capacity).Append('|')
               .Append(shop.Workshop.Used).Append('/').Append(shop.Workshop.Capacity).Append('|');
-            foreach (var row in shop.Items) sb.Append(row.InWarehouse).Append(',').Append(row.OnCounter).Append(',').Append(row.InWorkshop).Append(';');
+            foreach (var row in shop.Items) sb.Append(row.InWarehouse).Append(',').Append(row.OnCounter).Append(',').Append(row.InWorkshop).Append(',').Append(row.AverageCost).Append(';');
 
             foreach (var row in s.Quote.Rows) sb.Append(row.Price).Append(',').Append(row.AvailableToBuy).Append(';');
 
@@ -110,6 +100,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             var buy = s.BuyDraft;
             if (buy != null) foreach (var l in buy.Lines) sb.Append(l.Quantity).Append(';');
+            var craft = s.CraftDraft;
+            if (craft != null) foreach (var l in craft.Lines) sb.Append(l.Quantity).Append(';');
             var display = s.DisplayDraft;
             if (display != null) foreach (var l in display.Lines) sb.Append(l.Target).Append(';');
 

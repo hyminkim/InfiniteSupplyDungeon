@@ -47,15 +47,17 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.OpenBusiness().Ok);
         }
 
-        // 창고를 꽉 채운 채 매대 없이(0칸) 포션을 만들면 결산에서 과적이 생긴다: 재료는 작업장에 곧장 들어가 창고를 안 건드리고,
-        // 제작된 포션 5개가 매대에 자리가 없어 창고로 간다.
+        // 창고를 꽉 채운 채 매대 없이(0칸) 포션을 만들면 결산에서 과적이 생긴다: 약초 5개를 작업장에 넣어 두고 영업을 열면
+        // 제작된 포션 5개가 창고로 들어와 창고(100칸)를 넘친다.
         static Rig SettlementOverflowRig()
         {
-            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCounterCapacity = 0 }, startAtShopOps: false);
-            rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 100);
-            Assert.IsTrue(rig.Session.Continue().Ok);
+            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCounterCapacity = 0 });
+            rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 95);
             Assert.IsTrue(rig.Session.SetBuy(ItemId.Herb, 5).Ok);
             Assert.IsTrue(rig.Session.ConfirmBuy().Ok);
+            Assert.IsTrue(rig.Session.SetCraftMax(ItemId.Herb).Ok);
+            Assert.IsTrue(rig.Session.ConfirmCraft().Ok); // 약초 5개가 작업장으로 — 창고는 95/100
+            rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 5); // 창고 100/100
             Assert.IsTrue(rig.Session.OpenBusiness().Ok);
             Assert.IsTrue(rig.Session.Continue().Ok);
             Assert.AreEqual(GamePhase.Settlement, rig.Session.Phase);
@@ -74,8 +76,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(1, settlement.Crafted.Count);
             Assert.AreEqual(ItemId.Potion, settlement.Crafted[0].Product);
             Assert.AreEqual(5, settlement.Crafted[0].Quantity);
-            Assert.AreEqual(0, settlement.Crafted[0].ToCounter);
-            Assert.AreEqual(5, settlement.Crafted[0].ToWarehouse);
+            Assert.AreEqual(5, s.Shop.ItemOf(ItemId.Potion).InWarehouse, "제작된 완제품은 창고로 들어온다");
+            Assert.AreEqual(0, s.Shop.ItemOf(ItemId.Potion).OnCounter);
 
             var blocked = s.Continue();
             Assert.AreEqual(DomainError.OverflowNotCleared, blocked.Error);
@@ -93,16 +95,18 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         [Test]
-        public void Overflow_from_crafting_can_be_cleared_by_expanding_instead()
+        public void Settlement_overflow_cannot_be_cleared_by_expanding_it_must_be_discarded()
         {
             var rig = SettlementOverflowRig();
             var s = rig.Session;
             Assert.AreEqual(5, s.Settlement.Overflow);
 
-            Assert.IsTrue(s.Expand(ExpansionZone.Warehouse).Ok);
-            Assert.AreEqual(0, s.Settlement.Overflow);
-            Assert.IsTrue(s.Continue().Ok);
-            Assert.AreEqual(GamePhase.Night, s.Phase);
+            string before = SessionTestFactory.Fingerprint(rig);
+            Assert.AreEqual(DomainError.WrongStage, s.Expand(ExpansionZone.Warehouse).Error);
+            Assert.AreEqual(0, rig.ChangedCount);
+            Assert.AreEqual(before, SessionTestFactory.Fingerprint(rig));
+            Assert.AreEqual(5, s.Settlement.Overflow);
+            Assert.AreEqual(DomainError.OverflowNotCleared, s.Continue().Error);
         }
     }
 }

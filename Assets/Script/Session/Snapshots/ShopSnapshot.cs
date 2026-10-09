@@ -53,9 +53,12 @@ namespace InfiniteSupplyDungeon.Session
         public int InWarehouse { get; }
         public int OnCounter { get; }
         public int InWorkshop { get; }
+        /// <summary>평균 단가(반올림). Session의 장부라 경제에는 영향이 없다. 보유가 0이면 UI가 "-"로 보여 준다.</summary>
+        public int AverageCost { get; }
 
-        public ShopItemRow(ItemId item, int inWarehouse, int onCounter, int inWorkshop)
+        public ShopItemRow(ItemId item, int inWarehouse, int onCounter, int inWorkshop, int averageCost)
         {
+            AverageCost = averageCost;
             Item = item;
             InWarehouse = inWarehouse;
             OnCounter = onCounter;

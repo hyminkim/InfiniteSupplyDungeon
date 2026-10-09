@@ -26,6 +26,8 @@ namespace InfiniteSupplyDungeon.Domain
         AlreadyScheduled,
         /// <summary>수량·비용이 0 이하이거나 단가가 1 미만.</summary>
         InvalidQuantity,
+        /// <summary>작업장 빈 자리가 모자라 재료를 더 투입할 수 없다.</summary>
+        WorkshopFull,
     }
 
     /// <summary>CanXxx가 돌려준 <see cref="DomainError"/>를 Xxx의 예외로 바꾼다.</summary>

@@ -11,12 +11,12 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // (도메인 쪽에서 세계를 차린다 — 세션 명령으로는 시작 재고를 만들 수 없다.)
         static Rig FullCounterRig(int extraWarehouse = 0)
         {
-            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCounterCapacity = 4 }, startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCounterCapacity = 4 });
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 14);
             rig.Sim.Shop.AddToWarehouse(ItemId.Rations, 10);
             if (extraWarehouse > 0) rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, extraWarehouse);
             rig.Sim.SetCounter(ItemId.Potion, 4);
-            Assert.IsTrue(rig.Session.Continue().Ok);
+            Assert.IsTrue(rig.Session.ClearDisplay().Ok); // 도메인에서 차린 매대에 초안을 맞춘다
             rig.ChangedCount = 0;
             return rig;
         }
@@ -92,9 +92,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Max_target_is_bounded_by_the_stock_when_the_counter_has_room()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 10);
-            rig.Session.Continue();
+            rig.Session.ClearDisplay();
             var s = rig.Session;
 
             Assert.IsTrue(s.SetDisplayMax(ItemId.Potion).Ok);
@@ -107,10 +107,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Expected_revenue_is_target_times_price()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 6);
             rig.Sim.Shop.AddToWarehouse(ItemId.LeatherArmor, 6);
-            rig.Session.Continue();
+            rig.Session.ClearDisplay();
             var s = rig.Session;
 
             s.SetDisplay(ItemId.IronSword, 4);
@@ -184,9 +184,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Discarding_stock_pulls_the_display_draft_back_to_what_is_left()
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 10);
-            rig.Session.Continue();
+            rig.Session.ClearDisplay();
             var s = rig.Session;
 
             s.SetDisplayMax(ItemId.Potion);

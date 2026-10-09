@@ -119,6 +119,8 @@ namespace InfiniteSupplyDungeon.Domain
         public CompetitorShop Competitor { get; }
         public ResearchState Research { get; }
         public SimulationParameters Parameters => p;
+        /// <summary>제작 레시피(Session이 투입 수량·완제품을 알아야 한다).</summary>
+        public RecipeBook Recipes => recipes;
 
         /// <summary>이번 판의 마지막 영업 개시 결과. 첫 <see cref="OpenBusiness"/> 전에는 null.</summary>
         public BusinessResult LastBusiness { get; private set; }
@@ -212,7 +214,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanSetCounter(ItemId product, int target)
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: false);
+            var error = CheckStage(allowTrading: true, allowSettlement: true);
             if (error != DomainError.None) return error;
             return Shop.CanSetCounter(product, target);
         }
@@ -243,6 +245,21 @@ namespace InfiniteSupplyDungeon.Domain
             return cost;
         }
 
+        /// <summary>창고의 재료를 작업장으로 옮길 수 있는지(거래 단계 전용).</summary>
+        public DomainError CanLoadWorkshop(ItemId material, int quantity)
+        {
+            var error = CheckStage(allowTrading: true, allowSettlement: false);
+            if (error != DomainError.None) return error;
+            return Shop.CanLoadWorkshop(material, quantity);
+        }
+
+        /// <summary>수동 제작의 투입. 영업 개시 때 작업장의 재료가 제작된다. rng를 쓰지 않는다.</summary>
+        public void LoadWorkshop(ItemId material, int quantity)
+        {
+            DomainErrors.ThrowIfError(CanLoadWorkshop(material, quantity), nameof(LoadWorkshop));
+            Shop.LoadWorkshop(material, quantity);
+        }
+
         // ── 명령: 어느 단계에서든 ────────────────────────────────
 
         public DomainError CanDiscard(ItemId item, int quantity)
@@ -263,7 +280,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanExpand(ExpansionZone zone, int amount)
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: true);
+            var error = CheckStage(allowTrading: true, allowSettlement: false);
             if (error != DomainError.None) return error;
             if (amount <= 0) return DomainError.InvalidQuantity;
             return Shop.CanExpand(zone, amount, QuoteExpansion(zone, amount));

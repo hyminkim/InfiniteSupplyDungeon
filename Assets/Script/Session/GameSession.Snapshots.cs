@@ -17,14 +17,23 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>오늘의 시세표. 밤 동안은 그날 영업에 쓰인 시세를 그대로 보여 준다.</summary>
         public QuoteBoard Quote => phase == GamePhase.Night ? frozenQuote : BuildQuote();
 
+        /// <summary>시세표 기록(0 = 오늘, 1 = 어제, 2 = 그제; 최대 3일). 밤 동안은 밤이 오기 전 기록 그대로다.</summary>
+        public QuoteHistory QuoteHistory => new QuoteHistory(Array.AsReadOnly(quoteHistory.ToArray()));
+
+        /// <summary>소문 게시판(오래된 날 → 최근 날). 항상 있고 1일차에는 비어 있다. 밤 동안은 아직 공개되지 않은 날을 담지 않는다.</summary>
+        public RumourBoard RumourBoard => BuildRumourBoard();
+
         /// <summary>플레이어 상점. 밤 동안은 밤이 오기 전 모습이다(습격 결과는 다음 아침에 공개).</summary>
         public ShopSnapshot Shop => phase == GamePhase.Night ? frozenShop : BuildShop();
 
         /// <summary>매입 초안 미리보기. ShopOps 단계에서만 있고 그 밖에는 null.</summary>
         public BuyPreview BuyDraft => phase == GamePhase.ShopOps ? BuildBuyPreview() : null;
 
-        /// <summary>진열 초안 미리보기. ShopOps 단계에서만 있고 그 밖에는 null.</summary>
-        public DisplayPreview DisplayDraft => phase == GamePhase.ShopOps ? BuildDisplayPreview() : null;
+        /// <summary>제작(작업장 투입) 초안 미리보기. ShopOps 단계에서만 있고 그 밖에는 null.</summary>
+        public CraftPreview CraftDraft => phase == GamePhase.ShopOps ? BuildCraftPreview() : null;
+
+        /// <summary>진열 초안 미리보기. ShopOps와 Settlement 단계에서만 있고 그 밖에는 null.</summary>
+        public DisplayPreview DisplayDraft => InDisplayPhase ? BuildDisplayPreview() : null;
 
         /// <summary>영업 결과. 첫 영업 개시 뒤부터 다음 ShopOps 시작 전까지, 그 밖에는 null.</summary>
         public BusinessReport Business => business;
@@ -64,14 +73,34 @@ namespace InfiniteSupplyDungeon.Session
             var rows = new ShopItemRow[ItemIds.Materials.Length + ItemIds.Products.Length];
             int i = 0;
             foreach (var material in ItemIds.Materials)
-                rows[i++] = new ShopItemRow(material, shop.WarehouseOf(material), 0, shop.WorkshopOf(material));
+                rows[i++] = new ShopItemRow(material, shop.WarehouseOf(material), 0, shop.WorkshopOf(material), AverageCostOf(material));
             foreach (var product in ItemIds.Products)
-                rows[i++] = new ShopItemRow(product, shop.WarehouseOf(product), shop.CounterOf(product), 0);
+                rows[i++] = new ShopItemRow(product, shop.WarehouseOf(product), shop.CounterOf(product), 0, AverageCostOf(product));
 
             return new ShopSnapshot(shop.Gold, warehouse,
                 new SpaceView(shop.CounterUsed, shop.CounterCapacity),
                 new SpaceView(shop.WorkshopUsed, shop.CraftCapacity),
                 Array.AsReadOnly(rows));
+        }
+
+        int AverageCostOf(ItemId item) => (int)Math.Round(averageCost[(int)item], MidpointRounding.AwayFromZero);
+
+        RumourBoard BuildRumourBoard()
+        {
+            // 가장 최근 날의 소문만 IsNew다(저장은 원본 그대로 두고 읽을 때 표시를 붙인다).
+            var days = new RumourDay[rumourDays.Count];
+            for (int i = 0; i < days.Length; i++)
+            {
+                bool isNew = i == days.Length - 1;
+                var rumours = new RumourView[rumourDays[i].Rumours.Count];
+                for (int k = 0; k < rumours.Length; k++)
+                {
+                    var r = rumourDays[i].Rumours[k];
+                    rumours[k] = new RumourView(r.Source, r.PhraseId, isNew);
+                }
+                days[i] = new RumourDay(rumourDays[i].Day, Array.AsReadOnly(rumours));
+            }
+            return new RumourBoard(Array.AsReadOnly(days));
         }
 
         BuyPreview BuildBuyPreview()
@@ -91,11 +120,26 @@ namespace InfiniteSupplyDungeon.Session
                 totalUnits += quantity;
             }
 
-            int toWorkshop = Math.Min(totalUnits, shop.FreeWorkshopSpace);
-            int toWarehouse = totalUnits - toWorkshop;
-            int freeAfter = shop.EffectiveWarehouseCapacity - shop.WarehouseUsed - toWarehouse;
-            return new BuyPreview(Array.AsReadOnly(lines), totalCost, totalUnits, toWorkshop, toWarehouse,
-                freeAfter, Math.Max(0, -freeAfter), shop.Gold - totalCost, ValidateBuyDraft());
+            return new BuyPreview(Array.AsReadOnly(lines), totalCost, totalUnits,
+                shop.WarehouseUsed + totalUnits, shop.EffectiveWarehouseCapacity, shop.Gold - totalCost, ValidateBuyDraft());
+        }
+
+        CraftPreview BuildCraftPreview()
+        {
+            var shop = sim.Shop;
+            var lines = new List<CraftLine>();
+            int draftTotal = 0;
+            foreach (var material in ItemIds.Materials)
+            {
+                draftTotal += craftDraft[(int)material];
+                if (!sim.Recipes.HasRecipeFor(material)) continue;
+
+                var recipe = sim.Recipes.OfMaterial(material);
+                int quantity = craftDraft[(int)material];
+                lines.Add(new CraftLine(material, recipe.Product, recipe.InputCount, shop.WarehouseOf(material), shop.WorkshopOf(material),
+                    quantity, CraftMax(material), quantity / recipe.InputCount));
+            }
+            return new CraftPreview(lines.AsReadOnly(), shop.WorkshopUsed + draftTotal, shop.CraftCapacity, ValidateCraftDraft());
         }
 
         DisplayPreview BuildDisplayPreview()
@@ -117,7 +161,7 @@ namespace InfiniteSupplyDungeon.Session
             return new DisplayPreview(Array.AsReadOnly(lines), counterUsedAfter, sim.Shop.CounterCapacity, revenue, ValidateDisplayDraft());
         }
 
-        BusinessReport BuildBusinessReport(BusinessResult result, DailyQuote quoteToday)
+        BusinessReport BuildBusinessReport(BusinessResult result, DailyQuote quoteToday, int customerCount)
         {
             var rows = new SoldRow[ItemIds.Products.Length];
             for (int i = 0; i < rows.Length; i++)
@@ -126,7 +170,7 @@ namespace InfiniteSupplyDungeon.Session
                 int quantity = result.Purchase.PlayerSold[product];
                 rows[i] = new SoldRow(product, quantity, (long)quantity * quoteToday[product].Price);
             }
-            return new BusinessReport(Array.AsReadOnly(rows), result.Purchase.PlayerRevenue);
+            return new BusinessReport(Array.AsReadOnly(rows), result.Purchase.PlayerRevenue, customerCount);
         }
 
         SettlementReport BuildSettlementReport()
@@ -136,14 +180,21 @@ namespace InfiniteSupplyDungeon.Session
             foreach (var product in ItemIds.Products)
             {
                 int quantity = result.Craft.Crafted[product];
-                if (quantity > 0)
-                    crafted.Add(new CraftedRow(product, quantity, result.Craft.PlacedOnCounter[product], result.Craft.PlacedInWarehouse[product]));
+                if (quantity > 0) crafted.Add(new CraftedRow(product, quantity));
+            }
+
+            var purchases = new CostRow[ItemIds.Materials.Length];
+            for (int i = 0; i < purchases.Length; i++)
+            {
+                var material = ItemIds.Materials[i];
+                purchases[i] = new CostRow(material, purchaseQuantityByMaterial[(int)material], purchaseCostByMaterial[(int)material]);
             }
 
             long revenue = result.Purchase.PlayerRevenue;
-            long netProfit = revenue - purchaseCostToday - result.UpkeepPaid;
-            return new SettlementReport(sim.Day, revenue, purchaseCostToday, result.UpkeepPaid, result.UpkeepUnpaid, netProfit,
-                sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow);
+            long purchaseCost = PurchaseCostToday;
+            long netProfit = revenue - purchaseCost - result.UpkeepPaid - otherCostToday; // ★ 매입·유지비·연구/확장/수리비를 모두 뺀다.
+            return new SettlementReport(sim.Day, revenue, purchaseCost, result.UpkeepPaid, result.UpkeepUnpaid, netProfit,
+                sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday);
         }
 
         NightReport BuildNightReport(NightResult result)
@@ -177,7 +228,8 @@ namespace InfiniteSupplyDungeon.Session
                 if (result.Raid.Looted[product] > 0) losses.Add(new ItemAmount(product, result.Raid.Looted[product]));
             var raid = new RaidReport(result.Combat.RaidTriggered, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged);
 
-            return new MorningReport(sim.Day, result.Combat.Grade, raid, today.AsReadOnly(), previous.AsReadOnly());
+            return new MorningReport(sim.Day, result.Combat.Grade, raid, today.AsReadOnly(), previous.AsReadOnly(),
+                business != null ? business.TotalRevenue : 0);
         }
 
         UpgradeBoard BuildUpgrades()

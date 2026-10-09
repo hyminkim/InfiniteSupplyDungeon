@@ -55,10 +55,13 @@ namespace InfiniteSupplyDungeon.Session
         public IReadOnlyList<RumourView> Rumours { get; }
         /// <summary>어제 아침의 소문(IsNew = false). 없으면 빈 목록.</summary>
         public IReadOnlyList<RumourView> PreviousRumours { get; }
+        /// <summary>방금 끝난 날(어제) 플레이어 매대의 판매 대금. 어제 영업 결과의 합계다.</summary>
+        public long YesterdayRevenue { get; }
 
         public MorningReport(int day, OutcomeGrade grade, RaidReport raid,
-            IReadOnlyList<RumourView> rumours, IReadOnlyList<RumourView> previousRumours)
+            IReadOnlyList<RumourView> rumours, IReadOnlyList<RumourView> previousRumours, long yesterdayRevenue)
         {
+            YesterdayRevenue = yesterdayRevenue;
             Day = day;
             Grade = grade;
             Raid = raid;

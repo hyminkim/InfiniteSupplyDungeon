@@ -28,11 +28,17 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>완제품 4종 모두(팔리지 않은 품목은 수량 0).</summary>
         public IReadOnlyList<SoldRow> PlayerSold { get; }
         public long TotalRevenue { get; }
+        /// <summary>
+        /// 영업 연출에 쓸 손님 수. ★ 사용자 승인 하에 일부러 거칠게 노출한다: 실제 구매자 수 N = uniform[인구/2, 인구]를 연출용 난수로 뽑고
+        /// 밖으로 나가는 것은 1 + N/100뿐이다. N도 인구도 알 수 없다.
+        /// </summary>
+        public int CustomerCount { get; }
 
-        public BusinessReport(IReadOnlyList<SoldRow> playerSold, long totalRevenue)
+        public BusinessReport(IReadOnlyList<SoldRow> playerSold, long totalRevenue, int customerCount)
         {
             PlayerSold = playerSold;
             TotalRevenue = totalRevenue;
+            CustomerCount = customerCount;
         }
 
         public SoldRow SoldOf(ItemId product)

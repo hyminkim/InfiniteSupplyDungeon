@@ -60,7 +60,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             // 검사가 헛돌지 않는다는 보증: 핵심 스냅샷들이 실제로 훑였다.
             CollectionAssert.IsSubsetOf(
                 new[] { typeof(GameSession), typeof(MorningReport), typeof(QuoteBoard), typeof(ShopSnapshot), typeof(BuyPreview),
-                        typeof(DisplayPreview), typeof(BusinessReport), typeof(SettlementReport), typeof(NightReport), typeof(UpgradeBoard) },
+                        typeof(DisplayPreview), typeof(BusinessReport), typeof(SettlementReport), typeof(NightReport), typeof(UpgradeBoard),
+                        typeof(CraftPreview), typeof(RumourBoard), typeof(QuoteHistory) },
                 scanned);
         }
 

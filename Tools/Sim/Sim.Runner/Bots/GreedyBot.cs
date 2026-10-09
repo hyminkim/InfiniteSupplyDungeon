@@ -7,11 +7,11 @@ namespace Sim.Runner.Bots
 {
     /// <summary>
     /// 마진을 보고 움직이는 봇. 순서: 수리 → 연구 → 작업장 확장 → 매입 → 진열 → 과적 비우기.
-    /// - 매입: 완제품 시세 ≥ 1.2 · 투입량 · 재료 시세인 재료만, 마진이 큰 것부터, 작업장+창고의 빈 자리와 골드가 허락하는 만큼.
-    ///   ★ 한 줄씩 초안을 세우고 바로 확정한다 — Domain은 작업장 빈 자리부터 채우므로 적용 순서(마진순)가 결과를 바꾼다.
+    /// - 매입: 완제품 시세 ≥ 1.2 · 투입량 · 재료 시세인 재료만, 마진이 큰 것부터, 창고 빈 자리와 골드가 허락하는 만큼.
+    ///   한 줄씩 초안을 세우고 바로 확정한다. 산 뒤에는 재료를 작업장에 넣을 수 있는 만큼 넣는다(<see cref="BotUtil.CraftAll"/>).
     /// - 진열: 시세가 높은 완제품부터 매대를 채운다(꽉 찼으면 더 싼 진열품을 창고로 내리고 바꾼다).
     /// - 수리: 창고가 손상됐고 골드 ≥ 수리비 2배. 연구: 가장 많이 팔린 완제품, 골드 ≥ 비용 5배.
-    /// - 확장: 어제 작업장이 다 찼고 골드 ≥ 작업장 1칸 확장비 5배.
+    /// - 확장: 어제 작업장이 제한 요인이었고(창고에 못 넣은 재료가 남음) 골드 ≥ 작업장 1칸 확장비 5배. 확장은 ShopOps(Trade)에서만 한다.
     /// - 과적: 가치가 가장 낮은 것부터 버린다.
     /// 판매 누계는 정산 단계에서 영업 결과(<see cref="GameSession.Business"/>)를 읽어 쌓는다 — 다음 ShopOps가 열리면 사라지는 값이라서다.
     /// </summary>
@@ -112,7 +112,7 @@ namespace Sim.Runner.Bots
                 var shop = session.Shop;
                 int price = quote.RowOf(material).Price;
                 int freeWarehouse = Math.Max(0, shop.Warehouse.EffectiveCapacity - shop.Warehouse.Used);
-                long fit = (long)shop.Workshop.Free + freeWarehouse;
+                long fit = freeWarehouse; // 매입은 전부 창고로 들어온다
                 long affordable = shop.Gold / Math.Max(1, price);
                 int qty = (int)Math.Min(Math.Min(session.Quote.RowOf(material).AvailableToBuy, fit), affordable);
                 if (qty <= 0) continue;
@@ -121,7 +121,7 @@ namespace Sim.Runner.Bots
                 if (!session.ConfirmBuy().Ok) session.ClearBuy();
             }
 
-            workshopWasFull = session.Shop.Workshop.Free == 0;
+            workshopWasFull = BotUtil.CraftAll(session);
         }
 
         void Display(GameSession session)

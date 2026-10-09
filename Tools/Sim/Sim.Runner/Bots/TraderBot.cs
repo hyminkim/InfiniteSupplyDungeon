@@ -10,8 +10,8 @@ namespace Sim.Runner.Bots
     /// 하루 사이에 품목별로 기억하는 것: lastSold(어제 영업의 플레이어 판매량, 정산 단계에서 Business 보고서로 읽음),
     /// lastDisplayed(어제 확정한 매대 수량).
     ///
-    /// 거래 단계 순서: 과적 비우기 → 수리 → 품목별 단위 마진·예상 수요 → 진열(마진 순) → 매입(마진 순, 작업장 빈 자리 안에서) →
-    /// 연구(가장 많이 번 완제품 하나) → 확장(하루 한 번) → 영업 개시는 러너가 부른다.
+    /// 거래 단계 순서: 과적 비우기 → 수리 → 품목별 단위 마진·예상 수요 → 진열(마진 순) → 매입(마진 순, 창고 빈 자리 안에서) →
+    /// 재료 작업장 투입(CraftAll) → 연구(가장 많이 번 완제품 하나) → 확장(하루 한 번) → 영업 개시는 러너가 부른다.
     /// 정산 단계: 어제 판매·유지비를 기록하고 과적을 비운다.
     /// </summary>
     public sealed class TraderBot : IBot
@@ -60,7 +60,8 @@ namespace Sim.Runner.Bots
             foreach (var product in ItemIds.Products)
                 lastDisplayed[(int)product] = session.Shop.ItemOf(product).OnCounter;
 
-            bool workshopLimited = Buy(session, rank, margin, demand);
+            Buy(session, rank, margin, demand);
+            bool workshopLimited = BotUtil.CraftAll(session); // 작업장 자리가 모자라 창고에 재료가 남았는가
 
             Research(session);
             Expand(session, soldOutYesterday, workshopLimitedYesterday);
@@ -176,14 +177,13 @@ namespace Sim.Runner.Bots
 
         // ── 매입 ────────────────────────────────────────────────
 
-        // 반환: 작업장 자리가 모자라 사고 싶은 만큼 못 샀는가.
-        bool Buy(GameSession session, List<ItemId> rank, long[] margin, int[] demand)
+        // 매입은 전부 창고로 들어오므로 창고 빈 자리가 한도다. 작업장 투입은 호출자가 CraftAll로 한다.
+        void Buy(GameSession session, List<ItemId> rank, long[] margin, int[] demand)
         {
             var quote = session.Quote;
             var shop = session.Shop;
             long gold = shop.Gold;
-            int workshopFree = shop.Workshop.Free;
-            bool limitedByWorkshop = false;
+            int warehouseFree = Math.Max(0, shop.Warehouse.EffectiveCapacity - shop.Warehouse.Used);
             var plan = new List<KeyValuePair<ItemId, int>>();
 
             foreach (var product in rank)
@@ -201,14 +201,12 @@ namespace Sim.Runner.Bots
                 if (wantUnits <= 0) continue;
 
                 long affordable = Math.Max(0L, gold - Reserve) / row.Price;
-                long withoutWorkshopCap = Math.Min(wantUnits, Math.Min(row.AvailableToBuy, affordable));
-                long qty = Math.Min(withoutWorkshopCap, workshopFree);
-                if (qty < withoutWorkshopCap) limitedByWorkshop = true;
+                long qty = Math.Min(Math.Min(wantUnits, Math.Min(row.AvailableToBuy, affordable)), warehouseFree);
                 if (qty <= 0) continue;
 
                 plan.Add(new KeyValuePair<ItemId, int>(recipe.Material, (int)qty));
                 gold -= qty * row.Price;
-                workshopFree -= (int)qty;
+                warehouseFree -= (int)qty;
             }
 
             foreach (var p in plan) session.SetBuy(p.Key, p.Value);
@@ -221,7 +219,6 @@ namespace Sim.Runner.Bots
                     if (!session.ConfirmBuy().Ok) session.ClearBuy();
                 }
             }
-            return limitedByWorkshop;
         }
 
         // ── 연구 ────────────────────────────────────────────────

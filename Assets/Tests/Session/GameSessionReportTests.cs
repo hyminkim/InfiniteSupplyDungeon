@@ -11,15 +11,16 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // 철검 10개를 매대에 올리고 약초 5개를 사서 영업까지 간다. 결산 단계에서 돌려준다.
         static Rig TradedDayRig(out long goldAtStart, out long purchaseCost)
         {
-            var rig = SessionTestFactory.NewRig(startAtShopOps: false);
+            var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 10);
             var s = rig.Session;
-            Assert.IsTrue(s.Continue().Ok);
             goldAtStart = s.Shop.Gold;
 
             Assert.IsTrue(s.SetBuy(ItemId.Herb, 5).Ok);
             purchaseCost = s.BuyDraft.TotalCost;
             Assert.IsTrue(s.ConfirmBuy().Ok);
+            Assert.IsTrue(s.SetCraftMax(ItemId.Herb).Ok);
+            Assert.IsTrue(s.ConfirmCraft().Ok);
             Assert.IsTrue(s.SetDisplayMax(ItemId.IronSword).Ok);
             Assert.IsTrue(s.ConfirmDisplay().Ok);
             Assert.IsTrue(s.OpenBusiness().Ok);
@@ -43,7 +44,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(purchaseCost, report.PurchaseCost);
             Assert.AreEqual(domain.UpkeepPaid, report.UpkeepPaid);
             Assert.AreEqual(domain.UpkeepUnpaid, report.UpkeepUnpaid);
-            Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid, report.NetProfit);
+            Assert.AreEqual(0, report.OtherCost);
+            Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid - report.OtherCost, report.NetProfit);
             Assert.AreEqual(goldAtStart + report.NetProfit, report.GoldNow, "확장·연구·수리가 없었다면 골드는 순수익만큼만 변한다");
             Assert.AreEqual(s.Shop.Gold, report.GoldNow);
             Assert.AreEqual(0, report.Overflow);
@@ -51,7 +53,6 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(1, report.Crafted.Count);
             Assert.AreEqual(ItemId.Potion, report.Crafted[0].Product);
             Assert.AreEqual(5, report.Crafted[0].Quantity);
-            Assert.AreEqual(5, report.Crafted[0].ToCounter + report.Crafted[0].ToWarehouse);
         }
 
         [Test]
@@ -65,9 +66,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             s.Continue();
             Assert.AreEqual(first + second, s.Settlement.PurchaseCost);
 
-            s.Continue();
-            s.Continue();
-            s.Continue();
+            s.Continue(); // → Night
             s.Continue(); // → ShopOps 2일차
             Assert.AreEqual(GamePhase.ShopOps, s.Phase);
             s.OpenBusiness();
@@ -94,16 +93,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(rig.Sim.LastBusiness.Purchase.PlayerRevenue, report.TotalRevenue);
             Assert.Greater(report.SoldOf(ItemId.IronSword).Quantity, 0);
 
-            // Business → Settlement → Night → Morning → Quote 동안 유지되고, 다음 ShopOps에서 사라진다.
-            for (int i = 0; i < 4; i++)
+            // Business → Settlement → Night 동안 유지되고, 다음 ShopOps에서 사라진다.
+            for (int i = 0; i < 3; i++)
             {
                 Assert.AreSame(report, s.Business, $"{s.Phase}");
                 if (s.Phase == GamePhase.Settlement) SessionTestFactory.ClearOverflow(s);
                 Assert.IsTrue(s.Continue().Ok);
             }
-            Assert.AreEqual(GamePhase.Quote, s.Phase);
-            Assert.AreSame(report, s.Business);
-            Assert.IsTrue(s.Continue().Ok);
             Assert.AreEqual(GamePhase.ShopOps, s.Phase);
             Assert.IsNull(s.Business);
         }
@@ -144,7 +140,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 Assert.AreEqual(expected.PotionUsed, night.Rounds[i].PotionUsed);
             }
 
-            s.Continue(); // → Morning
+            s.Continue(); // → ShopOps
             Assert.IsNull(s.Night);
         }
 
@@ -155,7 +151,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var s = rig.Session;
             Assert.IsNull(s.Morning, "1일차에는 어젯밤이 없다");
 
-            SessionTestFactory.FinishDay(s);      // → Quote@2
+            SessionTestFactory.FinishDay(s);      // → ShopOps@2
             var day2 = s.Morning;
             Assert.IsNotNull(day2);
             Assert.AreEqual(2, day2.Day);
@@ -171,7 +167,6 @@ namespace InfiniteSupplyDungeon.Tests.Session
             }
 
             // 같은 날 안에서는 (밤 포함) 같은 보고가 유지된다.
-            Assert.IsTrue(s.Continue().Ok);
             Assert.AreSame(day2, s.Morning);
             SessionTestFactory.ClearOverflow(s);
             Assert.IsTrue(s.OpenBusiness().Ok);
@@ -221,7 +216,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 Assert.AreEqual(day, s.Quote.Day, "밤에는 그날 영업에 쓴 시세를 그대로 보여 준다");
                 Assert.AreEqual(settledQuote.RowOf(ItemId.IronSword).Price, s.Quote.RowOf(ItemId.IronSword).Price);
 
-                Assert.IsTrue(s.Continue().Ok); // → Morning
+                Assert.IsTrue(s.Continue().Ok); // → 다음 날 ShopOps (아침 보고가 공개된다)
                 var morning = s.Morning;
                 var morningShop = s.Shop;
                 Assert.AreEqual(day + 1, s.Quote.Day);
@@ -254,8 +249,6 @@ namespace InfiniteSupplyDungeon.Tests.Session
                     Assert.IsEmpty(morning.Raid.Losses);
                 }
 
-                Assert.IsTrue(s.Continue().Ok); // → Quote
-                Assert.IsTrue(s.Continue().Ok); // → ShopOps
             }
             Assert.IsTrue(raided, "적대적인 세계에서 60일 안에 습격이 한 번은 있어야 한다");
         }

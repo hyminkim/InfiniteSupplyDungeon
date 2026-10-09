@@ -31,7 +31,7 @@ namespace InfiniteSupplyDungeon.Tests.App
                 RecipeTableConverter.ToRecipeBook(recipes),
                 EventTableConverter.ToNewsPhrases(events),
                 EventTableConverter.ToEventDefinitions(events));
-            return new GameSession(simulation);
+            return new GameSession(simulation, Seed);
         }
 
         static void Ok(CommandResult result, string step)
@@ -59,7 +59,7 @@ namespace InfiniteSupplyDungeon.Tests.App
         public void ThreeFullDays_PlayThroughSessionCommandsOnly()
         {
             var session = BuildSession();
-            Assert.AreEqual(GamePhase.Quote, session.Phase, "1일차는 시세표에서 시작한다.");
+            Assert.AreEqual(GamePhase.ShopOps, session.Phase, "1일차는 ShopOps에서 시작한다.");
             Assert.AreEqual(1, session.Day);
             Assert.IsNull(session.Morning, "1일차에는 아침 보고가 없다.");
 
@@ -68,15 +68,17 @@ namespace InfiniteSupplyDungeon.Tests.App
                 string tag = $"Day {day}";
                 Assert.AreEqual(day, session.Day, tag);
 
-                // Quote → ShopOps
-                Assert.AreEqual(GamePhase.Quote, session.Phase, tag);
-                Ok(session.Continue(), $"{tag}: Quote Continue");
                 Assert.AreEqual(GamePhase.ShopOps, session.Phase, tag);
 
-                // 매입: 할당이 남은 재료마다 살 수 있는 만큼.
+                // 매입: 할당이 남은 재료마다 살 수 있는 만큼(창고 빈 자리가 한도다).
                 foreach (var line in session.BuyDraft.Lines)
                     if (line.AvailableToBuy > 0) Ok(session.SetBuyMax(line.Material), $"{tag}: SetBuyMax {line.Material}");
                 if (session.BuyDraft.CanConfirm.Ok) Ok(session.ConfirmBuy(), $"{tag}: ConfirmBuy");
+
+                // 제작: 창고의 재료를 작업장에 넣을 수 있는 만큼.
+                foreach (var line in session.CraftDraft.Lines)
+                    Ok(session.SetCraftMax(line.Material), $"{tag}: SetCraftMax {line.Material}");
+                if (session.CraftDraft.CanConfirm.Ok) Ok(session.ConfirmCraft(), $"{tag}: ConfirmCraft");
 
                 // 진열: 매대를 채울 수 있는 만큼.
                 foreach (var line in session.DisplayDraft.Lines)
@@ -100,9 +102,9 @@ namespace InfiniteSupplyDungeon.Tests.App
                 Assert.AreEqual(GamePhase.Night, session.Phase, tag);
                 Assert.IsNotNull(session.Night, tag);
 
-                // Night → 다음 날 아침
+                // Night → 다음 날 ShopOps (아침 보고는 ShopOps 안에서 읽는다)
                 Ok(session.Continue(), $"{tag}: Night Continue");
-                Assert.AreEqual(GamePhase.Morning, session.Phase, tag);
+                Assert.AreEqual(GamePhase.ShopOps, session.Phase, tag);
                 Assert.AreEqual(day + 1, session.Day, tag);
 
                 var morning = session.Morning;
@@ -114,12 +116,12 @@ namespace InfiniteSupplyDungeon.Tests.App
                     Assert.IsFalse(events.PhraseTextOf(rumour.PhraseId).StartsWith("#"), $"{tag}: 소문 문구를 못 찾았다.");
                 }
 
-                // Morning → 다음 날 Quote (마지막 날은 4일차 아침에서 멈춘다)
-                if (day < 3) Ok(session.Continue(), $"{tag}: Morning Continue");
             }
 
             Assert.AreEqual(4, session.Day);
-            Assert.AreEqual(GamePhase.Morning, session.Phase);
+            Assert.AreEqual(GamePhase.ShopOps, session.Phase);
+            Assert.AreEqual(3, session.RumourBoard.Days.Count, "밤이 세 번 지나 소문 게시판에 세 날이 쌓였다.");
+            Assert.AreEqual(3, session.QuoteHistory.Days.Count);
         }
 
         [Test]
@@ -134,7 +136,6 @@ namespace InfiniteSupplyDungeon.Tests.App
         string PlayOneDayAndDescribeMorning()
         {
             var session = BuildSession();
-            Ok(session.Continue(), "Quote Continue");
             foreach (var line in session.BuyDraft.Lines)
                 if (line.AvailableToBuy > 0) Ok(session.SetBuyMax(line.Material), "SetBuyMax");
             if (session.BuyDraft.CanConfirm.Ok) Ok(session.ConfirmBuy(), "ConfirmBuy");
