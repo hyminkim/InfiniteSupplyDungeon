@@ -486,6 +486,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             fillImage.fillMethod = Image.FillMethod.Horizontal;
             fillImage.fillOrigin = 0;
             var overflow = NoticeLine(stack, "OverflowText", true);
+            overflow.GetComponent<LayoutElement>().preferredHeight = 56f;
+            var cleanupRect = NewRect("CleanupButton", overflow.rectTransform);
+            cleanupRect.anchorMin = cleanupRect.anchorMax = new Vector2(1f, 0.5f);
+            cleanupRect.pivot = new Vector2(1f, 0.5f);
+            cleanupRect.anchoredPosition = new Vector2(-8f, 0f);
+            cleanupRect.sizeDelta = new Vector2(170f, 52f);
+            var cleanupImage = AddImage(cleanupRect, SkinKeys.BtnBlank, true);
+            cleanupImage.raycastTarget = true;
+            var cleanupButton = cleanupRect.gameObject.AddComponent<Button>();
+            cleanupButton.targetGraphic = cleanupImage;
+            var cleanupLabel = NewRect("Label", cleanupRect);
+            Stretch(cleanupLabel, 4f, 2f, 4f, 2f);
+            AddText(cleanupLabel, "정리하기", 26, UiColors.Bright, TextAlignmentOptions.Midline, true);
             var damaged = NoticeLine(stack, "DamagedText", false);
             overflow.gameObject.SetActive(false);
             damaged.gameObject.SetActive(false);
@@ -545,7 +558,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             Refs(component,
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fill.GetComponent<SkinImage>()),
-                ("overflowText", overflow), ("damagedText", damaged));
+                ("overflowText", overflow), ("damagedText", damaged), ("cleanupButton", cleanupButton));
             SetArraySize(component, "rows", 8);
             for (int i = 0; i < 8; i++)
             {

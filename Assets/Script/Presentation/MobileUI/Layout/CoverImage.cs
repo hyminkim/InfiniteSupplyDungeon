@@ -13,6 +13,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         [SerializeField] Image art;
         [Range(0f, 1f)] [SerializeField] float anchorY = 0f;
+        [Tooltip("가로로 어느 부분을 남길지: 0.5 = 가운데, 1 = 오른쪽 유지. 영업 화면처럼 오른쪽에 핵심(카운터)이 있는 아트용.")]
+        [Range(0f, 1f)] [SerializeField] float anchorX = 0.5f;
+
+        [Tooltip("0보다 크면 세로 기준 크기를 min(부모 높이, 이 값)으로 제한한다. 가로로 긴 그림이 세로로 긴 화면에서 너무 확대되지 않게 한다(남는 세로는 비어 있다).")]
+        [SerializeField] float maxHeight = 0f;
 
         Sprite lastSprite;
         Vector2 lastSize = new Vector2(-1f, -1f);
@@ -39,11 +44,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (sprite == null || sprite.rect.width <= 0f || sprite.rect.height <= 0f) return;
 
             Vector2 spriteSize = sprite.rect.size;
-            float scale = Mathf.Max(parentSize.x / spriteSize.x, parentSize.y / spriteSize.y);
+            float targetHeight = maxHeight > 0f ? Mathf.Min(parentSize.y, maxHeight) : parentSize.y;
+            float scale = Mathf.Max(parentSize.x / spriteSize.x, targetHeight / spriteSize.y);
 
-            child.anchorMin = new Vector2(0.5f, anchorY);
-            child.anchorMax = new Vector2(0.5f, anchorY);
-            child.pivot = new Vector2(0.5f, anchorY);
+            child.anchorMin = new Vector2(anchorX, anchorY);
+            child.anchorMax = new Vector2(anchorX, anchorY);
+            child.pivot = new Vector2(anchorX, anchorY);
             child.sizeDelta = spriteSize * scale;
             child.anchoredPosition = Vector2.zero;
         }

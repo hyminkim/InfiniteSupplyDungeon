@@ -33,14 +33,38 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] SkinImage gaugeFillSkin;
         [SerializeField] TMP_Text overflowText;
         [SerializeField] TMP_Text damagedText;
+        [Tooltip("초과 안내 줄 오른쪽의 [정리하기] — 창고 정리 창을 연다")]
+        [SerializeField] Button cleanupButton;
 
         [Header("표(재료 4 → 완제품 4)")]
         [SerializeField] Row[] rows;
 
+        GameSession session;
+        ItemTable items;
+        bool wired;
+
         public override string IllustrationKey => SkinKeys.IllustWarehouse;
+
+        void Awake() => Wire();
+
+        void Wire()
+        {
+            if (wired) return;
+            wired = true;
+            if (cleanupButton != null) cleanupButton.onClick.AddListener(OnCleanup);
+        }
+
+        void OnCleanup()
+        {
+            var popup = CleanupPopup.Instance;
+            if (popup != null && session != null) popup.Open(session, items);
+        }
 
         public override void Refresh(GameSession session, ItemTable items, EventTable events)
         {
+            Wire();
+            this.session = session;
+            this.items = items;
             if (session == null) return;
             var shop = session.Shop;
             var warehouse = shop.Warehouse;
@@ -54,7 +78,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (overflowText != null)
             {
                 overflowText.gameObject.SetActive(warehouse.Overflow > 0);
-                overflowText.text = "창고 초과 " + warehouse.Overflow + "개 — 영업 개시 전에 정리해야 합니다";
+                overflowText.text = "창고 초과 " + warehouse.Overflow + "개 — 영업 개시 전에 정리";
             }
             if (damagedText != null)
             {

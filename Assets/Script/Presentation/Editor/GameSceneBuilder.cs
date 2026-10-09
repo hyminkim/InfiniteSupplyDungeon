@@ -115,6 +115,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var fitter = safeArea.gameObject.AddComponent<SafeAreaFitter>();
 
             var shopOps = BuildShopOps(safeArea);
+            var business = BuildBusinessScreen(safeArea);
+            var settlement = BuildSettlementPopup(safeArea);
+            var cleanup = BuildCleanupPopup(safeArea);
             var placeholder = BuildPlaceholder(safeArea);
             BuildDebugToggle(safeArea, debugView);
             BuildConfirmPopup(safeArea);
@@ -125,6 +128,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(router, "items", items);
             SetRef(router, "events", events);
             SetRef(router, "shopOps", shopOps.GetComponent<ShopOpsScreen>());
+            SetRef(router, "business", business.GetComponent<BusinessScreen>());
+            SetRef(router, "settlement", settlement.GetComponent<SettlementPopup>());
+            SetRef(router, "cleanup", cleanup.GetComponent<CleanupPopup>());
             SetRef(router, "placeholder", placeholder.GetComponent<PhasePlaceholder>());
 
             // 프리팹 인스턴스의 초기 레이아웃값을 한 번 맞춰 둔다(런타임에는 컴포넌트가 다시 계산한다).
@@ -133,6 +139,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             foreach (var layout in canvasObject.GetComponentsInChildren<ShopOpsLayout>(true)) layout.Apply();
             foreach (var cover in canvasObject.GetComponentsInChildren<CoverImage>(true)) cover.Apply();
 
+            business.SetActive(false);
+            settlement.SetActive(false);
             placeholder.gameObject.SetActive(false);
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -377,7 +385,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(component, "label", text);
         }
 
-        // ── 임시 단계 화면 ──────────────────────────────────────
+        // ── 임시 단계 화면(밤; 6e에서 정식 화면으로 바뀐다) ──────────────────────────────────────
 
         static GameObject BuildPlaceholder(RectTransform parent)
         {
@@ -393,7 +401,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var title = NewRect("Title", popup);
             Anchor(title, 0.08f, 0.87f, 0.92f, 0.96f);
-            var titleText = AddText(title, "영업 중", 56, Ink, TextAlignmentOptions.Midline, true);
+            var titleText = AddText(title, "밤", 56, Ink, TextAlignmentOptions.Midline, true);
 
             var body = NewRect("Body", popup);
             Anchor(body, 0.10f, 0.33f, 0.90f, 0.85f);

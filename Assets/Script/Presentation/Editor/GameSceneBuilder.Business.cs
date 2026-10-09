@@ -1,0 +1,555 @@
+using InfiniteSupplyDungeon.Domain;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
+{
+    /// <summary>
+    /// GameSceneBuilder의 6d 부분: 영업 화면(연출), 결산 창, 창고 정리 창.
+    /// 좌표는 여기가 단일 진실이다. 연출 앵커(대기열 맨 앞·카운터)는 배경 그림 안의 정규화 좌표(왼쪽-아래 원점)다.
+    /// </summary>
+    public static partial class GameSceneBuilder
+    {
+        // 배경 그림(941×548) 안의 정규화 좌표(왼쪽-아래 원점). 대기열 맨 앞 손님 머리 꼭대기, 점원 앞 카운터 위.
+        static readonly Vector2 QueueHeadAnchor = new Vector2(0.70f, 0.37f);
+        static readonly Vector2 CounterAnchor = new Vector2(0.42f, 0.25f);
+
+        // ── 영업 화면 ───────────────────────────────────────────
+
+        static GameObject BuildBusinessScreen(RectTransform parent)
+        {
+            var root = NewRect("BusinessScreen", parent);
+            Stretch(root);
+            var screen = root.gameObject.AddComponent<BusinessScreen>();
+
+            // 배경 아래층: 같은 그림을 화면 전체에 어둡게 깔아 두 번째 층 바깥을 메운다.
+            var backdrop = NewRect("Backdrop", root);
+            Stretch(backdrop);
+            backdrop.gameObject.AddComponent<RectMask2D>();
+            var backCover = backdrop.gameObject.AddComponent<CoverImage>();
+            var backArt = NewRect("Art", backdrop);
+            var backImage = AddImage(backArt, "business_bg", false);
+            backImage.preserveAspect = false;
+            backImage.color = new Color(0.32f, 0.3f, 0.3f, 1f);
+            backImage.raycastTarget = true; // 뒤쪽(비활성 화면)이 눌리지 않게 한다.
+            SetRef(backCover, "art", backImage);
+            SetFloat(backCover, "anchorY", 0.5f);
+            SetFloat(backCover, "anchorX", 0.52f);
+
+            // 무대: 머리글(위)과 판(아래) 사이 띠. 가로 그림이라 세로 기준 크기를 1500으로 제한해
+            // 점원+카운터(왼쪽)와 손님(오른쪽)이 9:16·9:21·4:5에서 모두 보이게 한다. 가로는 그 둘의 가운데(0.52)를 남긴다.
+            var band = NewRect("Band", root);
+            Stretch(band, 0f, 340f, 0f, 200f);
+            band.gameObject.AddComponent<RectMask2D>();
+            var cover = band.gameObject.AddComponent<CoverImage>();
+            var art = NewRect("Art", band);
+            var artImage = AddImage(art, "business_bg", false);
+            artImage.preserveAspect = false;
+            SetRef(cover, "art", artImage);
+            SetFloat(cover, "anchorY", 0.5f);
+            SetFloat(cover, "anchorX", 0.52f);
+            SetFloat(cover, "maxHeight", 1500f);
+
+            // 연출 앵커(크기 0, 그림 RectTransform의 정규화 위치)
+            var queue = NewRect("QueueAnchor", art);
+            queue.anchorMin = queue.anchorMax = QueueHeadAnchor;
+            queue.sizeDelta = Vector2.zero;
+            queue.anchoredPosition = Vector2.zero;
+            var counter = NewRect("CounterAnchor", art);
+            counter.anchorMin = counter.anchorMax = CounterAnchor;
+            counter.sizeDelta = Vector2.zero;
+            counter.anchoredPosition = Vector2.zero;
+
+            // 말풍선: 대기열 머리 위. 크기는 런타임에 글에 맞춘다.
+            var bubble = NewRect("SpeechBubble", art);
+            bubble.anchorMin = bubble.anchorMax = QueueHeadAnchor;
+            bubble.pivot = new Vector2(0.8f, 0f); // 손님이 오른쪽 끝이라 풍선은 왼쪽으로 뻗는다
+            bubble.anchoredPosition = new Vector2(0f, 70f);
+            bubble.sizeDelta = new Vector2(420f, 110f);
+            var bubbleImage = AddImage(bubble, "ui_speech_bubble", true);
+            bubbleImage.pixelsPerUnitMultiplier = 0.3f;
+            var bubbleGroup = bubble.gameObject.AddComponent<CanvasGroup>();
+            bubbleGroup.blocksRaycasts = false;
+            bubbleGroup.interactable = false;
+            var bubbleLabel = NewRect("Label", bubble);
+            Stretch(bubbleLabel, 18f, 40f, 18f, 14f); // 아래 40은 스프라이트 하단 장식선 자리
+            var bubbleText = AddText(bubbleLabel, "", 32, Ink, TextAlignmentOptions.Midline, false);
+            bubbleText.textWrappingMode = TextWrappingModes.Normal;
+            bubble.gameObject.SetActive(false);
+
+            // 팝 템플릿(꺼 둔다)
+            var coin = NewRect("CoinTemplate", art);
+            coin.sizeDelta = new Vector2(84f, 90f);
+            AddImage(coin, "icon_coin_pop", false).preserveAspect = true;
+            coin.gameObject.AddComponent<CanvasGroup>();
+            coin.gameObject.SetActive(false);
+            var itemPop = NewRect("ItemTemplate", art);
+            itemPop.sizeDelta = new Vector2(104f, 104f);
+            AddImage(itemPop, SkinKeys.Icon(ItemId.IronSword), false).preserveAspect = true;
+            itemPop.gameObject.AddComponent<CanvasGroup>();
+            itemPop.gameObject.SetActive(false);
+
+            // 콘텐츠 열(머리글·판·건너뛰기)
+            var column = NewRect("Column", root);
+            Stretch(column);
+            column.gameObject.AddComponent<ContentColumn>();
+
+            // 머리글: 어두운 판 + 아래 크림색 알약. 스프라이트 비율(138:54) 그대로 키운다.
+            var header = NewRect("Header", column);
+            header.anchorMin = header.anchorMax = new Vector2(0.5f, 1f);
+            header.pivot = new Vector2(0.5f, 1f);
+            header.anchoredPosition = new Vector2(0f, -10f);
+            header.sizeDelta = new Vector2(600f, 235f);
+            AddImage(header, "ui_business_header", true).pixelsPerUnitMultiplier = 138f / 600f;
+            var sun = NewRect("Sun", header);
+            sun.anchorMin = sun.anchorMax = new Vector2(0.25f, 0.70f);
+            sun.sizeDelta = new Vector2(60f, 60f);
+            AddImage(sun, SkinKeys.IconSun, false).preserveAspect = true;
+            var titleRect = NewRect("Title", header);
+            Anchor(titleRect, 0.28f, 0.48f, 0.80f, 0.93f);
+            AddText(titleRect, "영업 중", 68, Bright, TextAlignmentOptions.Midline, true);
+            var subRect = NewRect("Sub", header);
+            Anchor(subRect, 0.22f, 0.04f, 0.78f, 0.29f);
+            var subText = AddText(subRect, "1일차 - 오후", 34, Ink, TextAlignmentOptions.Midline, true);
+
+            // 건너뛰기
+            var skip = NewRect("SkipButton", column);
+            TR(skip, 16f, 20f, 220f, 76f);
+            var skipImage = AddImage(skip, SkinKeys.BtnBlank, true);
+            skipImage.raycastTarget = true;
+            var skipButton = skip.gameObject.AddComponent<Button>();
+            skipButton.targetGraphic = skipImage;
+            var skipLabel = NewRect("Label", skip);
+            Stretch(skipLabel, 6f, 4f, 6f, 4f);
+            AddText(skipLabel, "건너뛰기 ▶▶", 28, Bright, TextAlignmentOptions.Midline, true);
+
+            // 판매 현황 판
+            var board = NewRect("SalesBoard", column);
+            board.anchorMin = board.anchorMax = new Vector2(0.5f, 0f);
+            board.pivot = new Vector2(0.5f, 0f);
+            board.anchoredPosition = new Vector2(0f, 24f);
+            board.sizeDelta = new Vector2(1000f, 350f);
+            AddImage(board, "ui_sales_board", true).pixelsPerUnitMultiplier = 0.3f;
+            var boardTitle = NewRect("Title", board);
+            Anchor(boardTitle, 0.22f, 1f - 70f / 350f, 0.78f, 1f - 6f / 350f);
+            AddText(boardTitle, "오늘의 판매 현황", 36, Cream, TextAlignmentOptions.Midline, true);
+
+            var columnRefs = new (SkinImage tile, TMP_Text name, TMP_Text count, Image fill)[ItemIds.Products.Length];
+            for (int i = 0; i < columnRefs.Length; i++)
+            {
+                var cell = NewRect("Column_" + i, board);
+                TL(cell, 60f + 220f * i, 76f, 220f, 250f);
+
+                var tile = NewRect("Tile", cell);
+                TL(tile, 62f, 0f, 96f, 96f);
+                AddImage(tile, SkinKeys.Tile(ItemIds.Products[i]), false).preserveAspect = true;
+                var name = Label(cell, "Name", 0f, 100f, 220f, 38f, "", 28, Bright, TextAlignmentOptions.Midline, true);
+                var count = Label(cell, "Count", 0f, 138f, 220f, 38f, "", 30, Bright, TextAlignmentOptions.Midline, false);
+
+                var gauge = NewRect("Gauge", cell);
+                TL(gauge, 30f, 184f, 160f, 20f);
+                var track = NewRect("Track", gauge);
+                Stretch(track);
+                AddImage(track, SkinKeys.GaugeTrack, true);
+                var fillRect = NewRect("Fill", track);
+                Stretch(fillRect, 3f, 3f, 3f, 3f);
+                var fill = AddImage(fillRect, SkinKeys.GaugeFillYellow, false);
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Horizontal;
+                fill.fillOrigin = 0;
+                fill.fillAmount = 1f;
+                columnRefs[i] = (tile.GetComponent<SkinImage>(), name, count, fill);
+            }
+
+            Refs(screen,
+                ("subText", subText), ("stage", art), ("queueAnchor", queue), ("counterAnchor", counter),
+                ("bubble", bubble), ("bubbleText", bubbleText), ("bubbleGroup", bubbleGroup),
+                ("coinTemplate", coin), ("itemTemplate", itemPop), ("skipButton", skipButton));
+            SetArraySize(screen, "columns", columnRefs.Length);
+            for (int i = 0; i < columnRefs.Length; i++)
+            {
+                string p = $"columns.Array.data[{i}].";
+                SetRef(screen, p + "tile", columnRefs[i].tile);
+                SetRef(screen, p + "itemName", columnRefs[i].name);
+                SetRef(screen, p + "count", columnRefs[i].count);
+                SetRef(screen, p + "gaugeFill", columnRefs[i].fill);
+            }
+
+            return SavePrefab(root.gameObject, "BusinessScreen");
+        }
+
+        // ── 결산 창 ─────────────────────────────────────────────
+
+        // 결산 창 한 줄의 배선용 묶음.
+        struct RowRefs
+        {
+            public GameObject root;
+            public SkinImage icon;
+            public TMP_Text label;
+            public TMP_Text value;
+            public TMP_Text note;
+        }
+
+        static GameObject BuildSettlementPopup(RectTransform parent)
+        {
+            var root = NewRect("SettlementPopup", parent);
+            Stretch(root);
+            var popup = root.gameObject.AddComponent<SettlementPopup>();
+
+            var dim = NewRect("Dim", root);
+            Stretch(dim);
+            var dimImage = dim.gameObject.AddComponent<Image>();
+            dimImage.color = new Color(0f, 0f, 0f, 0.55f);
+            dimImage.raycastTarget = true;
+
+            var frame = NewRect("Frame", root);
+            frame.anchorMin = frame.anchorMax = new Vector2(0.5f, 0.5f);
+            frame.pivot = new Vector2(0.5f, 0.5f);
+            frame.sizeDelta = new Vector2(960f, 1520f);
+            AddImage(frame, SkinKeys.PopupFrame, true).raycastTarget = true;
+
+            var plate = NewRect("TitlePlate", frame);
+            plate.anchorMin = plate.anchorMax = new Vector2(0.5f, 1f);
+            plate.pivot = new Vector2(0.5f, 0.5f);
+            plate.anchoredPosition = new Vector2(0f, -30f);
+            plate.sizeDelta = new Vector2(560f, 100f);
+            AddImage(plate, SkinKeys.PopupTitle, true);
+            var titleRect = NewRect("Title", plate);
+            Stretch(titleRect, 40f, 8f, 40f, 8f);
+            AddText(titleRect, "영업 결산", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
+
+            var pill = NewRect("DayPill", frame);
+            pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 1f);
+            pill.pivot = new Vector2(0.5f, 1f);
+            pill.anchoredPosition = new Vector2(0f, -92f);
+            pill.sizeDelta = new Vector2(180f, 48f);
+            AddImage(pill, SkinKeys.BtnBlank, true);
+            var pillLabel = NewRect("Label", pill);
+            Stretch(pillLabel);
+            var dayText = AddText(pillLabel, "1일차", 26, UiColors.Cream, TextAlignmentOptions.Midline, true);
+
+            var pages = NewRect("Pages", frame);
+            Stretch(pages, 48f, 200f, 48f, 160f);
+
+            // ── 1쪽 ──
+            var page1 = NewPageStack("Page1", pages);
+            BuildSectionHeader(page1, "SalesHeader", "매출", SkinKeys.IconGold, UiColors.Bright, out var revenueValue);
+            var salesRows = new RowRefs[ItemIds.Products.Length];
+            for (int i = 0; i < salesRows.Length; i++)
+                salesRows[i] = BuildAmountRow(page1, "Sale_" + i, UiColors.Cream, UiColors.Bright, false);
+
+            BuildSectionHeader(page1, "CostHeader", "비용", SkinKeys.IconGold, UiColors.Warning, out var costValue);
+            var costRows = new RowRefs[ItemIds.Materials.Length + 2];
+            for (int i = 0; i < costRows.Length; i++)
+                costRows[i] = BuildAmountRow(page1, "Cost_" + i, UiColors.Cream, UiColors.Warning, i == ItemIds.Materials.Length);
+
+            var profit = NewRect("ProfitBox", page1);
+            profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 230f;
+            AddImage(profit, "ui_profit_box", true).pixelsPerUnitMultiplier = 0.5f;
+            Label(profit, "Caption", 0f, 52f, 864f, 44f, "오늘의 순이익", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
+            var coinRect = NewRect("Icon", profit);
+            TL(coinRect, 250f, 104f, 84f, 84f);
+            AddImage(coinRect, SkinKeys.IconGold, false).preserveAspect = true;
+            var profitValue = Label(profit, "Value", 340f, 100f, 420f, 92f, "+0G", 60, UiColors.Fall, TextAlignmentOptions.MidlineLeft, true);
+
+            // ── 2쪽 ──
+            var page2 = NewPageStack("Page2", pages);
+            BuildSectionHeader(page2, "CraftHeader", "공방 (가공 완료)", SkinKeys.IconTopbarWorkshop, UiColors.Bright, out _, false);
+            var craftedRows = new RowRefs[ItemIds.Products.Length];
+            for (int i = 0; i < craftedRows.Length; i++)
+                craftedRows[i] = BuildAmountRow(page2, "Crafted_" + i, UiColors.Cream, UiColors.Bright, false);
+            var emptyRect = NewRect("CraftedEmpty", page2);
+            emptyRect.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
+            AddText(emptyRect, "가공한 제품이 없습니다.", 28, UiColors.Muted, TextAlignmentOptions.Midline, false);
+
+            // 창고 현황
+            var wBox = NewRect("WarehouseBox", page2);
+            wBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 120f;
+            AddImage(wBox, SkinKeys.InfoboxFrame, true);
+            var wIcon = NewRect("Icon", wBox);
+            TL(wIcon, 28f, 20f, 60f, 64f);
+            AddImage(wIcon, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
+            Label(wBox, "Title", 104f, 14f, 400f, 44f, "창고 현황", 32, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            var usage = Label(wBox, "Usage", 500f, 14f, 336f, 44f, "0 / 0", 32, UiColors.Bright, TextAlignmentOptions.MidlineRight, false);
+            var gauge = NewRect("Gauge", wBox);
+            TL(gauge, 104f, 70f, 732f, 24f);
+            var track = NewRect("Track", gauge);
+            Stretch(track);
+            AddImage(track, SkinKeys.GaugeTrack, true);
+            var fillRect = NewRect("Fill", track);
+            Stretch(fillRect, 3f, 3f, 3f, 3f);
+            var fillImage = AddImage(fillRect, SkinKeys.GaugeFillYellow, false);
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Horizontal;
+            fillImage.fillOrigin = 0;
+
+            // 표: 구분 | 수량 | 평단가(G)
+            var table = NewRect("Table", page2);
+            AddImage(table, SkinKeys.TableFrame, true);
+            var tableLayout = table.gameObject.AddComponent<VerticalLayoutGroup>();
+            tableLayout.padding = new RectOffset(26, 26, 18, 18);
+            tableLayout.spacing = 0f;
+            tableLayout.childControlWidth = true;
+            tableLayout.childControlHeight = true;
+            tableLayout.childForceExpandWidth = true;
+            tableLayout.childForceExpandHeight = false;
+            var tableHeader = NewRect("Header", table);
+            tableHeader.gameObject.AddComponent<LayoutElement>().preferredHeight = 50f;
+            Label(tableHeader, "H0", 0f, 0f, 400f, 50f, "구분", 26, UiColors.Cream, TextAlignmentOptions.Midline, false);
+            Label(tableHeader, "H1", 400f, 0f, 190f, 50f, "수량", 26, UiColors.Cream, TextAlignmentOptions.Midline, false);
+            Label(tableHeader, "H2", 590f, 0f, 220f, 50f, "평단가(G)", 26, UiColors.Cream, TextAlignmentOptions.Midline, false);
+            var tableRows = new RowRefs[ItemIds.Materials.Length + ItemIds.Products.Length];
+            for (int i = 0; i < tableRows.Length; i++)
+                tableRows[i] = BuildTableRow(table, "Item_" + i);
+
+            // 초과 경고
+            var warning = NewRect("WarningBox", page2);
+            warning.gameObject.AddComponent<LayoutElement>().preferredHeight = 130f;
+            var warningImage = AddImage(warning, SkinKeys.InfoboxFrame, true);
+            warningImage.color = new Color(1f, 0.55f, 0.5f, 1f);
+            var warnIcon = NewRect("Icon", warning);
+            TL(warnIcon, 30f, 30f, 70f, 70f);
+            AddImage(warnIcon, SkinKeys.IconWarning, false).preserveAspect = true;
+            var warnText = NewRect("Text", warning);
+            Stretch(warnText, 124f, 10f, 28f, 10f);
+            var warnLabel = AddText(warnText, "창고가 가득 찼습니다. 물품을 정리하고 다음 날을 준비하세요.", 28, UiColors.Warning, TextAlignmentOptions.MidlineLeft, true);
+            warnLabel.textWrappingMode = TextWrappingModes.Normal;
+            warning.gameObject.SetActive(false);
+
+            // ── 오류 줄 + 버튼 ──
+            var errorRect = NewRect("Error", frame);
+            Anchor(errorRect, 0f, 0f, 1f, 0f);
+            errorRect.offsetMin = new Vector2(48f, 150f);
+            errorRect.offsetMax = new Vector2(-48f, 192f);
+            var errorText = AddText(errorRect, "", 28, UiColors.Warning, TextAlignmentOptions.Midline, false);
+
+            var bar = NewRect("Buttons", frame);
+            Anchor(bar, 0f, 0f, 1f, 0f);
+            bar.offsetMin = new Vector2(44f, 36f);
+            bar.offsetMax = new Vector2(-44f, 146f);
+            var hlg = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 16f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            var prev = BuildLayoutButton(bar, "PrevButton", SkinKeys.BtnBlank, "◀ 이전", 36, 220f, 110f, out _);
+            var cleanup = BuildLayoutButton(bar, "CleanupButton", SkinKeys.BtnBlank, "정리하기", 38, 300f, 110f, out _);
+            var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.CtaGreen, "확인 →", 42, 400f, 110f, out var confirmGroup);
+            var next = BuildLayoutButton(bar, "NextButton", SkinKeys.CtaGreen, "다음 ▶", 42, 400f, 110f, out _);
+
+            Refs(popup,
+                ("dayText", dayText), ("page1", page1.gameObject), ("revenueValue", revenueValue), ("costValue", costValue),
+                ("profitValue", profitValue), ("page2", page2.gameObject), ("craftedEmpty", emptyRect.gameObject),
+                ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
+                ("warningBox", warning.gameObject),
+                ("nextButton", next), ("prevButton", prev), ("cleanupButton", cleanup), ("confirmButton", confirm),
+                ("confirmGroup", confirmGroup), ("errorText", errorText));
+            SetRows(popup, "salesRows", salesRows);
+            SetRows(popup, "costRows", costRows);
+            SetRows(popup, "craftedRows", craftedRows);
+            SetRows(popup, "tableRows", tableRows);
+
+            return SavePrefab(root.gameObject, "SettlementPopup");
+        }
+
+        static RectTransform NewPageStack(string name, RectTransform parent)
+        {
+            var page = NewRect(name, parent);
+            Stretch(page);
+            var vlg = page.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 8f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            return page;
+        }
+
+        /// <summary>구역 머리줄(아이콘 + 이름 + 오른쪽 합계).</summary>
+        static RectTransform BuildSectionHeader(RectTransform parent, string name, string title, string iconKey, Color valueColor,
+            out TMP_Text value, bool withValue = true)
+        {
+            var rect = NewRect(name, parent);
+            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 80f;
+            AddImage(rect, SkinKeys.InfoboxFrame, true);
+            var icon = NewRect("Icon", rect);
+            TL(icon, 26f, 16f, 48f, 48f);
+            AddImage(icon, iconKey, false).preserveAspect = true;
+            Label(rect, "Title", 92f, 0f, 460f, 80f, title, 36, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            value = null;
+            if (withValue)
+            {
+                var valueRect = NewRect("Value", rect);
+                TR(valueRect, 30f, 0f, 340f, 80f);
+                value = AddText(valueRect, "", 40, valueColor, TextAlignmentOptions.MidlineRight, true);
+            }
+            return rect;
+        }
+
+        static RowRefs BuildAmountRow(RectTransform parent, string name, Color labelColor, Color valueColor, bool withNote)
+        {
+            var rect = NewRect(name, parent);
+            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
+            var icon = NewRect("Icon", rect);
+            TL(icon, 40f, 6f, 48f, 48f);
+            AddImage(icon, SkinKeys.IconGold, false).preserveAspect = true;
+            var label = Label(rect, "Label", 112f, 0f, 380f, 60f, "", 32, labelColor, TextAlignmentOptions.MidlineLeft, false);
+            TMP_Text note = null;
+            if (withNote) note = Label(rect, "Note", 330f, 0f, 260f, 60f, "", 24, UiColors.Warning, TextAlignmentOptions.MidlineLeft, false);
+            var valueRect = NewRect("Value", rect);
+            TR(valueRect, 40f, 0f, 260f, 60f);
+            var value = AddText(valueRect, "", 34, valueColor, TextAlignmentOptions.MidlineRight, false);
+            return new RowRefs { root = rect.gameObject, icon = icon.GetComponent<SkinImage>(), label = label, value = value, note = note };
+        }
+
+        static RowRefs BuildTableRow(RectTransform parent, string name)
+        {
+            var rect = NewRect(name, parent);
+            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 46f;
+            var icon = NewRect("Icon", rect);
+            TL(icon, 20f, 3f, 40f, 40f);
+            AddImage(icon, SkinKeys.IconGold, false).preserveAspect = true;
+            var label = Label(rect, "Label", 76f, 0f, 320f, 46f, "", 28, UiColors.Bright, TextAlignmentOptions.MidlineLeft, false);
+            var quantity = Label(rect, "Quantity", 400f, 0f, 190f, 46f, "", 28, UiColors.Bright, TextAlignmentOptions.Midline, false);
+            var average = Label(rect, "Average", 590f, 0f, 220f, 46f, "", 28, Gold, TextAlignmentOptions.Midline, false);
+            return new RowRefs { root = rect.gameObject, icon = icon.GetComponent<SkinImage>(), label = label, value = quantity, note = average };
+        }
+
+        /// <summary>HorizontalLayoutGroup 안의 버튼(미리 정한 폭·높이). 꺼진 버튼은 자리를 차지하지 않는다.</summary>
+        static Button BuildLayoutButton(RectTransform parent, string name, string key, string label, float fontSize, float width, float height,
+            out CanvasGroup group)
+        {
+            var rect = NewRect(name, parent);
+            var layout = rect.gameObject.AddComponent<LayoutElement>();
+            layout.preferredWidth = width;
+            layout.preferredHeight = height;
+            group = rect.gameObject.AddComponent<CanvasGroup>();
+            var image = AddImage(rect, key, true);
+            image.raycastTarget = true;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            var labelRect = NewRect("Label", rect);
+            Stretch(labelRect, 14f, 8f, 14f, 8f);
+            AddText(labelRect, label, fontSize, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            return button;
+        }
+
+        static void SetRows(Object target, string path, RowRefs[] rows)
+        {
+            SetArraySize(target, path, rows.Length);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                string p = $"{path}.Array.data[{i}].";
+                SetRef(target, p + "root", rows[i].root);
+                SetRef(target, p + "icon", rows[i].icon);
+                SetRef(target, p + "label", rows[i].label);
+                SetRef(target, p + "value", rows[i].value);
+                if (rows[i].note != null) SetRef(target, p + "note", rows[i].note);
+            }
+        }
+
+        // ── 창고 정리 창 ────────────────────────────────────────
+
+        static GameObject BuildCleanupPopup(RectTransform parent)
+        {
+            var cardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabFolder}/QuantityCard.prefab");
+
+            var root = NewRect("CleanupPopup", parent);
+            Stretch(root);
+            var popup = root.gameObject.AddComponent<CleanupPopup>();
+
+            var modal = NewRect("Modal", root);
+            Stretch(modal);
+
+            var dim = NewRect("Dim", modal);
+            Stretch(dim);
+            var dimImage = dim.gameObject.AddComponent<Image>();
+            dimImage.color = new Color(0f, 0f, 0f, 0.6f);
+            dimImage.raycastTarget = true;
+
+            var frame = NewRect("Frame", modal);
+            frame.anchorMin = frame.anchorMax = new Vector2(0.5f, 0.5f);
+            frame.pivot = new Vector2(0.5f, 0.5f);
+            frame.sizeDelta = new Vector2(960f, 1600f);
+            AddImage(frame, SkinKeys.PopupFrame, true).raycastTarget = true;
+
+            var plate = NewRect("TitlePlate", frame);
+            plate.anchorMin = plate.anchorMax = new Vector2(0.5f, 1f);
+            plate.pivot = new Vector2(0.5f, 0.5f);
+            plate.anchoredPosition = new Vector2(0f, -30f);
+            plate.sizeDelta = new Vector2(560f, 100f);
+            AddImage(plate, SkinKeys.PopupTitle, true);
+            var titleRect = NewRect("Title", plate);
+            Stretch(titleRect, 40f, 8f, 40f, 8f);
+            AddText(titleRect, "창고 정리", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
+
+            var status = Label(frame, "Status", 48f, 100f, 864f, 44f, "", 32, UiColors.Bright, TextAlignmentOptions.Midline, false);
+            var step = Label(frame, "Step", 48f, 148f, 864f, 40f, "", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
+
+            // 카드 스크롤(재사용 카드 8장)
+            var content = BuildScroll(frame, "Cards", 30f, 252f, 30f, 200f, out var scroll);
+            var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 8f;
+            vlg.padding = new RectOffset(0, 0, 4, 4);
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var cards = new QuantityCard[ItemIds.Materials.Length + ItemIds.Products.Length];
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, content);
+                instance.name = "Card_" + i;
+                cards[i] = instance.GetComponent<QuantityCard>();
+            }
+
+            // 요약·오류·버튼
+            var summaryRect = NewRect("Summary", frame);
+            Anchor(summaryRect, 0f, 0f, 1f, 0f);
+            summaryRect.offsetMin = new Vector2(48f, 196f);
+            summaryRect.offsetMax = new Vector2(-48f, 244f);
+            var summary = AddText(summaryRect, "", 34, UiColors.Bright, TextAlignmentOptions.Midline, true);
+
+            var errorRect = NewRect("Error", frame);
+            Anchor(errorRect, 0f, 0f, 1f, 0f);
+            errorRect.offsetMin = new Vector2(48f, 150f);
+            errorRect.offsetMax = new Vector2(-48f, 192f);
+            var error = AddText(errorRect, "", 28, UiColors.Warning, TextAlignmentOptions.Midline, false);
+
+            var bar = NewRect("Buttons", frame);
+            Anchor(bar, 0f, 0f, 1f, 0f);
+            bar.offsetMin = new Vector2(44f, 36f);
+            bar.offsetMax = new Vector2(-44f, 146f);
+            var hlg = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 16f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            var close = BuildLayoutButton(bar, "CloseButton", SkinKeys.BtnBlank, "닫기", 36, 180f, 110f, out _);
+            var secondary = BuildLayoutButton(bar, "SecondaryButton", SkinKeys.BtnBlank, "폐기로 넘어가기", 34, 340f, 110f, out _);
+            var primary = BuildLayoutButton(bar, "PrimaryButton", SkinKeys.CtaGreen, "매대로 옮기기", 36, 300f, 110f, out var primaryGroup);
+
+            Refs(popup,
+                ("modal", modal.gameObject), ("stepText", step), ("statusText", status), ("summaryText", summary),
+                ("errorText", error), ("cardScroll", scroll),
+                ("primaryButton", primary), ("primaryLabel", primary.GetComponentInChildren<TMP_Text>()), ("primaryGroup", primaryGroup),
+                ("secondaryButton", secondary), ("secondaryLabel", secondary.GetComponentInChildren<TMP_Text>()),
+                ("closeButton", close));
+            SetObjectArray(popup, "cards", cards);
+
+            SavePrefab(root.gameObject, "CleanupPopup");
+            modal.gameObject.SetActive(false);
+            return root.gameObject;
+        }
+    }
+}

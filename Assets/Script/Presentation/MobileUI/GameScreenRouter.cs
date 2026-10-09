@@ -6,8 +6,9 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 모바일 UI의 유일한 <see cref="ISessionView"/>. <c>Changed</c>를 구독해 ShopOps 단계에는 ShopOps 화면을,
-    /// 그 밖의 단계에는 임시 화면을 보여 주고 활성 화면의 <c>Refresh</c>를 부른다.
+    /// 모바일 UI의 유일한 <see cref="ISessionView"/>. <c>Changed</c>를 구독해 단계별 화면을 보여 주고 활성 화면의 <c>Refresh</c>를 부른다:
+    /// ShopOps → ShopOps 화면, Business → 영업 화면(들어올 때 한 번만 연출 시작), Settlement → 영업 화면(마지막 모습) + 결산 창,
+    /// Night → 임시 화면. 창고 정리 창은 어느 단계에서든 열려 있으면 같이 갱신한다.
     /// 표시 텍스트용 ItemTable·EventTable을 들고 있다가 아래 화면들에 넘긴다.
     /// "새 하루 시작"(ShopOps로 돌아왔는데 Day가 다르거나 첫 바인딩)을 감지해 <see cref="DayStarted"/>를 올린다.
     /// </summary>
@@ -16,10 +17,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] ItemTable items;
         [SerializeField] EventTable events;
         [SerializeField] ShopOpsScreen shopOps;
+        [SerializeField] BusinessScreen business;
+        [SerializeField] SettlementPopup settlement;
+        [SerializeField] CleanupPopup cleanup;
         [SerializeField] PhasePlaceholder placeholder;
 
         GameSession session;
         int lastShopOpsDay = -1;
+        GamePhase? lastPhase;
 
         /// <summary>ShopOps가 새 하루로 시작될 때(Day가 바뀌었거나 첫 바인딩) 올라간다.</summary>
         public event Action DayStarted;
@@ -43,6 +48,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (session != null) session.Changed -= Refresh;
             session = null;
             lastShopOpsDay = -1;
+            lastPhase = null;
             if (shopOps != null) shopOps.Detach();
         }
 
@@ -52,9 +58,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (session == null) return;
 
-            bool isShopOps = session.Phase == GamePhase.ShopOps;
+            var phase = session.Phase;
+            bool isShopOps = phase == GamePhase.ShopOps;
+            bool isBusiness = phase == GamePhase.Business;
+            bool isSettlement = phase == GamePhase.Settlement;
+            bool entered = lastPhase != phase;
+            lastPhase = phase;
+
             if (shopOps != null) shopOps.gameObject.SetActive(isShopOps);
-            if (placeholder != null) placeholder.gameObject.SetActive(!isShopOps);
+            if (business != null) business.gameObject.SetActive(isBusiness || isSettlement);
+            if (settlement != null) settlement.gameObject.SetActive(isSettlement);
+            if (placeholder != null) placeholder.gameObject.SetActive(phase == GamePhase.Night);
 
             if (isShopOps)
             {
@@ -66,10 +80,26 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 }
                 if (shopOps != null) shopOps.Refresh(session, items, events);
             }
+            else if (isBusiness)
+            {
+                // 연출은 Business에 들어올 때만 시작한다(그 사이의 Changed로 다시 시작하지 않는다).
+                if (entered && business != null) business.Begin(session, items, events);
+            }
+            else if (isSettlement)
+            {
+                if (business != null) business.ShowFinal(session, items, events);
+                if (settlement != null)
+                {
+                    if (entered) settlement.Open();
+                    settlement.Refresh(session, items);
+                }
+            }
             else if (placeholder != null)
             {
                 placeholder.Refresh(session, items, events);
             }
+
+            if (cleanup != null) cleanup.Refresh(session, items);
         }
     }
 }

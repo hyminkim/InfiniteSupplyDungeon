@@ -10,6 +10,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// 매대 탭: 완제품 4종 진열 카드. 슬라이더 범위는 (창고 재고 + 지금 매대 수량), 값은 세션이 매대 빈 자리로 붙잡은 목표 수량이다.
     /// 매대 용량을 넘기는 것은 불가능하다 — 세션이 붙잡으므로 요약 줄은 "가득 참"만 알려 준다. CTA는 영업 개시다.
+    /// 창고가 넘친 동안(습격으로 용량이 줄었을 때)에는 CTA가 "정리하기 →"로 바뀌어 창고 정리 창을 연다.
     /// </summary>
     public sealed class CounterTab : ShopTabView
     {
@@ -100,19 +101,31 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 else
                     summary.HideMiddle();
 
-                summary.SetCta("영업 개시 →");
-                summary.SetCtaInteractable(session.CanOpenBusiness().Ok);
+                if (shop.Warehouse.Overflow > 0)
+                {
+                    summary.SetCta("정리하기 →");
+                    summary.SetCtaInteractable(true);
+                }
+                else
+                {
+                    summary.SetCta("영업 개시 →");
+                    summary.SetCtaInteractable(session.CanOpenBusiness().Ok);
+                }
             }
         }
 
         void OnCta()
         {
             if (session == null) return;
+            if (session.Shop.Warehouse.Overflow > 0)
+            {
+                OpenCleanup();
+                return;
+            }
             var check = session.CanOpenBusiness();
             if (!check.Ok)
             {
                 Toast.Show(UiText.ErrorText(check.Error));
-                if (check.Error == DomainError.OverflowNotCleared) RequestTab(ShopTab.Warehouse);
                 return;
             }
 
@@ -177,7 +190,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var result = session.OpenBusiness();
             if (result.Ok) return;
             Toast.Show(UiText.ErrorText(result.Error));
-            if (result.Error == DomainError.OverflowNotCleared) RequestTab(ShopTab.Warehouse);
+            if (result.Error == DomainError.OverflowNotCleared) OpenCleanup();
+        }
+
+        void OpenCleanup()
+        {
+            var popup = CleanupPopup.Instance;
+            if (popup != null) popup.Open(session, items);
         }
     }
 }
