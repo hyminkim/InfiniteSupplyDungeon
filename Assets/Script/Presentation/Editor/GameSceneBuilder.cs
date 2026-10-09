@@ -118,7 +118,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var business = BuildBusinessScreen(safeArea);
             var settlement = BuildSettlementPopup(safeArea);
             var cleanup = BuildCleanupPopup(safeArea);
-            var placeholder = BuildPlaceholder(safeArea);
+            var night = BuildNightScreen(safeArea);
             BuildDebugToggle(safeArea, debugView);
             BuildConfirmPopup(safeArea);
 
@@ -131,7 +131,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(router, "business", business.GetComponent<BusinessScreen>());
             SetRef(router, "settlement", settlement.GetComponent<SettlementPopup>());
             SetRef(router, "cleanup", cleanup.GetComponent<CleanupPopup>());
-            SetRef(router, "placeholder", placeholder.GetComponent<PhasePlaceholder>());
+            SetRef(router, "night", night.GetComponent<NightScreen>());
 
             // 프리팹 인스턴스의 초기 레이아웃값을 한 번 맞춰 둔다(런타임에는 컴포넌트가 다시 계산한다).
             fitter.Apply();
@@ -141,7 +141,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             business.SetActive(false);
             settlement.SetActive(false);
-            placeholder.gameObject.SetActive(false);
+            night.SetActive(false);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -383,55 +383,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(label, 20f, 6f, 20f, 6f);
             var text = AddText(label, "", 30, Bright, TextAlignmentOptions.Midline, false);
             SetRef(component, "label", text);
-        }
-
-        // ── 임시 단계 화면(밤; 6e에서 정식 화면으로 바뀐다) ──────────────────────────────────────
-
-        static GameObject BuildPlaceholder(RectTransform parent)
-        {
-            var root = NewRect("PhasePlaceholder", parent);
-            Stretch(root);
-            var phase = root.gameObject.AddComponent<PhasePlaceholder>();
-
-            var popup = NewRect("Popup", root);
-            popup.anchorMin = popup.anchorMax = new Vector2(0.5f, 0.5f);
-            popup.pivot = new Vector2(0.5f, 0.5f);
-            popup.sizeDelta = new Vector2(820f, 1100f);
-            AddImage(popup, SkinKeys.PopupFrame, true);
-
-            var title = NewRect("Title", popup);
-            Anchor(title, 0.08f, 0.87f, 0.92f, 0.96f);
-            var titleText = AddText(title, "밤", 56, Ink, TextAlignmentOptions.Midline, true);
-
-            var body = NewRect("Body", popup);
-            Anchor(body, 0.10f, 0.33f, 0.90f, 0.85f);
-            var bodyText = AddText(body, "", 36, Ink, TextAlignmentOptions.TopLeft, false);
-            bodyText.textWrappingMode = TextWrappingModes.Normal;
-
-            var error = NewRect("Error", popup);
-            Anchor(error, 0.10f, 0.19f, 0.90f, 0.32f);
-            var errorText = AddText(error, "", 32, new Color32(0xB8, 0x32, 0x28, 0xFF), TextAlignmentOptions.Midline, false);
-            errorText.textWrappingMode = TextWrappingModes.Normal;
-
-            var cta = NewRect("ContinueButton", popup);
-            cta.anchorMin = cta.anchorMax = new Vector2(0.5f, 0f);
-            cta.pivot = new Vector2(0.5f, 0f);
-            cta.anchoredPosition = new Vector2(0f, 60f);
-            cta.sizeDelta = new Vector2(460f, 130f);
-            var ctaImage = AddImage(cta, SkinKeys.CtaGreen, true);
-            ctaImage.raycastTarget = true;
-            var button = cta.gameObject.AddComponent<Button>();
-            button.targetGraphic = ctaImage;
-            var ctaLabel = NewRect("Label", cta);
-            Stretch(ctaLabel, 20f, 10f, 20f, 10f);
-            AddText(ctaLabel, "계속", 48, Bright, TextAlignmentOptions.Midline, true);
-
-            SetRef(phase, "title", titleText);
-            SetRef(phase, "body", bodyText);
-            SetRef(phase, "errorText", errorText);
-            SetRef(phase, "continueButton", button);
-
-            return SavePrefab(root.gameObject, "PhasePlaceholder");
         }
 
         static void BuildDebugToggle(RectTransform parent, DebugSessionView target)

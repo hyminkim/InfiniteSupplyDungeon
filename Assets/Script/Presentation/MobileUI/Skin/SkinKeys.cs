@@ -69,6 +69,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
 
+        // 밤 전투
+        public const string CombatStandoff = "combat_standoff";
+        public const string CombatFight = "combat_fight";
+        public const string CombatWin = "combat_win";
+        public const string CombatLose = "combat_lose";
+        public const string CombatHeader = "ui_combat_header";
+        public const string IconMoon = "icon_moon";
+        public const string GaugePanel = "ui_gauge_panel";
+        public const string IconAdventurers = "icon_adventurers";
+        public const string IconMonsters = "icon_monsters";
+        public const string CombatBarTrack = "ui_combat_bar_track";
+        public const string CombatBarBlue = "ui_combat_bar_blue";
+        public const string CombatBarRed = "ui_combat_bar_red";
+        public const string TitlePrompt = "ui_title_prompt";
+
         public static string Tile(ItemId id) => "tile_" + id;
         public static string Icon(ItemId id) => "icon_" + id;
     }

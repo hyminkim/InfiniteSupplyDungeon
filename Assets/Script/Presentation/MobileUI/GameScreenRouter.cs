@@ -8,7 +8,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// 모바일 UI의 유일한 <see cref="ISessionView"/>. <c>Changed</c>를 구독해 단계별 화면을 보여 주고 활성 화면의 <c>Refresh</c>를 부른다:
     /// ShopOps → ShopOps 화면, Business → 영업 화면(들어올 때 한 번만 연출 시작), Settlement → 영업 화면(마지막 모습) + 결산 창,
-    /// Night → 임시 화면. 창고 정리 창은 어느 단계에서든 열려 있으면 같이 갱신한다.
+    /// Night → 밤 전투 화면(들어올 때 한 번만 연출 시작). 창고 정리 창은 어느 단계에서든 열려 있으면 같이 갱신한다.
     /// 표시 텍스트용 ItemTable·EventTable을 들고 있다가 아래 화면들에 넘긴다.
     /// "새 하루 시작"(ShopOps로 돌아왔는데 Day가 다르거나 첫 바인딩)을 감지해 <see cref="DayStarted"/>를 올린다.
     /// </summary>
@@ -20,7 +20,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] BusinessScreen business;
         [SerializeField] SettlementPopup settlement;
         [SerializeField] CleanupPopup cleanup;
-        [SerializeField] PhasePlaceholder placeholder;
+        [SerializeField] NightScreen night;
 
         GameSession session;
         int lastShopOpsDay = -1;
@@ -62,13 +62,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             bool isShopOps = phase == GamePhase.ShopOps;
             bool isBusiness = phase == GamePhase.Business;
             bool isSettlement = phase == GamePhase.Settlement;
+            bool isNight = phase == GamePhase.Night;
             bool entered = lastPhase != phase;
             lastPhase = phase;
 
             if (shopOps != null) shopOps.gameObject.SetActive(isShopOps);
             if (business != null) business.gameObject.SetActive(isBusiness || isSettlement);
             if (settlement != null) settlement.gameObject.SetActive(isSettlement);
-            if (placeholder != null) placeholder.gameObject.SetActive(phase == GamePhase.Night);
+            if (night != null) night.gameObject.SetActive(isNight);
 
             if (isShopOps)
             {
@@ -94,9 +95,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     settlement.Refresh(session, items);
                 }
             }
-            else if (placeholder != null)
+            else if (isNight)
             {
-                placeholder.Refresh(session, items, events);
+                // 연출은 Night에 들어올 때만 시작한다.
+                if (entered && night != null) night.Begin(session);
             }
 
             if (cleanup != null) cleanup.Refresh(session, items);
