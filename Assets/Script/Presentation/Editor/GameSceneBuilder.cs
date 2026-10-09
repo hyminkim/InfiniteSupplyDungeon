@@ -31,6 +31,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         static TMP_FontAsset font;
         static TMP_FontAsset fontBold;
+        static UiSkin finalSkin;
+        static UiSkin sampleSkin;
 
         [MenuItem("ISD/Build Game Scene")]
         public static void Build()
@@ -41,15 +43,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 return;
             }
 
-            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.RegularAsset);
-            fontBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.BoldAsset);
-            var finalSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.FinalSkinPath);
-            var sampleSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.SampleSkinPath);
+            bool commonOk = LoadCommonAssets();
             var balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
             var recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
             var events = AssetDatabase.LoadAssetAtPath<EventTable>("Assets/Script/Data/EventTable.asset");
             var items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
-            if (font == null || fontBold == null || finalSkin == null || sampleSkin == null || balance == null || recipes == null || events == null || items == null)
+            if (!commonOk || balance == null || recipes == null || events == null || items == null)
             {
                 Debug.LogError("[GameSceneBuilder] 필요한 에셋이 없다(폰트/스킨/데이터 테이블). Apply Import Settings → Build Font Asset → Rebuild Skins 순서로 먼저 실행하세요.");
                 return;
@@ -60,10 +59,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // NewScene이 로드돼 있던 에셋 참조를 날리므로(fake null) 새 씬을 만든 뒤에 다시 읽는다.
-            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.RegularAsset);
-            fontBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.BoldAsset);
-            finalSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.FinalSkinPath);
-            sampleSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.SampleSkinPath);
+            LoadCommonAssets();
             balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
             recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
             events = AssetDatabase.LoadAssetAtPath<EventTable>("Assets/Script/Data/EventTable.asset");
@@ -78,14 +74,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetInt(bootstrap, "seed", 20260911);
             SetBool(bootstrap, "randomizeSeed", false);
 
-            var skinObject = new GameObject("SkinProvider");
-            var skinProvider = skinObject.AddComponent<SkinProvider>();
-            SetRef(skinProvider, "finalSkin", finalSkin);
-            SetRef(skinProvider, "sampleSkin", sampleSkin);
-
-            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem));
-            var inputModule = eventSystemObject.AddComponent<InputSystemUIInputModule>();
-            inputModule.AssignDefaultActions();
+            CreateSkinProvider();
+            CreateEventSystem();
 
             var debugObject = new GameObject("DebugSessionView");
             var debugView = debugObject.AddComponent<DebugSessionView>();
@@ -94,25 +84,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             debugView.enabled = false;
 
             // ── 캔버스 ──────────────────────────────────────────
-            var canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasObject.layer = LayerMask.NameToLayer("UI");
-            var canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var canvasRect = (RectTransform)canvasObject.transform;
-
-            var background = NewRect("Background", canvasRect);
-            Stretch(background);
-            var backgroundImage = background.gameObject.AddComponent<Image>();
-            backgroundImage.color = new Color32(0x1B, 0x14, 0x10, 0xFF);
-            backgroundImage.raycastTarget = false;
-
-            var safeArea = NewRect("SafeArea", canvasRect);
-            Stretch(safeArea);
-            var fitter = safeArea.gameObject.AddComponent<SafeAreaFitter>();
+            var canvasRect = CreateCanvas(new Color32(0x1B, 0x14, 0x10, 0xFF), out var safeArea, out var fitter);
+            var canvasObject = canvasRect.gameObject;
 
             var shopOps = BuildShopOps(safeArea);
             var business = BuildBusinessScreen(safeArea);
@@ -147,6 +120,62 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[GameSceneBuilder] Game.unity 와 UI 프리팹을 만들었다.");
+        }
+
+        // ── 공통 장면 뼈대(Game·Title·Loading 공용) ─────────────
+
+        /// <summary>폰트·스킨을 (다시) 읽는다. NewScene 직후에 한 번 더 불러야 한다. 하나라도 없으면 오류를 남기고 false.</summary>
+        static bool LoadCommonAssets()
+        {
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.RegularAsset);
+            fontBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.BoldAsset);
+            finalSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.FinalSkinPath);
+            sampleSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.SampleSkinPath);
+            return font != null && fontBold != null && finalSkin != null && sampleSkin != null;
+        }
+
+        static SkinProvider CreateSkinProvider()
+        {
+            var skinObject = new GameObject("SkinProvider");
+            var skinProvider = skinObject.AddComponent<SkinProvider>();
+            SetRef(skinProvider, "finalSkin", finalSkin);
+            SetRef(skinProvider, "sampleSkin", sampleSkin);
+            return skinProvider;
+        }
+
+        static void CreateEventSystem()
+        {
+            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem));
+            var inputModule = eventSystemObject.AddComponent<InputSystemUIInputModule>();
+            // 기본 액션은 정적으로 캐시되는데 NewScene이 그 에셋을 날린다. 먼저 비워야 두 번째 실행부터도 만들어진다.
+            // (UnassignActions는 에디트 모드에서 Destroy를 불러 오류를 내므로 캐시 필드만 직접 비운다.)
+            typeof(InputSystemUIInputModule).GetField("defaultActions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.SetValue(null, null);
+            inputModule.AssignDefaultActions();
+        }
+
+        /// <summary>1080x1920 기준 캔버스 + 전체 배경 + 안전 영역을 만든다. 캔버스의 RectTransform을 돌려준다.</summary>
+        static RectTransform CreateCanvas(Color backgroundColor, out RectTransform safeArea, out SafeAreaFitter fitter)
+        {
+            var canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.layer = LayerMask.NameToLayer("UI");
+            var canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            var canvasRect = (RectTransform)canvasObject.transform;
+
+            var background = NewRect("Background", canvasRect);
+            Stretch(background);
+            var backgroundImage = background.gameObject.AddComponent<Image>();
+            backgroundImage.color = backgroundColor;
+            backgroundImage.raycastTarget = false;
+
+            safeArea = NewRect("SafeArea", canvasRect);
+            Stretch(safeArea);
+            fitter = safeArea.gameObject.AddComponent<SafeAreaFitter>();
+            return canvasRect;
         }
 
         // ── ShopOps 화면 ────────────────────────────────────────

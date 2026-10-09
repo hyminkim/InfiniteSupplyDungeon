@@ -84,6 +84,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string CombatBarRed = "ui_combat_bar_red";
         public const string TitlePrompt = "ui_title_prompt";
 
+        // 타이틀 · 로딩
+        public const string TitleBg = "title_bg";
+        public const string LoadingLabel = "loading_label";
+        public const string LoadingSmith = "loading_smith";
+        public const string LoadingDot = "loading_dot";
+
         public static string Tile(ItemId id) => "tile_" + id;
         public static string Icon(ItemId id) => "icon_" + id;
     }
