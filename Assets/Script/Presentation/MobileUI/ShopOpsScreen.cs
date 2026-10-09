@@ -1,0 +1,130 @@
+using InfiniteSupplyDungeon.Data;
+using InfiniteSupplyDungeon.Session;
+using UnityEngine;
+
+namespace InfiniteSupplyDungeon.Presentation.MobileUI
+{
+    /// <summary>
+    /// ShopOps 화면. 상단 바·하단 내비·일러스트·탭 호스트를 이어 준다. 현재 탭은 이 컴포넌트가 가지고 있고,
+    /// 활성 탭에만 <c>Refresh</c>를 부른다(상단 바는 항상). 일러스트 키는 활성 탭이 정한다(정보 탭은 하위 탭을 따라 바뀐다).
+    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 결과가 있으면 그 하위 탭을 연다.
+    /// 탭이 다른 탭으로 보내 달라고 요청하면(<see cref="ShopTabView.TabRequested"/>) 그 탭으로 옮긴다.
+    /// </summary>
+    public sealed class ShopOpsScreen : MonoBehaviour
+    {
+        [SerializeField] TopStatusBar topBar;
+        [SerializeField] BottomNav nav;
+        [SerializeField] SkinImage illustration;
+
+        [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WarehouseTab, WorkshopTab, CounterTab")]
+        [SerializeField] GameObject[] tabPanels;
+
+        ShopTab current = ShopTab.Info;
+        GameScreenRouter router;
+        ShopTabView[] views;
+        GameSession lastSession;
+        ItemTable lastItems;
+        EventTable lastEvents;
+        bool pendingDayStart;
+        bool wired;
+
+        public ShopTab CurrentTab => current;
+        public BottomNav Nav => nav;
+
+        void Awake() => Wire();
+
+        void Wire()
+        {
+            if (wired) return;
+            wired = true;
+
+            views = new ShopTabView[tabPanels != null ? tabPanels.Length : 0];
+            for (int i = 0; i < views.Length; i++)
+            {
+                if (tabPanels[i] == null) continue;
+                views[i] = tabPanels[i].GetComponent<ShopTabView>();
+                if (views[i] == null) continue;
+                views[i].TabRequested += SetTab;
+                views[i].IllustrationChanged += ApplyIllustration;
+            }
+
+            if (nav != null) nav.TabSelected += SetTab;
+            SetTab(current);
+        }
+
+        /// <summary>라우터가 바인딩할 때 불러 새 하루 이벤트를 구독한다.</summary>
+        public void Attach(GameScreenRouter owner)
+        {
+            Detach();
+            router = owner;
+            if (router != null) router.DayStarted += OnDayStarted;
+        }
+
+        public void Detach()
+        {
+            if (router != null) router.DayStarted -= OnDayStarted;
+            router = null;
+        }
+
+        void OnDestroy() => Detach();
+
+        void OnDayStarted()
+        {
+            Wire();
+            pendingDayStart = true;
+            SetTab(ShopTab.Info);
+        }
+
+        public void Refresh(GameSession session, ItemTable items, EventTable events)
+        {
+            Wire();
+            lastSession = session;
+            lastItems = items;
+            lastEvents = events;
+
+            if (topBar != null) topBar.Refresh(session);
+
+            // 새 하루: 아침 결과가 오늘 것이면 그 하위 탭, 아니면 정보공개.
+            if (pendingDayStart)
+            {
+                pendingDayStart = false;
+                if (views.Length > 0 && views[(int)ShopTab.Info] is InfoTab info)
+                {
+                    bool freshMorning = session != null && session.Morning != null && session.Morning.Day == session.Day;
+                    info.Refresh(session, items, events);
+                    info.SelectSubTab(freshMorning ? InfoSubTab.Morning : InfoSubTab.Disclosure);
+                }
+            }
+
+            RefreshCurrent();
+        }
+
+        public void SetTab(ShopTab tab)
+        {
+            Wire();
+            current = tab;
+            if (nav != null) nav.SetSelected(tab);
+
+            if (tabPanels != null)
+                for (int i = 0; i < tabPanels.Length; i++)
+                    if (tabPanels[i] != null) tabPanels[i].SetActive(i == (int)tab);
+
+            ApplyIllustration();
+            RefreshCurrent();
+        }
+
+        void RefreshCurrent()
+        {
+            if (lastSession == null || views == null) return;
+            int index = (int)current;
+            if (index < views.Length && views[index] != null) views[index].Refresh(lastSession, lastItems, lastEvents);
+        }
+
+        void ApplyIllustration()
+        {
+            if (illustration == null || views == null) return;
+            int index = (int)current;
+            if (index < views.Length && views[index] != null) illustration.SetKey(views[index].IllustrationKey);
+        }
+    }
+}

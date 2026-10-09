@@ -1,0 +1,581 @@
+using System.IO;
+using InfiniteSupplyDungeon.App;
+using InfiniteSupplyDungeon.Data;
+using InfiniteSupplyDungeon.Domain;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
+{
+    /// <summary>
+    /// <c>ISD/Build Game Scene</c>. Assets/Scenes/Game.unity 와 Assets/Prefabs/UI 프리팹을 코드로 (다시) 만든다.
+    ///
+    /// 공식 아트가 들어오기 전까지 이 빌더가 모바일 UI 레이아웃의 단일 진실이다 — 위치·크기·앵커를 바꾸려면 씬을 손으로
+    /// 만지지 말고 여기를 고치고 다시 실행한다(항상 새 씬으로 처음부터 만들므로 멱등이다).
+    /// 모든 Image는 SkinImage 키로만 스프라이트를 정하고, 모든 글자는 Galmuri11 SDF를 쓴 TextMeshProUGUI다.
+    /// </summary>
+    public static partial class GameSceneBuilder
+    {
+        const string ScenePath = "Assets/Scenes/Game.unity";
+        const string PrefabFolder = "Assets/Prefabs/UI";
+
+        static readonly Color Cream = new Color32(0xEA, 0xD9, 0xB0, 0xFF);
+        static readonly Color Ink = new Color32(0x3A, 0x28, 0x18, 0xFF);
+        static readonly Color Bright = new Color32(0xFF, 0xF3, 0xD6, 0xFF);
+
+        static TMP_FontAsset font;
+        static TMP_FontAsset fontBold;
+
+        [MenuItem("ISD/Build Game Scene")]
+        public static void Build()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogError("[GameSceneBuilder] 플레이 모드에서는 실행할 수 없다.");
+                return;
+            }
+
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.RegularAsset);
+            fontBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.BoldAsset);
+            var finalSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.FinalSkinPath);
+            var sampleSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.SampleSkinPath);
+            var balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
+            var recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
+            var events = AssetDatabase.LoadAssetAtPath<EventTable>("Assets/Script/Data/EventTable.asset");
+            var items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
+            if (font == null || fontBold == null || finalSkin == null || sampleSkin == null || balance == null || recipes == null || events == null || items == null)
+            {
+                Debug.LogError("[GameSceneBuilder] 필요한 에셋이 없다(폰트/스킨/데이터 테이블). Apply Import Settings → Build Font Asset → Rebuild Skins 순서로 먼저 실행하세요.");
+                return;
+            }
+
+            EnsureFolder("Assets/Prefabs");
+            EnsureFolder(PrefabFolder);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // NewScene이 로드돼 있던 에셋 참조를 날리므로(fake null) 새 씬을 만든 뒤에 다시 읽는다.
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.RegularAsset);
+            fontBold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontBuilder.BoldAsset);
+            finalSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.FinalSkinPath);
+            sampleSkin = AssetDatabase.LoadAssetAtPath<UiSkin>(SkinBuilder.SampleSkinPath);
+            balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
+            recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
+            events = AssetDatabase.LoadAssetAtPath<EventTable>("Assets/Script/Data/EventTable.asset");
+            items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
+
+            // ── 비UI 오브젝트 ───────────────────────────────────
+            var bootstrapObject = new GameObject("GameBootstrap");
+            var bootstrap = bootstrapObject.AddComponent<GameBootstrap>();
+            SetRef(bootstrap, "balance", balance);
+            SetRef(bootstrap, "recipes", recipes);
+            SetRef(bootstrap, "events", events);
+            SetInt(bootstrap, "seed", 20260911);
+            SetBool(bootstrap, "randomizeSeed", false);
+
+            var skinObject = new GameObject("SkinProvider");
+            var skinProvider = skinObject.AddComponent<SkinProvider>();
+            SetRef(skinProvider, "finalSkin", finalSkin);
+            SetRef(skinProvider, "sampleSkin", sampleSkin);
+
+            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem));
+            var inputModule = eventSystemObject.AddComponent<InputSystemUIInputModule>();
+            inputModule.AssignDefaultActions();
+
+            var debugObject = new GameObject("DebugSessionView");
+            var debugView = debugObject.AddComponent<DebugSessionView>();
+            SetRef(debugView, "items", items);
+            SetRef(debugView, "events", events);
+            debugView.enabled = false;
+
+            // ── 캔버스 ──────────────────────────────────────────
+            var canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.layer = LayerMask.NameToLayer("UI");
+            var canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            var canvasRect = (RectTransform)canvasObject.transform;
+
+            var background = NewRect("Background", canvasRect);
+            Stretch(background);
+            var backgroundImage = background.gameObject.AddComponent<Image>();
+            backgroundImage.color = new Color32(0x1B, 0x14, 0x10, 0xFF);
+            backgroundImage.raycastTarget = false;
+
+            var safeArea = NewRect("SafeArea", canvasRect);
+            Stretch(safeArea);
+            var fitter = safeArea.gameObject.AddComponent<SafeAreaFitter>();
+
+            var shopOps = BuildShopOps(safeArea);
+            var placeholder = BuildPlaceholder(safeArea);
+            BuildDebugToggle(safeArea, debugView);
+            BuildConfirmPopup(safeArea);
+
+            // ── 라우터 ──────────────────────────────────────────
+            var routerObject = new GameObject("GameScreenRouter");
+            var router = routerObject.AddComponent<GameScreenRouter>();
+            SetRef(router, "items", items);
+            SetRef(router, "events", events);
+            SetRef(router, "shopOps", shopOps.GetComponent<ShopOpsScreen>());
+            SetRef(router, "placeholder", placeholder.GetComponent<PhasePlaceholder>());
+
+            // 프리팹 인스턴스의 초기 레이아웃값을 한 번 맞춰 둔다(런타임에는 컴포넌트가 다시 계산한다).
+            fitter.Apply();
+            foreach (var column in canvasObject.GetComponentsInChildren<ContentColumn>(true)) column.Apply();
+            foreach (var layout in canvasObject.GetComponentsInChildren<ShopOpsLayout>(true)) layout.Apply();
+            foreach (var cover in canvasObject.GetComponentsInChildren<CoverImage>(true)) cover.Apply();
+
+            placeholder.gameObject.SetActive(false);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameSceneBuilder] Game.unity 와 UI 프리팹을 만들었다.");
+        }
+
+        // ── ShopOps 화면 ────────────────────────────────────────
+
+        static GameObject BuildShopOps(RectTransform parent)
+        {
+            var root = NewRect("ShopOpsScreen", parent);
+            Stretch(root);
+            var screen = root.gameObject.AddComponent<ShopOpsScreen>();
+            var layout = root.gameObject.AddComponent<ShopOpsLayout>();
+
+            // 일러스트(캔버스 전체 폭, 콘텐츠 열 밖)
+            var illustration = NewRect("Illustration", root);
+            illustration.gameObject.AddComponent<RectMask2D>();
+            var cover = illustration.gameObject.AddComponent<CoverImage>();
+            var art = NewRect("Art", illustration);
+            var artImage = AddImage(art, SkinKeys.IllustInfo, false);
+            artImage.preserveAspect = false;
+            SetRef(cover, "art", artImage);
+            SetFloat(cover, "anchorY", 0f);
+
+            // 콘텐츠 열
+            var column = NewRect("Column", root);
+            Stretch(column);
+            column.gameObject.AddComponent<ContentColumn>();
+
+            var topBar = BuildTopBar(column);
+
+            var panel = NewRect("Panel", column);
+            AddImage(panel, SkinKeys.PanelFrame, true);
+            var tabHost = NewRect("TabHost", panel);
+            Stretch(tabHost, 34f, 30f, 34f, 30f);
+
+            var tabObjects = BuildTabs(tabHost);
+
+            BuildToast(panel);
+
+            var nav = BuildBottomNav(column);
+
+            // 배선
+            var topBarRect = (RectTransform)topBar.transform;
+            SetRef(layout, "illustration", illustration);
+            SetRef(layout, "topBar", topBarRect);
+            SetRef(layout, "panel", panel);
+            SetRef(layout, "nav", (RectTransform)nav.transform);
+            SetFloat(layout, "panelMinHeight", 1020f); // 카드 4장 + 요약 줄이 9:16에서 스크롤 없이 들어가는 높이
+
+            SetRef(screen, "topBar", topBar);
+            SetRef(screen, "nav", nav);
+            SetRef(screen, "illustration", art.GetComponent<SkinImage>());
+            SetObjectArray(screen, "tabPanels", tabObjects);
+
+            return SavePrefab(root.gameObject, "ShopOpsScreen");
+        }
+
+        static TopStatusBar BuildTopBar(RectTransform parent)
+        {
+            var bar = NewRect("TopBar", parent);
+            var status = bar.gameObject.AddComponent<TopStatusBar>();
+
+            var frame = NewRect("Frame", bar);
+            Stretch(frame);
+            AddImage(frame, SkinKeys.TopbarFrame, true);
+
+            var sections = NewRect("Sections", bar);
+            Stretch(sections, 36f, 24f, 36f, 24f);
+
+            string[] names = { "창고", "매대", "공방", "소지금" };
+            string[] icons = { SkinKeys.IconTopbarWarehouse, SkinKeys.IconTopbarCounter, SkinKeys.IconTopbarWorkshop, SkinKeys.IconGold };
+            string[] fields = { "warehouse", "counter", "workshop", "gold" };
+
+            for (int i = 0; i < 4; i++)
+            {
+                bool isGold = i == 3;
+                var section = NewRect("Section_" + fields[i], sections);
+                Anchor(section, i / 4f, 0f, (i + 1) / 4f, 1f);
+
+                var icon = NewRect("Icon", section);
+                icon.anchorMin = icon.anchorMax = new Vector2(0f, 0.5f);
+                icon.pivot = new Vector2(0f, 0.5f);
+                icon.anchoredPosition = new Vector2(8f, 0f);
+                icon.sizeDelta = new Vector2(isGold ? 52f : 64f, isGold ? 52f : 68f);
+                AddImage(icon, icons[i], false).preserveAspect = true;
+
+                var nameLabel = NewRect("Name", section);
+                Anchor(nameLabel, 0.30f, 0.60f, 1f, 1f);
+                var nameText = AddText(nameLabel, names[i], 26, Cream, TextAlignmentOptions.MidlineLeft, false);
+
+                var valueLabel = NewRect("Value", section);
+                TextMeshProUGUI valueText;
+                if (isGold)
+                {
+                    Anchor(valueLabel, 0.30f, 0.05f, 1f, 0.60f);
+                    valueText = AddText(valueLabel, "0G", 32, Bright, TextAlignmentOptions.MidlineLeft, true);
+                }
+                else
+                {
+                    Anchor(valueLabel, 0.30f, 0f, 1f, 0.42f);
+                    valueText = AddText(valueLabel, "0 / 0", 26, Bright, TextAlignmentOptions.Midline, false);
+                }
+
+                // 경고 아이콘(구역 오른쪽 위)
+                GameObject warning = null;
+                if (!isGold)
+                {
+                    var warn = NewRect("Warning", section);
+                    warn.anchorMin = warn.anchorMax = new Vector2(1f, 1f);
+                    warn.pivot = new Vector2(1f, 1f);
+                    warn.anchoredPosition = new Vector2(-6f, -2f);
+                    warn.sizeDelta = new Vector2(34f, 34f);
+                    AddImage(warn, SkinKeys.IconWarning, false).preserveAspect = true;
+                    warning = warn.gameObject;
+                    warning.SetActive(false);
+                }
+
+                Image fillImage = null;
+                SkinImage fillSkin = null;
+                if (!isGold)
+                {
+                    var track = NewRect("GaugeTrack", section);
+                    Anchor(track, 0.30f, 0.44f, 0.97f, 0.58f);
+                    AddImage(track, SkinKeys.GaugeTrack, true);
+                    var fill = NewRect("GaugeFill", track);
+                    Stretch(fill, 3f, 3f, 3f, 3f);
+                    fillImage = AddImage(fill, SkinKeys.GaugeFillYellow, false);
+                    fillImage.type = Image.Type.Filled;
+                    fillImage.fillMethod = Image.FillMethod.Horizontal;
+                    fillImage.fillOrigin = 0;
+                    fillImage.fillAmount = 0.5f;
+                    fillSkin = fill.GetComponent<SkinImage>();
+                }
+
+                if (i < 3)
+                {
+                    var divider = NewRect("Divider", section);
+                    divider.anchorMin = divider.anchorMax = new Vector2(1f, 0.5f);
+                    divider.pivot = new Vector2(0.5f, 0.5f);
+                    divider.anchoredPosition = Vector2.zero;
+                    divider.sizeDelta = new Vector2(6f, 70f);
+                    AddImage(divider, SkinKeys.TopbarDivider, false);
+                }
+
+                string p = fields[i];
+                SetRef(status, p + ".nameLabel", nameText);
+                SetRef(status, p + ".valueLabel", valueText);
+                SetRef(status, p + ".gaugeFill", fillImage);
+                SetRef(status, p + ".gaugeFillSkin", fillSkin);
+                SetRef(status, p + ".warningIcon", warning);
+            }
+
+            // 날짜 판(바 왼쪽 아래)
+            var day = NewRect("DayPlate", bar);
+            day.anchorMin = day.anchorMax = new Vector2(0f, 0f);
+            day.pivot = new Vector2(0f, 1f);
+            day.anchoredPosition = new Vector2(34f, -2f);
+            day.sizeDelta = new Vector2(300f, 60f);
+            AddImage(day, SkinKeys.DayBanner, true);
+            var sun = NewRect("Sun", day);
+            sun.anchorMin = sun.anchorMax = new Vector2(0f, 0.5f);
+            sun.pivot = new Vector2(0f, 0.5f);
+            sun.anchoredPosition = new Vector2(50f, 0f);
+            sun.sizeDelta = new Vector2(40f, 40f);
+            AddImage(sun, SkinKeys.IconSun, false).preserveAspect = true;
+            var dayLabel = NewRect("Label", day);
+            Anchor(dayLabel, 0.30f, 0f, 0.90f, 1f);
+            var dayText = AddText(dayLabel, "DAY 1", 32, Bright, TextAlignmentOptions.Midline, true);
+            SetRef(status, "dayLabel", dayText);
+
+            return status;
+        }
+
+        static BottomNav BuildBottomNav(RectTransform parent)
+        {
+            var navRect = NewRect("BottomNav", parent);
+            var nav = navRect.gameObject.AddComponent<BottomNav>();
+
+            var frame = NewRect("Frame", navRect);
+            Stretch(frame);
+            AddImage(frame, SkinKeys.NavFrame, true);
+
+            var cells = NewRect("Cells", navRect);
+            Stretch(cells, 26f, 26f, 26f, 26f);
+
+            string[] names = { "정보", "거래", "창고", "공방", "매대" };
+            string[] icons = { SkinKeys.IconNavInfo, SkinKeys.IconNavTrade, SkinKeys.IconNavWarehouse, SkinKeys.IconNavWorkshop, SkinKeys.IconNavCounter };
+
+            var so = new SerializedObject(nav);
+            var array = so.FindProperty("cells");
+            array.arraySize = names.Length;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            for (int i = 0; i < names.Length; i++)
+            {
+                var cell = NewRect("Cell_" + names[i], cells);
+                Anchor(cell, i / 5f, 0f, (i + 1) / 5f, 1f);
+                var bg = AddImage(cell, SkinKeys.NavCell, false);
+                bg.raycastTarget = true;
+                var button = cell.gameObject.AddComponent<Button>();
+                button.targetGraphic = bg;
+
+                var icon = NewRect("Icon", cell);
+                icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 1f);
+                icon.pivot = new Vector2(0.5f, 1f);
+                icon.anchoredPosition = new Vector2(0f, -8f);
+                icon.sizeDelta = new Vector2(76f, 76f);
+                AddImage(icon, icons[i], false).preserveAspect = true;
+
+                var label = NewRect("Label", cell);
+                Anchor(label, 0f, 0f, 1f, 0.34f);
+                var text = AddText(label, names[i], 30, Cream, TextAlignmentOptions.Midline, false);
+
+                SetInt(nav, $"cells.Array.data[{i}].tab", i);
+                SetRef(nav, $"cells.Array.data[{i}].button", button);
+                SetRef(nav, $"cells.Array.data[{i}].background", cell.GetComponent<SkinImage>());
+                SetRef(nav, $"cells.Array.data[{i}].label", text);
+            }
+
+            return nav;
+        }
+
+        static void BuildToast(RectTransform panel)
+        {
+            var toast = NewRect("Toast", panel);
+            toast.anchorMin = toast.anchorMax = new Vector2(0.5f, 0f);
+            toast.pivot = new Vector2(0.5f, 0f);
+            toast.anchoredPosition = new Vector2(0f, 26f);
+            toast.sizeDelta = new Vector2(720f, 76f);
+            var image = AddImage(toast, SkinKeys.CardBg, true);
+            image.color = new Color(0.12f, 0.08f, 0.05f, 0.95f);
+            toast.gameObject.AddComponent<CanvasGroup>();
+            var component = toast.gameObject.AddComponent<Toast>();
+
+            var label = NewRect("Label", toast);
+            Stretch(label, 20f, 6f, 20f, 6f);
+            var text = AddText(label, "", 30, Bright, TextAlignmentOptions.Midline, false);
+            SetRef(component, "label", text);
+        }
+
+        // ── 임시 단계 화면 ──────────────────────────────────────
+
+        static GameObject BuildPlaceholder(RectTransform parent)
+        {
+            var root = NewRect("PhasePlaceholder", parent);
+            Stretch(root);
+            var phase = root.gameObject.AddComponent<PhasePlaceholder>();
+
+            var popup = NewRect("Popup", root);
+            popup.anchorMin = popup.anchorMax = new Vector2(0.5f, 0.5f);
+            popup.pivot = new Vector2(0.5f, 0.5f);
+            popup.sizeDelta = new Vector2(820f, 1100f);
+            AddImage(popup, SkinKeys.PopupFrame, true);
+
+            var title = NewRect("Title", popup);
+            Anchor(title, 0.08f, 0.87f, 0.92f, 0.96f);
+            var titleText = AddText(title, "영업 중", 56, Ink, TextAlignmentOptions.Midline, true);
+
+            var body = NewRect("Body", popup);
+            Anchor(body, 0.10f, 0.33f, 0.90f, 0.85f);
+            var bodyText = AddText(body, "", 36, Ink, TextAlignmentOptions.TopLeft, false);
+            bodyText.textWrappingMode = TextWrappingModes.Normal;
+
+            var error = NewRect("Error", popup);
+            Anchor(error, 0.10f, 0.19f, 0.90f, 0.32f);
+            var errorText = AddText(error, "", 32, new Color32(0xB8, 0x32, 0x28, 0xFF), TextAlignmentOptions.Midline, false);
+            errorText.textWrappingMode = TextWrappingModes.Normal;
+
+            var cta = NewRect("ContinueButton", popup);
+            cta.anchorMin = cta.anchorMax = new Vector2(0.5f, 0f);
+            cta.pivot = new Vector2(0.5f, 0f);
+            cta.anchoredPosition = new Vector2(0f, 60f);
+            cta.sizeDelta = new Vector2(460f, 130f);
+            var ctaImage = AddImage(cta, SkinKeys.CtaGreen, true);
+            ctaImage.raycastTarget = true;
+            var button = cta.gameObject.AddComponent<Button>();
+            button.targetGraphic = ctaImage;
+            var ctaLabel = NewRect("Label", cta);
+            Stretch(ctaLabel, 20f, 10f, 20f, 10f);
+            AddText(ctaLabel, "계속", 48, Bright, TextAlignmentOptions.Midline, true);
+
+            SetRef(phase, "title", titleText);
+            SetRef(phase, "body", bodyText);
+            SetRef(phase, "errorText", errorText);
+            SetRef(phase, "continueButton", button);
+
+            return SavePrefab(root.gameObject, "PhasePlaceholder");
+        }
+
+        static void BuildDebugToggle(RectTransform parent, DebugSessionView target)
+        {
+            var rect = NewRect("DebugToggle", parent);
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            // 상단 바(150) 아래로 늘어진 날짜 판(~62) 바로 밑, 일러스트 영역의 왼쪽 가장자리.
+            rect.anchoredPosition = new Vector2(8f, -222f);
+            rect.sizeDelta = new Vector2(64f, 64f);
+            var image = AddImage(rect, SkinKeys.BtnBlank, true);
+            image.raycastTarget = true;
+            image.color = new Color(1f, 1f, 1f, 0.45f);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            var toggle = rect.gameObject.AddComponent<DebugViewToggle>();
+            SetRef(toggle, "target", target);
+
+            var label = NewRect("Label", rect);
+            Stretch(label);
+            var text = AddText(label, "DBG", 22, Bright, TextAlignmentOptions.Midline, true);
+            text.color = new Color(Bright.r, Bright.g, Bright.b, 0.8f);
+        }
+
+        // ── 프리팹 ──────────────────────────────────────────────
+
+        static GameObject SavePrefab(GameObject root, string name)
+        {
+            string path = $"{PrefabFolder}/{name}.prefab";
+            // 반환값은 프리팹 에셋 루트다. 씬 인스턴스(= 연결된 root)를 돌려줘야 이후 배선·토글이 에셋을 건드리지 않는다.
+            PrefabUtility.SaveAsPrefabAssetAndConnect(root, path, InteractionMode.AutomatedAction);
+            return root;
+        }
+
+        // ── UI 도우미 ───────────────────────────────────────────
+
+        static RectTransform NewRect(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = LayerMask.NameToLayer("UI");
+            go.transform.SetParent(parent, false);
+            return (RectTransform)go.transform;
+        }
+
+        static void Stretch(RectTransform rt, float left = 0f, float bottom = 0f, float right = 0f, float top = 0f)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(left, bottom);
+            rt.offsetMax = new Vector2(-right, -top);
+        }
+
+        static void Anchor(RectTransform rt, float xMin, float yMin, float xMax, float yMax)
+        {
+            rt.anchorMin = new Vector2(xMin, yMin);
+            rt.anchorMax = new Vector2(xMax, yMax);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        // SkinImage 키로만 스프라이트를 정한다. 보더가 있는 스프라이트만 Sliced로 그린다.
+        static Image AddImage(RectTransform rt, string key, bool sliced)
+        {
+            var image = rt.gameObject.AddComponent<Image>();
+            image.raycastTarget = false;
+            var skinImage = rt.gameObject.AddComponent<SkinImage>();
+            skinImage.SetKey(key);
+            if (sliced && image.sprite != null && image.sprite.border != Vector4.zero) image.type = Image.Type.Sliced;
+            return image;
+        }
+
+        static TextMeshProUGUI AddText(RectTransform rt, string text, float size, Color color, TextAlignmentOptions alignment, bool bold)
+        {
+            var tmp = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            tmp.font = bold ? fontBold : font;
+            tmp.text = text;
+            tmp.fontSize = size;
+            tmp.color = color;
+            tmp.alignment = alignment;
+            tmp.raycastTarget = false;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            tmp.enableAutoSizing = false;
+            return tmp;
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        // ── SerializedObject 배선 도우미 ────────────────────────
+
+        static SerializedProperty Prop(SerializedObject so, string path)
+        {
+            var property = so.FindProperty(path);
+            if (property == null) Debug.LogError($"[GameSceneBuilder] {so.targetObject.GetType().Name}.{path} 필드를 찾을 수 없다.");
+            return property;
+        }
+
+        static void SetRef(Object target, string path, Object value)
+        {
+            var so = new SerializedObject(target);
+            var property = Prop(so, path);
+            if (property == null) return;
+            property.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetRef(Object target, string path, GameObject value) => SetRef(target, path, (Object)value);
+
+        static void SetInt(Object target, string path, int value)
+        {
+            var so = new SerializedObject(target);
+            var property = Prop(so, path);
+            if (property == null) return;
+            if (property.propertyType == SerializedPropertyType.Enum) property.enumValueIndex = value;
+            else property.intValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetFloat(Object target, string path, float value)
+        {
+            var so = new SerializedObject(target);
+            var property = Prop(so, path);
+            if (property == null) return;
+            property.floatValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetBool(Object target, string path, bool value)
+        {
+            var so = new SerializedObject(target);
+            var property = Prop(so, path);
+            if (property == null) return;
+            property.boolValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetObjectArray(Object target, string path, Object[] values)
+        {
+            var so = new SerializedObject(target);
+            var property = Prop(so, path);
+            if (property == null) return;
+            property.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

@@ -1,0 +1,79 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace InfiniteSupplyDungeon.Presentation.MobileUI
+{
+    /// <summary>
+    /// 탭 아래에 붙는 요약 줄(총 비용·사용량 게이지·CTA). 왼쪽 블록은 캡션 + (선택) 아이콘 + 큰 값,
+    /// 가운데 블록은 아이콘 + 캡션 + "a / b" + 게이지(모두 선택), 오른쪽은 CTA 버튼이다.
+    /// 세션을 모른다 — 탭이 값을 넣어 준다.
+    /// </summary>
+    public sealed class SummaryBar : MonoBehaviour
+    {
+        [Header("왼쪽")]
+        [SerializeField] TMP_Text leftCaption;
+        [SerializeField] GameObject leftIcon;
+        [SerializeField] TMP_Text leftValue;
+
+        [Header("가운데")]
+        [SerializeField] GameObject middleGroup;
+        [SerializeField] SkinImage middleIcon;
+        [SerializeField] TMP_Text middleCaption;
+        [SerializeField] TMP_Text middleValue;
+        [SerializeField] GameObject gaugeGroup;
+        [SerializeField] Image gaugeFill;
+        [SerializeField] SkinImage gaugeFillSkin;
+
+        [Header("오른쪽")]
+        [SerializeField] Button ctaButton;
+        [SerializeField] TMP_Text ctaLabel;
+        [SerializeField] CanvasGroup ctaGroup;
+
+        public Button CtaButton => ctaButton;
+        public bool CtaInteractable => ctaButton != null && ctaButton.interactable;
+
+        public void SetLeft(string caption, string value, bool showIcon)
+        {
+            if (leftCaption != null) leftCaption.text = caption;
+            if (leftValue != null) leftValue.text = value;
+            if (leftIcon != null) leftIcon.SetActive(showIcon);
+        }
+
+        /// <summary>가운데 블록. <paramref name="fill"/>이 음수면 게이지를, 값 글자가 비면 값을 숨긴다.</summary>
+        public void SetMiddle(string iconKey, string caption, string value, float fill, bool red)
+        {
+            if (middleGroup != null) middleGroup.SetActive(true);
+            if (middleIcon != null) middleIcon.SetKey(iconKey);
+            if (middleCaption != null) middleCaption.text = caption;
+            if (middleValue != null)
+            {
+                middleValue.gameObject.SetActive(!string.IsNullOrEmpty(value));
+                middleValue.text = value;
+            }
+            if (gaugeGroup != null) gaugeGroup.SetActive(fill >= 0f);
+            if (fill >= 0f && gaugeFill != null)
+            {
+                gaugeFill.fillAmount = Mathf.Clamp01(fill);
+                if (gaugeFillSkin != null) gaugeFillSkin.SetKey(red ? SkinKeys.GaugeFillRed : SkinKeys.GaugeFillYellow);
+            }
+        }
+
+        public void HideMiddle()
+        {
+            if (middleGroup != null) middleGroup.SetActive(false);
+        }
+
+        public void SetCta(string label)
+        {
+            if (ctaLabel != null) ctaLabel.text = label;
+        }
+
+        /// <summary>CTA를 켜고 끈다. 꺼지면 어둡게 보인다.</summary>
+        public void SetCtaInteractable(bool on)
+        {
+            if (ctaButton != null) ctaButton.interactable = on;
+            if (ctaGroup != null) ctaGroup.alpha = on ? 1f : 0.5f;
+        }
+    }
+}

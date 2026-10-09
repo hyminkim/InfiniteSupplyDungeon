@@ -1,0 +1,75 @@
+using InfiniteSupplyDungeon.Domain;
+
+namespace InfiniteSupplyDungeon.Presentation.MobileUI
+{
+    /// <summary>코드가 쓰는 스킨 키 모음(= 스프라이트 파일명, 확장자 제외).</summary>
+    public static class SkinKeys
+    {
+        // 프레임·배경
+        public const string PanelFrame = "ui_panel_frame";
+        public const string PopupFrame = "ui_popup_frame";
+        public const string PopupTitle = "ui_popup_title";
+        public const string TopbarFrame = "ui_topbar_frame";
+        public const string TopbarDivider = "ui_topbar_divider";
+        public const string NavFrame = "ui_nav_frame";
+        public const string NavCell = "ui_nav_cell";
+        public const string NavCellSelected = "ui_nav_cell_selected";
+        public const string CardBg = "ui_card_bg";
+        public const string CtaGreen = "ui_cta_green";
+        public const string BtnBlank = "ui_btn_blank";
+        public const string DayBanner = "ui_day_banner";
+        public const string IconSlot = "ui_icon_slot";
+        public const string BtnMinus = "ui_btn_minus";
+        public const string BtnPlus = "ui_btn_plus";
+        public const string BtnMax = "ui_btn_max";
+        public const string ValueBox = "ui_valuebox";
+        public const string SliderTrack = "ui_slider_track";
+        public const string SliderFill = "ui_slider_fill";
+        public const string SliderKnob = "ui_slider_knob";
+        public const string SummaryBar = "ui_summary_bar";
+        public const string InfoboxFrame = "ui_infobox_frame";
+        public const string TableFrame = "ui_table_frame";
+        public const string TitlePlate = "ui_title_plate";
+        public const string SectionHeaderGreen = "ui_section_header_green";
+        public const string SectionHeaderBlue = "ui_section_header_blue";
+        public const string Subtab = "ui_subtab";
+        public const string SubtabSelected = "ui_subtab_selected";
+        public const string RumourCard = "ui_rumour_card";
+        public const string ScrollbarTrack = "ui_scrollbar_track";
+        public const string ScrollbarThumb = "ui_scrollbar_thumb";
+        public const string ArrowUp = "ui_arrow_up";
+        public const string ArrowDown = "ui_arrow_down";
+
+        // 게이지
+        public const string GaugeTrack = "ui_gauge_track";
+        public const string GaugeFillYellow = "ui_gauge_fill_yellow";
+        public const string GaugeFillRed = "ui_gauge_fill_red";
+
+        // 아이콘
+        public const string IconGold = "icon_gold";
+        public const string IconSun = "icon_sun";
+        public const string IconWarning = "icon_warning";
+        public const string IconTopbarWarehouse = "icon_topbar_warehouse";
+        public const string IconTopbarCounter = "icon_topbar_counter";
+        public const string IconTopbarWorkshop = "icon_topbar_workshop";
+        public const string IconRumourGuild = "icon_rumour_guild";
+        public const string IconRumourTavern = "icon_rumour_tavern";
+        public const string IconNavInfo = "icon_nav_info";
+        public const string IconNavTrade = "icon_nav_trade";
+        public const string IconNavWarehouse = "icon_nav_warehouse";
+        public const string IconNavWorkshop = "icon_nav_workshop";
+        public const string IconNavCounter = "icon_nav_counter";
+
+        // 일러스트
+        public const string IllustInfo = "illust_info";
+        public const string IllustTrade = "illust_trade";
+        public const string IllustWarehouse = "illust_warehouse";
+        public const string IllustWorkshop = "illust_workshop";
+        public const string IllustCounter = "illust_counter";
+        public const string IllustQuote = "illust_quote";
+        public const string IllustRumour = "illust_rumour";
+
+        public static string Tile(ItemId id) => "tile_" + id;
+        public static string Icon(ItemId id) => "icon_" + id;
+    }
+}
