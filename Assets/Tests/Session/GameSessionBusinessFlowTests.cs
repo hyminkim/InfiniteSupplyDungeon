@@ -5,7 +5,7 @@ using InfiniteSupplyDungeon.Session;
 
 namespace InfiniteSupplyDungeon.Tests.Session
 {
-    // 영업 개시가 진열 초안을 반영하는 규칙, 정산 중 진열/확장 규칙, 연출용 손님 수.
+    // 영업 개시가 확정하지 않은 초안(진열 포함)을 버리는 규칙, 정산 중 진열/확장 규칙, 연출용 손님 수.
     [TestFixture]
     public class GameSessionBusinessFlowTests
     {
@@ -24,7 +24,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // ── 영업 개시와 진열 초안 ─────────────────────────────────
 
         [Test]
-        public void OpenBusiness_applies_a_changed_display_draft_and_discards_the_other_drafts()
+        public void OpenBusiness_discards_every_unconfirmed_draft_including_display()
         {
             var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 6);
@@ -39,28 +39,32 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(1, rig.ChangedCount, "Changed는 정확히 한 번");
             Assert.AreEqual(GamePhase.Business, s.Phase);
 
-            int sold = s.Business.SoldOf(ItemId.IronSword).Quantity;
-            Assert.AreEqual(4, s.Shop.ItemOf(ItemId.IronSword).OnCounter + sold, "철검 4개가 매대에 올랐다가 일부가 팔렸다");
-            Assert.AreEqual(2, s.Shop.ItemOf(ItemId.IronSword).InWarehouse);
+            Assert.AreEqual(0, s.Business.SoldOf(ItemId.IronSword).Quantity, "확정하지 않은 진열은 반영되지 않아 팔 것이 없다");
+            Assert.AreEqual(0, s.Shop.ItemOf(ItemId.IronSword).OnCounter, "매대는 그대로");
+            Assert.AreEqual(6, s.Shop.ItemOf(ItemId.IronSword).InWarehouse, "창고도 그대로");
 
             Assert.IsTrue(s.Continue().Ok);
             Assert.AreEqual(0, s.Settlement.PurchaseCost, "확정하지 않은 매입은 버려진다");
-            Assert.AreEqual(s.Shop.ItemOf(ItemId.IronSword).OnCounter, s.DisplayDraft.LineOf(ItemId.IronSword).Target,
+            Assert.AreEqual(0, s.DisplayDraft.LineOf(ItemId.IronSword).Target,
                 "정산이 시작될 때 진열 초안은 매대에서 다시 시작한다");
         }
 
         [Test]
-        public void An_unchanged_display_draft_does_not_block_OpenBusiness()
+        public void A_confirmed_display_is_sold_while_a_later_unconfirmed_change_is_not_applied()
         {
             var rig = FullCounterRig();
             var s = rig.Session;
-            Assert.AreEqual(DomainError.InvalidQuantity, s.DisplayDraft.CanConfirm.Error, "ConfirmDisplay로는 확정할 수 없는 초안");
-            Assert.IsTrue(s.CanOpenBusiness().Ok);
+            s.SetDisplay(ItemId.Potion, 0);
+            s.SetDisplay(ItemId.Rations, 4);          // 확정하지 않음
             Assert.IsTrue(s.OpenBusiness().Ok);
+            Assert.AreEqual(0, s.Shop.ItemOf(ItemId.Rations).OnCounter);
+            Assert.AreEqual(10, s.Shop.ItemOf(ItemId.Rations).InWarehouse);
+            Assert.AreEqual(4, s.Shop.ItemOf(ItemId.Potion).OnCounter + s.Business.SoldOf(ItemId.Potion).Quantity,
+                "매대의 포션은 그대로 영업에 나선다");
         }
 
         [Test]
-        public void An_invalid_display_draft_blocks_OpenBusiness_without_changing_anything()
+        public void An_invalid_display_draft_does_not_block_OpenBusiness()
         {
             var rig = FullCounterRig();
             var s = rig.Session;
@@ -68,20 +72,15 @@ namespace InfiniteSupplyDungeon.Tests.Session
             s.SetDisplay(ItemId.Rations, 4);
             Assert.IsTrue(s.DisplayDraft.CanConfirm.Ok);
 
-            // 초안을 세운 뒤 도메인 쪽에서 식량 재고가 사라졌다 — 늘리기가 실패한다.
+            // 초안을 세운 뒤 도메인 쪽에서 식량 재고가 사라졌다 — 확정했다면 늘리기가 실패했을 초안.
             rig.Sim.Discard(ItemId.Rations, 10);
-            string before = SessionTestFactory.Fingerprint(rig);
-            int events = rig.ChangedCount;
+            Assert.AreEqual(DomainError.NotEnoughStock, s.DisplayDraft.CanConfirm.Error, "확정하려면 실패했을 초안");
 
-            Assert.AreEqual(DomainError.NotEnoughStock, s.CanOpenBusiness().Error);
-            var result = s.OpenBusiness();
-            Assert.IsFalse(result.Ok);
-            Assert.AreEqual(DomainError.NotEnoughStock, result.Error);
-            Assert.AreEqual(events, rig.ChangedCount, "Changed가 터지지 않는다");
-            Assert.AreEqual(before, SessionTestFactory.Fingerprint(rig), "상태가 하나도 바뀌지 않았다");
-            Assert.AreEqual(GamePhase.ShopOps, s.Phase);
-            Assert.AreEqual(DayStage.Trading, rig.Sim.Stage);
-            Assert.AreEqual(4, s.Shop.ItemOf(ItemId.Potion).OnCounter);
+            Assert.IsTrue(s.CanOpenBusiness().Ok, "확정하지 않은 초안은 영업 개시와 상관없다");
+            Assert.IsTrue(s.OpenBusiness().Ok);
+            Assert.AreEqual(GamePhase.Business, s.Phase);
+            Assert.AreEqual(0, s.Shop.ItemOf(ItemId.Rations).OnCounter);
+            Assert.AreEqual(4, s.Shop.ItemOf(ItemId.Potion).OnCounter + s.Business.SoldOf(ItemId.Potion).Quantity);
         }
 
         // ── 정산: 진열 · 폐기 가능, 확장 불가 ─────────────────────

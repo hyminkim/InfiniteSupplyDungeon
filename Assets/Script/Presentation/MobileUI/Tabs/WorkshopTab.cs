@@ -7,8 +7,10 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 공방 탭: 레시피가 있는 재료마다 가공 카드. 슬라이더 범위는 창고에 든 재료 수, 단위는 레시피 투입 수(InputCount)다.
-    /// 값은 세션이 공방 빈 자리로 붙잡은 투입 수량이고, 예상 결과물은 그 값 ÷ 투입 수다.
+    /// 공방 탭: 레시피가 있는 재료마다 가공 카드. ★ 카드의 값·슬라이더는 완제품 개수 단위다(+1 = 완제품 1개).
+    /// 세션의 가공 초안은 재료(투입) 개수 단위이므로 여기서 변환한다: 요청은 값 × 투입 수(InputCount), 표시는 ExpectedProducts.
+    /// 슬라이더 범위는 창고 재료로 만들 수 있는 완제품 수이고, 세션이 공방 빈 자리로 붙잡는다. 아래 줄은 소모 원자재량이다.
+    /// 카드 가운데 줄은 아이콘 없이 "제품 보유 n개"(창고+매대) / "재료 보유 n개"(창고)를 보여 준다.
     /// </summary>
     public sealed class WorkshopTab : ShopTabView
     {
@@ -48,7 +50,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var material = MaterialAt(index);
             if (material == null) return;
-            var result = session.SetCraft(material.Value, value);
+            int inputCount = session.CraftDraft.Lines[index].InputCount;
+            var result = session.SetCraft(material.Value, value * inputCount); // 완제품 개수 → 투입 재료 개수
             if (!result.Ok) Fail(result);
         }
 
@@ -90,12 +93,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var line = draft.Lines[i];
                 card.Configure(SkinKeys.Tile(line.Product), NameOf(items, line.Product));
                 card.SetDescription(DescriptionOf(items, line.Product));
-                card.SetMiddle(SkinKeys.Icon(line.Material), line.InputCount + " : 1",
-                    NameOf(items, line.Material) + " 보유 " + line.InWarehouse);
+                var product = session.Shop.ItemOf(line.Product);
+                // 제품 이름은 카드 제목에 있으므로 첫 줄은 짧게 둔다(긴 이름이 오른쪽 버튼을 침범하지 않게).
+                card.SetMiddle(null, "제품 보유 " + (product.InWarehouse + product.OnCounter) + "개",
+                    NameOf(items, line.Material) + " 보유 " + line.InWarehouse + "개");
                 card.SetCaption("가공 수량");
-                card.SetRange(line.InWarehouse, line.InputCount);
-                card.SetValue(line.Quantity);
-                card.SetFooter("예상 결과물", line.ExpectedProducts + "개");
+                card.SetRange(line.InWarehouse / line.InputCount, 1);
+                card.SetValue(line.ExpectedProducts);
+                card.SetFooter("소모 원자재", NameOf(items, line.Material) + " " + line.Quantity + "개");
             }
 
             if (summary != null)

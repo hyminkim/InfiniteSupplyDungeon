@@ -303,14 +303,6 @@ namespace InfiniteSupplyDungeon.Session
             return error;
         }
 
-        // 진열 초안이 지금 매대와 한 품목이라도 다르면 true.
-        bool DisplayDraftDiffers()
-        {
-            foreach (var product in ItemIds.Products)
-                if (displayDraft[(int)product] != sim.Shop.CounterOf(product)) return true;
-            return false;
-        }
-
         // 진열 명령은 ShopOps와 Settlement에서 허용된다(확장은 ShopOps만).
         bool InDisplayPhase => phase == GamePhase.ShopOps || phase == GamePhase.Settlement;
 

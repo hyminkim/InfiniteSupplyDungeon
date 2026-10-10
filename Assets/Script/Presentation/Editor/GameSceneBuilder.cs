@@ -359,8 +359,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var cells = NewRect("Cells", navRect);
             Stretch(cells, 26f, 26f, 26f, 26f);
 
-            string[] names = { "정보", "거래", "창고", "공방", "매대" };
-            string[] icons = { SkinKeys.IconNavInfo, SkinKeys.IconNavTrade, SkinKeys.IconNavWarehouse, SkinKeys.IconNavWorkshop, SkinKeys.IconNavCounter };
+            string[] names = { "정보", "거래", "공방", "매대", "창고" }; // ShopTab 순서
+            string[] icons = { SkinKeys.IconNavInfo, SkinKeys.IconNavTrade, SkinKeys.IconNavWorkshop, SkinKeys.IconNavCounter, SkinKeys.IconNavWarehouse };
 
             var so = new SerializedObject(nav);
             var array = so.FindProperty("cells");

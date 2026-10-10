@@ -16,7 +16,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] BottomNav nav;
         [SerializeField] SkinImage illustration;
 
-        [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WarehouseTab, WorkshopTab, CounterTab")]
+        [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab")]
         [SerializeField] GameObject[] tabPanels;
 
         ShopTab current = ShopTab.Info;

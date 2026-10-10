@@ -22,7 +22,7 @@ Any command called in the wrong phase returns `WrongStage`, changes nothing and 
 | Command | Legal in | Notes |
 |---|---|---|
 | `Continue()` | Business, Settlement, Night | ShopOps leaves via `OpenBusiness`. `CanContinue()` previews. |
-| `OpenBusiness()` | ShopOps | **Applies a changed display draft first** (atomic; an invalid draft blocks opening, so no separate `ConfirmDisplay` is needed). Unconfirmed buy and craft drafts are discarded. Crafting happens here, from what is already in the workshop. `CanOpenBusiness()` previews. |
+| `OpenBusiness()` | ShopOps | Unconfirmed buy, craft **and display** drafts are discarded (display works like buy/craft: only a confirmed `ConfirmDisplay` changes the counter; an invalid unconfirmed display draft does not block opening). Crafting happens here, from what is already in the workshop. `CanOpenBusiness()` previews. |
 | `SetBuy(material, qty)` / `SetBuyMax(material)` / `ClearBuy()` | ShopOps | Draft only. qty < 0 -> `InvalidQuantity`, non-material -> `NotAMaterial`; clamped to `MaxQuantity`. |
 | `ConfirmBuy()` | ShopOps | Validates the whole draft, applies all-or-nothing (Materials order), clears draft. Empty draft -> `InvalidQuantity`. All units go to the warehouse and the total may not exceed free warehouse space (`WouldOverflow`), nor gold (`NotEnoughGold`) or quota (`QuotaExceeded`). |
 | `SetCraft(material, qty)` / `SetCraftMax(material)` / `ClearCraft()` | ShopOps | Draft only. Quantities are in **material units**, rounded down to a multiple of the recipe's input count and clamped to `MaxQuantity` (= min(warehouse stock, free workshop space minus other lines), rounded down). qty < 0 -> `InvalidQuantity`, non-material -> `NotAMaterial`. |

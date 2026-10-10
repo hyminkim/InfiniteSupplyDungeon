@@ -131,30 +131,17 @@ namespace InfiniteSupplyDungeon.Session
         public CommandResult CanOpenBusiness()
         {
             if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
-            // 진열 초안이 지금 매대와 다르면 영업 개시가 그대로 반영한다 — 반영할 수 없는 초안이면 영업도 열지 않는다.
-            if (DisplayDraftDiffers())
-            {
-                var display = ValidateDisplayDraft();
-                if (!display.Ok) return display;
-            }
             return FromError(sim.CanOpenBusiness()); // 창고 과적이 남았으면 OverflowNotCleared.
         }
 
         /// <summary>
-        /// 영업 개시(ShopOps → Business). 바뀐 진열 초안은 먼저 반영하고, 확정하지 않은 매입·제작 초안은 그냥 버려진다.
+        /// 영업 개시(ShopOps → Business). 확정하지 않은 매입·제작·진열 초안은 그냥 버려진다.
         /// <c>OpenBusiness</c>를 부르는 유일한 곳이다.
         /// </summary>
         public CommandResult OpenBusiness()
         {
             var check = CanOpenBusiness();
             if (!check.Ok) return check;
-
-            if (DisplayDraftDiffers())
-            {
-                var applyError = ApplyDisplayDraft(); // 위에서 검증했으므로 실패하면 버그다.
-                if (applyError != DomainError.None)
-                    throw new InvalidOperationException($"검증된 진열 초안을 반영하지 못했다: {applyError}");
-            }
 
             // ★ 연출용 손님 수. 시뮬레이션 rng가 아니라 presentationRng로 뽑는다.
             // 사용자 승인 하에 일부러 거칠게 노출한다: N = uniform[pop/2, pop]이고 밖으로 나가는 것은 1 + N/100뿐이다(N도 인구도 아니다).

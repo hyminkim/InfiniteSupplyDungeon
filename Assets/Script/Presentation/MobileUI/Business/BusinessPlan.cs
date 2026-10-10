@@ -3,31 +3,33 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
-    /// <summary>손님 한 명이 산 것과 하는 말. 아무것도 안 샀으면 <see cref="Bought"/>가 비어 있다.</summary>
+    /// <summary>
+    /// 손님 한 명이 산 것과 하는 말. 팔린 개수마다 말풍선이 하나씩이다: <see cref="Units"/>[i]를 살 때 <see cref="Lines"/>[i]를 말한다.
+    /// 아무것도 안 샀으면 <see cref="Units"/>는 비어 있고 <see cref="Lines"/>는 <see cref="BusinessPlan.BrowseLine"/> 하나뿐이다.
+    /// </summary>
     public sealed class CustomerPlan
     {
-        public readonly List<KeyValuePair<ItemId, int>> Bought = new List<KeyValuePair<ItemId, int>>();
-        public string Line;
+        /// <summary>산 개수 하나하나(제품 순서대로, 한 개 = 한 항목).</summary>
+        public readonly List<ItemId> Units = new List<ItemId>();
+        /// <summary>말풍선 대사. 샀으면 <see cref="Units"/>와 같은 길이, 안 샀으면 구경 대사 하나.</summary>
+        public readonly List<string> Lines = new List<string>();
 
-        public bool HasPurchase => Bought.Count > 0;
-
-        public int UnitsOf(ItemId product)
-        {
-            foreach (var pair in Bought)
-                if (pair.Key == product) return pair.Value;
-            return 0;
-        }
+        public bool HasPurchase => Units.Count > 0;
     }
 
     /// <summary>
-    /// 영업 연출 계획(순수 C# — UnityEngine 없음). 오늘 팔린 개수를 손님들에게 최대한 고르게 나누고 대사를 정한다.
-    /// 같은 입력이면 항상 같은 결과다(대사 난수는 <c>new Random(day)</c>).
+    /// 영업 연출 계획(순수 C# — UnityEngine 없음). 오늘 팔린 개수를 손님들에게 최대한 고르게 나누고, 팔린 개수마다 말풍선 대사를 정한다.
+    /// 손님 수는 세션이 정한 <c>CustomerCount</c> 그대로다. 같은 입력이면 항상 같은 결과다(대사 난수는 <c>new Random(day)</c>).
+    /// 전체 길이는 손님 수 × 0.6초(걸어오기) + 말풍선 수 × 0.7초를 5~10초로 맞춘 것이다.
     /// </summary>
     public static class BusinessPlan
     {
         public const float MinSeconds = 5f;
         public const float MaxSeconds = 10f;
-        public const float SecondsPerCustomer = 2f;
+        /// <summary>손님 한 명이 카운터에 서기까지의 몫.</summary>
+        public const float SecondsPerCustomer = 0.6f;
+        /// <summary>말풍선 하나가 떠 있는 몫.</summary>
+        public const float SecondsPerBubble = 0.7f;
         public const double RumourChance = 0.25;
 
         public static readonly string[] GenericLines =
@@ -37,17 +39,30 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public const string BrowseLine = "오늘은 구경만 하겠소.";
 
-        /// <summary>전체 연출 길이 = clamp(손님 수 × 2초, 5초, 10초).</summary>
-        public static float TotalSeconds(int customers)
+        /// <summary>5~10초로 줄이거나 늘이기 전의 길이 = 손님 수 × 0.6 + 말풍선 수 × 0.7.</summary>
+        public static float RawSeconds(int customers, int bubbles) =>
+            customers * SecondsPerCustomer + bubbles * SecondsPerBubble;
+
+        /// <summary>전체 연출 길이 = clamp(손님 수 × 0.6초 + 말풍선 수 × 0.7초, 5초, 10초).</summary>
+        public static float TotalSeconds(int customers, int bubbles)
         {
-            float seconds = customers * SecondsPerCustomer;
+            float seconds = RawSeconds(customers, bubbles);
             if (seconds < MinSeconds) return MinSeconds;
             return seconds > MaxSeconds ? MaxSeconds : seconds;
+        }
+
+        /// <summary>계획 전체의 말풍선 수(= 대사 줄 수의 합).</summary>
+        public static int BubbleCount(IList<CustomerPlan> plans)
+        {
+            int bubbles = 0;
+            for (int i = 0; i < plans.Count; i++) bubbles += plans[i].Lines.Count;
+            return bubbles;
         }
 
         /// <summary>
         /// <paramref name="soldByProduct"/>는 <see cref="ItemIds.Products"/> 순서의 판매 수량이다.
         /// 손님 i는 ⌊합계/손님수⌋ 또는 +1개를 받는다(앞사람부터 +1). 개수는 제품 순서대로 한 줄로 이어 붙여 나눠 준다.
+        /// 산 개수마다 대사 한 줄: 보통은 일반 대사, <see cref="RumourChance"/>의 확률로 소문이 있으면 소문 대사.
         /// </summary>
         public static List<CustomerPlan> Build(int customerCount, int[] soldByProduct, IList<string> rumours, int day)
         {
@@ -77,21 +92,30 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     }
                     if (leftInProduct == 0) break;
 
-                    int take = units < leftInProduct ? units : leftInProduct;
-                    plan.Bought.Add(new KeyValuePair<ItemId, int>(ItemIds.Products[productIndex], take));
-                    leftInProduct -= take;
-                    units -= take;
+                    plan.Units.Add(ItemIds.Products[productIndex]);
+                    leftInProduct--;
+                    units--;
                 }
 
-                // 난수는 손님마다 항상 두 번 뽑는다 — 사는 것·소문 유무와 상관없이 대사 순서가 흔들리지 않게.
-                double chance = rng.NextDouble();
-                int pick = rng.Next(1000);
+                // 난수는 대사 한 줄마다 항상 두 번 뽑는다 — 소문 유무와 상관없이 대사 순서가 흔들리지 않게.
                 if (!plan.HasPurchase)
-                    plan.Line = BrowseLine;
-                else if (rumours != null && rumours.Count > 0 && chance < RumourChance)
-                    plan.Line = rumours[pick % rumours.Count];
+                {
+                    rng.NextDouble();
+                    rng.Next(1000);
+                    plan.Lines.Add(BrowseLine);
+                }
                 else
-                    plan.Line = GenericLines[pick % GenericLines.Length];
+                {
+                    for (int u = 0; u < plan.Units.Count; u++)
+                    {
+                        double chance = rng.NextDouble();
+                        int pick = rng.Next(1000);
+                        if (rumours != null && rumours.Count > 0 && chance < RumourChance)
+                            plan.Lines.Add(rumours[pick % rumours.Count]);
+                        else
+                            plan.Lines.Add(GenericLines[pick % GenericLines.Length]);
+                    }
+                }
                 plans.Add(plan);
             }
             return plans;

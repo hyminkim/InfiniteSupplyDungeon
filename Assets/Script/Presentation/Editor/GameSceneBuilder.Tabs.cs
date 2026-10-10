@@ -23,7 +23,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         // ── 탭 호스트 ───────────────────────────────────────────
 
-        /// <summary>ShopTab 순서(정보, 거래, 창고, 공방, 매대)대로 탭 오브젝트를 만든다.</summary>
+        /// <summary>ShopTab 순서(정보, 거래, 공방, 매대, 창고)대로 탭 오브젝트를 만든다.</summary>
         static GameObject[] BuildTabs(RectTransform tabHost)
         {
             var cardPrefab = BuildQuantityCardPrefab();
@@ -33,11 +33,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var info = BuildInfoTab(tabHost, dayBannerPrefab, rumourCardPrefab);
             var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Materials.Length, out _);
-            var warehouse = BuildWarehouseTab(tabHost);
             var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Materials.Length, out _);
             var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
+            var warehouse = BuildWarehouseTab(tabHost, summaryPrefab);
 
-            return new[] { info, trade, warehouse, workshop, counter };
+            return new[] { info, trade, workshop, counter, warehouse };
         }
 
         /// <summary>카드 N장이 든 스크롤 + 아래에 붙는 요약 줄. 탭 컴포넌트의 cards/summary 필드를 배선한다.</summary>
@@ -67,6 +67,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 cards[i] = instance.GetComponent<QuantityCard>();
             }
 
+            var summaryObject = AddSummaryBar(tab, summaryPrefab);
+
+            SetObjectArray(component, "cards", cards);
+            SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
+            return tab.gameObject;
+        }
+
+        /// <summary>탭 아래쪽에 요약 줄(SummaryHeight)을 붙인다. 위쪽 내용은 SummaryHeight + 10 만큼 비워 둔다.</summary>
+        static GameObject AddSummaryBar(RectTransform tab, GameObject summaryPrefab)
+        {
             var summaryObject = (GameObject)PrefabUtility.InstantiatePrefab(summaryPrefab, tab);
             summaryObject.name = "SummaryBar";
             var summaryRect = (RectTransform)summaryObject.transform;
@@ -75,10 +85,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             summaryRect.pivot = new Vector2(0.5f, 0f);
             summaryRect.anchoredPosition = Vector2.zero;
             summaryRect.sizeDelta = new Vector2(0f, SummaryHeight);
-
-            SetObjectArray(component, "cards", cards);
-            SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
-            return tab.gameObject;
+            return summaryObject;
         }
 
         /// <summary>세로 ScrollRect(뷰포트는 RectMask2D). 반환값은 Content. 좌·아래·오른쪽·위 여백으로 배치한다.</summary>
@@ -176,10 +183,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var valueBox = NewRect("ValueBox", controls);
             TL(valueBox, 118f, 32f, 110f, 54f);
-            AddImage(valueBox, SkinKeys.ValueBox, true);
-            var valueLabel = NewRect("Value", valueBox);
-            Stretch(valueLabel, 4f, 4f, 4f, 4f);
-            var valueText = AddText(valueLabel, "0", 32, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var valueBoxImage = AddImage(valueBox, SkinKeys.ValueBox, true);
+            var valueInput = BuildValueInput(valueBox, valueBoxImage);
 
             var plus = BuildRepeatButton(controls, "Plus", SkinKeys.BtnPlus, 234f, 32f, 56f, 54f);
 
@@ -207,11 +212,51 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("middleIcon", middleIconRect.GetComponent<SkinImage>()),
                 ("middleLine1", middleLine1), ("middleLine2", middleLine2),
                 ("caption", caption),
-                ("zeroButton", zero), ("minusButton", minus), ("valueText", valueText),
+                ("zeroButton", zero), ("minusButton", minus), ("valueInput", valueInput),
                 ("plusButton", plus), ("maxButton", maxButton), ("slider", slider),
                 ("footerCaption", footerCaption), ("footerValue", footerValue));
 
             return SaveWidgetPrefab(root.gameObject, "QuantityCard");
+        }
+
+        /// <summary>
+        /// 값 칸의 숫자 입력(TMP_InputField). ValueBox 이미지가 배경이고 입력 칸은 그 안을 채운다.
+        /// 눌림을 받으려면 입력 칸에 레이캐스트가 되는 그래픽이 있어야 하므로 투명 이미지를 깔고, 시각 반응(targetGraphic)은 ValueBox 이미지에 준다.
+        /// </summary>
+        static TMP_InputField BuildValueInput(RectTransform valueBox, Image valueBoxImage)
+        {
+            var inputRect = NewRect("Input", valueBox);
+            Stretch(inputRect, 4f, 4f, 4f, 4f);
+            var hit = inputRect.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0f);
+            hit.raycastTarget = true;
+
+            var areaRect = NewRect("Text Area", inputRect);
+            Stretch(areaRect);
+            areaRect.gameObject.AddComponent<RectMask2D>();
+
+            var textRect = NewRect("Text", areaRect);
+            Stretch(textRect);
+            var text = AddText(textRect, "0", 32, UiColors.Bright, TextAlignmentOptions.Midline, true);
+
+            var input = inputRect.gameObject.AddComponent<TMP_InputField>();
+            input.textViewport = areaRect;
+            input.textComponent = text;
+            input.fontAsset = fontBold;
+            input.targetGraphic = valueBoxImage;
+            input.contentType = TMP_InputField.ContentType.IntegerNumber;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.characterLimit = 5;
+            input.keyboardType = TouchScreenKeyboardType.NumberPad;
+            input.onFocusSelectAll = true;
+            input.customCaretColor = true;
+            input.caretColor = UiColors.Bright;
+            var selection = UiColors.Bright;
+            selection.a = 0.35f;
+            input.selectionColor = selection;
+            input.placeholder = null;
+            input.text = "0";
+            return input;
         }
 
         static Button BuildBlankButton(RectTransform parent, string name, float x, float y, float w, float h, string label)
@@ -448,7 +493,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         // ── 창고 탭 ─────────────────────────────────────────────
 
-        static GameObject BuildWarehouseTab(RectTransform tabHost)
+        static GameObject BuildWarehouseTab(RectTransform tabHost, GameObject summaryPrefab)
         {
             var tab = NewRect("WarehouseTab", tabHost);
             Stretch(tab);
@@ -456,8 +501,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 현황 상자
             // 세로 배치: 현황 상자 → (초과 안내) → (손상 안내) → 표. 안내가 꺼지면 표가 올라온다.
-            var stack = NewRect("Stack", tab);
-            Stretch(stack);
+            // 아래 SummaryHeight + 10은 요약 줄 자리. 내용이 남는 높이를 넘으면 스크롤된다.
+            var stack = BuildScroll(tab, "Scroll", 0f, SummaryHeight + 10f, 0f, 0f, out _);
+            stack.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var vlg = stack.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 10f;
             vlg.childAlignment = TextAnchor.UpperLeft;
@@ -559,6 +605,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Refs(component,
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fill.GetComponent<SkinImage>()),
                 ("overflowText", overflow), ("damagedText", damaged), ("cleanupButton", cleanupButton));
+            var summaryObject = AddSummaryBar(tab, summaryPrefab);
+            SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
             SetArraySize(component, "rows", 8);
             for (int i = 0; i < 8; i++)
             {

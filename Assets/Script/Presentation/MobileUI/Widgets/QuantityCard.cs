@@ -7,7 +7,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 수량 카드: 아이콘·제목·정보 줄 + 오른쪽의 [0][-][값][+][MAX] 와 슬라이더가 이 게임의 얼굴이다.
-    /// 매입·가공·진열 탭이 같은 카드를 쓴다. 카드는 세션을 모른다 — 요청을 이벤트로 올리고, 세션이 붙잡은 값을 <see cref="SetValue"/>로 되받아 그린다.
+    /// 매입·가공·진열·창고 정리가 같은 카드를 쓴다. 값 칸은 숫자를 눌러 직접 칠 수도 있다(입력을 마치면 한 번 요청한다).
+    /// 카드는 세션을 모른다 — 요청을 이벤트로 올리고, 세션이 붙잡은 값을 <see cref="SetValue"/>로 되받아 그린다.
     ///
     /// ★ 슬라이더의 "범위"는 자연스러운 최댓값(예: 시장 물량)이고, 세션이 "값"을 지금 허용되는 만큼(골드·공간)으로 붙잡는다.
     /// 그래서 허용치를 넘겨 끌면 손잡이가 허용 지점에 걸려 멈춘다 — 범위로 허용치를 쓰지 않는다.
@@ -38,7 +39,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text caption;
         [SerializeField] Button zeroButton;
         [SerializeField] RepeatButton minusButton;
-        [SerializeField] TMP_Text valueText;
+        [Tooltip("값 칸: 숫자를 눌러 직접 입력한다. 입력을 마치면(onEndEdit) 값을 요청한다")]
+        [SerializeField] TMP_InputField valueInput;
         [SerializeField] RepeatButton plusButton;
         [SerializeField] Button maxButton;
         [SerializeField] Slider slider;
@@ -76,6 +78,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (slider != null) slider.onValueChanged.AddListener(OnSliderChanged);
             if (zeroButton != null) zeroButton.onClick.AddListener(() => ValueRequested?.Invoke(0));
             if (maxButton != null) maxButton.onClick.AddListener(() => MaxRequested?.Invoke());
+            if (valueInput != null) valueInput.onEndEdit.AddListener(OnValueTyped);
             if (minusButton != null) minusButton.onRepeat.AddListener(() => ValueRequested?.Invoke(Mathf.Max(0, currentValue - step)));
             if (plusButton != null) plusButton.onRepeat.AddListener(() => ValueRequested?.Invoke(currentValue + step));
         }
@@ -127,12 +130,78 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
+        /// <summary>
+        /// 가운데 칸: 아이콘 + 두 줄. <paramref name="iconKey"/>가 null/빈 문자열이면 아이콘을 숨기고 두 줄을 아이콘이 있던 자리부터 시작한다
+        /// (줄의 원래 위치·폭·정렬은 처음 한 번 저장해 두었다가 아이콘이 다시 보이면 되돌린다).
+        /// </summary>
         public void SetMiddle(string iconKey, string line1, string line2)
         {
             if (middleGroup != null) middleGroup.SetActive(true);
-            if (middleIcon != null) middleIcon.SetKey(iconKey);
+            bool showIcon = !string.IsNullOrEmpty(iconKey);
+            if (middleIcon != null)
+            {
+                middleIcon.gameObject.SetActive(showIcon);
+                if (showIcon) middleIcon.SetKey(iconKey);
+            }
+            PlaceMiddleLines(showIcon);
             if (middleLine1 != null) middleLine1.text = line1;
             if (middleLine2 != null) middleLine2.text = line2;
+        }
+
+        struct LineLayout
+        {
+            public Vector2 position;
+            public Vector2 size;
+            public TextAlignmentOptions alignment;
+        }
+
+        LineLayout line1Original, line2Original;
+        bool middleCached;
+
+        void PlaceMiddleLines(bool iconShown)
+        {
+            if (middleIcon == null || middleLine1 == null || middleLine2 == null) return;
+            if (!middleCached)
+            {
+                middleCached = true;
+                line1Original = Capture(middleLine1);
+                line2Original = Capture(middleLine2);
+            }
+            if (iconShown)
+            {
+                Apply(middleLine1, line1Original);
+                Apply(middleLine2, line2Original);
+                return;
+            }
+            // 두 줄 모두 아이콘의 왼쪽 끝에서 시작하고 오른쪽 끝은 그대로 둔다(폭이 그만큼 늘어난다). 왼쪽 정렬로 맞춘다.
+            float iconX = middleIcon.GetComponent<RectTransform>().anchoredPosition.x;
+            Apply(middleLine1, Moved(line1Original, iconX));
+            Apply(middleLine2, Moved(line2Original, iconX));
+        }
+
+        static LineLayout Capture(TMP_Text line)
+        {
+            var rect = line.rectTransform;
+            return new LineLayout { position = rect.anchoredPosition, size = rect.sizeDelta, alignment = line.alignment };
+        }
+
+        static LineLayout Moved(LineLayout original, float leftX)
+        {
+            float grow = original.position.x - leftX;
+            return new LineLayout
+            {
+                position = new Vector2(leftX, original.position.y),
+                size = new Vector2(original.size.x + grow, original.size.y),
+                alignment = TextAlignmentOptions.MidlineLeft,
+            };
+        }
+
+        static void Apply(TMP_Text line, LineLayout layout)
+        {
+            var rect = line.rectTransform;
+            rect.anchoredPosition = layout.position;
+            rect.sizeDelta = layout.size;
+            line.alignment = layout.alignment;
         }
 
         public void HideMiddle()
@@ -178,7 +247,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Wire();
             currentValue = value;
             if (slider != null) slider.SetValueWithoutNotify(value);
-            if (valueText != null) valueText.text = value.ToString();
+            // 입력 중에는 플레이어가 치는 글자를 덮어쓰지 않는다 — 끝나면(onEndEdit) 다시 그린다.
+            if (valueInput != null && !valueInput.isFocused) valueInput.SetTextWithoutNotify(value.ToString());
+        }
+
+        // 입력을 마쳤다: 비었거나 숫자가 아니면 지금 값으로 되돌리고, 아니면 요청한다(세션이 붙잡은 값이 SetValue로 돌아온다).
+        void OnValueTyped(string raw)
+        {
+            if (int.TryParse(raw, out int parsed)) ValueRequested?.Invoke(Mathf.Max(0, parsed));
+            if (valueInput != null) valueInput.SetTextWithoutNotify(currentValue.ToString()); // 요청이 붙잡혀 같은 값이어도 글자를 맞춘다
         }
 
         public void SetInteractable(bool on)
@@ -191,6 +268,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             bool active = interactable && sliderMax > 0;
             if (slider != null) slider.interactable = active;
+            if (valueInput != null) valueInput.interactable = active;
             if (zeroButton != null) zeroButton.interactable = active;
             if (minusButton != null) minusButton.GetComponent<Button>().interactable = active;
             if (plusButton != null) plusButton.GetComponent<Button>().interactable = active;

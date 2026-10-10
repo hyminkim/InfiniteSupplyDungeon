@@ -12,8 +12,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 영업 화면(Business 단계; Settlement 단계에는 결산 창 뒤에서 마지막 모습으로 남는다).
-    /// 배경 위에 손님이 한 명씩 차례로 카운터 앞에 서서 말풍선을 띄우고, 산 것이 있으면 머리 위에 코인, 카운터에 물건이 뜨며
-    /// 아래 판매 현황 판의 남은 수량·게이지가 줄어든다. 끝나면(또는 건너뛰면) 0.8초 뒤 <c>session.Continue()</c>로 결산에 넘어간다.
+    /// 배경 위에 손님이 한 명씩 차례로 카운터 앞에 선다. 산 개수마다 말풍선이 하나씩 뜨고(말풍선은 늘 하나뿐 — 앞의 것이 사라진 뒤 다음 것),
+    /// 그때마다 손님 머리 위에 코인, 카운터에 그 제품 아이콘이 뜨며 아래 판매 현황 판의 그 제품이 정확히 1 줄어든다.
+    /// 아무것도 안 산 손님은 구경 말풍선 하나만 띄운다(코인·물건·판 변화 없음).
+    /// 전체 길이는 <see cref="BusinessPlan.TotalSeconds"/>(5~10초)이고, 걸어오는 몫(0.6)과 말풍선 몫(0.7)을 같은 비율로 늘여 맞춘다.
+    /// 끝나면(또는 건너뛰면 — 판은 곧바로 최종 수량) 0.8초 뒤 <c>session.Continue()</c>로 결산에 넘어간다.
     ///
     /// 연출 위치(대기열 맨 앞·카운터)는 배경 그림 RectTransform 안의 정규화 앵커라 화면 비율이 달라도 그림을 따라간다.
     /// 진열 수량(열 때) = 매대 수량(영업 중엔 이미 판매 반영) + 팔린 수량. 결산 중 정리로 매대가 바뀌어도 판은 그대로다.
@@ -164,7 +167,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var report = session.Business;
             int customers = Mathf.Max(1, report != null ? report.CustomerCount : 1);
-            float per = BusinessPlan.TotalSeconds(customers) / customers;
 
             var rumours = new List<string>();
             var morning = session.Morning;
@@ -172,29 +174,43 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 foreach (var rumour in morning.Rumours) rumours.Add(events.PhraseTextOf(rumour.PhraseId));
 
             var plans = BusinessPlan.Build(customers, sold, rumours, session.Day);
+
+            // 전체를 5~10초에 맞추려고 걸어오는 몫과 말풍선 몫을 같은 비율로 늘이거나 줄인다.
+            int bubbles = BusinessPlan.BubbleCount(plans);
+            float raw = BusinessPlan.RawSeconds(plans.Count, bubbles);
+            float scale = raw > 0f ? BusinessPlan.TotalSeconds(plans.Count, bubbles) / raw : 1f;
+            float walk = BusinessPlan.SecondsPerCustomer * scale;
+            float bubbleSeconds = BusinessPlan.SecondsPerBubble * scale;
+
             for (int i = 0; i < plans.Count; i++)
-                yield return Serve(plans[i], per);
+                yield return Serve(plans[i], walk, bubbleSeconds);
 
             main = null;
             finishing = StartCoroutine(FinishAfterDelay());
         }
 
-        IEnumerator Serve(CustomerPlan plan, float seconds)
+        IEnumerator Serve(CustomerPlan plan, float walkSeconds, float bubbleSeconds)
         {
-            float fade = Mathf.Min(0.15f, seconds * 0.2f);
-            ShowBubble(plan.Line);
-            StartCoroutine(UiTween.Run(fade, t => bubbleGroup.alpha = t));
+            if (walkSeconds > 0f) yield return new WaitForSecondsRealtime(walkSeconds);
 
-            if (plan.HasPurchase)
+            float fade = Mathf.Min(0.15f, bubbleSeconds * 0.2f);
+            for (int i = 0; i < plan.Lines.Count; i++)
             {
-                StartCoroutine(PopCoin(seconds));
-                StartCoroutine(PopItems(plan, seconds));
-                foreach (var pair in plan.Bought) Reduce(pair.Key, pair.Value);
-            }
+                ShowBubble(plan.Lines[i]);
+                StartCoroutine(UiTween.Run(fade, t => bubbleGroup.alpha = t));
 
-            yield return new WaitForSecondsRealtime(Mathf.Max(0f, seconds - fade));
-            yield return UiTween.Run(fade, t => bubbleGroup.alpha = 1f - t);
-            HideBubble();
+                if (i < plan.Units.Count)
+                {
+                    var product = plan.Units[i];
+                    StartCoroutine(PopCoin(bubbleSeconds));
+                    StartCoroutine(PopItem(product, bubbleSeconds));
+                    Reduce(product, 1);
+                }
+
+                yield return new WaitForSecondsRealtime(Mathf.Max(0f, bubbleSeconds - fade));
+                yield return UiTween.Run(fade, t => bubbleGroup.alpha = 1f - t);
+                HideBubble();
+            }
         }
 
         void Reduce(ItemId product, int units)
@@ -256,36 +272,26 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Despawn(coin);
         }
 
-        IEnumerator PopItems(CustomerPlan plan, float seconds)
+        IEnumerator PopItem(ItemId product, float seconds)
         {
-            var spawned = new List<GameObject>();
-            int count = plan.Bought.Count;
-            for (int i = 0; i < count; i++)
-            {
-                var icon = Spawn(itemTemplate, counterAnchor, SkinKeys.Icon(plan.Bought[i].Key));
-                if (icon == null) continue;
-                var rect = (RectTransform)icon.transform;
-                float spread = 100f;
-                rect.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * spread, 0f);
-                spawned.Add(icon);
-            }
+            var icon = Spawn(itemTemplate, counterAnchor, SkinKeys.Icon(product));
+            if (icon == null) yield break;
+            var rect = (RectTransform)icon.transform;
+            rect.anchoredPosition = Vector2.zero;
+            var group = icon.GetComponent<CanvasGroup>();
 
             float life = Mathf.Min(1.3f, seconds * 0.95f);
             yield return UiTween.Run(life, t =>
             {
-                foreach (var icon in spawned)
-                {
-                    if (icon == null) continue;
-                    var rect = (RectTransform)icon.transform;
-                    float scale = Mathf.Lerp(0.3f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 4f)));
-                    rect.localScale = new Vector3(scale, scale, 1f);
-                    var pos = rect.anchoredPosition;
-                    pos.y = 36f * UiTween.EaseOutCubic(t);
-                    rect.anchoredPosition = pos;
-                    icon.GetComponent<CanvasGroup>().alpha = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
-                }
+                if (rect == null) return;
+                float scale = Mathf.Lerp(0.3f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 4f)));
+                rect.localScale = new Vector3(scale, scale, 1f);
+                var pos = rect.anchoredPosition;
+                pos.y = 36f * UiTween.EaseOutCubic(t);
+                rect.anchoredPosition = pos;
+                group.alpha = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
             });
-            foreach (var icon in spawned) Despawn(icon);
+            Despawn(icon);
         }
 
         // 템플릿을 복제해 앵커 아래에 둔다. 앵커 위치가 곧 (0,0)이다.
