@@ -52,13 +52,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         /// <summary>창을 연다. 확인을 누르면 먼저 닫고 <paramref name="onConfirmAction"/>을 부른다.</summary>
-        public void Show(string title, string body, Action onConfirmAction, string confirmText = "확인")
+        public void Show(string title, string body, Action onConfirmAction, string confirmText = "확인", bool showCancel = true)
         {
             Wire();
             onConfirm = onConfirmAction;
             if (titleText != null) titleText.text = title;
             if (bodyText != null) bodyText.text = body;
             if (confirmLabel != null) confirmLabel.text = confirmText;
+            if (cancelButton != null) cancelButton.gameObject.SetActive(showCancel);
             if (modal != null) modal.SetActive(true);
             if (bodyScroll != null)
             {

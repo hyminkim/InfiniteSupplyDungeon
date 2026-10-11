@@ -98,7 +98,7 @@ namespace InfiniteSupplyDungeon.Session
                     var r = rumourDays[i].Rumours[k];
                     rumours[k] = new RumourView(r.Source, r.PhraseId, isNew);
                 }
-                days[i] = new RumourDay(rumourDays[i].Day, Array.AsReadOnly(rumours));
+                days[i] = new RumourDay(rumourDays[i].Day, Array.AsReadOnly(rumours), rumourDays[i].RaidOccurred);
             }
             return new RumourBoard(Array.AsReadOnly(days));
         }
@@ -115,7 +115,8 @@ namespace InfiniteSupplyDungeon.Session
                 int price = PriceOf(material);
                 int quantity = buyDraft[(int)material];
                 long cost = (long)quantity * price;
-                lines[i] = new BuyLine(material, price, sim.RemainingQuotaOf(material), quantity, BuyMax(material), cost);
+                lines[i] = new BuyLine(material, price, sim.RemainingQuotaOf(material), quantity, BuyMax(material), cost,
+                    purchaseQuantityByMaterial[(int)material]);
                 totalCost += cost;
                 totalUnits += quantity;
             }
@@ -154,7 +155,7 @@ namespace InfiniteSupplyDungeon.Session
                 int target = displayDraft[(int)product];
                 long expected = (long)target * price;
                 lines[i] = new DisplayLine(product, price, sim.Shop.WarehouseOf(product), sim.Shop.CounterOf(product),
-                    target, DisplayMax(product), expected);
+                    target, DisplayMax(product), expected, DisplayMin(product));
                 counterUsedAfter += target;
                 revenue += expected;
             }

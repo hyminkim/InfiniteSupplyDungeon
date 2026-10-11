@@ -7,7 +7,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// ShopOps 화면. 상단 바·하단 내비·일러스트·탭 호스트를 이어 준다. 현재 탭은 이 컴포넌트가 가지고 있고,
     /// 활성 탭에만 <c>Refresh</c>를 부른다(상단 바는 항상). 일러스트 키는 활성 탭이 정한다(정보 탭은 하위 탭을 따라 바뀐다).
-    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 결과가 있으면 그 하위 탭을 연다.
+    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 지난 밤 결과가 있으면 팝업으로 알린다.
     /// 탭이 다른 탭으로 보내 달라고 요청하면(<see cref="ShopTabView.TabRequested"/>) 그 탭으로 옮긴다.
     /// </summary>
     public sealed class ShopOpsScreen : MonoBehaviour
@@ -84,16 +84,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (topBar != null) topBar.Refresh(session);
 
-            // 새 하루: 아침 결과가 오늘 것이면 그 하위 탭, 아니면 정보공개.
+            // 새 하루: 시장 가격 공시를 열고, 지난 밤 결과 팝업을 띄운다.
             if (pendingDayStart)
             {
                 pendingDayStart = false;
                 if (views.Length > 0 && views[(int)ShopTab.Info] is InfoTab info)
                 {
-                    bool freshMorning = session != null && session.Morning != null && session.Morning.Day == session.Day;
                     info.Refresh(session, items, events);
-                    info.SelectSubTab(freshMorning ? InfoSubTab.Morning : InfoSubTab.Disclosure);
+                    info.SelectSubTab(InfoSubTab.Quote);
                 }
+
+                // 오늘 아침의 지난 밤 결과는 팝업으로 알린다(1일차에는 지난 밤이 없다).
+                var morning = session != null ? session.Morning : null;
+                var popup = ConfirmPopup.Instance;
+                if (morning != null && morning.Day == session.Day && popup != null)
+                    popup.Show(MorningNotice.Title, MorningNotice.Build(morning, items), null, "확인", false);
             }
 
             RefreshCurrent();

@@ -208,7 +208,7 @@ namespace InfiniteSupplyDungeon.Session
 
             var revealed = new List<RumourView>();
             foreach (var rumour in result.Rumours) revealed.Add(new RumourView(rumour.Source, rumour.PhraseId, true));
-            pendingRumourDay = new RumourDay(sim.Day, revealed.AsReadOnly());
+            pendingRumourDay = new RumourDay(sim.Day, revealed.AsReadOnly(), result.Combat.RaidTriggered);
             phase = GamePhase.Night;
         }
 

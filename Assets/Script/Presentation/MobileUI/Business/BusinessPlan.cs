@@ -61,7 +61,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         /// <summary>
         /// <paramref name="soldByProduct"/>는 <see cref="ItemIds.Products"/> 순서의 판매 수량이다.
-        /// 손님 i는 ⌊합계/손님수⌋ 또는 +1개를 받는다(앞사람부터 +1). 개수는 제품 순서대로 한 줄로 이어 붙여 나눠 준다.
+        /// 손님 i는 ⌊합계/손님수⌋ 또는 +1개를 받는다(앞사람부터 +1). 팔린 개수는 무작위로 섞은 순서대로 나눠 준다(같은 날이면 같은 순서).
         /// 산 개수마다 대사 한 줄: 보통은 일반 대사, <see cref="RumourChance"/>의 확률로 소문이 있으면 소문 대사.
         /// </summary>
         public static List<CustomerPlan> Build(int customerCount, int[] soldByProduct, IList<string> rumours, int day)
@@ -74,28 +74,25 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             int baseUnits = total / customers;
             int extra = total % customers;
 
-            // 제품 순서대로 한 줄로 이어 붙인 판매 단위들을 앞에서부터 잘라 준다.
-            int productIndex = 0;
-            int leftInProduct = soldByProduct.Length > 0 ? soldByProduct[0] : 0;
+            // 팔린 개수를 제품별로 늘어놓고 섞은 뒤 앞에서부터 잘라 준다 — 팔리는 순서는 무작위다(같은 날이면 같은 순서).
+            // 섞는 난수는 대사 난수와 따로 둔다: 순서를 바꿔도 대사 순서가 흔들리지 않게.
+            var sequence = new List<ItemId>(total);
+            for (int p = 0; p < soldByProduct.Length && p < ItemIds.Products.Length; p++)
+                for (int k = 0; k < soldByProduct[p]; k++) sequence.Add(ItemIds.Products[p]);
+            var shuffle = new System.Random(day * 7919 + 13);
+            for (int i = sequence.Count - 1; i > 0; i--)
+            {
+                int j = shuffle.Next(i + 1);
+                (sequence[i], sequence[j]) = (sequence[j], sequence[i]);
+            }
 
+            int next = 0;
             var rng = new System.Random(day);
             for (int c = 0; c < customers; c++)
             {
                 var plan = new CustomerPlan();
                 int units = baseUnits + (c < extra ? 1 : 0);
-                while (units > 0)
-                {
-                    while (leftInProduct == 0 && productIndex < soldByProduct.Length - 1)
-                    {
-                        productIndex++;
-                        leftInProduct = soldByProduct[productIndex];
-                    }
-                    if (leftInProduct == 0) break;
-
-                    plan.Units.Add(ItemIds.Products[productIndex]);
-                    leftInProduct--;
-                    units--;
-                }
+                for (; units > 0 && next < sequence.Count; units--) plan.Units.Add(sequence[next++]);
 
                 // 난수는 대사 한 줄마다 항상 두 번 뽑는다 — 소문 유무와 상관없이 대사 순서가 흔들리지 않게.
                 if (!plan.HasPurchase)

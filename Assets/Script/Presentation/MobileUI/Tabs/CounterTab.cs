@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
@@ -6,11 +8,12 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 매대 탭: 완제품 4종 진열 카드. 슬라이더 범위는 (창고 재고 + 지금 매대 수량), 값은 세션이 매대 빈 자리로 붙잡은 목표 수량이다.
-    /// 매대 용량을 넘기는 것은 불가능하다 — 세션이 붙잡으므로 요약 줄은 "가득 참"만 알려 준다.
-    /// CTA는 늘 "매대 확정 →"다: 누르면 진열 초안을 반영하고(<c>ConfirmDisplay</c>) 창고 탭으로 보낸다. 확정 팝업은 없다 —
-    /// 창고와 매대 사이의 이동은 되돌릴 수 있기 때문이다. 영업 개시·창고 정리는 창고 탭의 CTA가 맡는다.
-    /// 확정하지 않은 진열 초안은 영업 개시 때 그냥 버려진다(매입·가공 초안과 같다).
+    /// 매대 탭: 완제품 4종 진열 카드. 슬라이더를 움직이는 즉시 창고와 매대의 수량이 바뀐다(확정 단계가 없다).
+    /// 슬라이더 범위는 (창고 재고 + 지금 매대 수량)이고, 줄일 때는 내린 만큼 창고로 돌아가므로 창고 빈 자리를 넘겨 내릴 수 없다 —
+    /// 세션이 붙잡고, 요약 줄은 "가득 참"만 알려 준다. 어제부터 매대에 있던 것도 뺄 수 있다.
+    /// 카드 왼쪽은 현재 시세(전일 대비 등락)와 보유 수량이다.
+    /// CTA는 "영업 개시 →"다: 창고가 넘치면 창고 정리 창을 열고, 아니면 확인 창 뒤 <c>OpenBusiness</c>를 부른다.
+    /// 확정하지 않은 매입·가공 초안은 영업 개시 때 버려진다 — 확인 창이 그 사실을 알려 준다.
     /// </summary>
     public sealed class CounterTab : ShopTabView
     {
@@ -42,14 +45,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void OnValue(ItemId product, int value)
         {
             if (session == null) return;
-            var result = session.SetDisplay(product, value);
+            var result = session.SetCounterNow(product, value);
             if (!result.Ok) Fail(result);
         }
 
         void OnMax(ItemId product)
         {
             if (session == null) return;
-            var result = session.SetDisplayMax(product);
+            var result = session.SetCounterNow(product, int.MaxValue); // 허락되는 최대로 붙잡힌다
             if (!result.Ok) Fail(result);
         }
 
@@ -72,6 +75,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (session == null) return;
             var draft = session.DisplayDraft;
             if (draft == null) return;
+            var quote = session.Quote;
 
             for (int i = 0; i < cards.Length && i < ItemIds.Products.Length; i++)
             {
@@ -81,8 +85,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 int owned = line.InWarehouse + line.OnCounter;
 
                 card.Configure(SkinKeys.Tile(product), NameOf(items, product));
-                card.SetDescription(DescriptionOf(items, product));
-                card.SetMiddle(SkinKeys.IconTopbarWarehouse, "보유 수량", owned.ToString());
+                // 거래 카드와 같은 정보 줄: 현재 시세(전일 대비 등락) + 보유 수량.
+                var row = quote?.RowOf(product);
+                card.SetInfoLines("시세", row.HasValue ? UiText.Gold(row.Value.Price) : "-", "보유 수량", owned.ToString());
+                card.SetDelta(row?.Delta ?? 0);
+                card.HideMiddle();
                 card.SetCaption("진열 수량");
                 card.SetRange(owned, 1);
                 card.SetValue(line.Target);
@@ -101,21 +108,88 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 else
                     summary.HideMiddle();
 
-                summary.SetCta("매대 확정 →");
-                summary.SetCtaInteractable(draft.CanConfirm.Ok);
+                summary.SetCta("영업 개시 →");
+                summary.SetCtaInteractable(shop.Warehouse.Overflow > 0 || session.CanOpenBusiness().Ok);
             }
         }
 
         void OnCta()
         {
             if (session == null) return;
-            var result = session.ConfirmDisplay();
-            if (result.Ok)
+            if (session.Shop.Warehouse.Overflow > 0)
             {
-                Toast.Show("매대에 진열했습니다.");
-                RequestTab(ShopTab.Warehouse);
+                OpenCleanup();
+                return;
             }
-            else Toast.Show(UiText.ErrorText(result.Error));
+            var check = session.CanOpenBusiness();
+            if (!check.Ok)
+            {
+                Toast.Show(UiText.ErrorText(check.Error));
+                return;
+            }
+
+            var popup = ConfirmPopup.Instance;
+            if (popup == null) return;
+            popup.Show("영업 개시", BuildSummary(), OpenBusiness, "영업 개시");
+        }
+
+        void OpenCleanup()
+        {
+            var popup = CleanupPopup.Instance;
+            if (popup != null && session != null) popup.Open(session, items);
+        }
+
+        // 영업 개시 확인 창의 본문: 지금 창고·공방·매대와, 버려질 초안에 대한 안내.
+        string BuildSummary()
+        {
+            var shop = session.Shop;
+            var sb = new StringBuilder();
+
+            sb.Append("<b>창고</b>  ").Append(shop.Warehouse.Used).Append(" / ").Append(shop.Warehouse.EffectiveCapacity).Append('\n');
+            AppendList(sb, shop.Items, row => row.InWarehouse);
+
+            sb.Append("\n<b>공방</b>  ").Append(shop.Workshop.Used).Append(" / ").Append(shop.Workshop.Capacity).Append('\n');
+            AppendList(sb, shop.Items, row => row.InWorkshop);
+
+            sb.Append("\n<b>매대</b>  ").Append(shop.Counter.Used).Append(" / ").Append(shop.Counter.Capacity).Append('\n');
+            AppendList(sb, shop.Items, row => row.OnCounter);
+
+            if (HasUnconfirmedBuyOrCraft())
+                sb.Append("\n확정하지 않은 매입·가공 수량은 취소됩니다.");
+            return sb.ToString();
+        }
+
+        void AppendList(StringBuilder sb, IReadOnlyList<ShopItemRow> rows, System.Func<ShopItemRow, int> pick)
+        {
+            var parts = new List<string>();
+            foreach (var row in rows)
+            {
+                int quantity = pick(row);
+                if (quantity > 0) parts.Add(NameOf(items, row.Item) + " " + quantity);
+            }
+            sb.Append(parts.Count > 0 ? string.Join(" · ", parts) : "-").Append('\n');
+        }
+
+        bool HasUnconfirmedBuyOrCraft()
+        {
+            var buy = session.BuyDraft;
+            if (buy != null)
+                foreach (var line in buy.Lines)
+                    if (line.Quantity > 0) return true;
+            var craft = session.CraftDraft;
+            if (craft != null)
+                foreach (var line in craft.Lines)
+                    if (line.Quantity > 0) return true;
+            return false;
+        }
+
+        void OpenBusiness()
+        {
+            if (session == null) return;
+            var result = session.OpenBusiness();
+            if (result.Ok) return;
+            Toast.Show(UiText.ErrorText(result.Error));
+            if (result.Error == DomainError.OverflowNotCleared) OpenCleanup();
         }
     }
 }

@@ -231,6 +231,37 @@ namespace InfiniteSupplyDungeon.Session
             return Succeed();
         }
 
+        /// <summary>
+        /// 매대 슬라이더 전용: 진열 목표를 정하는 즉시 창고와 매대에 반영한다(ShopOps, Settlement). 확정 단계가 없다.
+        /// 목표는 [<see cref="DisplayMin"/>, <see cref="DisplayMax"/>]로 붙잡는다 — 줄여서 창고로 돌릴 때는 창고 빈 자리를 넘지 못한다.
+        /// 다른 줄의 진열은 건드리지 않는다. 음수는 InvalidQuantity, 완제품이 아니면 NotAProduct.
+        /// </summary>
+        public CommandResult SetCounterNow(ItemId product, int target)
+        {
+            if (!InDisplayPhase) return CommandResult.Fail(DomainError.WrongStage);
+            if (!IsKnownItem(product) || !ItemIds.IsProduct(product)) return CommandResult.Fail(DomainError.NotAProduct);
+            if (target < 0) return CommandResult.Fail(DomainError.InvalidQuantity);
+
+            ResetDisplayDraft(); // 다른 줄은 지금 매대 그대로
+            displayDraft[(int)product] = Math.Max(DisplayMin(product), Math.Min(target, DisplayMax(product)));
+
+            if (displayDraft[(int)product] != sim.Shop.CounterOf(product))
+            {
+                var error = ApplyDisplayDraft();
+                if (error != DomainError.None)
+                {
+                    ResetDisplayDraft();
+                    return CommandResult.Fail(error);
+                }
+            }
+            ResetDisplayDraft();
+            ClampDrafts();
+            return Succeed();
+        }
+
+        // 지금 매대에서 줄일 수 있는 하한: 내린 만큼은 창고로 돌아오므로 창고 빈 자리를 넘겨 내릴 수 없다.
+        int DisplayMin(ItemId product) => Math.Max(0, sim.Shop.CounterOf(product) - FreeWarehouseSpace());
+
         /// <summary>진열 목표를 채울 수 있는 만큼: min(지금 매대 + 창고 재고, 다른 줄이 쓰고 남은 매대 자리).</summary>
         public CommandResult SetDisplayMax(ItemId product)
         {

@@ -17,9 +17,13 @@ namespace InfiniteSupplyDungeon.Session
         public int MaxTarget { get; }
         /// <summary>Target × Price. 실제 판매는 모험가 수요에 달려 있어 "기대" 수익일 뿐이다.</summary>
         public long ExpectedRevenue { get; }
+        /// <summary>지금 매대를 줄일 수 있는 하한 — 내린 만큼 창고로 돌아오므로 창고 빈 자리가 허락하는 만큼만 내릴 수 있다.</summary>
+        public int MinTarget { get; }
 
-        public DisplayLine(ItemId product, int price, int inWarehouse, int onCounter, int target, int maxTarget, long expectedRevenue)
+        public DisplayLine(ItemId product, int price, int inWarehouse, int onCounter, int target, int maxTarget, long expectedRevenue,
+            int minTarget = 0)
         {
+            MinTarget = minTarget;
             Product = product;
             Price = price;
             InWarehouse = inWarehouse;

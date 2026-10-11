@@ -16,9 +16,12 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>다른 줄의 비용·수량을 빼고 남은 골드, 할당 잔여, 창고 빈 자리가 허락하는 최대 수량 — 슬라이더의 오른쪽 끝.</summary>
         public int MaxQuantity { get; }
         public long Cost { get; }
+        /// <summary>오늘 이미 확정해 산 수량. 되돌릴 수 없으므로 슬라이더는 이 아래로 내려가지 못하고, 초안은 여기에 더 사는 몫이다.</summary>
+        public int Confirmed { get; }
 
-        public BuyLine(ItemId material, int price, int availableToBuy, int quantity, int maxQuantity, long cost)
+        public BuyLine(ItemId material, int price, int availableToBuy, int quantity, int maxQuantity, long cost, int confirmed = 0)
         {
+            Confirmed = confirmed;
             Material = material;
             Price = price;
             AvailableToBuy = availableToBuy;

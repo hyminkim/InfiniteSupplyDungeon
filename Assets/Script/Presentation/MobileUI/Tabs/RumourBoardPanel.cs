@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 길드 게시판: 날짜 배너 + 그날의 소문 카드를 오래된 날부터 아래로 쌓는다(최신이 맨 아래).
+    /// 길드 게시판: 날짜 배너 + 지난 밤 습격 유무 한 줄 + 그날의 소문 카드를 오래된 날부터 아래로 쌓는다(최신이 맨 아래).
     /// 열릴 때와 새 날이 더해졌을 때 맨 아래로 스크롤한다. 게시판 내용이 바뀐 것을 알아챌 때만 다시 만든다.
     /// </summary>
     public sealed class RumourBoardPanel : InfoPanel
@@ -38,7 +38,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             // 소문은 하루 단위로만 늘어난다 — 날짜 수와 소문 총수, 마지막 날짜로 바뀜을 알아챈다.
             int sig = board.Days.Count * 100003;
-            foreach (var day in board.Days) sig = sig * 31 + day.Day * 97 + day.Rumours.Count;
+            foreach (var day in board.Days) sig = sig * 31 + day.Day * 97 + day.Rumours.Count + (day.RaidOccurred ? 7919 : 0);
             if (sig == signature) return;
             bool grew = signature != -1;
             signature = sig;
@@ -59,6 +59,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var banner = Instantiate(dayBannerPrefab, content);
                 banner.Set(day.Day);
                 spawned.Add(banner.gameObject);
+
+                // 전투 결과는 습격이 있었는지 없었는지만 올린다(수치는 아침 팝업에서만).
+                var raid = Instantiate(rumourCardPrefab, content);
+                raid.SetQuiet(day.RaidOccurred ? "지난 밤 습격이 있었다." : "지난 밤 습격은 없었다.");
+                spawned.Add(raid.gameObject);
 
                 if (day.Rumours.Count == 0)
                 {

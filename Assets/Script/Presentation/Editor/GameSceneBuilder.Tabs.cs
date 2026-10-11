@@ -663,12 +663,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var component = tab.gameObject.AddComponent<InfoTab>();
 
             // 하위 탭 바
-            string[] labels = { "정보공개", "시장 가격 공시", "길드 게시판", "아침 결과" };
-            var buttons = new Button[4];
-            var images = new SkinImage[4];
-            var texts = new TMP_Text[4];
-            float tabWidth = (1012f - 3f * 8f) / 4f;
-            for (int i = 0; i < 4; i++)
+            string[] labels = { "시장 가격 공시", "길드 게시판" };
+            var buttons = new Button[2];
+            var images = new SkinImage[2];
+            var texts = new TMP_Text[2];
+            float tabWidth = (1012f - 8f) / 2f;
+            for (int i = 0; i < 2; i++)
             {
                 var rect = NewRect("SubTab_" + i, tab);
                 TL(rect, i * (tabWidth + 8f), 0f, tabWidth, 62f);
@@ -687,132 +687,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var area = NewRect("Panels", tab);
             Stretch(area, 0f, 0f, 0f, 72f);
 
-            var disclosure = BuildDisclosurePanel(area);
             var quote = BuildQuotePanel(area);
             var board = BuildBoardPanel(area, dayBannerPrefab, rumourCardPrefab);
-            var morning = BuildMorningPanel(area);
 
             SetObjectArray(component, "subTabButtons", buttons);
             SetObjectArray(component, "subTabImages", images);
             SetObjectArray(component, "subTabLabels", texts);
-            SetObjectArray(component, "panels", new UnityEngine.Object[] { disclosure, quote, board, morning });
+            SetObjectArray(component, "panels", new UnityEngine.Object[] { quote, board });
             return tab.gameObject;
-        }
-
-        static DisclosurePanel BuildDisclosurePanel(RectTransform parent)
-        {
-            var root = NewRect("DisclosurePanel", parent);
-            Stretch(root);
-            var panel = root.gameObject.AddComponent<DisclosurePanel>();
-
-            var header = Label(root, "Header", 0f, 4f, 1012f, 40f, "오늘 공개된 정보입니다.", 26, UiColors.Cream, TextAlignmentOptions.Midline, false);
-
-            // 상자 1: 오늘의 예상 수익
-            var box1 = NewRect("RevenueBox", root);
-            TL(box1, 0f, 56f, 420f, 236f);
-            AddImage(box1, SkinKeys.InfoboxFrame, true);
-            Label(box1, "Title", 34f, 26f, 352f, 40f, "오늘의 예상 수익", 28, Gold, TextAlignmentOptions.MidlineLeft, true);
-            var goldIcon = NewRect("Icon", box1);
-            TL(goldIcon, 84f, 96f, 52f, 52f);
-            AddImage(goldIcon, SkinKeys.IconGold, false).preserveAspect = true;
-            var revenueValue = Label(box1, "Value", 148f, 90f, 250f, 64f, "0G", 44, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
-            var revenueNote = Label(box1, "Note", 0f, 164f, 420f, 40f, "", 26, UiColors.Cream, TextAlignmentOptions.Midline, false);
-
-            // 상자 2: 주요 상품 현황
-            var box2 = NewRect("ProductBox", root);
-            TL(box2, 436f, 56f, 576f, 236f);
-            AddImage(box2, SkinKeys.InfoboxFrame, true);
-            Label(box2, "Title", 34f, 26f, 500f, 40f, "주요 상품 현황", 28, Gold, TextAlignmentOptions.MidlineLeft, true);
-            var productRows = new (SkinImage icon, TMP_Text name, TMP_Text count, Image fill)[4];
-            for (int i = 0; i < 4; i++)
-            {
-                float y = 74f + i * 36f;
-                var iconRect = NewRect("Icon_" + i, box2);
-                TL(iconRect, 34f, y, 32f, 32f);
-                AddImage(iconRect, SkinKeys.Icon(ItemIds.Products[i]), false).preserveAspect = true;
-                var name = Label(box2, "Name_" + i, 76f, y, 160f, 32f, "", 24, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
-                var count = Label(box2, "Count_" + i, 236f, y, 110f, 32f, "", 22, UiColors.Bright, TextAlignmentOptions.MidlineRight, false);
-                var gauge = NewRect("Gauge_" + i, box2);
-                TL(gauge, 358f, y + 8f, 184f, 18f);
-                var track = NewRect("Track", gauge);
-                Stretch(track);
-                AddImage(track, SkinKeys.GaugeTrack, true);
-                var fillRect = NewRect("Fill", track);
-                Stretch(fillRect, 3f, 3f, 3f, 3f);
-                var fill = AddImage(fillRect, SkinKeys.GaugeFillYellow, false);
-                fill.type = Image.Type.Filled;
-                fill.fillMethod = Image.FillMethod.Horizontal;
-                fill.fillOrigin = 0;
-                productRows[i] = (iconRect.GetComponent<SkinImage>(), name, count, fill);
-            }
-
-            // 상자 3: 상인들의 소문
-            var box3 = NewRect("RumourBox", root);
-            box3.anchorMin = new Vector2(0f, 0f);
-            box3.anchorMax = new Vector2(1f, 1f);
-            box3.offsetMin = Vector2.zero;
-            box3.offsetMax = new Vector2(0f, -304f);
-            AddImage(box3, SkinKeys.InfoboxFrame, true);
-            Label(box3, "Title", 34f, 26f, 300f, 40f, "상인들의 소문", 28, Gold, TextAlignmentOptions.MidlineLeft, true);
-            var pageRect = NewRect("Page", box3);
-            TR(pageRect, 150f, 26f, 100f, 40f);
-            var pageText = AddText(pageRect, "1 / 1", 26, UiColors.Bright, TextAlignmentOptions.Midline, false);
-            var prev = BuildPageButton(box3, "Prev", "<", 92f);
-            var next = BuildPageButton(box3, "Next", ">", 30f);
-
-            var rumourRows = new (GameObject root, SkinImage icon, TMP_Text text)[3];
-            for (int i = 0; i < 3; i++)
-            {
-                float y = 84f + i * 94f;
-                var row = NewRect("Rumour_" + i, box3);
-                TL(row, 0f, y, 1012f, 88f);
-                var iconRect = NewRect("Icon", row);
-                TL(iconRect, 40f, 14f, 60f, 56f);
-                AddImage(iconRect, SkinKeys.IconRumourGuild, false).preserveAspect = true;
-                var textRect = NewRect("Text", row);
-                TL(textRect, 116f, 4f, 860f, 80f);
-                var text = AddText(textRect, "", 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, false);
-                text.textWrappingMode = TextWrappingModes.Normal;
-                if (i > 0) AddLine(row, "Line", 34f, -2f, 944f, 2f);
-                rumourRows[i] = (row.gameObject, iconRect.GetComponent<SkinImage>(), text);
-            }
-            var empty = Label(box3, "Empty", 30f, 150f, 950f, 60f, "아직 들려온 소문이 없습니다.", 28, UiColors.Cream, TextAlignmentOptions.Midline, false);
-
-            Refs(panel,
-                ("headerText", header), ("revenueValue", revenueValue), ("revenueNote", revenueNote),
-                ("pageText", pageText), ("prevButton", prev), ("nextButton", next), ("emptyText", empty));
-            SetArraySize(panel, "productRows", 4);
-            for (int i = 0; i < 4; i++)
-            {
-                string p = $"productRows.Array.data[{i}].";
-                SetRef(panel, p + "icon", productRows[i].icon);
-                SetRef(panel, p + "itemName", productRows[i].name);
-                SetRef(panel, p + "count", productRows[i].count);
-                SetRef(panel, p + "gaugeFill", productRows[i].fill);
-            }
-            SetArraySize(panel, "rumourRows", 3);
-            for (int i = 0; i < 3; i++)
-            {
-                string p = $"rumourRows.Array.data[{i}].";
-                SetRef(panel, p + "root", rumourRows[i].root);
-                SetRef(panel, p + "icon", rumourRows[i].icon);
-                SetRef(panel, p + "text", rumourRows[i].text);
-            }
-            return panel;
-        }
-
-        static Button BuildPageButton(RectTransform parent, string name, string glyph, float xFromRight)
-        {
-            var rect = NewRect(name, parent);
-            TR(rect, xFromRight, 24f, 56f, 48f);
-            var image = AddImage(rect, SkinKeys.BtnBlank, true);
-            image.raycastTarget = true;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            var labelRect = NewRect("Label", rect);
-            Stretch(labelRect);
-            AddText(labelRect, glyph, 30, UiColors.Bright, TextAlignmentOptions.Midline, true);
-            return button;
         }
 
         static QuotePanel BuildQuotePanel(RectTransform parent)
@@ -1009,45 +891,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(component, "icon", iconRect.GetComponent<SkinImage>());
             SetRef(component, "text", text);
             return SaveWidgetPrefab(root.gameObject, "RumourCard");
-        }
-
-        // 아침 결과: 임시 화면이라 Unity 기본 UI 모양(내장 스프라이트·기본 색)으로 만든다. SkinImage 규칙에서 제외되는 유일한 곳.
-        static MorningResultPanel BuildMorningPanel(RectTransform parent)
-        {
-            var root = NewRect("MorningResultPanel", parent);
-            Stretch(root);
-            var panel = root.gameObject.AddComponent<MorningResultPanel>();
-
-            var defaultPanel = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-            var defaultBackground = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
-            var dark = new Color(0.2f, 0.2f, 0.2f, 1f);
-
-            var frame = root.gameObject.AddComponent<Image>();
-            frame.sprite = defaultPanel;
-            frame.type = Image.Type.Sliced;
-            frame.raycastTarget = false;
-
-            var title = Label(root, "Title", 40f, 30f, 932f, 60f, "지난 밤 결과", 40, dark, TextAlignmentOptions.MidlineLeft, true);
-
-            var gradeRect = NewRect("Grade", root);
-            TL(gradeRect, 40f, 100f, 932f, 50f);
-            var grade = AddText(gradeRect, "", 34, dark, TextAlignmentOptions.MidlineLeft, true);
-
-            var bodyBox = NewRect("BodyBox", root);
-            TL(bodyBox, 30f, 170f, 952f, 560f);
-            var boxImage = bodyBox.gameObject.AddComponent<Image>();
-            boxImage.sprite = defaultBackground;
-            boxImage.type = Image.Type.Sliced;
-            boxImage.color = new Color(0.9f, 0.9f, 0.9f, 1f);
-            boxImage.raycastTarget = false;
-
-            var bodyRect = NewRect("Body", bodyBox);
-            Stretch(bodyRect, 24f, 20f, 24f, 20f);
-            var body = AddText(bodyRect, "", 30, dark, TextAlignmentOptions.TopLeft, false);
-            body.textWrappingMode = TextWrappingModes.Normal;
-
-            Refs(panel, ("titleText", title), ("gradeText", grade), ("bodyText", body));
-            return panel;
         }
 
         // ── 배치·배선 도우미 ────────────────────────────────────

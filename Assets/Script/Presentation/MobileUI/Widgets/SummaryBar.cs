@@ -66,7 +66,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public void SetCta(string label)
         {
+            if (ctaButton != null) ctaButton.gameObject.SetActive(true);
             if (ctaLabel != null) ctaLabel.text = label;
+        }
+
+        /// <summary>CTA 버튼을 통째로 숨긴다(다음 <see cref="SetCta"/>가 다시 보인다).</summary>
+        public void HideCta()
+        {
+            if (ctaButton != null) ctaButton.gameObject.SetActive(false);
         }
 
         /// <summary>CTA를 켜고 끈다. 꺼지면 어둡게 보인다.</summary>

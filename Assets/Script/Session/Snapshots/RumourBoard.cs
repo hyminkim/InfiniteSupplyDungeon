@@ -8,9 +8,12 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>소문이 공개된 날(그 아침의 날짜).</summary>
         public int Day { get; }
         public IReadOnlyList<RumourView> Rumours { get; }
+        /// <summary>그 전날 밤 습격이 있었는지. 게시판에는 있다/없다만 올린다(수치는 아침 팝업에서만).</summary>
+        public bool RaidOccurred { get; }
 
-        public RumourDay(int day, IReadOnlyList<RumourView> rumours)
+        public RumourDay(int day, IReadOnlyList<RumourView> rumours, bool raidOccurred = false)
         {
+            RaidOccurred = raidOccurred;
             Day = day;
             Rumours = rumours;
         }
