@@ -3,11 +3,11 @@
     {
       "id": "title",
       "type": "text",
-      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-30)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session과, Step 5에서 지은 App·Data·IMGUI 디버그 뷰를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 회색 박스 = 아직 없는 것(예정) — 지금은 없다. (2026-10-09: Step 6a 규칙 변경 반영 — 페이즈 4개, 제작 명령, 신규 스냅샷)\n2026-10-10: Step 6 모바일 UI(6b 아트·6c ShopOps·6d 영업/결산/정리·6e 밤·6f 타이틀/로딩) 완료 반영 — AI 샘플 아트. 확장·수리·연구 UI와 저장은 보류.",
+      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-30)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session과, Step 5에서 지은 App·Data·IMGUI 디버그 뷰를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 회색 박스 = 아직 없는 것(예정) — 지금은 없다. (2026-10-09: Step 6a 규칙 변경 반영 — 페이즈 4개, 제작 명령, 신규 스냅샷)\n2026-10-10: Step 6 모바일 UI(6b 아트·6c ShopOps·6d 영업/결산/정리·6e 밤·6f 타이틀/로딩) 완료 반영 — AI 샘플 아트. 확장·수리·연구 UI와 저장은 보류.\n2026-10-10 후속: 매대 확정 버튼(확정 안 한 진열 초안은 영업 개시 때 버림) · 영업 개시는 창고 탭 · 탭 순서 정보·거래·공방·매대·창고 · 수량 직접 입력 · 공방은 완제품 단위(레시피는 기획서 2·3·1·1) · 판매 1개당 말풍선 1개.",
       "x": 0,
       "y": 0,
       "width": 1000,
-      "height": 240
+      "height": 330
     },
     {
       "id": "legend",
@@ -200,7 +200,7 @@
     {
       "id": "s_gs",
       "type": "text",
-      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(바뀐 진열 초안을 먼저 반영) `Discard` `Expand`(ShopOps 전용) `Research` `RepairWarehouse`. `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, …)`로 시뮬레이션까지 만들고, 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
+      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(확정하지 않은 매입·제작·진열 초안은 버린다) `Discard` `Expand`(ShopOps 전용) `Research` `RepairWarehouse`. `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, …)`로 시뮬레이션까지 만들고, 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
       "x": 30,
       "y": 2340,
       "width": 900,
@@ -609,7 +609,7 @@
     {
       "id": "t_runner",
       "type": "text",
-      "text": "**Sim.Runner** · dotnet\n`Tools/Sim/Sim.Runner` (`Program.cs`, `Bots/`)\n봇(`idle` `buyall` `greedy`)이 **GameSession 명령만으로** N일을 헤드리스로 굴려 하루 한 줄씩 CSV를 남긴다. 밸런싱 도구. `EconomySimulation` 생성과 불변식 검사는 여기서만 직접 한다.",
+      "text": "**Sim.Runner** · dotnet\n`Tools/Sim/Sim.Runner` (`Program.cs`, `Bots/`)\n봇(`idle` `buyall` `greedy` `smart` `trader`)이 **GameSession 명령만으로** N일을 헤드리스로 굴려 하루 한 줄씩 CSV를 남긴다. 밸런싱 도구. `EconomySimulation` 생성과 불변식 검사는 여기서만 직접 한다.",
       "x": 1990,
       "y": 4306,
       "width": 460,
@@ -637,7 +637,7 @@
     {
       "id": "p_shopops",
       "type": "text",
-      "text": "**ShopOps 화면** · ✅ 완료(Step 6c)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바(창고·매대·공방 게이지, 소지금, 날짜) + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(정보공개·시장 가격 공시·길드 게시판·아침 결과 하위 탭) · `TradeTab` · `WorkshopTab` · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기). 내비 순서: 정보·거래·공방·매대·창고. 활성 탭만 `Refresh`.",
+      "text": "**ShopOps 화면** · ✅ 완료(Step 6c)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바(창고·매대·공방 게이지, 소지금, 날짜) + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(시장 가격 공시·길드 게시판·아침 결과 하위 탭) · `TradeTab` · `WorkshopTab`(완제품 단위 — +1 = 완제품 1개, 세션의 재료 단위로 환산; 소모 원자재 표시) · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기). 내비 순서: 정보·거래·공방·매대·창고. 활성 탭만 `Refresh`.",
       "x": 490,
       "y": 446,
       "width": 440,
@@ -687,7 +687,7 @@
     {
       "id": "p_widgets",
       "type": "text",
-      "text": "**위젯·레이아웃·공용** · ✅ 완료(Step 6c)\n`Widgets/*`: `QuantityCard`(슬라이더+[0][-][값][+][MAX]) · `RepeatButton` · `SummaryBar` · `ConfirmPopup`\n`Layout/*`: `SafeAreaFitter` · `ContentColumn`(최대 1080) · `CoverImage` · `ShopOpsLayout`\n`Toast` · `UiTween` · `UiColors` · `UiText`. 캔버스 1080×1920 Expand, 9:16·9:21·4:5. 개발용 `Dev/`: `UiSnapshot` · `DebugViewToggle`.",
+      "text": "**위젯·레이아웃·공용** · ✅ 완료(Step 6c)\n`Widgets/*`: `QuantityCard`(슬라이더+[0][-][값][+][MAX], 값 칸은 숫자 직접 입력 `TMP_InputField`) · `RepeatButton` · `SummaryBar` · `ConfirmPopup`\n`Layout/*`: `SafeAreaFitter` · `ContentColumn`(최대 1080) · `CoverImage` · `ShopOpsLayout`\n`Toast` · `UiTween` · `UiColors` · `UiText`. 캔버스 1080×1920 Expand, 9:16·9:21·4:5. 개발용 `Dev/`: `UiSnapshot` · `DebugViewToggle`.",
       "x": 950,
       "y": 726,
       "width": 440,
@@ -730,7 +730,7 @@
       "fromSide": "right",
       "toNode": "grp_data",
       "toSide": "left",
-      "label": "display text only — ItemTable 이름·아이콘, EventTable 소문 문구(PhraseTextOf)만. BalanceTable·RecipeTable은 읽지 않는다",
+      "label": "display text only — ItemTable 이름·설명(아이콘은 스킨), EventTable 소문 문구(PhraseTextOf)만. BalanceTable·RecipeTable은 읽지 않는다",
       "color": "6"
     },
     {
@@ -773,7 +773,7 @@
       "fromSide": "bottom",
       "toNode": "d_sim",
       "toSide": "top",
-      "label": "ConfirmBuy → Buy() · ConfirmDisplay → SetCounter()",
+      "label": "ConfirmBuy → Buy() · ConfirmCraft → LoadWorkshop() · ConfirmDisplay → SetCounter()",
       "color": "5"
     },
     {
