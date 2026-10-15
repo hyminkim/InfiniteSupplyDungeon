@@ -43,9 +43,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (grew) scrollPending = true;
         }
 
+        /// <summary>1일 차 앞에는 지난 밤이 없으므로 습격 줄을 그리지 않는다.</summary>
+        public static bool ShowsRaidLine(int day) => day > 1;
+
         void Rebuild(RumourBoard board)
         {
-            foreach (var go in spawned) if (go != null) Destroy(go);
+            // Destroy는 프레임 끝에 일어나므로, 먼저 꺼서 같은 프레임의 레이아웃에서 옛 카드가 새 카드와 겹쳐 보이지 않게 한다.
+            foreach (var go in spawned)
+            {
+                if (go == null) continue;
+                go.SetActive(false);
+                Destroy(go);
+            }
             spawned.Clear();
 
             if (emptyText != null) emptyText.gameObject.SetActive(board.Days.Count == 0);
@@ -57,9 +66,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 spawned.Add(banner.gameObject);
 
                 // 전투 결과는 습격이 있었는지 없었는지만 올린다(수치는 아침 팝업에서만).
-                var raid = Instantiate(rumourCardPrefab, content);
-                raid.SetQuiet(day.RaidOccurred ? "지난 밤 습격이 있었다." : "지난 밤 습격은 없었다.");
-                spawned.Add(raid.gameObject);
+                if (ShowsRaidLine(day.Day))
+                {
+                    var raid = Instantiate(rumourCardPrefab, content);
+                    raid.SetQuiet(day.RaidOccurred ? "지난 밤 습격이 있었다." : "지난 밤 습격은 없었다.");
+                    spawned.Add(raid.gameObject);
+                }
 
                 if (day.Rumours.Count == 0)
                 {

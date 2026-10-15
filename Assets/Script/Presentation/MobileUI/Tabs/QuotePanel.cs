@@ -8,7 +8,7 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 시장 가격 공시: 재료(매입가) 4줄 + 완제품(판매가) 4줄의 표. 오늘 가격·전일 대비 등락·어제/그제 가격을 보여 준다.
+    /// 시장 가격 공시: 재료(매입가) 5줄(마석은 마지막) + 완제품(판매가) 4줄의 표. 마석은 거래 탭에서는 숨기지만 길드 환전가가 경제의 일부라 여기엔 보인다. 오늘 가격·전일 대비 등락·어제/그제 가격을 보여 준다.
     /// 기록(<c>QuoteHistory</c>)의 인덱스 0 = 오늘, 1 = 어제, 2 = 그제 — 없는 날은 "-".
     /// </summary>
     public sealed class QuotePanel : InfoPanel
@@ -29,7 +29,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text[] previous1Headers;
         [Tooltip("두 구역 머리줄(재료, 완제품)의 D{n-2} 라벨")]
         [SerializeField] TMP_Text[] previous2Headers;
-        [Tooltip("재료 4 → 완제품 4")]
+        /// <summary>시세 공시에 올리는 재료 — 거래 탭(<see cref="ShopCatalog.TradeMaterials"/>)과 달리 마석까지 전부.</summary>
+        public static System.Collections.Generic.IReadOnlyList<ItemId> QuotedMaterials => ItemIds.Materials;
+
+        /// <summary>표의 총 행 수 = 시세 공시 재료 + 완제품.</summary>
+        public static int RowCount => ItemIds.Materials.Length + ItemIds.Products.Length;
+
+        [Tooltip("재료 5(마석 마지막) → 완제품 4")]
         [SerializeField] Row[] rows;
 
         public override void Refresh(GameSession session, ItemTable items)
@@ -45,9 +51,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             for (int i = 0; i < rows.Length; i++)
             {
-                // 시세 스냅샷에는 마석 행도 있지만 패널은 행이 8개(거래 재료 4 + 완제품 4)다 — 마석 행은 단계 5에서 붙인다.
-                bool material = i < ShopCatalog.TradeMaterials.Count;
-                var id = material ? ShopCatalog.TradeMaterials[i] : ItemIds.Products[i - ShopCatalog.TradeMaterials.Count];
+                bool material = i < QuotedMaterials.Count;
+                var id = material ? QuotedMaterials[i] : ItemIds.Products[i - QuotedMaterials.Count];
                 var row = rows[i];
                 var current = days[0].RowOf(id);
 

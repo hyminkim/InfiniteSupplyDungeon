@@ -711,14 +711,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddText(plateLabel, "시장 가격 공시", 36, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
             var table = NewRect("Table", root);
-            TL(table, 0f, 100f, 1012f, 616f);
+            TL(table, 0f, 100f, 1012f, 616f + 54f); // 행 9줄(재료 5 + 완제품 4)
             AddImage(table, SkinKeys.TableFrame, true);
             var inner = NewRect("Inner", table);
             Stretch(inner, 40f, 36f, 40f, 36f); // 안쪽 폭 932
 
             var prev1Headers = new TMP_Text[2];
             var prev2Headers = new TMP_Text[2];
-            var rowList = new (SkinImage icon, TMP_Text name, TMP_Text price, SkinImage arrow, TMP_Text delta, TMP_Text p1, TMP_Text p2)[8];
+            var rowList = new (SkinImage icon, TMP_Text name, TMP_Text price, SkinImage arrow, TMP_Text delta, TMP_Text p1, TMP_Text p2)[QuotePanel.RowCount];
 
             float y = 0f;
             for (int section = 0; section < 2; section++)
@@ -738,9 +738,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 prev2Headers[section] = Label(headerRow, "Prev2Header", 812f, 0f, 112f, 58f, "D-2", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
                 y += 58f;
 
-                for (int i = 0; i < 4; i++)
+                int sectionRows = material ? QuotePanel.QuotedMaterials.Count : ItemIds.Products.Length;
+                for (int i = 0; i < sectionRows; i++)
                 {
-                    int index = section * 4 + i;
+                    int index = material ? i : QuotePanel.QuotedMaterials.Count + i;
                     var row = NewRect("Row_" + index, inner);
                     TL(row, 0f, y, 932f, 54f);
                     if (i > 0) AddLine(row, "Line", 10f, 0f, 912f, 2f);
@@ -764,8 +765,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             SetObjectArray(panel, "previous1Headers", prev1Headers);
             SetObjectArray(panel, "previous2Headers", prev2Headers);
-            SetArraySize(panel, "rows", 8);
-            for (int i = 0; i < 8; i++)
+            SetArraySize(panel, "rows", QuotePanel.RowCount);
+            for (int i = 0; i < QuotePanel.RowCount; i++)
             {
                 string p = $"rows.Array.data[{i}].";
                 SetRef(panel, p + "icon", rowList[i].icon);
