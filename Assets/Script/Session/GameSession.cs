@@ -72,10 +72,14 @@ namespace InfiniteSupplyDungeon.Session
             ResetDrafts();
         }
 
-        /// <summary>시드 하나로 시뮬레이션까지 만들어 세션을 시작한다.</summary>
-        public static GameSession Create(SimulationParameters parameters, int seed, RecipeBook recipes = null, IEffectModifiers effects = null)
+        /// <summary>
+        /// 시드 하나로 시뮬레이션까지 만들어 세션을 시작한다. <paramref name="events"/>를 주면 사건·소문 레이어가 붙는다
+        /// (효과 배율도 겸하므로 <paramref name="effects"/>와 함께 줄 수 없다). 세션은 사건 ID를 절대 노출하지 않는다.
+        /// </summary>
+        public static GameSession Create(SimulationParameters parameters, int seed, RecipeBook recipes = null, IEffectModifiers effects = null,
+            EventDirector events = null)
         {
-            var simulation = new EconomySimulation(parameters, new Random(seed), recipes, effects);
+            var simulation = new EconomySimulation(parameters, new Random(seed), recipes, effects, events);
             return new GameSession(simulation, seed);
         }
 

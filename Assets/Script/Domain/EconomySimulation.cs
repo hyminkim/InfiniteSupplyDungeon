@@ -37,7 +37,8 @@ namespace InfiniteSupplyDungeon.Domain
     /// 이렇게 읽어야 1일 차(D0)에서 2일 차로 넘어갈 때 완제품 시세 상한이 새 날의 위험도를 반영하고, 대성공(D 하락)·실패(D 상승)가 이튿날 시세에 즉시 보인다는
     /// §5.1 설계 의도("익일 장비 시세가 디플레이션")와 맞는다. 되돌리려면 StartNextMorning의 danger 인자만 바꾸면 된다.
     ///
-    /// 판단(명세 공백): 사건·소문 선정(⑤)은 단계 3의 몫이라 <see cref="SelectEventsAndRumours"/>가 빈 훅으로 ④ 바로 뒤에 놓여 있다. 1일 차는 호출하지 않는다(§2.3).
+    /// 사건·소문 선정(⑤)은 <see cref="EventDirector"/>(선택 주입)가 맡는다. <see cref="SelectEventsAndRumours"/>가 ④ 바로 뒤에서 부르고, 1일 차는 선정 대신 고정 사건 EVT-000을 공시한다(§2.3).
+/// 효과 시점(§5.12-3): ⑤에서 등록된 기간 L의 효과는 그날의 ⑦⑧⑩⑪, 이튿날 ①~④와 영업·야간까지, L일째 되는 날 ①~④까지 적용되고 그날 ⑤ 차감에서 사라진다(①은 ⑤보다 앞서므로 발생일의 ①에는 적용되지 않는다).
     /// 판단(명세 공백): 결산 단계(Settlement)에서도 창고→매대 이동(SetCounter)을 허용한다 — §5.7-2 창고 정리의 1단계가 "매대 이동"이기 때문이다.
     /// 매입과 작업장 투입은 Trading 전용이다.
     ///
@@ -46,6 +47,7 @@ namespace InfiniteSupplyDungeon.Domain
     public sealed class EconomySimulation
     {
         readonly Random rng;
+        readonly EventDirector events;
         readonly List<Rumour> todayRumours = new List<Rumour>();
 
         // 시세와 시차 체인 상태(§4.3.3).
@@ -88,8 +90,20 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>마지막 밤의 결과. 첫 밤 전에는 default(Day == 0).</summary>
         public NightResult LastNight { get; private set; }
 
-        /// <summary>오늘 공시된 소문. 단계 3(사건 레이어) 전까지는 비어 있다.</summary>
+        /// <summary>오늘 공시된 소문(옛 값 타입). 단계 4에서 <see cref="TodayRumourSpecs"/>로 대체될 때까지 비어 있다.</summary>
         public IReadOnlyList<Rumour> TodayRumours => todayRumours;
+
+        /// <summary>사건 레이어. 주입하지 않았으면 null.</summary>
+        public EventDirector Events => events;
+
+        /// <summary>오늘 공시된 소문 정의(§5.11-5). 사건 레이어가 없으면 비어 있다. LinkedEventIds는 플레이어에게 내보내면 안 된다.</summary>
+        public IReadOnlyList<RumourSpec> TodayRumourSpecs => events != null ? events.TodayRumourSpecs : (IReadOnlyList<RumourSpec>)Array.Empty<RumourSpec>();
+
+        /// <summary>오늘 고른 사건 ID들. 디버그·테스트 전용 — Session은 사건 ID를 절대 노출하지 않는다.</summary>
+        public IReadOnlyList<string> TodayEventIds => events != null ? events.TodayEventIds : (IReadOnlyList<string>)Array.Empty<string>();
+
+        /// <summary>오늘 아침 ①의 채굴 입고 결과. 개발·테스트 전용 읽기 창구(플레이어 스냅샷으로 내보내지 않는다).</summary>
+        public MiningResult TodayMining => mining;
 
         // ── 통화 원장 ────────────────────────────────────────────
 
@@ -111,12 +125,20 @@ namespace InfiniteSupplyDungeon.Domain
         public long TotalGold => Shop.Gold + Guild.Gold + Adventurers.Cash;
         public long ExpectedTotalGold => InitialTotalGold + MagicIssuedTotal - RepairSpentTotal - MaintPaidTotal;
 
-        public EconomySimulation(SimulationParameters parameters, Random rng, RecipeBook recipes = null, IEffectModifiers effects = null)
+        /// <summary>
+        /// <paramref name="events"/>를 주면 그 사건 레이어가 ⑤ 사건·소문 선정을 맡고 효과 배율(<see cref="Effects"/>)도 겸한다 —
+        /// 그래서 <paramref name="effects"/>와 동시에 줄 수 없다(둘 다 주면 ArgumentException).
+        /// </summary>
+        public EconomySimulation(SimulationParameters parameters, Random rng, RecipeBook recipes = null, IEffectModifiers effects = null,
+            EventDirector events = null)
         {
             Parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
             this.rng = rng ?? throw new ArgumentNullException(nameof(rng));
+            if (events != null && effects != null)
+                throw new ArgumentException("EventDirector가 효과 배율을 겸하므로 effects와 events를 함께 줄 수 없다.", nameof(effects));
             Recipes = recipes ?? RecipeBook.Default;
-            Effects = effects ?? NoEffects.Instance;
+            this.events = events;
+            Effects = events ?? effects ?? NoEffects.Instance;
 
             Shop = new PlayerShop(parameters, Recipes);
             Adventurers = new AdventurerMarket(parameters);
@@ -154,7 +176,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// 1일 차 아침: 원정 결과 없이 Supply_value = α × D0 × 1.0, 길드 쿼터 분리(이월 0), 원재료·완제품 시세 = BasePrice,
-        /// ③ 길드 쿼터 매입(전일 ProductCR 대신 InitialConsumptionRate 가중)과 마석 납품. 사건 선정(⑤)은 생략한다.
+        /// ③ 길드 쿼터 매입(전일 ProductCR 대신 InitialConsumptionRate 가중)과 마석 납품. 사건 선정(⑤)은 생략하고 고정 사건 EVT-000·소문 RUM-000을 공시한다.
         /// 한 번만 부를 수 있다.
         /// </summary>
         public void Initialize()
@@ -178,8 +200,9 @@ namespace InfiniteSupplyDungeon.Domain
             currentProductPrice = ProductPriceModel.Day1Prices(p);
             prevProductPrice = (int[])currentProductPrice.Clone();
 
-            // ⑤ 사건·소문 선정 — 1일 차는 생략(§2.3). 소문은 비어 있다(EVT-000/RUM-000 고정 공시는 단계 3).
+            // ⑤ 사건·소문 선정 — 1일 차는 생략하고 EVT-000/RUM-000을 고정 공시한다(§2.3).
             todayRumours.Clear();
+            events?.StartDay1();
 
             initialized = true;
             Day = 1;
@@ -407,7 +430,7 @@ namespace InfiniteSupplyDungeon.Domain
             currentProductPrice = ProductPriceModel.Compute(p, Recipes, currentRawPrice, prevProductCR, Dungeon.Danger,
                 Adventurers.Cash, Adventurers.Population);
 
-            // ⑤ 사건·소문 선정 (단계 3에서 채운다).
+            // ⑤ 사건·소문 선정.
             SelectEventsAndRumours();
 
             quoteDirty = true;
@@ -415,12 +438,13 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// ⑤ 사건·소문 선정 훅(명세 §5.11, §5.12): 기간 차감·만료 제거 → 발생 수 추첨 → 사건 선택(소문 중복 탈락) → 소문 공시.
-        /// 단계 3에서 구현한다. 지금은 아무 일도 하지 않고 소문 목록을 비운다. 2일 차 이후 아침에만 불린다(1일 차는 §2.3 특례로 생략).
-        /// 단계 3에서 난수를 쓰게 되면 이 클래스의 "난수는 EndDay에서만" 규율 문구를 함께 고쳐야 한다.
+        /// <see cref="EventDirector.Advance"/>가 맡는다(이 클래스의 EndDay 안에서 불리므로 "난수는 EndDay에서만" 규율은 유지된다).
+        /// 사건 레이어가 없으면 아무 일도 하지 않는다. 2일 차 이후 아침에만 불린다(1일 차는 §2.3 특례로 생략). ④ 이후라 Day, 갱신된 D를 쓴다.
         /// </summary>
         void SelectEventsAndRumours()
         {
             todayRumours.Clear();
+            events?.Advance(Day, Dungeon.Danger, rng);
         }
 
         // ── 공통 ─────────────────────────────────────────────────

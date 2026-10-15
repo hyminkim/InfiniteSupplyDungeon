@@ -19,6 +19,8 @@ namespace InfiniteSupplyDungeon.App
     {
         [SerializeField] BalanceTable balance;
         [SerializeField] RecipeTable recipes;
+        [Tooltip("사건·효과·소문 표(ContentTable). 비어 있으면 사건 없이 시작한다.")]
+        [SerializeField] ContentTable content;
 
         [Tooltip("시뮬레이션 시드. 같은 시드면 같은 게임이 재현된다.")]
         [SerializeField] int seed = 20260911;
@@ -44,8 +46,19 @@ namespace InfiniteSupplyDungeon.App
             var parameters = BalanceTableConverter.ToParameters(balance);
             var recipeBook = RecipeTableConverter.ToRecipeBook(recipes);
 
-            // TODO(step 3): ContentTable → ContentTableConverter → 사건 레이어(IEffectModifiers)를 여기서 꽂는다. 그전까지는 효과가 없다(NoEffects).
-            var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, NoEffects.Instance);
+            // ContentTable → ContentTableConverter → EventDirector(⑤ 사건·소문 선정 + 효과 배율). 표가 비어 있으면 사건 없이 시작한다.
+            EventDirector events = null;
+            if (content != null)
+            {
+                var specs = ContentTableConverter.Convert(content);
+                events = new EventDirector(specs.Events, specs.Effects, specs.Rumours, parameters);
+            }
+            else
+            {
+                Debug.LogWarning("[GameBootstrap] content(ContentTable)가 비어 있어 사건·소문 없이 시작한다.", this);
+            }
+
+            var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, null, events);
             Session = new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
 
             foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))

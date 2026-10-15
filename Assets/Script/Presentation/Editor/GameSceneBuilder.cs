@@ -47,7 +47,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
             var recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
             var items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
-            if (!commonOk || balance == null || recipes == null || items == null)
+            var content = AssetDatabase.LoadAssetAtPath<ContentTable>("Assets/Script/Data/ContentTable.asset");
+            if (!commonOk || balance == null || recipes == null || items == null || content == null)
             {
                 Debug.LogError("[GameSceneBuilder] 필요한 에셋이 없다(폰트/스킨/데이터 테이블). Apply Import Settings → Build Font Asset → Rebuild Skins 순서로 먼저 실행하세요.");
                 return;
@@ -62,12 +63,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
             recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
             items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
+            content = AssetDatabase.LoadAssetAtPath<ContentTable>("Assets/Script/Data/ContentTable.asset");
 
             // ── 비UI 오브젝트 ───────────────────────────────────
             var bootstrapObject = new GameObject("GameBootstrap");
             var bootstrap = bootstrapObject.AddComponent<GameBootstrap>();
             SetRef(bootstrap, "balance", balance);
             SetRef(bootstrap, "recipes", recipes);
+            SetRef(bootstrap, "content", content);
             SetInt(bootstrap, "seed", 20260911);
             SetBool(bootstrap, "randomizeSeed", false);
 

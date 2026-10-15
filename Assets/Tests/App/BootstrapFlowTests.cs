@@ -21,11 +21,18 @@ namespace InfiniteSupplyDungeon.Tests.App
             Assert.IsNotNull(balance);
             Assert.IsNotNull(recipes);
 
+            var content = AssetDatabase.LoadAssetAtPath<ContentTable>(Folder + "ContentTable.asset");
+            Assert.IsNotNull(content);
+
+            // GameBootstrap과 같은 조립: ContentTable -> 변환 -> EventDirector(사건·소문 선정 + 효과 배율).
+            var parameters = BalanceTableConverter.ToParameters(balance);
+            var specs = ContentTableConverter.Convert(content);
             var simulation = new EconomySimulation(
-                BalanceTableConverter.ToParameters(balance),
+                parameters,
                 new System.Random(Seed),
                 RecipeTableConverter.ToRecipeBook(recipes),
-                NoEffects.Instance);
+                null,
+                new EventDirector(specs.Events, specs.Effects, specs.Rumours, parameters));
             return new GameSession(simulation, Seed);
         }
 
@@ -105,7 +112,7 @@ namespace InfiniteSupplyDungeon.Tests.App
                 var morning = session.Morning;
                 Assert.IsNotNull(morning, $"{tag}: 아침 보고가 없다.");
                 // TODO(step 4): 사건·소문 선정이 들어오면 소문이 1개 이상 공시되는지(그리고 텍스트가 ContentTable에서 풀리는지) 다시 검사한다.
-                Assert.AreEqual(0, morning.Rumours.Count, $"{tag}: 사건 레이어(단계 3) 전에는 도메인 소문이 비어 있다.");
+                Assert.AreEqual(0, morning.Rumours.Count, $"{tag}: 세션 스냅샷의 소문 게시판은 단계 4 전까지 비어 있다(사건 레이어는 이미 돌고 있다).");
             }
 
             Assert.AreEqual(4, session.Day);

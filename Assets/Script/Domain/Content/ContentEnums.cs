@@ -35,7 +35,6 @@ namespace InfiniteSupplyDungeon.Domain
         Dungeon,     // 던전
         Adventurers, // 모험가
         Guild,       // 길드
-        MagicStone,  // 마석 — ItemId에 없는 품목이다(추가하면 재고 배열 크기가 바뀐다). 엔진이 마석을 품목으로 들일 때 ItemId로 옮긴다.
     }
 
     /// <summary>효과의 방향. 부호는 <see cref="EffectSpec.Value"/>가 이미 들고 있으므로 표와 대조하기 위한 사본이다.</summary>

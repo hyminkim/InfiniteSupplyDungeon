@@ -27,6 +27,7 @@ namespace InfiniteSupplyDungeon.App
     ///
     /// 우선순위 필터: <see cref="ImplementedPriority"/>인 사건만 통과시키고, 탈락한 사건의 효과와 소문 연결은 함께 버린다.
     /// 연결 사건이 전부 탈락한 소문은 버리고, 일부만 탈락했으면 남은 연결만 유지한다.
+    /// 효과 종류 필터: <see cref="ImplementedKinds"/>에 없는 종류의 효과는 버린다(사건은 남는다 — 효과가 없는 사건은 사건 레이어가 풀에서 뺀다).
     ///
     /// App 계층 — Data와 Domain을 모두 보는 얇은 변환기.
     /// </summary>
@@ -37,6 +38,20 @@ namespace InfiniteSupplyDungeon.App
         /// (그때는 '높음 이상' 비교로 바꾸거나 필터를 제거한다).
         /// </summary>
         public const EventPriority ImplementedPriority = EventPriority.High;
+
+        /// <summary>
+        /// 이번 빌드가 구현하는 효과 종류(기간형 5종 + 효과 없음). 이 밖의 종류는 변환에서 버린다 —
+        /// Domain의 <see cref="EventDirector"/>가 구현 밖 종류를 받으면 예외로 거부하기 때문이다. 다음 빌드에서 종류를 구현하면 여기에 더한다.
+        /// </summary>
+        public static readonly HashSet<EffectKind> ImplementedKinds = new HashSet<EffectKind>
+        {
+            EffectKind.None,
+            EffectKind.MiningYield,
+            EffectKind.GuildQuotaRatio,
+            EffectKind.EquipmentBreakRate,
+            EffectKind.ExpeditionFatigue,
+            EffectKind.ProductInflow,
+        };
 
         public static ContentSpecs Convert(ContentTable t)
         {
@@ -56,7 +71,9 @@ namespace InfiniteSupplyDungeon.App
             foreach (var row in t.Effects)
             {
                 if (!keptIds.Contains(row.eventId)) continue;
-                effects.Add(ToEffect(row));
+                var effect = ToEffect(row);
+                if (!ImplementedKinds.Contains(effect.Kind)) continue;
+                effects.Add(effect);
             }
 
             var rumours = new List<RumourSpec>();
@@ -146,7 +163,7 @@ namespace InfiniteSupplyDungeon.App
                 case "가죽 갑옷": return EffectTarget.OfItem(ItemId.LeatherArmor);
                 case "체력 포션": return EffectTarget.OfItem(ItemId.Potion);
                 case "보급 식량": return EffectTarget.OfItem(ItemId.Rations);
-                case "마석": return EffectTarget.OfScope(EffectScope.MagicStone);
+                case "마석": return EffectTarget.OfItem(ItemId.ManaStone);
                 case "원정": return EffectTarget.OfScope(EffectScope.Expedition);
                 case "던전": return EffectTarget.OfScope(EffectScope.Dungeon);
                 case "모험가": return EffectTarget.OfScope(EffectScope.Adventurers);

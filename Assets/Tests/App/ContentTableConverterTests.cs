@@ -101,6 +101,55 @@ namespace InfiniteSupplyDungeon.Tests.App
         }
 
         [Test]
+        public void ManaStoneRows_MapToTheManaStoneItem()
+        {
+            var mana = specs.Effects.Where(f => f.Target.IsItem && f.Target.Item == ItemId.ManaStone).ToList();
+
+            Assert.AreEqual(20, mana.Count, "남은 마석 효과 행");
+            Assert.IsTrue(mana.All(f => f.Kind == EffectKind.MiningYield || f.Kind == EffectKind.GuildQuotaRatio));
+            Assert.IsTrue(mana.Any(f => f.Kind == EffectKind.MiningYield));
+            Assert.IsTrue(mana.Any(f => f.Kind == EffectKind.GuildQuotaRatio));
+        }
+
+        [Test]
+        public void EveryKeptEffect_IsOfAnImplementedKind_AndFitsItsTarget()
+        {
+            foreach (var f in specs.Effects)
+                Assert.IsTrue(ContentTableConverter.ImplementedKinds.Contains(f.Kind), $"{f.EventId}: {f.Kind}");
+            // 도메인 사건 레이어가 거부 없이 받아들이는지(기간형·대상 정합)까지 확인한다.
+            Assert.DoesNotThrow(() => new EventDirector(specs.Events, specs.Effects, specs.Rumours, SimulationParameters.Default));
+        }
+
+        [Test]
+        public void UnimplementedKindEffects_AreDroppedButTheEventStays()
+        {
+            var bad = UnityEngine.ScriptableObject.CreateInstance<ContentTable>();
+            try
+            {
+                bad.SetRows(
+                    new List<ContentEventRow>
+                    {
+                        new ContentEventRow { id = "EVT-A", priority = "높음", condition = "" },
+                        new ContentEventRow { id = "EVT-B", priority = "높음", condition = "" },
+                    },
+                    new List<ContentEffectRow>
+                    {
+                        new ContentEffectRow { eventId = "EVT-A", kind = "위험도 회복량", target = "던전", direction = "증가", durationDays = 2, value = 0.1f },
+                        new ContentEffectRow { eventId = "EVT-B", kind = "채굴량", target = "마석", direction = "감소", durationDays = 2, value = -0.1f },
+                    },
+                    new List<ContentRumourRow>());
+
+                var result = ContentTableConverter.Convert(bad);
+
+                Assert.AreEqual(2, result.Events.Length);
+                Assert.AreEqual(1, result.Effects.Length);
+                Assert.AreEqual("EVT-B", result.Effects[0].EventId);
+                Assert.AreEqual(ItemId.ManaStone, result.Effects[0].Target.Item);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(bad); }
+        }
+
+        [Test]
         public void Rum035_LinksTwoBundles()
         {
             var r = specs.Rumours.Single(x => x.Id == "RUM-035");
