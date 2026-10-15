@@ -77,26 +77,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetFloat(cover, "anchorY", 0.6f);
             SetFloat(cover, "anchorX", 0.5f);
 
-            // 레이어 배경(타이틀 공식 아트). 레이어 스프라이트가 없으면 꺼 둔 채 단일 Art를 쓴다.
-            var layersRoot = NewRect("Layers", canvasRect);
-            Stretch(layersRoot);
-            layersRoot.gameObject.AddComponent<RectMask2D>();
-            var layered = layersRoot.gameObject.AddComponent<LayeredIllustration>();
-            var layerKeys = new[] { SkinKeys.TitleBgBack, SkinKeys.TitleBgMid, SkinKeys.TitleBgFore };
-            var layerNames = new[] { "Back", "Mid", "Fore" };
-            var layerSkins = new Object[layerKeys.Length];
-            for (int i = 0; i < layerKeys.Length; i++)
-            {
-                var layerRect = NewRect(layerNames[i], layersRoot);
-                var layerImage = AddImage(layerRect, layerKeys[i], false);
-                layerImage.preserveAspect = false;
-                layerImage.raycastTarget = false;
-                layerSkins[i] = layerRect.GetComponent<SkinImage>();
-            }
-            SetObjectArray(layered, "layers", layerSkins);
-            layersRoot.gameObject.SetActive(false);
             art.SetSiblingIndex(1); // Background 바로 뒤
-            layersRoot.SetSiblingIndex(2); // 단일 Art 바로 뒤. 둘 다 SafeArea(로고·안내·버튼)보다 뒤라 그 위에 그려진다.
 
             var catcher = NewRect("TapCatcher", canvasRect);
             Stretch(catcher);
@@ -146,8 +127,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "promptText", promptText);
             SetRef(screen, "tapButton", tapButton);
             SetRef(screen, "fade", fadeImage);
-            SetRef(screen, "layered", layered);
-            SetRef(screen, "singleArt", art.gameObject);
 
             FinishFrontScene(scene, canvasRect, fitter, TitleScenePath);
         }
@@ -162,6 +141,25 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             CreateEventSystem();
             // loading_label 스프라이트의 배경이 불투명한 검정이라 바탕도 정확히 검정이어야 한다.
             var canvasRect = CreateCanvas(Color.black, out var safeArea, out var fitter);
+
+            // 레이어 배경. 노치까지 덮도록 SafeArea 밖(캔버스 루트)에 두고, Background 바로 뒤라 Stage보다 먼저 그려진다.
+            var layersRoot = NewRect("Layers", canvasRect);
+            Stretch(layersRoot);
+            layersRoot.gameObject.AddComponent<RectMask2D>();
+            var layered = layersRoot.gameObject.AddComponent<LayeredIllustration>();
+            var layerKeys = new[] { SkinKeys.LoadingBgBack, SkinKeys.LoadingBgMid, SkinKeys.LoadingBgFore };
+            var layerNames = new[] { "Back", "Mid", "Fore" };
+            var layerSkins = new Object[layerKeys.Length];
+            for (int i = 0; i < layerKeys.Length; i++)
+            {
+                var layerRect = NewRect(layerNames[i], layersRoot);
+                var layerImage = AddImage(layerRect, layerKeys[i], false);
+                layerImage.preserveAspect = false;
+                layerImage.raycastTarget = false;
+                layerSkins[i] = layerRect.GetComponent<SkinImage>();
+            }
+            SetObjectArray(layered, "layers", layerSkins);
+            layersRoot.SetSiblingIndex(1); // Background(0) 바로 뒤, SafeArea 앞
 
             var stage = NewRect("Stage", safeArea);
             stage.anchorMin = stage.anchorMax = new Vector2(0.5f, 0.5f);
@@ -198,6 +196,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "product", product.GetComponent<SkinImage>());
             SetRef(screen, "productRect", product);
             SetObjectArray(screen, "dots", dots);
+            SetRef(screen, "layered", layered);
 
             FinishFrontScene(scene, canvasRect, fitter, LoadingScenePath);
         }

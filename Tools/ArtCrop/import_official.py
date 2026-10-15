@@ -22,10 +22,10 @@ LAYERS = [
     ("shopphase/CraftTab_Foreground.png", "Illustrations/illust_workshop_fore.png"),
     ("shopphase/AdventurersGuild_Rumor_Back.png", "Illustrations/illust_rumour_back.png"),
     ("shopphase/AdventurersGuild_Rumor_Foreground.png", "Illustrations/illust_rumour_fore.png"),
-    # 폴더 이름은 loadingscene 이지만 내용은 타이틀 배경(산/마을/던전 문)이다.
-    ("loadingscene/Loading_back.png", "Title/title_bg_back.png"),
-    ("loadingscene/Loading_middle.png", "Title/title_bg_mid.png"),
-    ("loadingscene/Loading_Foreground.png", "Title/title_bg_fore.png"),
+    # 로딩 화면 배경(산/마을/던전 문) 레이어.
+    ("loadingscene/Loading_back.png", "Loading/loading_bg_back.png"),
+    ("loadingscene/Loading_middle.png", "Loading/loading_bg_mid.png"),
+    ("loadingscene/Loading_Foreground.png", "Loading/loading_bg_fore.png"),
 ]
 
 ICONS = {

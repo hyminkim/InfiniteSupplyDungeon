@@ -198,15 +198,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetFloat(cover, "anchorY", 0f);
 
             // 레이어 일러스트(매대 탭 공식 아트). 레이어 스프라이트가 없으면 꺼 둔 채 단일 Art를 쓴다.
-            var layers = NewRect("Layers", illustration);
+            var layers = NewRect("Layers", illustration); // 부모 Illustration의 RectMask2D가 후경 cover의 넘침을 자른다
             Stretch(layers);
             var layered = layers.gameObject.AddComponent<LayeredIllustration>();
-            // 남는 좌우·위쪽을 채우는 어두운 배경(가장 먼저 만들어 Back/Mid/Fore 뒤에 그려진다). 스프라이트는 런타임에 뒤 레이어에서 복사한다.
-            var backdropRect = NewRect("Backdrop", layers);
-            var backdropImage = backdropRect.gameObject.AddComponent<Image>();
-            backdropImage.raycastTarget = false;
-            backdropImage.preserveAspect = false;
-            SetRef(layered, "backdrop", backdropImage);
             SetBool(layered, "fitInside", true);
             SetFloat(layered, "topInset", 150f); // ShopOpsLayout의 상단 바 높이(topBarHeight)와 같다
             var layerKeys = new[] { SkinKeys.IllustCounterBack, SkinKeys.IllustCounterMid, SkinKeys.IllustCounterFore };

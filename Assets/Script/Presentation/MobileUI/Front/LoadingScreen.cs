@@ -17,6 +17,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] RectTransform productRect;
         [SerializeField] RectTransform[] dots;
         [SerializeField] float minSeconds = 1.5f;
+        [Tooltip("레이어 배경(뒤·중·앞). 스킨에 레이어 스프라이트가 없으면 검은 바탕만 보인다.")]
+        [SerializeField] LayeredIllustration layered;
 
         static readonly ItemId[] Products = { ItemId.IronSword, ItemId.LeatherArmor, ItemId.Potion, ItemId.Rations };
 
@@ -26,6 +28,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void Start()
         {
+            if (layered != null) layered.TrySetKeys(new[] { SkinKeys.LoadingBgBack, SkinKeys.LoadingBgMid, SkinKeys.LoadingBgFore });
             smithBase = smith.anchoredPosition;
             current = Products[Random.Range(0, Products.Length)];
             product.SetKey(SkinKeys.Icon(current));

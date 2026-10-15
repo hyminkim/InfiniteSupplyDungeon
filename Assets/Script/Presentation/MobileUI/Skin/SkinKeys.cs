@@ -97,9 +97,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // 타이틀 · 로딩
         public const string TitleBg = "title_bg";
-        public const string TitleBgBack = "title_bg_back";
-        public const string TitleBgMid = "title_bg_mid";
-        public const string TitleBgFore = "title_bg_fore";
+        public const string LoadingBgBack = "loading_bg_back";
+        public const string LoadingBgMid = "loading_bg_mid";
+        public const string LoadingBgFore = "loading_bg_fore";
         public const string LoadingLabel = "loading_label";
         public const string LoadingSmith = "loading_smith";
         public const string LoadingDot = "loading_dot";

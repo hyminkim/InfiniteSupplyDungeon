@@ -11,7 +11,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// <c>ISD/Art/Apply Import Settings</c>. Assets/Art/Sample · Final의 모든 PNG를 단일 스프라이트로 통일한다.
     /// Sample은 AI 이미지를 줄인 것이라 Bilinear, Final은 정식 도트 아트라 Point.
     /// 단 Final/Illustrations, Final/Icons(256px로 줄인 아이콘이라 UI에서 비정수 배율로 줄어 그려진다),
-    /// Final/Title의 title_bg_*(레이어 배경, 비정수 배율)는 Point면 일렁이므로 Bilinear. title_logo는 Point.
+    /// Final/Loading의 loading_bg_*(레이어 배경, 비정수 배율)는 Point면 일렁이므로 Bilinear. 나머지 로딩 스프라이트와 title_logo는 Point.
     /// 9-slice 보더는 Tools/ArtCrop/slices.json(Sample)·slices_final.json(Final) (키 = 루트 아래 경로, 값 = [L,B,R,T])에서 읽는다.
     /// </summary>
     public static class ArtImportSettings
@@ -20,7 +20,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         const string FinalPath = "Assets/Art/Final";
         const string FinalIllustrationsPath = "Assets/Art/Final/Illustrations/";
         const string FinalIconsPath = "Assets/Art/Final/Icons/";
-        const string FinalTitlePath = "Assets/Art/Final/Title/";
+        const string FinalLoadingPath = "Assets/Art/Final/Loading/";
 
         [MenuItem("ISD/Art/Apply Import Settings")]
         public static void Apply()
@@ -86,8 +86,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         {
             if (path.StartsWith(FinalIllustrationsPath, System.StringComparison.Ordinal)) return true;
             if (path.StartsWith(FinalIconsPath, System.StringComparison.Ordinal)) return true;
-            return path.StartsWith(FinalTitlePath, System.StringComparison.Ordinal)
-                && Path.GetFileName(path).StartsWith("title_bg_", System.StringComparison.Ordinal);
+            return path.StartsWith(FinalLoadingPath, System.StringComparison.Ordinal)
+                && Path.GetFileName(path).StartsWith("loading_bg_", System.StringComparison.Ordinal);
         }
 
         // slices.json은 {"경로": [L,B,R,T], ...} 모양이라 JsonUtility로는 못 읽는다. 정규식으로 충분하다.
