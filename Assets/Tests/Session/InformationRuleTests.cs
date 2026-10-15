@@ -66,6 +66,48 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 scanned);
         }
 
+        // 소문 스냅샷은 숨겨진 사건의 단서를 하나도 담지 않는다: RumourBoard/MorningReport/RumourView에서 닿는 모든 Session 타입의
+        // 공개 멤버 이름과 멤버 타입 이름에 "Event"/"Linked"가 없고, RumourView는 Id/Text/IsNew뿐이다.
+        [Test]
+        public void Rumour_snapshots_expose_nothing_that_identifies_the_hidden_event()
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            string ns = typeof(GameSession).Namespace;
+            var banned = new[] { "Event", "Linked" };
+            var seen = new HashSet<Type>();
+            var queue = new Queue<Type>(new[] { typeof(RumourBoard), typeof(MorningReport), typeof(RumourView) });
+
+            while (queue.Count > 0)
+            {
+                var type = queue.Dequeue();
+                if (!seen.Add(type)) continue;
+
+                var members = new List<KeyValuePair<string, Type>>();
+                foreach (var p in type.GetProperties(flags)) members.Add(new KeyValuePair<string, Type>(p.Name, p.PropertyType));
+                foreach (var f in type.GetFields(flags)) members.Add(new KeyValuePair<string, Type>(f.Name, f.FieldType));
+
+                foreach (var member in members)
+                {
+                    foreach (string word in banned)
+                        Assert.IsFalse(member.Key.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0, $"{type.Name}.{member.Key}은(는) 사건 단서({word})를 드러낸다");
+                    foreach (var t in Unwrap(member.Value))
+                    {
+                        foreach (string word in banned)
+                            Assert.IsFalse(t.Name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0, $"{type.Name}.{member.Key}의 타입 {t.Name}이(가) 사건 단서({word})를 드러낸다");
+                        if (t.Namespace == ns) queue.Enqueue(t);
+                    }
+                }
+            }
+
+            Assert.IsTrue(seen.Contains(typeof(RumourDay)), "게시판 하루치까지 훑었다");
+            Assert.IsTrue(seen.Contains(typeof(RaidReport)), "아침 보고의 하위 타입까지 훑었다");
+
+            var view = new HashSet<string>();
+            foreach (var p in typeof(RumourView).GetProperties(BindingFlags.Public | BindingFlags.Instance)) view.Add(p.Name + ":" + p.PropertyType.Name);
+            foreach (var f in typeof(RumourView).GetFields(BindingFlags.Public | BindingFlags.Instance)) view.Add(f.Name + ":" + f.FieldType.Name);
+            CollectionAssert.AreEquivalent(new[] { "Id:String", "Text:String", "IsNew:Boolean" }, view);
+        }
+
         [Test]
         public void The_forbidden_names_really_do_exist_on_DebugSnapshot()
         {

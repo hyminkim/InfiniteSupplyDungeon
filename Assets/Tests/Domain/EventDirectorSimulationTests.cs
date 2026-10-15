@@ -96,6 +96,34 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             CollectionAssert.AreEqual(new[] { "R1" }, sim.TodayRumourSpecs.Select(r => r.Id));
         }
 
+        [Test]
+        public void TodayRumourSpecs_NeverCarryTwoRumoursOfEventsThatShareARumour()
+        {
+            // E1~E3은 R12/R23으로 이어져 있고 E4는 독립이다. 발생 수는 항상 3이라 풀이 마르지 않는 한 매일 둘 이상 뽑힌다.
+            var events = new[] { EventDirectorTests.Ev("E1"), EventDirectorTests.Ev("E2"), EventDirectorTests.Ev("E3"), EventDirectorTests.Ev("E4") };
+            var effects = events.Select(e => EventDirectorTests.Mine(e.Id, ItemId.IronOre, -0.1, 1)).ToArray();
+            var rumours = new[]
+            {
+                EventDirectorTests.Rum("R12", "E1", "E2"), EventDirectorTests.Rum("R23", "E2", "E3"), EventDirectorTests.Rum("R4", "E4"),
+            };
+            var sim = SimWith(EventDirectorTests.Director(events, effects, rumours, 0, 0, 0, 1));
+
+            for (int day = 2; day < 120; day++)
+            {
+                SimBots.IdleDay(sim);
+                var picked = sim.TodayEventIds;
+                var today = sim.TodayRumourSpecs;
+                Assert.AreEqual(picked.Count, today.Count, $"day {day}: 사건마다 소문 하나");
+                Assert.AreEqual(today.Count, today.Select(r => r.Id).Distinct().Count(), $"day {day}: 같은 소문이 두 번 올랐다");
+                foreach (var rumour in today)
+                    Assert.IsTrue(rumour.LinkedEventIds.Any(picked.Contains), $"day {day}: {rumour.Id}는 오늘 사건과 이어지지 않는다");
+                for (int i = 0; i < picked.Count; i++)
+                    for (int j = i + 1; j < picked.Count; j++)
+                        Assert.IsFalse(rumours.Any(r => r.LinkedEventIds.Contains(picked[i]) && r.LinkedEventIds.Contains(picked[j])),
+                            $"day {day}: {picked[i]} / {picked[j]}가 소문을 공유한다");
+            }
+        }
+
         // ── §5.12-3 적용 기간 표: L = 2 ──────────────────────────
 
         [Test]

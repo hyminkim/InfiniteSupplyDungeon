@@ -78,7 +78,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.IsNull(sim.Dungeon.LastProgress);
             Assert.IsNull(sim.LastBusiness);
             Assert.AreEqual(0, sim.LastNight.Day);
-            Assert.AreEqual(0, sim.TodayRumours.Count);
+            Assert.AreEqual(0, sim.TodayRumourSpecs.Count, "사건 레이어가 없으면 공시도 없다");
             Assert.AreEqual(250.0, sim.Dungeon.Danger);
             Assert.AreEqual(sim.TotalGold, sim.InitialTotalGold + sim.MagicIssuedTotal);
         }

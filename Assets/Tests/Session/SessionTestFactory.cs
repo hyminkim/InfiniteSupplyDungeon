@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Collections.Generic;
 using NUnit.Framework;
 using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
@@ -32,6 +33,38 @@ namespace InfiniteSupplyDungeon.Tests.Session
         {
             var sim = new EconomySimulation(p ?? SimulationParameters.Default, new Random(seed));
             var session = new GameSession(sim, presentationSeed);
+            return new Rig(session, sim);
+        }
+
+        // 사건·소문 픽스처: 1일차는 EVT-000/RUM-000, 2일차부터는 매일 정확히 사건 E1 하나가 터지고(기간 1일이라 매일 다시 후보가 된다) 그 소문 R1이 올라온다.
+        // 소문 글에 자리표시자를 일부러 두 번씩 넣어 치환을 확인한다.
+        public const string FixtureRumourTemplate = "{마을 이름}의 광산에서 소란이 있다더라. {가게 이름}도 조심해라. {마을 이름} 만세. {알 수 없음}";
+
+        public static EventDirector FixtureDirector()
+        {
+            var events = new[]
+            {
+                new EventSpec("EVT-000", EventPriority.High, new[] { new EventCondition(ConditionVariable.Day, ConditionOp.Equal, 1, "일차 = 1") }),
+                new EventSpec("E1", EventPriority.High, new EventCondition[0]),
+            };
+            var effects = new[]
+            {
+                new EffectSpec("EVT-000", EffectKind.None, EffectTarget.OfScope(EffectScope.None), EffectDirection.Increase, 0, 0f, ""),
+                new EffectSpec("E1", EffectKind.MiningYield, EffectTarget.OfItem(ItemId.IronOre), EffectDirection.Decrease, 1, -0.1f, ""),
+            };
+            var rumours = new[]
+            {
+                new RumourSpec("RUM-000", "환영한다, {가게 이름} 주인. {마을 이름}에 온 것을.", RumourKind.Fixed, new[] { "EVT-000" }),
+                new RumourSpec("R1", FixtureRumourTemplate, RumourKind.Basic, new[] { "E1" }),
+            };
+            return new EventDirector(events, effects, rumours, new SimulationParameters { EventCountWeights = new[] { 0.0, 1.0, 0.0, 0.0 } });
+        }
+
+        // 사건 레이어가 붙은 세션. 사건 픽스처는 FixtureDirector.
+        public static Rig NewEventRig(int seed = 1, string villageName = null, string shopName = null)
+        {
+            var sim = new EconomySimulation(SimulationParameters.Default, new Random(seed), null, null, FixtureDirector());
+            var session = new GameSession(sim, 0, villageName, shopName);
             return new Rig(session, sim);
         }
 

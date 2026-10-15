@@ -48,7 +48,6 @@ namespace InfiniteSupplyDungeon.Domain
     {
         readonly Random rng;
         readonly EventDirector events;
-        readonly List<Rumour> todayRumours = new List<Rumour>();
 
         // 시세와 시차 체인 상태(§4.3.3).
         int[] currentRawPrice;          // CurrentRawPrice
@@ -89,9 +88,6 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>마지막 밤의 결과. 첫 밤 전에는 default(Day == 0).</summary>
         public NightResult LastNight { get; private set; }
-
-        /// <summary>오늘 공시된 소문(옛 값 타입). 단계 4에서 <see cref="TodayRumourSpecs"/>로 대체될 때까지 비어 있다.</summary>
-        public IReadOnlyList<Rumour> TodayRumours => todayRumours;
 
         /// <summary>사건 레이어. 주입하지 않았으면 null.</summary>
         public EventDirector Events => events;
@@ -201,7 +197,6 @@ namespace InfiniteSupplyDungeon.Domain
             prevProductPrice = (int[])currentProductPrice.Clone();
 
             // ⑤ 사건·소문 선정 — 1일 차는 생략하고 EVT-000/RUM-000을 고정 공시한다(§2.3).
-            todayRumours.Clear();
             events?.StartDay1();
 
             initialized = true;
@@ -443,7 +438,6 @@ namespace InfiniteSupplyDungeon.Domain
         /// </summary>
         void SelectEventsAndRumours()
         {
-            todayRumours.Clear();
             events?.Advance(Day, Dungeon.Danger, rng);
         }
 

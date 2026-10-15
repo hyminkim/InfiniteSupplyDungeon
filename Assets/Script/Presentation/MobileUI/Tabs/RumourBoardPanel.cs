@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using InfiniteSupplyDungeon.Data;
-using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
 using TMPro;
 using UnityEngine;
@@ -25,9 +24,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         bool scrollPending;
 
         public ScrollRect Scroll => scroll;
-
-        public static string IconKey(RumourSource source) =>
-            source == RumourSource.Tavern ? SkinKeys.IconRumourTavern : SkinKeys.IconRumourGuild;
 
         void OnEnable() => scrollPending = true;
 
@@ -76,8 +72,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 foreach (var rumour in day.Rumours)
                 {
                     var card = Instantiate(rumourCardPrefab, content);
-                    // TODO(step 4): 소문 문구는 ContentTable(RumourSpec)에서 PhraseId로 찾는다. 도메인 소문이 비어 있는 동안은 그려질 카드가 없다.
-                    card.Set(rumour.Source, "#" + rumour.PhraseId);
+                    card.Set(rumour.Text);
                     spawned.Add(card.gameObject);
                 }
             }

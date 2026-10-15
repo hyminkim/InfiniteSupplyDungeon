@@ -3,19 +3,23 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Session
 {
-    /// <summary>소문 한 줄. 문구 텍스트는 여기 없다 — 뷰가 <see cref="PhraseId"/>로 문구 표를 찾는다.</summary>
+    /// <summary>
+    /// 소문 한 줄(길드 게시판에 붙은 쪽지). 플레이어가 보는 것은 번호와 글뿐이다 — 어떤 사건이 일어났는지, 어느 소문이 어느 사건을 가리키는지
+    /// (사건 ID·연결 ID·소문 종류)는 담지 않는다. 자리표시자({마을 이름}, {가게 이름})는 이미 채워진 글이다.
+    /// </summary>
     public sealed class RumourView
     {
-        /// <summary>길드 정보원(공급 힌트) / 모험가 주점(수요 힌트).</summary>
-        public RumourSource Source { get; }
-        public int PhraseId { get; }
-        /// <summary>오늘 아침 새로 뜬 소문이면 true, 어제 것이면 false(게시판의 "과거 기록" 구역, §6.1-2).</summary>
+        /// <summary>소문 번호(예: "RUM-007"). 같은 소문을 구분하는 용도일 뿐 사건과 이어지지 않는다.</summary>
+        public string Id { get; }
+        /// <summary>게시판에 오르는 글. 자리표시자는 이미 플레이어 이름으로 치환돼 있다.</summary>
+        public string Text { get; }
+        /// <summary>가장 최근 날에 공개된 소문이면 true, 지난 날 것이면 false(게시판의 "과거 기록" 구역, §6.1-2).</summary>
         public bool IsNew { get; }
 
-        public RumourView(RumourSource source, int phraseId, bool isNew)
+        public RumourView(string id, string text, bool isNew)
         {
-            Source = source;
-            PhraseId = phraseId;
+            Id = id;
+            Text = text;
             IsNew = isNew;
         }
     }

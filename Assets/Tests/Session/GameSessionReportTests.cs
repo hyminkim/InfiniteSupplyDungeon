@@ -140,7 +140,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Morning_report_appears_from_day_two_and_previous_rumours_shift()
         {
-            var rig = SessionTestFactory.NewRig();
+            var rig = SessionTestFactory.NewEventRig();
             var s = rig.Session;
             Assert.IsNull(s.Morning, "1일차에는 어젯밤이 없다");
 
@@ -150,13 +150,15 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(2, day2.Day);
             Assert.AreEqual(rig.Sim.LastNight.Grade, day2.Grade);
             Assert.AreEqual(rig.Sim.LastNight.Raided, day2.Raid.Occurred);
-            Assert.IsEmpty(day2.PreviousRumours, "1일차 아침에는 소문이 없었다");
-            Assert.AreEqual(rig.Sim.TodayRumours.Count, day2.Rumours.Count);
-            // TODO(step 4): 사건·소문 선정이 들어오면 Greater(count, 0) 검사를 되살린다. 지금은 도메인 소문이 항상 비어 있다.
+            Assert.AreEqual(1, day2.PreviousRumours.Count, "1일차 아침의 환영 소문이 어제 소문이다");
+            Assert.AreEqual("RUM-000", day2.PreviousRumours[0].Id);
+            Assert.IsFalse(day2.PreviousRumours[0].IsNew);
+            Assert.AreEqual(rig.Sim.TodayRumourSpecs.Count, day2.Rumours.Count);
+            Assert.Greater(day2.Rumours.Count, 0, "픽스처는 매일 사건이 정확히 하나 터진다");
             for (int i = 0; i < day2.Rumours.Count; i++)
             {
-                Assert.AreEqual(rig.Sim.TodayRumours[i].PhraseId, day2.Rumours[i].PhraseId);
-                Assert.AreEqual(rig.Sim.TodayRumours[i].Source, day2.Rumours[i].Source);
+                Assert.AreEqual(rig.Sim.TodayRumourSpecs[i].Id, day2.Rumours[i].Id);
+                StringAssert.DoesNotContain("{마을 이름}", day2.Rumours[i].Text);
                 Assert.IsTrue(day2.Rumours[i].IsNew);
             }
 
@@ -176,8 +178,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(day2.Rumours.Count, day3.PreviousRumours.Count);
             for (int i = 0; i < day3.PreviousRumours.Count; i++)
             {
-                Assert.AreEqual(day2.Rumours[i].PhraseId, day3.PreviousRumours[i].PhraseId);
-                Assert.AreEqual(day2.Rumours[i].Source, day3.PreviousRumours[i].Source);
+                Assert.AreEqual(day2.Rumours[i].Id, day3.PreviousRumours[i].Id);
+                Assert.AreEqual(day2.Rumours[i].Text, day3.PreviousRumours[i].Text);
                 Assert.IsFalse(day3.PreviousRumours[i].IsNew);
             }
             foreach (var rumour in day3.Rumours) Assert.IsTrue(rumour.IsNew);

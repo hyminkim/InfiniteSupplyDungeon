@@ -18,7 +18,7 @@ namespace InfiniteSupplyDungeon.Presentation
     /// · <see cref="Refresh"/>가 모든 스냅샷을 캐시 필드로 읽고, <c>OnGUI</c>는 캐시만 그린다(OnGUI 안에서 스냅샷을 읽지 않는다).
     /// · 버튼 클릭은 바로 명령을 부르지 않고 큐에 넣어 <c>Update</c>에서 실행한다 — IMGUI는 Layout/Repaint 사이에 컨트롤 수가
     ///   바뀌면 예외를 던지는데, 명령이 상태를 바꾸는 순간이 항상 OnGUI 밖이 되도록 하려는 것이다.
-    /// · 표시 이름은 Data(ItemTable)에서 읽는다. 선택 사항이며 없으면 enum 이름으로 대신한다. 소문 문구는 단계 4(ContentTable)에서 붙인다 — 지금은 "#id"다.
+    /// · 표시 이름은 Data(ItemTable)에서 읽는다. 선택 사항이며 없으면 enum 이름으로 대신한다.
     ///
     /// Presentation 계층 — Session과 Data(표시 텍스트 전용)를 참조한다. Domain은 스냅샷이 싣고 오는 값 enum(ItemId 등)만 쓰고
     /// Domain 서비스는 만들거나 부르지 않는다. App을 참조하지 않는다.
@@ -129,11 +129,6 @@ namespace InfiniteSupplyDungeon.Presentation
         // ── 표시 텍스트 ─────────────────────────────────────────
 
         string NameOf(ItemId id) => items != null ? items.DisplayNameOf(id) : id.ToString();
-
-        // TODO(step 4): 소문 문구를 ContentTable(RumourSpec)에서 PhraseId로 찾는다.
-        string PhraseOf(int phraseId) => $"#{phraseId}";
-
-        static string SourceLabel(RumourSource source) => source == RumourSource.GuildInformant ? "길드 정보원" : "모험가 주점";
 
         static string Money(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
@@ -310,7 +305,7 @@ namespace InfiniteSupplyDungeon.Presentation
         }
 
         void DrawRumour(RumourView rumour) =>
-            Line($"[{SourceLabel(rumour.Source)}]{(rumour.IsNew ? " (NEW)" : "")} {PhraseOf(rumour.PhraseId)}");
+            Line($"[{rumour.Id}]{(rumour.IsNew ? " (NEW)" : "")} {rumour.Text}");
 
         void DrawQuote()
         {

@@ -15,7 +15,7 @@ namespace InfiniteSupplyDungeon.Session
     ///   <see cref="DomainError.WrongStage"/>로 거절하고 아무것도 바꾸지 않는다. 하루를 넘기는 <c>OpenBusiness</c>/<c>EndDay</c>는
     ///   각각 이 클래스의 한 곳에서만 부르므로 같은 날이 두 번 진행될 수 없다.
     /// · <b>초안(draft)</b>: 매입·진열 슬라이더는 확정 전까지 도메인을 건드리지 않는 초안이고, Confirm이 전부 아니면 전무로 반영한다.
-    /// · <b>정보 비대칭</b>: 스냅샷에는 플레이어가 봐도 되는 것만 담는다(위험도·모험가·경쟁 상점·확률·이벤트 ID는 <see cref="Debug"/>에만 있다).
+    /// · <b>정보 비대칭</b>: 스냅샷에는 플레이어가 봐도 되는 것만 담는다(위험도·모험가·경쟁 상점·확률·사건 ID는 <see cref="Debug"/>에만 있다).
     ///
     /// 순수 C# — UnityEngine에 의존하지 않는다.
     /// </summary>
@@ -27,6 +27,12 @@ namespace InfiniteSupplyDungeon.Session
 
         // 이 판의 연출용 난수. ★ 시뮬레이션의 rng와 절대 섞지 않는다 — 연출이 경제 결과를 흔들면 같은 시드가 같은 세계를 낳지 못한다.
         readonly Random presentationRng;
+
+        // 소문 글의 {마을 이름}/{가게 이름}에 들어갈 플레이어 이름(이름 설정 화면이 생기기 전까지는 기본값을 쓴다).
+        readonly string villageName;
+        readonly string shopName;
+        public const string DefaultVillageName = "이름 없는 마을";
+        public const string DefaultShopName = "우리 상점";
 
         // 오늘 확정한 재료 매입비·수량(재료별)과 그 밖의 비용(수리). 결산의 순수익 식이 쓴다(Domain은 따로 세지 않는다).
         readonly long[] purchaseCostByMaterial = new long[ItemIds.Count];
@@ -60,14 +66,20 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>
         /// 새 시뮬레이션을 받아 1일차 <see cref="GamePhase.ShopOps"/>에서 시작한다. 아직 <c>Initialize</c>하지 않았으면 여기서 한다.
         /// <paramref name="presentationSeed"/>는 연출용 난수(손님 수)의 시드다 — 시뮬레이션 난수와는 별개다.
+        /// <paramref name="villageName"/>·<paramref name="shopName"/>은 소문 글의 자리표시자를 채울 이름이다(비면 기본값).
         /// </summary>
-        public GameSession(EconomySimulation sim, int presentationSeed = 0)
+        public GameSession(EconomySimulation sim, int presentationSeed = 0, string villageName = null, string shopName = null)
         {
             this.sim = sim ?? throw new ArgumentNullException(nameof(sim));
             if (!sim.IsInitialized) sim.Initialize();
             if (sim.Stage != DayStage.Trading)
                 throw new ArgumentException("세션은 거래 단계의 시뮬레이션에서만 시작할 수 있다.", nameof(sim));
             presentationRng = new Random(presentationSeed);
+            this.villageName = string.IsNullOrEmpty(villageName) ? DefaultVillageName : villageName;
+            this.shopName = string.IsNullOrEmpty(shopName) ? DefaultShopName : shopName;
+
+            // 1일차 아침에는 환영 소문(RUM-000)이 이미 게시판에 올라 있다(§2.3). 사건 레이어가 없으면 소문 없는 하루치다.
+            rumourDays.Add(new RumourDay(sim.Day, BuildTodayRumours(), false));
             quoteHistory.Add(BuildQuote());
             ResetDrafts();
         }
@@ -77,10 +89,10 @@ namespace InfiniteSupplyDungeon.Session
         /// (효과 배율도 겸하므로 <paramref name="effects"/>와 함께 줄 수 없다). 세션은 사건 ID를 절대 노출하지 않는다.
         /// </summary>
         public static GameSession Create(SimulationParameters parameters, int seed, RecipeBook recipes = null, IEffectModifiers effects = null,
-            EventDirector events = null)
+            EventDirector events = null, string villageName = null, string shopName = null)
         {
             var simulation = new EconomySimulation(parameters, new Random(seed), recipes, effects, events);
-            return new GameSession(simulation, seed);
+            return new GameSession(simulation, seed, villageName, shopName);
         }
 
         public GamePhase Phase => phase;
@@ -209,9 +221,7 @@ namespace InfiniteSupplyDungeon.Session
             night = BuildNightReport(result);
             pendingMorning = BuildMorningReport(result);
 
-            var revealed = new List<RumourView>();
-            foreach (var rumour in sim.TodayRumours) revealed.Add(new RumourView(rumour.Source, rumour.PhraseId, true));
-            pendingRumourDay = new RumourDay(sim.Day, revealed.AsReadOnly(), result.Raided);
+            pendingRumourDay = new RumourDay(sim.Day, BuildTodayRumours(), result.Raided);
             phase = GamePhase.Night;
         }
 

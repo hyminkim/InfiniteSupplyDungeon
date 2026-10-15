@@ -96,7 +96,7 @@ namespace InfiniteSupplyDungeon.Session
                 for (int k = 0; k < rumours.Length; k++)
                 {
                     var r = rumourDays[i].Rumours[k];
-                    rumours[k] = new RumourView(r.Source, r.PhraseId, isNew);
+                    rumours[k] = new RumourView(r.Id, r.Text, isNew);
                 }
                 days[i] = new RumourDay(rumourDays[i].Day, Array.AsReadOnly(rumours), rumourDays[i].RaidOccurred);
             }
@@ -209,17 +209,26 @@ namespace InfiniteSupplyDungeon.Session
             return new NightReport(result.Day, result.Grade, Array.AsReadOnly(new CombatRoundView[0]));
         }
 
-        // 밤이 끝난 직후(sim이 이미 다음 날 아침이다)에 만든다. 어제 소문은 지금 공개돼 있는 아침 보고에서 가져온다.
+        // 밤이 끝난 직후(sim이 이미 다음 날 아침이다)에 만든다. 어제 소문은 지금 공개돼 있는 게시판의 가장 최근 날에서 가져온다.
+        // 오늘 아침 공시된 소문을 플레이어용 뷰로 바꾼다: 번호와 이름이 채워진 글만 남기고 사건과의 연결은 버린다.
+        IReadOnlyList<RumourView> BuildTodayRumours()
+        {
+            var specs = sim.TodayRumourSpecs;
+            var views = new RumourView[specs.Count];
+            for (int i = 0; i < views.Length; i++)
+                views[i] = new RumourView(specs[i].Id, RumourTextFormatter.Format(specs[i].Text, villageName, shopName), true);
+            return Array.AsReadOnly(views);
+        }
+
         MorningReport BuildMorningReport(NightResult result)
         {
+            // 어제 소문 = 지금 게시판에 공개된 가장 최근 날(1일차의 환영 소문 포함).
             var previous = new List<RumourView>();
-            if (morning != null)
-                foreach (var rumour in morning.Rumours)
-                    previous.Add(new RumourView(rumour.Source, rumour.PhraseId, false));
+            if (rumourDays.Count > 0)
+                foreach (var rumour in rumourDays[rumourDays.Count - 1].Rumours)
+                    previous.Add(new RumourView(rumour.Id, rumour.Text, false));
 
-            var today = new List<RumourView>();
-            foreach (var rumour in sim.TodayRumours)
-                today.Add(new RumourView(rumour.Source, rumour.PhraseId, true));
+            var today = BuildTodayRumours();
 
             var losses = new List<ItemAmount>();
             foreach (var material in ItemIds.Materials)
@@ -228,7 +237,7 @@ namespace InfiniteSupplyDungeon.Session
                 if (result.Raid.Looted[product] > 0) losses.Add(new ItemAmount(product, result.Raid.Looted[product]));
             var raid = new RaidReport(result.Raided, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged);
 
-            return new MorningReport(sim.Day, result.Grade, raid, today.AsReadOnly(), previous.AsReadOnly(),
+            return new MorningReport(sim.Day, result.Grade, raid, today, previous.AsReadOnly(),
                 business != null ? business.TotalRevenue : 0);
         }
 

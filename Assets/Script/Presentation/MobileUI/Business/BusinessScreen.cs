@@ -168,9 +168,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var rumours = new List<string>();
             var morning = session.Morning;
-            // TODO(step 4): 소문 문구를 ContentTable(RumourSpec)에서 PhraseId로 찾는다. 도메인 소문이 비어 있는 동안은 말풍선에 쓸 소문이 없다.
             if (morning != null && morning.Day == session.Day)
-                foreach (var rumour in morning.Rumours) rumours.Add("#" + rumour.PhraseId);
+                foreach (var rumour in morning.Rumours) rumours.Add(rumour.Text);
 
             var plans = BusinessPlan.Build(customers, sold, rumours, session.Day);
 

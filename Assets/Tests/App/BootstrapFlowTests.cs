@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using InfiniteSupplyDungeon.App;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
@@ -111,14 +112,67 @@ namespace InfiniteSupplyDungeon.Tests.App
 
                 var morning = session.Morning;
                 Assert.IsNotNull(morning, $"{tag}: 아침 보고가 없다.");
-                // TODO(step 4): 사건·소문 선정이 들어오면 소문이 1개 이상 공시되는지(그리고 텍스트가 ContentTable에서 풀리는지) 다시 검사한다.
-                Assert.AreEqual(0, morning.Rumours.Count, $"{tag}: 세션 스냅샷의 소문 게시판은 단계 4 전까지 비어 있다(사건 레이어는 이미 돌고 있다).");
+                // 하루 사건 수는 0~3개라 조용한 날(소문 0개)도 있다. 있는 소문은 텍스트가 풀려 있고 전부 새 소문이다.
+                foreach (var rumour in morning.Rumours)
+                {
+                    Assert.IsTrue(rumour.IsNew, $"{tag}: 아침 보고의 소문은 새 소문이다.");
+                    AssertResolved(rumour, tag);
+                }
+                Assert.AreEqual(day + 1, session.RumourBoard.Days.Count, $"{tag}: 게시판 날짜 수 = 지나간 날 + 1일차.");
             }
 
             Assert.AreEqual(4, session.Day);
             Assert.AreEqual(GamePhase.ShopOps, session.Phase);
-            Assert.AreEqual(3, session.RumourBoard.Days.Count, "밤이 세 번 지나 소문 게시판에 세 날이 쌓였다.");
+            Assert.AreEqual(4, session.RumourBoard.Days.Count, "1일차 환영 소문 + 밤이 세 번 지나 쌓인 세 날.");
             Assert.AreEqual(3, session.QuoteHistory.Days.Count);
+        }
+
+        static void AssertResolved(RumourView rumour, string tag)
+        {
+            Assert.IsFalse(string.IsNullOrWhiteSpace(rumour.Id), tag);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(rumour.Text), $"{tag}: {rumour.Id} 텍스트가 비었다.");
+            StringAssert.DoesNotContain("{", rumour.Text, $"{tag}: {rumour.Id}에 풀리지 않은 자리표시자가 남았다.");
+        }
+
+        [Test]
+        public void SixtyDays_SeededRun_BoardRumoursAreResolvedAndOnlyTheNewestDayIsNew()
+        {
+            var session = BuildSession();
+            var board = session.RumourBoard;
+            Assert.AreEqual(1, board.Days.Count, "1일차 게시판은 환영 소문 하루치다.");
+            Assert.AreEqual("RUM-000", board.Days[0].Rumours.Single().Id);
+            AssertResolved(board.Days[0].Rumours[0], "day 1");
+
+            int rumourCount = 0, quietDays = 0;
+            for (int day = 1; day <= 60; day++)
+            {
+                ClearOverflow(session, $"day {day} ShopOps");
+                Ok(session.OpenBusiness(), $"day {day}: OpenBusiness");
+                Ok(session.Continue(), $"day {day}: Business Continue");
+                ClearOverflow(session, $"day {day} Settlement");
+                Ok(session.Continue(), $"day {day}: Settlement Continue");
+                Ok(session.Continue(), $"day {day}: Night Continue");
+
+                board = session.RumourBoard;
+                Assert.AreEqual(day + 1, board.Days.Count, $"day {day}: 게시판 날짜 수 = 지나간 날 + 1일차.");
+                for (int i = 0; i < board.Days.Count; i++)
+                {
+                    bool newest = i == board.Days.Count - 1;
+                    foreach (var rumour in board.Days[i].Rumours)
+                    {
+                        AssertResolved(rumour, $"day {day} board {i}");
+                        Assert.AreEqual(newest, rumour.IsNew, $"day {day} board {i}");
+                    }
+                }
+                var today = board.Days[board.Days.Count - 1];
+                rumourCount += today.Rumours.Count;
+                if (today.Rumours.Count == 0) quietDays++;
+                Assert.LessOrEqual(today.Rumours.Count, 3, $"day {day}: 하루 사건은 최대 3개다.");
+                CollectionAssert.AreEqual(today.Rumours.Select(r => r.Id), session.Morning.Rumours.Select(r => r.Id), $"day {day}: 아침 보고와 게시판의 오늘 소문이 같다.");
+            }
+
+            Assert.Greater(rumourCount, 0, "60일 동안 소문이 한 번도 안 올랐다.");
+            Assert.Less(quietDays, 60);
         }
 
         [Test]
@@ -145,7 +199,7 @@ namespace InfiniteSupplyDungeon.Tests.App
 
             var morning = session.Morning;
             var text = morning.Grade + ":" + morning.Raid.TotalLost;
-            text += ":" + morning.Rumours.Count;
+            text += ":" + string.Join("+", morning.Rumours.Select(r => r.Id + "=" + r.Text));
             return text;
         }
     }

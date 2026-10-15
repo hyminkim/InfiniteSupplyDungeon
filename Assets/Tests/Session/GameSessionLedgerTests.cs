@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
@@ -14,18 +15,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void RumourBoard_grows_by_one_day_per_night_and_does_not_leak_during_the_night()
         {
-            // 단계 3·4(사건·소문 선정)가 들어오기 전까지 도메인의 오늘 소문(TodayRumours)은 항상 비어 있다.
-            // 그래서 게시판은 "소문 0개짜리 하루치"가 밤마다 하나씩 쌓이는 모양만 검증한다.
-            // TODO(step 4): 소문이 실제로 공시되면 아래 IsNew 검사(가장 최근 날만 NEW)를 되살린다.
-            RumourBoard_growth_core();
-        }
-
-        void RumourBoard_growth_core()
-        {
-            var rig = SessionTestFactory.NewRig();
+            var rig = SessionTestFactory.NewEventRig();
             var s = rig.Session;
             Assert.IsNotNull(s.RumourBoard);
-            Assert.AreEqual(0, s.RumourBoard.Days.Count, "1일차에는 비어 있다");
+            Assert.AreEqual(1, s.RumourBoard.Days.Count, "1일차에는 환영 소문 하루치로 시작한다");
+            Assert.AreEqual(1, s.RumourBoard.Days[0].Day);
+            Assert.AreEqual("RUM-000", s.RumourBoard.Days[0].Rumours.Single().Id);
+            Assert.IsTrue(s.RumourBoard.Days[0].Rumours.Single().IsNew);
 
             for (int night = 1; night <= 3; night++)
             {
@@ -35,16 +31,17 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 SessionTestFactory.ClearOverflow(s);
                 Assert.IsTrue(s.Continue().Ok);
                 Assert.AreEqual(GamePhase.Night, s.Phase);
-                Assert.AreEqual(night - 1, s.RumourBoard.Days.Count, "밤 동안에는 아직 공개되지 않은 날이 없다");
+                Assert.AreEqual(night, s.RumourBoard.Days.Count, "밤 동안에는 아직 공개되지 않은 날이 없다");
+                Assert.AreEqual(night, s.RumourBoard.Days[s.RumourBoard.Days.Count - 1].Day, "밤에는 직전 아침 것까지만 보인다");
 
                 Assert.IsTrue(s.Continue().Ok);
                 var board = s.RumourBoard;
-                Assert.AreEqual(night, board.Days.Count);
+                Assert.AreEqual(night + 1, board.Days.Count);
                 Assert.AreEqual(night + 1, board.Days[board.Days.Count - 1].Day, "공개된 아침의 날짜");
                 for (int i = 0; i < board.Days.Count; i++)
                 {
                     bool isNewest = i == board.Days.Count - 1;
-                    Assert.AreEqual(0, board.Days[i].Rumours.Count, "도메인의 소문이 비어 있는 동안");
+                    Assert.AreEqual(i + 1, board.Days[i].Day);
                     foreach (var rumour in board.Days[i].Rumours) Assert.AreEqual(isNewest, rumour.IsNew, $"night {night} day index {i}");
                 }
                 Assert.AreEqual(s.Morning.Rumours.Count, board.Days[board.Days.Count - 1].Rumours.Count);
@@ -54,12 +51,14 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void RumourBoard_appends_a_day_even_when_there_are_no_rumours()
         {
-            var rig = SessionTestFactory.NewRig();
+            var rig = SessionTestFactory.NewRig(); // 사건 레이어가 없으면 모든 날이 소문 0개다.
             var s = rig.Session;
-            SessionTestFactory.FinishDay(s);
-            Assert.AreEqual(1, s.RumourBoard.Days.Count);
-            Assert.AreEqual(2, s.RumourBoard.Days[0].Day);
+            Assert.AreEqual(1, s.RumourBoard.Days.Count, "1일차 하루치는 소문이 없어도 있다");
             Assert.AreEqual(0, s.RumourBoard.Days[0].Rumours.Count);
+            SessionTestFactory.FinishDay(s);
+            Assert.AreEqual(2, s.RumourBoard.Days.Count);
+            Assert.AreEqual(2, s.RumourBoard.Days[1].Day);
+            Assert.AreEqual(0, s.RumourBoard.Days[1].Rumours.Count);
         }
 
         [Test]

@@ -30,40 +30,52 @@ Any command called in the wrong phase returns `WrongStage`, changes nothing and 
 | `SetDisplay(product, target)` / `SetDisplayMax(product)` / `ClearDisplay()` | ShopOps, Settlement | Draft only. Clamped to `MaxTarget`. `ClearDisplay` resets targets to the current counter. |
 | `ConfirmDisplay()` | ShopOps, Settlement | Decreases first, then increases (a swap at a full counter works). All-or-nothing. No change -> `InvalidQuantity`. Returning goods needs warehouse room (`WouldOverflow`). |
 | `Discard(item, qty)` | ShopOps, Settlement | Warehouse only. |
-| `Expand(zone)` | ShopOps | One step (`ZoneUpgrade.Step`) at `NextCost` (emergency multiplier while the warehouse overflows). Not legal at Settlement (emergency expansion was dropped there). |
-| `Research(product)` | ShopOps | One level. |
-| `RepairWarehouse()` | ShopOps, Settlement | Recovers next morning. |
+| `RepairWarehouse()` | ShopOps, Settlement | v1.1: takes effect immediately (pay the repair cost and the damage is gone; spec §5.9-2). Nothing to repair -> `NothingToRepair`, not enough gold -> `NotEnoughGold`. The cost lands in `OtherCost`. There are no expansion or research commands in this build. |
 
 Crafted products go to the warehouse only (never straight to the counter). Settlement clearance is therefore: move goods to the
 counter with the display commands first, then `Discard` what is left.
 
 Drafts start each ShopOps at buy = 0, craft = 0 and display = current counter. After anything that changes gold/stock/capacity
-(discard, expand, research, repair, confirm buy/craft/display) drafts are re-clamped to what is still allowed.
+(discard, repair, confirm buy/craft/display) drafts are re-clamped to what is still allowed.
 
 ## Snapshots (fresh immutable objects on every read; lists are read-only)
 
 | Property | Valid | Contents |
 |---|---|---|
-| `Morning` | from ShopOps of day 2 until the next night ends (null on day 1) | `Grade` (the only combat info), `Raid` (exact per-item losses, newly damaged), `Rumours` (new), `PreviousRumours`, `YesterdayRevenue` |
+| `Morning` | from ShopOps of day 2 until the next night ends (null on day 1) | `Grade` (the only combat info), `Raid` (exact per-item losses, newly damaged), `Rumours` (this morning's, all `IsNew`), `PreviousRumours` (the previous revealed day's, `IsNew = false`; on day 2 that is the day-1 welcome rumour), `YesterdayRevenue` |
 | `Quote` | always | Per item: price, delta, `AvailableToBuy` (materials: remaining quota) |
 | `QuoteHistory` | always | `Days`: index 0 = today, 1 = yesterday, 2 = day before; max 3 days (day 1 has one) |
-| `RumourBoard` | always | `Days`: every revealed day's rumours, oldest -> newest; only the latest day is `IsNew`. Empty on day 1 |
+| `RumourBoard` | always | `Days`: every revealed day (`RumourDay { Day, Rumours, RaidOccurred }`), oldest -> newest; only the latest day is `IsNew`. Day 1 already holds the welcome rumour `RUM-000` (`IsNew`). A quiet day (0 events) still adds a day with no rumours. Nothing from the coming morning is on the board during Night. See *Rumours* below |
 | `Shop` | always | Gold, warehouse gauge (+ overflow, repair), counter, workshop, per-item stock and `AverageCost` (rounded weighted average; a Session-side ledger that does not affect the economy; UI shows "-" at 0 stock) |
 | `BuyDraft` | ShopOps only (else null) | Lines with Max (capped by gold, quota and free warehouse space), totals, `WarehouseUsedAfter` / `WarehouseCapacity`, `CanConfirm` (drives the button state) |
 | `CraftDraft` | ShopOps only (else null) | `CraftPreview`: per recipe `InWarehouse`, `InWorkshop`, `Quantity`, `MaxQuantity`, `ExpectedProducts`; `WorkshopUsedAfter` / `WorkshopCapacity`, `CanConfirm` |
 | `DisplayDraft` | ShopOps and Settlement (else null) | Lines with Max, totals, `CanConfirm` |
-| `Business` | after OpenBusiness until the next ShopOps (else null) | Player sales per product + total, `CustomerCount` (animation only, see below). No competitor data |
-| `Settlement` | Settlement only | Revenue, PurchaseCost, Upkeep, `OtherCost` (research + expansion + repair today), NetProfit (= Revenue - PurchaseCost - UpkeepPaid - OtherCost), GoldNow, `Sales` and `Purchases` (per-item quantity / cost), `Crafted` (`CraftedRow` = {Product, Quantity}), `Overflow` |
-| `Night` | Night only | Grade + combat rounds. The raid is **not** revealed here; the next day's `Morning` report does |
-| `Upgrades` | always | Zone expansion, research, repair: cost and `CanAfford` |
+| `Business` | after OpenBusiness until the next ShopOps (else null) | Player sales per product + total, `CustomerCount` (animation only, see below) |
+| `Settlement` | Settlement only | Revenue, PurchaseCost, Upkeep, `OtherCost` (repair today), NetProfit (= Revenue - PurchaseCost - UpkeepPaid - OtherCost), GoldNow, `Sales` and `Purchases` (per-item quantity / cost), `Crafted` (`CraftedRow` = {Product, Quantity}), `Overflow` |
+| `Night` | Night only | Grade only (the v1.1 expedition has no per-round log, so `Rounds` is empty). The raid is **not** revealed here; the next day's `Morning` report does |
+| `Upgrades` | always | Repair only: `Damaged`, `Cost`, `CanAfford` |
 | `Debug` | always | **Dev/balancing only** (see below) |
 
 During Night, `Shop`, `Quote`, `QuoteHistory` and `Upgrades` show the state from before the night, so the raid cannot leak early.
 
+## Rumours
+
+Rumours are the only trace of the hidden events the player ever sees, and they come from the adventurer guild (the information source).
+A `RumourView` has exactly three members: `Id` (e.g. `RUM-007`), `Text` (placeholders already resolved) and `IsNew`. It carries no source,
+kind, event id or linked id, and Session never exposes `TodayEventIds`; `InformationRuleTests` proves this by reflection.
+
+- **Day 1**: the board already shows the welcome rumour `RUM-000` (fixed event `EVT-000`), `IsNew`. `Morning` is still null.
+- **Day 2 onwards**: each morning the events chosen by the simulation announce one linked rumour each, forming that day's `RumourDay`
+  (0 to 3 rumours; a quiet day is an empty `RumourDay`). The day is added to the board only when the night ends, never during Night.
+- **Placeholders**: `{마을 이름}` and `{가게 이름}` in the source text are replaced by `RumourTextFormatter.Format(template, villageName, shopName)`
+  (pure function; every occurrence is replaced, other braces are left alone). The names are optional `GameSession.Create(..., villageName, shopName)`
+  / `new GameSession(sim, seed, villageName, shopName)` parameters; the defaults are `"이름 없는 마을"` and `"우리 상점"` until a naming screen exists.
+- `RumourDay.RaidOccurred` says only whether last night's raid happened; the numbers stay in the morning popup.
+
 ## Information rule (core design pillar)
 
-Snapshots contain only what the player may see. Danger, adventurer population/cash/CP, competitor state, total supply,
-combat probabilities and fired event ids never appear in a regular snapshot; they exist only in `DebugSnapshot`.
+Snapshots contain only what the player may see. Danger, adventurer population/cash/CP, guild stock and quota, total supply,
+combat probabilities, fired event ids and rumour-to-event links never appear in a regular snapshot; they exist only in `DebugSnapshot`.
 `InformationRuleTests` uses reflection to fail if any public Session type other than `DebugSnapshot` exposes such a name
 or hands out a mutable Domain object. Never read `Debug` from shipped UI.
 
@@ -80,7 +92,7 @@ under you. Do not cache a snapshot across `Changed`.
 
 ## Attaching a view
 
-A Unity bootstrap owns the `GameSession` (`GameSession.Create(params, seed, phrases, events)` or `new GameSession(sim, presentationSeed)`)
+A Unity bootstrap owns the `GameSession` (`GameSession.Create(params, seed, recipes, effects, events, villageName, shopName)` or `new GameSession(sim, presentationSeed, villageName, shopName)`)
 and attaches each UI implementation through `ISessionView`. The real one is `Assets/Script/App/GameBootstrap.cs`: in `Start`
 it converts the Data ScriptableObjects into Domain values, builds the `EconomySimulation` (seeded) and the `GameSession`,
 then finds every `ISessionView` in the scene and calls `Bind` (and `Unbind` in `OnDestroy`). A view therefore never creates
@@ -112,8 +124,8 @@ public sealed class BuyPanel : MonoBehaviour, ISessionView
 }
 ```
 
-Display text is not in snapshots: rumours carry only a `PhraseId`, resolved with `EventTable.PhraseTextOf(PhraseId)`, and item names
-come from `ItemTable.DisplayNameOf(ItemId)` (both in `Assets/Script/Data`; a view may read these two tables, nothing else in Data).
+Rumour text is in the snapshot (`RumourView.Text`), so a view needs no table for it. Item names still come from
+`ItemTable.DisplayNameOf(ItemId)` (in `Assets/Script/Data`; a view may read that table for display text, nothing else in Data).
 
 **Tip for immediate-mode UIs (IMGUI).** Do not call a command from inside `OnGUI`. A command raises `Changed`, and the handler
 re-reads the snapshots, so the data (and the number of controls drawn) can change between IMGUI's Layout and Repaint passes, which throws.
