@@ -46,7 +46,7 @@ namespace InfiniteSupplyDungeon.Data
     /// 메뉴 'ISD/Content/Import content.json'이 이 에셋을 덮어쓴다. 낮음 우선순위 행도 전부 들어 있고,
     /// 어느 우선순위를 게임에 통과시킬지는 App의 <c>ContentTableConverter</c>가 정한다.
     ///
-    /// Data 계층 — 옛 <see cref="EventTable"/>(뉴스 문구 방식)과 별개다. 옛 것은 엔진 교체가 끝나면 걷어낸다.
+    /// Data 계층 — 옛 EventTable(뉴스 문구 방식)은 v1.1 컷오버(단계 2c)에서 삭제됐다. 사건·소문 데이터는 이 SO가 유일한 원본이다.
     /// </summary>
     [CreateAssetMenu(fileName = "ContentTable", menuName = "InfiniteSupplyDungeon/Content Table")]
     public class ContentTable : ScriptableObject

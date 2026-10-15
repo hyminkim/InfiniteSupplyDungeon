@@ -62,7 +62,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Redraw();
         }
 
-        public override void Refresh(GameSession s, ItemTable itemTable, EventTable events)
+        public override void Refresh(GameSession s, ItemTable itemTable)
         {
             Wire();
             session = s;

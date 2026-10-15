@@ -56,7 +56,7 @@ namespace InfiniteSupplyDungeon.Session
         public IReadOnlyList<SoldRow> Sales { get; }
         /// <summary>오늘 재료별 매입 내역(4종 모두, 안 산 재료는 수량 0).</summary>
         public IReadOnlyList<CostRow> Purchases { get; }
-        /// <summary>오늘 쓴 연구·확장·수리비 합계.</summary>
+        /// <summary>오늘 쓴 수리비 합계.</summary>
         public long OtherCost { get; }
 
         public SettlementReport(int day, long revenue, long purchaseCost, long upkeepPaid, long upkeepUnpaid, long netProfit,

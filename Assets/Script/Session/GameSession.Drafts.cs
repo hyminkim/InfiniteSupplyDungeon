@@ -91,7 +91,7 @@ namespace InfiniteSupplyDungeon.Session
 
             long affordable = Math.Max(0L, (sim.Shop.Gold - otherCost) / PriceOf(material));
             int bySpace = Math.Max(0, FreeWarehouseSpace() - otherUnits);
-            return (int)Math.Min(Math.Min(sim.RemainingQuotaOf(material), affordable), bySpace);
+            return (int)Math.Min(Math.Min(sim.RemainingMarketSupplyOf(material), affordable), bySpace);
         }
 
         int FreeWarehouseSpace() => Math.Max(0, sim.Shop.EffectiveWarehouseCapacity - sim.Shop.WarehouseUsed);
@@ -109,7 +109,7 @@ namespace InfiniteSupplyDungeon.Session
                 if (quantity == 0) continue;
                 any = true;
 
-                if (quantity > sim.RemainingQuotaOf(material)) return CommandResult.Fail(DomainError.QuotaExceeded);
+                if (quantity > sim.RemainingMarketSupplyOf(material)) return CommandResult.Fail(DomainError.QuotaExceeded);
                 // 줄 하나씩의 골드·창고 검사는 여기서 하지 않는다 — 합계를 아래에서 본다.
                 var error = sim.CanBuy(material, quantity);
                 if (error != DomainError.None && error != DomainError.NotEnoughGold && error != DomainError.WouldOverflow)
@@ -336,7 +336,7 @@ namespace InfiniteSupplyDungeon.Session
             return error;
         }
 
-        // 진열 명령은 ShopOps와 Settlement에서 허용된다(확장은 ShopOps만).
+        // 진열 명령은 ShopOps와 Settlement에서 허용된다(매입·가공은 ShopOps만).
         bool InDisplayPhase => phase == GamePhase.ShopOps || phase == GamePhase.Settlement;
 
         DomainError ApplyCounter(ItemId product, List<KeyValuePair<ItemId, int>> applied)
@@ -414,7 +414,7 @@ namespace InfiniteSupplyDungeon.Session
             foreach (var product in ItemIds.Products) displayDraft[(int)product] = sim.Shop.CounterOf(product);
         }
 
-        // 골드·창고 재고·매대 용량이 바뀐 뒤(비우기·확장·연구·수리·확정) 초안이 허락 범위를 넘지 않게 다시 붙잡는다.
+        // 골드·창고 재고·매대 용량이 바뀐 뒤(비우기·수리·확정) 초안이 허락 범위를 넘지 않게 다시 붙잡는다.
         // 앞 줄이 우선이다: 재료 순서로 골드·창고 빈 자리·작업장 빈 자리를, 완제품 순서로 매대 자리를 나눠 준다.
         void ClampDrafts()
         {
@@ -423,7 +423,7 @@ namespace InfiniteSupplyDungeon.Session
             foreach (var material in ItemIds.Materials)
             {
                 int price = PriceOf(material);
-                int quantity = Math.Min(buyDraft[(int)material], sim.RemainingQuotaOf(material));
+                int quantity = Math.Min(buyDraft[(int)material], sim.RemainingMarketSupplyOf(material));
                 quantity = (int)Math.Min(quantity, Math.Max(0L, gold / price));
                 quantity = Math.Min(quantity, warehouseSpace);
                 buyDraft[(int)material] = quantity;

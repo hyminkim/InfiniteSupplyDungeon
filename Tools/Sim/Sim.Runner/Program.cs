@@ -15,7 +15,7 @@ namespace Sim.Runner
     ///
     ///   dotnet run --project Tools/Sim/Sim.Runner -- --days 1000 --seed 20260911 --bot greedy --out Tools/Sim/out/greedy.csv
     ///
-    /// 밸런싱 옵션: --preset spec은 Step 4 이전의 기획서 값(네 손잡이)을 복원한다(--set보다 먼저 적용).
+    /// 밸런싱 옵션: --preset spec은 명세 v1.1 기본값 그대로(덮어쓰기 없음)다 — 옛 원본 기획서 값 복원용 프리셋은 v1.1 컷오버에서 폐기했다(--set보다 먼저 적용).
     /// --set Name=Value(반복 가능, 배열은 Name[ItemId]=Value)로 SimulationParameters를 덮어쓰고,
     /// --summary-only는 CSV를 쓰지 않는다. 요약 끝의 `metrics:` 줄은 key=value 목록이라 스크립트가 바로 읽는다.
     /// </summary>
@@ -39,12 +39,12 @@ namespace Sim.Runner
         }
 
         /// <summary>
-        /// 이름 붙은 덮어쓰기 묶음. `spec`은 Step 4 이전의 기획서 값(기본값이 바뀐 네 손잡이)이라 기획서 기준선을 그대로 재현한다.
+        /// 이름 붙은 덮어쓰기 묶음. `spec`은 덮어쓰기가 없다 — v1.1 기본값이 곧 명세 값이다. 밸런싱 실험용 묶음을 여기에 추가한다.
         /// --set보다 먼저 적용되므로 --set이 이긴다.
         /// </summary>
         static readonly Dictionary<string, string[]> Presets = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            ["spec"] = new[] { "MarketScale=10000", "DangerReductionOnFail=0", "CompetitorInitialShelf[Rations]=0", "CompetitorShelfDecayRate=0" },
+            ["spec"] = new string[0],
         };
 
         public static int Main(string[] args)
@@ -186,27 +186,25 @@ namespace Sim.Runner
 
             var gradeCounts = new int[3];
             int raids = 0;
-            long maxDanger = 0;
-            int minPopulation = int.MaxValue;
-            long maxAdventurerCash = 0;
+            double maxDanger = 0;
+            double minPopulation = double.MaxValue;
+            long maxMarketCash = 0;
             long minPlayerGold = long.MaxValue;
             long maxPlayerGold = 0;
             long playerRevenueTotal = 0;
-            long competitorRevenueTotal = 0;
+            long guildRevenueTotal = 0;
             bool ledgerOk = true;
-            var metrics = new RunMetrics(options.Days, sim);
-            var researchBeforeTrade = new int[ItemIds.Count];
+            var metrics = new RunMetrics(options.Days);
 
             try
             {
                 for (int i = 0; i < options.Days; i++)
                 {
-                    // 봇은 세션으로만 움직인다. 러너가 sim을 따로 쥔 것은 CSV·불변식의 숨은 값(위험도·인구·자금·장부)을 읽기 위해서다.
+                    // 봇은 세션으로만 움직인다. 러너가 sim을 따로 쥔 것은 CSV·불변식의 숨은 값(위험도·인구·자금·길드·장부)을 읽기 위해서다.
                     while (session.Phase != GamePhase.ShopOps) BotUtil.Require(session.Continue(), "Continue");
 
-                    foreach (var product in ItemIds.Products) researchBeforeTrade[(int)product] = sim.Research.Level(product);
                     var quoteToday = sim.CurrentQuote; // 밤이 지나면 시세표가 바뀌므로 오늘 것을 잡아 둔다.
-                    int populationBeforeBusiness = sim.Adventurers.Population;
+                    int adventurersBeforeBusiness = sim.Adventurers.Count;
                     bot.Trade(session);
                     BotUtil.Require(session.OpenBusiness(), "OpenBusiness");
                     var business = sim.LastBusiness;
@@ -215,15 +213,15 @@ namespace Sim.Runner
                     BotUtil.Require(session.Continue(), "Continue");   // Settlement → Night (EndDay)
                     var night = sim.LastNight;
 
-                    gradeCounts[(int)night.Combat.Grade]++;
-                    if (night.Combat.RaidTriggered) raids++;
+                    gradeCounts[(int)night.Grade]++;
+                    if (night.Raided) raids++;
                     maxDanger = Math.Max(maxDanger, night.DangerBefore);
                     minPopulation = Math.Min(minPopulation, sim.Adventurers.Population);
-                    maxAdventurerCash = Math.Max(maxAdventurerCash, sim.Adventurers.Cash);
+                    maxMarketCash = Math.Max(maxMarketCash, sim.Adventurers.Cash);
                     minPlayerGold = Math.Min(minPlayerGold, sim.Shop.Gold);
                     maxPlayerGold = Math.Max(maxPlayerGold, sim.Shop.Gold);
-                    playerRevenueTotal += business.Purchase.PlayerRevenue;
-                    competitorRevenueTotal += business.Purchase.CompetitorRevenue;
+                    playerRevenueTotal += business.Market.PlayerRevenue;
+                    guildRevenueTotal += business.Market.GuildRevenue;
 
                     string violation = CheckInvariants(sim, night, quoteToday);
                     if (violation != null)
@@ -235,7 +233,7 @@ namespace Sim.Runner
                         return ExitViolation;
                     }
 
-                    metrics.Record(night.Day, sim, night, business, quoteToday, populationBeforeBusiness, researchBeforeTrade);
+                    metrics.Record(night.Day, sim, night, business, adventurersBeforeBusiness);
                     csv?.WriteLine(Row(sim, night, business, quoteToday));
                 }
             }
@@ -251,11 +249,10 @@ namespace Sim.Runner
                 gradeCounts[(int)OutcomeGrade.Fail], gradeCounts[(int)OutcomeGrade.Success], gradeCounts[(int)OutcomeGrade.GreatSuccess],
                 raids, ledgerOk ? "OK" : "FAIL"));
             Console.WriteLine(string.Format(inv,
-                "  extra: maxDanger={0} minPopulation={1} maxAdventurerCash={2} playerGold[min={3},max={4}] competitorCash={5} adventurerCash={6} " +
-                "revenue[player={7},competitor={8}] manaGoldTotal={9} livingCostTotal={10} upkeepPaidTotal={11} expansionSpent={12} researchSpent={13} repairSpent={14}",
-                maxDanger, minPopulation, maxAdventurerCash, minPlayerGold, maxPlayerGold, sim.Competitor.Cash, sim.Adventurers.Cash,
-                playerRevenueTotal, competitorRevenueTotal, sim.ManaGoldTotal, sim.LivingCostTotal, sim.UpkeepPaidTotal,
-                sim.ExpansionSpentTotal, sim.ResearchSpentTotal, sim.RepairSpentTotal));
+                "  extra: maxDanger={0:0.##} minPopulation={1:0.##} maxMarketCash={2} playerGold[min={3},max={4}] guildGold={5} marketCash={6} " +
+                "revenue[player={7},guild={8}] magicIssuedTotal={9} maintPaidTotal={10} repairSpent={11}",
+                maxDanger, minPopulation, maxMarketCash, minPlayerGold, maxPlayerGold, sim.Guild.Gold, sim.Adventurers.Cash,
+                playerRevenueTotal, guildRevenueTotal, sim.MagicIssuedTotal, sim.MaintPaidTotal, sim.RepairSpentTotal));
             Console.WriteLine("  overrides: " + (overrides.Count == 0 ? "none" : string.Join(" ", overrides)));
             Console.WriteLine(metrics.Format(sim));
             return ExitOk;
@@ -267,15 +264,16 @@ namespace Sim.Runner
             if (sim.TotalGold != sim.ExpectedTotalGold)
                 return $"gold not conserved: total={sim.TotalGold} expected={sim.ExpectedTotalGold} (diff {sim.TotalGold - sim.ExpectedTotalGold})";
 
-            if (double.IsNaN(night.Combat.Ratio) || double.IsInfinity(night.Combat.Ratio)) return $"ratio is {night.Combat.Ratio}";
-            if (double.IsNaN(night.Combat.CpTotal) || double.IsInfinity(night.Combat.CpTotal)) return $"cpTotal is {night.Combat.CpTotal}";
-            if (double.IsNaN(sim.EquipmentBaselineCp) || double.IsInfinity(sim.EquipmentBaselineCp)) return "equipment baseline CP is NaN/Infinity";
+            if (double.IsNaN(night.Progress) || double.IsInfinity(night.Progress)) return $"progress is {night.Progress}";
+            if (double.IsNaN(night.Depth) || double.IsInfinity(night.Depth)) return $"depth is {night.Depth}";
+            if (double.IsNaN(sim.Dungeon.Danger) || double.IsInfinity(sim.Dungeon.Danger)) return "danger is NaN/Infinity";
+            if (double.IsNaN(sim.Adventurers.Population) || double.IsInfinity(sim.Adventurers.Population)) return "population is NaN/Infinity";
 
-            if (sim.Dungeon.Danger < 0) return $"danger negative ({sim.Dungeon.Danger})";
-            if (sim.Adventurers.Population < 0) return "population negative";
-            if (sim.Adventurers.EquippedWeapons < 0 || sim.Adventurers.EquippedArmors < 0) return "equipment negative";
-            if (sim.Adventurers.Cash < 0) return "adventurer cash negative";
-            if (sim.Competitor.Cash < 0) return "competitor cash negative";
+            if (sim.Dungeon.Danger < 1) return $"danger below 1 ({sim.Dungeon.Danger})";
+            if (sim.Adventurers.Population < 1) return "population below 1";
+            if (sim.Adventurers.EquippedWeapons < 0 || sim.Adventurers.EquippedArmors < 0 || sim.Adventurers.HeldPotion < 0) return "equipment/potion negative";
+            if (sim.Adventurers.Cash < 0) return "market cash negative";
+            if (sim.Guild.Gold < 0) return "guild gold negative";
             if (sim.Shop.Gold < 0) return "player gold negative";
 
             foreach (var item in AllItems)
@@ -288,46 +286,56 @@ namespace Sim.Runner
 
         static string Header()
         {
-            var sb = new StringBuilder("day,grade,ratio,danger,population,weapons,armors,cpTotal,adventurerCash,playerGold,competitorCash,totalGold,expectedTotalGold,manaGold,livingCost,raid,warehouseDamaged");
+            var sb = new StringBuilder("day,grade,progress,depth,turns,danger,dangerAfter,population,populationDelta,marketCash,weapons,armors,potions,potionsUsed,weaponsBroken,armorsBroken," +
+                                       "playerGold,guildGold,totalGold,expectedTotalGold,magicIssuedTotal,raid,warehouseDamaged");
             foreach (var item in AllItems) sb.Append(",price_").Append(item);
             foreach (var product in ItemIds.Products) sb.Append(",playerSold_").Append(product);
-            foreach (var product in ItemIds.Products) sb.Append(",competitorSold_").Append(product);
-            sb.Append(",dangerAfter,populationDelta,playerRevenue,competitorRevenue,upkeepPaid,firedEventId");
+            foreach (var product in ItemIds.Products) sb.Append(",guildSold_").Append(product);
+            foreach (var product in ItemIds.Products) sb.Append(",guildStock_").Append(product);
+            foreach (var raw in ItemIds.Materials) sb.Append(",guildRaw_").Append(raw);
+            foreach (var raw in ItemIds.Materials) sb.Append(",guildBacklog_").Append(raw);
+            sb.Append(",playerRevenue,guildRevenue,maintPaid");
             return sb.ToString();
         }
 
-        // day = 방금 끝난 날. danger는 그날 밤 전투에 걸린 값(감소·회복 전), 나머지 상태는 밤이 지난 뒤(=다음 날 아침) 값이다.
+        // day = 방금 끝난 날. danger는 그날 원정에 쓰인 값(갱신 전), 나머지 상태는 밤이 지난 뒤(=다음 날 아침) 값이다.
         // 시세는 그날 영업에 쓰인 시세(quoteToday)다.
         static string Row(EconomySimulation sim, NightResult night, BusinessResult business, DailyQuote quoteToday)
         {
             var inv = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
             sb.Append(night.Day).Append(',')
-              .Append(night.Combat.Grade).Append(',')
-              .Append(night.Combat.Ratio.ToString("0.####", inv)).Append(',')
-              .Append(night.DangerBefore).Append(',')
-              .Append(sim.Adventurers.Population).Append(',')
+              .Append(night.Grade).Append(',')
+              .Append(night.Progress.ToString("0.####", inv)).Append(',')
+              .Append(night.Depth.ToString("0.##", inv)).Append(',')
+              .Append(night.Turns).Append(',')
+              .Append(night.DangerBefore.ToString("0.##", inv)).Append(',')
+              .Append(night.DangerAfter.ToString("0.##", inv)).Append(',')
+              .Append(sim.Adventurers.Population.ToString("0.#", inv)).Append(',')
+              .Append(night.PopulationDelta.ToString("0.#", inv)).Append(',')
+              .Append(sim.Adventurers.Cash).Append(',')
               .Append(sim.Adventurers.EquippedWeapons).Append(',')
               .Append(sim.Adventurers.EquippedArmors).Append(',')
-              .Append(night.Combat.CpTotal.ToString("0.##", inv)).Append(',')
-              .Append(sim.Adventurers.Cash).Append(',')
+              .Append(sim.Adventurers.HeldPotion).Append(',')
+              .Append(night.PotionsUsed).Append(',')
+              .Append(night.WeaponsBroken).Append(',')
+              .Append(night.ArmorsBroken).Append(',')
               .Append(sim.Shop.Gold).Append(',')
-              .Append(sim.Competitor.Cash).Append(',')
+              .Append(sim.Guild.Gold).Append(',')
               .Append(sim.TotalGold).Append(',')
               .Append(sim.ExpectedTotalGold).Append(',')
-              .Append(night.ManaGold).Append(',')
-              .Append(night.LivingCost).Append(',')
-              .Append(night.Combat.RaidTriggered ? 1 : 0).Append(',')
+              .Append(sim.MagicIssuedTotal).Append(',')
+              .Append(night.Raided ? 1 : 0).Append(',')
               .Append(sim.Shop.WarehouseDamaged ? 1 : 0);
             foreach (var item in AllItems) sb.Append(',').Append(quoteToday[item].Price);
-            foreach (var product in ItemIds.Products) sb.Append(',').Append(business.Purchase.PlayerSold[product]);
-            foreach (var product in ItemIds.Products) sb.Append(',').Append(business.Purchase.CompetitorSold[product]);
-            sb.Append(',').Append(night.DangerAfter)
-              .Append(',').Append(night.PopulationDelta)
-              .Append(',').Append(business.Purchase.PlayerRevenue)
-              .Append(',').Append(business.Purchase.CompetitorRevenue)
-              .Append(',').Append(business.UpkeepPaid)
-              .Append(',').Append(night.FiredEventId);
+            foreach (var product in ItemIds.Products) sb.Append(',').Append(business.Market.SoldPlayer[(int)product]);
+            foreach (var product in ItemIds.Products) sb.Append(',').Append(business.Market.SoldGuild[(int)product]);
+            foreach (var product in ItemIds.Products) sb.Append(',').Append(sim.Guild.ProductStockOf(product));
+            foreach (var raw in ItemIds.Materials) sb.Append(',').Append(sim.Guild.RawStockOf(raw));
+            foreach (var raw in ItemIds.Materials) sb.Append(',').Append(sim.Guild.BacklogOf(raw));
+            sb.Append(',').Append(business.Market.PlayerRevenue)
+              .Append(',').Append(business.Market.GuildRevenue)
+              .Append(',').Append(business.MaintPaid);
             return sb.ToString();
         }
     }

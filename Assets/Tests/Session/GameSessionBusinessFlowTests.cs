@@ -12,7 +12,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // 매대 4칸이 포션으로 가득 찬 채 시작한다. 창고에는 포션 10 + 식량 10이 더 있다.
         static Rig FullCounterRig()
         {
-            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCounterCapacity = 4 });
+            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCapCounter = 4 });
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 14);
             rig.Sim.Shop.AddToWarehouse(ItemId.Rations, 10);
             rig.Sim.SetCounter(ItemId.Potion, 4);
@@ -83,7 +83,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(4, s.Shop.ItemOf(ItemId.Potion).OnCounter + s.Business.SoldOf(ItemId.Potion).Quantity);
         }
 
-        // ── 정산: 진열 · 폐기 가능, 확장 불가 ─────────────────────
+        // ── 정산: 진열 · 폐기 가능 ───────────────────────────────
 
         [Test]
         public void Display_commands_work_in_Settlement()
@@ -114,7 +114,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         [Test]
-        public void Expand_is_rejected_in_Settlement_but_allowed_in_ShopOps()
+        public void Buying_and_crafting_are_rejected_in_Settlement()
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
@@ -123,19 +123,16 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             string before = SessionTestFactory.Fingerprint(rig);
             rig.ChangedCount = 0;
-            foreach (ExpansionZone zone in Enum.GetValues(typeof(ExpansionZone)))
-                Assert.AreEqual(DomainError.WrongStage, s.Expand(zone).Error, zone.ToString());
+            Assert.AreEqual(DomainError.WrongStage, s.SetBuy(ItemId.Herb, 1).Error);
+            Assert.AreEqual(DomainError.WrongStage, s.ConfirmBuy().Error);
+            Assert.AreEqual(DomainError.WrongStage, s.SetCraft(ItemId.Herb, 1).Error);
+            Assert.AreEqual(DomainError.WrongStage, s.ConfirmCraft().Error);
             Assert.AreEqual(0, rig.ChangedCount);
             Assert.AreEqual(before, SessionTestFactory.Fingerprint(rig));
 
             // 도메인도 같은 규칙이다.
-            Assert.AreEqual(DomainError.WrongStage, rig.Sim.CanExpand(ExpansionZone.Counter, 5));
-
-            SessionTestFactory.ClearOverflow(s);
-            Assert.IsTrue(s.Continue().Ok);
-            Assert.IsTrue(s.Continue().Ok);
-            Assert.AreEqual(GamePhase.ShopOps, s.Phase);
-            Assert.IsTrue(s.Expand(ExpansionZone.Counter).Ok);
+            Assert.AreEqual(DomainError.WrongStage, rig.Sim.CanBuy(ItemId.Herb, 1));
+            Assert.AreEqual(DomainError.WrongStage, rig.Sim.CanLoadWorkshop(ItemId.Herb, 1));
         }
 
         // ── 연출용 손님 수 ───────────────────────────────────────
@@ -149,7 +146,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 var s = rig.Session;
                 for (int day = 1; day <= 4; day++)
                 {
-                    int pop = s.Debug.Population;
+                    int pop = (int)Math.Max(1, Math.Floor(s.Debug.Population)); // Session은 max(1, ⌊N⌋)로 센다
                     SessionTestFactory.ClearOverflow(s);
                     Assert.IsTrue(s.OpenBusiness().Ok);
                     int customers = s.Business.CustomerCount;

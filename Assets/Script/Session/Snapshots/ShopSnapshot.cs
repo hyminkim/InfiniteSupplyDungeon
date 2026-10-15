@@ -11,22 +11,19 @@ namespace InfiniteSupplyDungeon.Session
         public int Used { get; }
         /// <summary>손상을 반영한 용량. 게이지의 분모.</summary>
         public int EffectiveCapacity { get; }
-        /// <summary>손상 전 용량(확장·수리가 바꾸는 값).</summary>
+        /// <summary>손상 전 용량(수리가 풀어 주는 손상 전 값).</summary>
         public int BaseCapacity { get; }
         public bool Damaged { get; }
-        /// <summary>수리비를 이미 냈고 다음 날 아침 복구된다.</summary>
-        public bool RepairScheduled { get; }
         public long RepairCost { get; }
-        /// <summary>용량을 넘은 양. 0보다 크면 영업 개시·하루 종료 전에 비우거나 확장해야 한다.</summary>
+        /// <summary>용량을 넘은 양. 0보다 크면 영업 개시·하루 종료 전에 비워야 한다.</summary>
         public int Overflow { get; }
 
-        public WarehouseView(int used, int effectiveCapacity, int baseCapacity, bool damaged, bool repairScheduled, long repairCost, int overflow)
+        public WarehouseView(int used, int effectiveCapacity, int baseCapacity, bool damaged, long repairCost, int overflow)
         {
             Used = used;
             EffectiveCapacity = effectiveCapacity;
             BaseCapacity = baseCapacity;
             Damaged = damaged;
-            RepairScheduled = repairScheduled;
             RepairCost = repairCost;
             Overflow = overflow;
         }

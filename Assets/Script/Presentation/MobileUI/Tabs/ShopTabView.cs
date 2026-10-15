@@ -20,7 +20,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>일러스트 키가 바뀌었다(정보 하위 탭 전환).</summary>
         public event Action IllustrationChanged;
 
-        public abstract void Refresh(GameSession session, ItemTable items, EventTable events);
+        public abstract void Refresh(GameSession session, ItemTable items);
 
         protected void RequestTab(ShopTab tab) => TabRequested?.Invoke(tab);
 

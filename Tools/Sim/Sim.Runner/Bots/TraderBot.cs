@@ -11,7 +11,7 @@ namespace Sim.Runner.Bots
     /// lastDisplayed(어제 확정한 매대 수량).
     ///
     /// 거래 단계 순서: 과적 비우기 → 수리 → 품목별 단위 마진·예상 수요 → 진열(마진 순) → 매입(마진 순, 창고 빈 자리 안에서) →
-    /// 재료 작업장 투입(CraftAll) → 연구(가장 많이 번 완제품 하나) → 확장(하루 한 번) → 영업 개시는 러너가 부른다.
+    /// 재료 작업장 투입(CraftAll) → 영업 개시는 러너가 부른다. (v1.1 빌드에는 골드 연구·확장이 없다.)
     /// 정산 단계: 어제 판매·유지비를 기록하고 과적을 비운다.
     /// </summary>
     public sealed class TraderBot : IBot
@@ -19,9 +19,6 @@ namespace Sim.Runner.Bots
         const long InitialUpkeep = 100;
         const int ReserveDays = 5;
         const int FirstDayDemand = 10;
-        const int ResearchGoldFactor = 3;
-        const int ExpandGoldFactor = 4;
-        const long ExpandMinGold = 8000;
 
         readonly RecipeBook recipes = RecipeBook.Default;
 
@@ -29,7 +26,6 @@ namespace Sim.Runner.Bots
         readonly int[] lastDisplayed = new int[ItemIds.Count];
         bool hasHistory;
         long upkeep = InitialUpkeep;
-        bool workshopLimitedYesterday;
 
         public string Name => "trader";
 
@@ -46,14 +42,9 @@ namespace Sim.Runner.Bots
             foreach (var product in ItemIds.Products)
             {
                 var recipe = recipes.OfProduct(product);
-                margin[(int)product] = quote.RowOf(product).Price - (long)recipe.InputCount * quote.RowOf(recipe.Material).Price;
+                margin[(int)product] = quote.RowOf(product).Price - (long)Math.Round((double)recipe.InputCount * quote.RowOf(recipe.Material).Price / recipe.OutputCount); // 완제품 1개당 마진
                 demand[(int)product] = ExpectedDemand(product);
             }
-
-            // 어제 매대가 다 팔린 품목 수(확장 판단용). 오늘의 진열량을 기록하기 전에 센다.
-            int soldOutYesterday = 0;
-            foreach (var product in ItemIds.Products)
-                if (SoldOut(product)) soldOutYesterday++;
 
             var rank = Rank(margin);
             Display(session, rank, demand);
@@ -61,11 +52,7 @@ namespace Sim.Runner.Bots
                 lastDisplayed[(int)product] = session.Shop.ItemOf(product).OnCounter;
 
             Buy(session, rank, margin, demand);
-            bool workshopLimited = BotUtil.CraftAll(session); // 작업장 자리가 모자라 창고에 재료가 남았는가
-
-            Research(session);
-            Expand(session, soldOutYesterday, workshopLimitedYesterday);
-            workshopLimitedYesterday = workshopLimited;
+            BotUtil.CraftAll(session);
         }
 
         public void Settle(GameSession session)
@@ -120,7 +107,7 @@ namespace Sim.Runner.Bots
         void Repair(GameSession session)
         {
             var repair = session.Upgrades.Repair;
-            if (!repair.Damaged || repair.Scheduled || !repair.CanAfford) return;
+            if (!repair.Damaged || !repair.CanAfford) return;
             if (session.Shop.Gold >= repair.Cost + Reserve)
                 session.RepairWarehouse();
         }
@@ -197,7 +184,8 @@ namespace Sim.Runner.Bots
                 var mat = shop.ItemOf(recipe.Material);
                 int wantProducts = Math.Max(0, demand[(int)product] - (stock.InWarehouse + stock.OnCounter));
                 // 이미 쥔 재료(작업장·창고의 남은 것)는 곧 그만큼의 완제품이 되므로 뺀다.
-                long wantUnits = Math.Max(0L, (long)wantProducts * recipe.InputCount - (mat.InWorkshop + mat.InWarehouse));
+                long batches = (wantProducts + recipe.OutputCount - 1) / recipe.OutputCount; // 가공 횟수 = ceil(완제품 / 산출량)
+                long wantUnits = Math.Max(0L, batches * recipe.InputCount - (mat.InWorkshop + mat.InWarehouse));
                 if (wantUnits <= 0) continue;
 
                 long affordable = Math.Max(0L, gold - Reserve) / row.Price;
@@ -221,41 +209,5 @@ namespace Sim.Runner.Bots
             }
         }
 
-        // ── 연구 ────────────────────────────────────────────────
-
-        void Research(GameSession session)
-        {
-            var quote = session.Quote;
-            bool found = false;
-            ItemId best = default;
-            long bestScore = 0;
-            foreach (var product in ItemIds.Products)
-            {
-                long score = (long)lastSold[(int)product] * quote.RowOf(product).Price;
-                if (score > bestScore) { bestScore = score; best = product; found = true; }
-            }
-            if (!found) return; // 팔린 게 없으면 연구할 이유가 없다.
-
-            var row = session.Upgrades.ResearchOf(best);
-            if (!row.CanAfford || session.Shop.Gold < ResearchGoldFactor * row.NextCost + Reserve) return;
-            session.Research(best);
-        }
-
-        // ── 확장 ────────────────────────────────────────────────
-
-        void Expand(GameSession session, int soldOutYesterday, bool workshopLimited)
-        {
-            if (session.Shop.Gold < ExpandMinGold) return;
-
-            if (soldOutYesterday >= 2 && TryExpand(session, ExpansionZone.Counter)) return;
-            if (workshopLimited) TryExpand(session, ExpansionZone.Workshop);
-        }
-
-        bool TryExpand(GameSession session, ExpansionZone zone)
-        {
-            var upgrade = session.Upgrades.ZoneOf(zone);
-            if (!upgrade.CanAfford || session.Shop.Gold < ExpandGoldFactor * upgrade.NextCost + Reserve) return false;
-            return session.Expand(zone).Ok;
-        }
     }
 }

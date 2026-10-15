@@ -5,7 +5,7 @@ using InfiniteSupplyDungeon.Session;
 namespace InfiniteSupplyDungeon.Tests.Session
 {
     // 제작(작업장 투입) 초안: 투입 수량의 배수 내림, 줄 사이의 작업장 공유, 전부 아니면 전무의 확정, 수동 제작의 결과.
-    // 기본 작업장은 가공 20회(재료 개수가 아니라 가공 횟수 단위)이고 레시피는 철광석 2→철검, 가죽 3→갑옷, 약초 1→포션, 식재료 1→식량이다.
+    // 기본 작업장은 가공 20회(재료 개수가 아니라 가공 횟수 단위)이고 레시피(명세 v1.1 §4.2)는 철광석 2→철검 1, 가죽 3→갑옷 1, 약초 1→포션 2, 식재료 1→식량 3이다.
     [TestFixture]
     public class GameSessionCraftTests
     {
@@ -24,7 +24,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var rig = RigWithStock(ore: 7);
             var draft = rig.Session.CraftDraft;
 
-            Assert.AreEqual(ItemIds.Materials.Length, draft.Lines.Count);
+            Assert.AreEqual(4, draft.Lines.Count, "레시피가 있는 원재료 4종(마석은 레시피가 없다)");
             foreach (var line in draft.Lines) Assert.AreEqual(0, line.Quantity);
             var ore = draft.LineOf(ItemId.IronOre);
             Assert.AreEqual(ItemId.IronSword, ore.Product);
@@ -200,6 +200,30 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(0, s.Shop.ItemOf(ItemId.Potion).InWarehouse);
             Assert.AreEqual(0, s.Shop.Workshop.Used, "작업장은 제작으로 비워진다");
             Assert.AreEqual(1, s.Shop.ItemOf(ItemId.IronOre).InWarehouse, "투입하지 않은 1개는 그대로");
+        }
+
+        [Test]
+        public void Output_count_multiplies_expected_and_crafted_products()
+        {
+            var rig = SessionTestFactory.NewRig();
+            rig.Sim.Shop.AddToWarehouse(ItemId.Herb, 4);
+            rig.Sim.Shop.AddToWarehouse(ItemId.Foodstuff, 3);
+            var s = rig.Session;
+
+            s.SetCraftMax(ItemId.Herb);
+            s.SetCraftMax(ItemId.Foodstuff);
+            Assert.AreEqual(4, s.CraftDraft.LineOf(ItemId.Herb).Quantity);
+            Assert.AreEqual(8, s.CraftDraft.LineOf(ItemId.Herb).ExpectedProducts, "약초 1회 → 포션 2");
+            Assert.AreEqual(9, s.CraftDraft.LineOf(ItemId.Foodstuff).ExpectedProducts, "식재료 1회 → 식량 3");
+            Assert.AreEqual(7, s.CraftDraft.WorkshopUsedAfter, "작업장 자리는 가공 횟수(4 + 3)다");
+            Assert.IsTrue(s.ConfirmCraft().Ok);
+
+            Assert.IsTrue(s.OpenBusiness().Ok);
+            Assert.IsTrue(s.Continue().Ok);
+            var crafted = s.Settlement.Crafted;
+            Assert.AreEqual(2, crafted.Count);
+            Assert.AreEqual(8, s.Shop.ItemOf(ItemId.Potion).InWarehouse + s.Shop.ItemOf(ItemId.Potion).OnCounter);
+            Assert.AreEqual(9, s.Shop.ItemOf(ItemId.Rations).InWarehouse + s.Shop.ItemOf(ItemId.Rations).OnCounter);
         }
     }
 }

@@ -10,14 +10,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     // "Domain 폴더만 떼어내 콘솔 프로젝트에서 컴파일된다"(스크립트_구조.md §③)는 기준은 그대로다.
     internal static class DomainTestFactory
     {
-        // 문서 기본값 그대로의 파라미터. 이벤트 두 값만 열어 둔다(EventScheduler 테스트가 흔든다).
-        public static SimulationParameters Params(int eventDailyChancePerMyriad = 2000, int maxConcurrentEvents = 2)
+        // 명세 v1.1 §7.1 기본값 그대로의 파라미터(검증을 거친다).
+        public static SimulationParameters Params()
         {
-            var p = new SimulationParameters
-            {
-                EventDailyChancePerMyriad = eventDailyChancePerMyriad,
-                MaxConcurrentEvents = maxConcurrentEvents,
-            };
+            var p = SimulationParameters.Default;
             p.Validate();
             return p;
         }
@@ -27,14 +23,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             int warehouseCapacity = 100, SimulationParameters p = null)
             => new PlayerShop(p ?? SimulationParameters.Default, gold, craftCapacity, counterCapacity, warehouseCapacity);
 
-        public static AdventurerMarket Market(int population = 100, long cash = 20000, int weapons = 60, int armors = 40)
-            => new AdventurerMarket(population, cash, weapons, armors);
-
-        public static CompetitorShop Competitor(long cash = 100000) => new CompetitorShop(cash);
-
         // 모든 품목이 같은 가격 · 같은 시장 물량인 시세표.
         public static DailyQuote Quote(int day = 1, int price = 10, int delta = 0, int marketStock = 1000)
             => QuoteBuilder.Default(day, price, delta, marketStock).Build();
+
+        // 초기화까지 끝낸 오케스트레이터(1일 차 아침). 시드로 EndDay의 난수를 고정한다.
+        public static EconomySimulation Sim(int seed = 1, SimulationParameters p = null, IEffectModifiers effects = null)
+        {
+            var sim = new EconomySimulation(p ?? Params(), new Random(seed), null, effects);
+            sim.Initialize();
+            return sim;
+        }
 
         public static ItemTally Tally(params (ItemId id, int qty)[] entries)
         {
@@ -172,6 +171,48 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             for (int i = 0; i < ItemIds.Count; i++)
                 quotes[i] = new ItemQuote(prices[i], deltas[i], stocks[i]);
             return new DailyQuote(day, quotes);
+        }
+    }
+
+    // 효과 배율을 품목별로 직접 꽂는 IEffectModifiers 테스트 대역. 안 정한 값은 1.0이다.
+    internal sealed class StubEffects : IEffectModifiers
+    {
+        public readonly double[] MiningBy = Ones();
+        public readonly double[] QuotaBy = Ones();
+        public readonly double[] BreakBy = Ones();
+        public readonly double[] InflowBy = Ones();
+        public double FatigueValue = 1.0;
+
+        static double[] Ones()
+        {
+            var a = new double[ItemIds.Count];
+            for (int i = 0; i < a.Length; i++) a[i] = 1.0;
+            return a;
+        }
+
+        public double Mining(ItemId raw) => MiningBy[(int)raw];
+        public double QuotaRatio(ItemId raw) => QuotaBy[(int)raw];
+        public double Break(ItemId equipment) => BreakBy[(int)equipment];
+        public double Fatigue() => FatigueValue;
+        public double Inflow(ItemId product) => InflowBy[(int)product];
+    }
+
+    // ItemId 인덱스 배열을 짧게 만드는 헬퍼.
+    internal static class Arr
+    {
+        public static int[] Ints(params (ItemId id, int value)[] entries)
+        {
+            var a = new int[ItemIds.Count];
+            foreach (var (id, v) in entries) a[(int)id] = v;
+            return a;
+        }
+
+        public static double[] Doubles(double fill, params (ItemId id, double value)[] entries)
+        {
+            var a = new double[ItemIds.Count];
+            for (int i = 0; i < a.Length; i++) a[i] = fill;
+            foreach (var (id, v) in entries) a[(int)id] = v;
+            return a;
         }
     }
 }

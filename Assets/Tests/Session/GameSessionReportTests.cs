@@ -39,20 +39,20 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var domain = rig.Sim.LastBusiness;
 
             Assert.AreEqual(1, report.Day);
-            Assert.AreEqual(domain.Purchase.PlayerRevenue, report.Revenue);
+            Assert.AreEqual(domain.Market.PlayerRevenue, report.Revenue);
             Assert.Greater(report.Revenue, 0, "빈 슬롯이 있는 모험가가 매대의 철검을 산다");
             Assert.AreEqual(purchaseCost, report.PurchaseCost);
-            Assert.AreEqual(domain.UpkeepPaid, report.UpkeepPaid);
-            Assert.AreEqual(domain.UpkeepUnpaid, report.UpkeepUnpaid);
+            Assert.AreEqual(domain.MaintPaid, report.UpkeepPaid);
+            Assert.AreEqual(domain.MaintUnpaid, report.UpkeepUnpaid);
             Assert.AreEqual(0, report.OtherCost);
             Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid - report.OtherCost, report.NetProfit);
-            Assert.AreEqual(goldAtStart + report.NetProfit, report.GoldNow, "확장·연구·수리가 없었다면 골드는 순수익만큼만 변한다");
+            Assert.AreEqual(goldAtStart + report.NetProfit, report.GoldNow, "수리가 없었다면 골드는 순수익만큼만 변한다");
             Assert.AreEqual(s.Shop.Gold, report.GoldNow);
             Assert.AreEqual(0, report.Overflow);
 
             Assert.AreEqual(1, report.Crafted.Count);
             Assert.AreEqual(ItemId.Potion, report.Crafted[0].Product);
-            Assert.AreEqual(5, report.Crafted[0].Quantity);
+            Assert.AreEqual(10, report.Crafted[0].Quantity, "약초 5회 → 포션 2개씩");
         }
 
         [Test]
@@ -86,11 +86,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
             long sum = 0;
             foreach (var row in report.PlayerSold)
             {
-                Assert.AreEqual(rig.Sim.LastBusiness.Purchase.PlayerSold[row.Product], row.Quantity);
+                Assert.AreEqual(rig.Sim.LastBusiness.Market.SoldPlayer[(int)row.Product], row.Quantity);
                 sum += row.Revenue;
             }
             Assert.AreEqual(sum, report.TotalRevenue);
-            Assert.AreEqual(rig.Sim.LastBusiness.Purchase.PlayerRevenue, report.TotalRevenue);
+            Assert.AreEqual(rig.Sim.LastBusiness.Market.PlayerRevenue, report.TotalRevenue);
             Assert.Greater(report.SoldOf(ItemId.IronSword).Quantity, 0);
 
             // Business → Settlement → Night 동안 유지되고, 다음 ShopOps에서 사라진다.
@@ -116,7 +116,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // ── 밤 · 아침 ────────────────────────────────────────────
 
         [Test]
-        public void Night_report_carries_the_grade_and_the_combat_rounds_only_during_the_night()
+        public void Night_report_carries_the_grade_only_during_the_night_and_has_no_combat_rounds()
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
@@ -129,16 +129,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var domain = rig.Sim.LastNight;
             Assert.IsNotNull(night);
             Assert.AreEqual(1, night.Day);
-            Assert.AreEqual(domain.Combat.Grade, night.Grade);
-            Assert.AreEqual(domain.Combat.Log.Count, night.Rounds.Count);
-            for (int i = 0; i < night.Rounds.Count; i++)
-            {
-                var expected = domain.Combat.Log.Rounds[i];
-                Assert.AreEqual(expected.Round, night.Rounds[i].Round);
-                Assert.AreEqual(expected.AdventurerHp, night.Rounds[i].AdventurerHp);
-                Assert.AreEqual(expected.MonsterHp, night.Rounds[i].MonsterHp);
-                Assert.AreEqual(expected.PotionUsed, night.Rounds[i].PotionUsed);
-            }
+            Assert.AreEqual(domain.Day, night.Day);
+            Assert.AreEqual(domain.Grade, night.Grade);
+            Assert.AreEqual(0, night.Rounds.Count, "v1.1 원정은 라운드 로그가 없다(밤 화면은 등급만 쓴다)");
 
             s.Continue(); // → ShopOps
             Assert.IsNull(s.Night);
@@ -155,10 +148,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var day2 = s.Morning;
             Assert.IsNotNull(day2);
             Assert.AreEqual(2, day2.Day);
-            Assert.AreEqual(rig.Sim.LastNight.Combat.Grade, day2.Grade);
+            Assert.AreEqual(rig.Sim.LastNight.Grade, day2.Grade);
+            Assert.AreEqual(rig.Sim.LastNight.Raided, day2.Raid.Occurred);
             Assert.IsEmpty(day2.PreviousRumours, "1일차 아침에는 소문이 없었다");
             Assert.AreEqual(rig.Sim.TodayRumours.Count, day2.Rumours.Count);
-            Assert.Greater(day2.Rumours.Count, 0);
+            // TODO(step 4): 사건·소문 선정이 들어오면 Greater(count, 0) 검사를 되살린다. 지금은 도메인 소문이 항상 비어 있다.
             for (int i = 0; i < day2.Rumours.Count; i++)
             {
                 Assert.AreEqual(rig.Sim.TodayRumours[i].PhraseId, day2.Rumours[i].PhraseId);
@@ -192,13 +186,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Snapshots_show_the_state_from_before_the_night_until_the_morning_reveals_the_raid()
         {
-            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Hostile());
+            var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
-            rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 50);
-            rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 20);
+            rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 30);
+            rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 10);
 
             bool raided = false;
-            for (int day = 1; day <= 60 && !raided; day++)
+            for (int day = 1; day <= 10 && !raided; day++)
             {
                 SessionTestFactory.ClearOverflow(s);
                 Assert.IsTrue(s.OpenBusiness().Ok);
@@ -250,79 +244,49 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 }
 
             }
-            Assert.IsTrue(raided, "적대적인 세계에서 60일 안에 습격이 한 번은 있어야 한다");
+            Assert.IsTrue(raided, "기본 세계의 1일 차 원정은 실패하고 P_raid = 1이라 첫 밤에 습격이 있다");
         }
 
         // ── 업그레이드 · 디버그 ──────────────────────────────────
 
         [Test]
-        public void Upgrade_board_reports_costs_and_the_commands_charge_exactly_that()
+        public void Upgrade_board_reports_the_repair_row_and_RepairWarehouse_charges_exactly_that()
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
+            var board = s.Upgrades;
+            Assert.IsFalse(board.Repair.Damaged, "1일 차에는 손상이 없다");
+            Assert.AreEqual(200, board.Repair.Cost, "RepairFeeBase 200 x 창고 레벨 1");
+            Assert.IsTrue(board.Repair.CanAfford);
+            Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
 
-            foreach (ExpansionZone zone in System.Enum.GetValues(typeof(ExpansionZone)))
-            {
-                var row = s.Upgrades.ZoneOf(zone);
-                Assert.AreEqual(rig.Sim.QuoteExpansion(zone, row.Step), row.NextCost);
-                long gold = s.Shop.Gold;
-                Assert.IsTrue(s.Expand(zone).Ok);
-                Assert.AreEqual(gold - row.NextCost, s.Shop.Gold);
-                Assert.AreEqual(row.Capacity + row.Step, s.Upgrades.ZoneOf(zone).Capacity);
-                Assert.Greater(s.Upgrades.ZoneOf(zone).NextCost, row.NextCost, "용량이 클수록 단가가 오른다");
-            }
-
-            var research = s.Upgrades.ResearchOf(ItemId.IronSword);
-            Assert.AreEqual(0, research.Level);
-            Assert.AreEqual(1000, research.NextCost);
-            long before = s.Shop.Gold;
-            Assert.IsTrue(s.Research(ItemId.IronSword).Ok);
-            Assert.AreEqual(before - 1000, s.Shop.Gold);
-            Assert.AreEqual(1, s.Upgrades.ResearchOf(ItemId.IronSword).Level);
-            Assert.AreEqual(4000, s.Upgrades.ResearchOf(ItemId.IronSword).NextCost);
-            Assert.AreEqual(DomainError.NotAProduct, s.Research(ItemId.Herb).Error);
+            // 기본 세계의 1일 차 원정은 실패하고 반드시 습격당한다 → 둘째 날 아침 창고가 손상돼 있다.
+            SessionTestFactory.FinishDay(s);
+            Assert.IsTrue(s.Upgrades.Repair.Damaged);
+            Assert.AreEqual(rig.Sim.Shop.RepairCost, s.Upgrades.Repair.Cost);
+            long gold = s.Shop.Gold;
+            Assert.IsTrue(s.RepairWarehouse().Ok);
+            Assert.AreEqual(gold - 200, s.Shop.Gold);
+            Assert.IsFalse(s.Upgrades.Repair.Damaged, "수리는 즉시 반영된다");
+            Assert.IsFalse(s.Shop.Warehouse.Damaged);
+            Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
         }
 
         [Test]
-        public void Commands_that_cost_gold_report_NotEnoughGold_and_change_nothing()
+        public void Repair_reports_NotEnoughGold_and_changes_nothing()
         {
             var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialPlayerGold = 100 });
             var s = rig.Session;
-            Assert.IsFalse(s.Upgrades.ZoneOf(ExpansionZone.Workshop).CanAfford);
-            Assert.IsFalse(s.Upgrades.ResearchOf(ItemId.Potion).CanAfford);
+            SessionTestFactory.FinishDay(s);
+            Assert.IsTrue(s.Shop.Warehouse.Damaged);
+            Assert.IsFalse(s.Upgrades.Repair.CanAfford);
 
             string before = SessionTestFactory.Fingerprint(rig);
-            Assert.AreEqual(DomainError.NotEnoughGold, s.Expand(ExpansionZone.Workshop).Error);
-            Assert.AreEqual(DomainError.NotEnoughGold, s.Research(ItemId.Potion).Error);
+            int events = rig.ChangedCount;
+            Assert.AreEqual(DomainError.NotEnoughGold, s.RepairWarehouse().Error);
             Assert.AreEqual(before, SessionTestFactory.Fingerprint(rig));
-            Assert.AreEqual(0, rig.ChangedCount);
-            Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
-            Assert.IsFalse(s.Upgrades.Repair.Damaged);
-        }
-
-        [Test]
-        public void Repair_is_scheduled_once_and_charged()
-        {
-            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Hostile());
-            var s = rig.Session;
-
-            // 창고가 손상될 때까지 하루씩 넘긴다(적대적 세계는 자주 습격당한다).
-            for (int day = 1; day <= 60 && !s.Shop.Warehouse.Damaged; day++)
-            {
-                rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 10);
-                SessionTestFactory.FinishDayAndOpenShop(s);
-            }
-            Assert.IsTrue(s.Shop.Warehouse.Damaged, "이 시드에서 60일 안에 습격이 있어야 한다");
-            var repair = s.Upgrades.Repair;
-            Assert.IsTrue(repair.Damaged);
-            Assert.IsFalse(repair.Scheduled);
-
-            long gold = s.Shop.Gold;
-            Assert.IsTrue(s.RepairWarehouse().Ok);
-            Assert.AreEqual(gold - repair.Cost, s.Shop.Gold);
-            Assert.IsTrue(s.Upgrades.Repair.Scheduled);
-            Assert.IsTrue(s.Shop.Warehouse.RepairScheduled);
-            Assert.AreEqual(DomainError.AlreadyScheduled, s.RepairWarehouse().Error);
+            Assert.AreEqual(events, rig.ChangedCount);
+            Assert.IsTrue(s.Shop.Warehouse.Damaged);
         }
 
         [Test]
@@ -333,27 +297,38 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             var d = s.Debug;
             Assert.AreEqual(rig.Sim.Dungeon.Danger, d.Danger);
+            Assert.AreEqual(250.0, d.Danger);
             Assert.AreEqual(rig.Sim.Adventurers.Population, d.Population);
             Assert.AreEqual(rig.Sim.Adventurers.EquippedWeapons, d.EquippedWeapons);
             Assert.AreEqual(rig.Sim.Adventurers.EquippedArmors, d.EquippedArmors);
-            Assert.AreEqual(rig.Sim.Adventurers.Cash, d.AdventurerCash);
-            Assert.AreEqual(rig.Sim.Competitor.Cash, d.CompetitorCash);
-            Assert.AreEqual(rig.Sim.EquipmentBaselineCp, d.EquipmentBaselineCp);
-            Assert.IsFalse(d.HasLastCombat);
-            Assert.AreEqual(EventScheduler.NoEvent, d.FiredEventId);
+            Assert.AreEqual(rig.Sim.Adventurers.HeldPotion, d.HeldPotions);
+            Assert.AreEqual(rig.Sim.Adventurers.Cash, d.MarketCash);
+            Assert.AreEqual(rig.Sim.Guild.Gold, d.GuildGold);
+            for (int i = 0; i < ItemIds.Count; i++)
+            {
+                Assert.AreEqual(rig.Sim.Guild.ProductStock[i], d.GuildProductStock[i]);
+                Assert.AreEqual(rig.Sim.Guild.RawStock[i], d.GuildRawStock[i]);
+                Assert.AreEqual(rig.Sim.Guild.Backlog[i], d.GuildBacklog[i]);
+                Assert.AreEqual(rig.Sim.PrevRawCR[i], d.PrevRawCR[i]);
+                Assert.AreEqual(rig.Sim.PrevProductCR[i], d.PrevProductCR[i]);
+            }
+            Assert.IsFalse(d.HasLastNight);
             Assert.AreEqual(rig.Sim.TotalGold, d.TotalGold);
             Assert.AreEqual(rig.Sim.ExpectedTotalGold, d.ExpectedTotalGold);
+            Assert.AreEqual(rig.Sim.InitialTotalGold, d.InitialTotalGold);
 
             SessionTestFactory.FinishDay(s);
             d = s.Debug;
-            var combat = rig.Sim.LastNight.Combat;
-            Assert.IsTrue(d.HasLastCombat);
-            Assert.AreEqual(combat.FailChance, d.FailChance);
-            Assert.AreEqual(combat.Ratio, d.Ratio);
-            Assert.AreEqual(combat.CpTotal, d.CpTotal);
-            Assert.AreEqual(combat.EffectiveDanger, d.EffectiveDanger);
-            Assert.AreEqual(rig.Sim.LastNight.FiredEventId, d.FiredEventId);
+            var night = rig.Sim.LastNight;
+            Assert.IsTrue(d.HasLastNight);
+            Assert.AreEqual(night.Grade, d.LastGrade);
+            Assert.AreEqual(night.Progress, d.LastProgress);
+            Assert.AreEqual(night.DangerBefore, d.LastDangerBefore);
+            Assert.AreEqual(night.DangerAfter, d.LastDangerAfter);
+            Assert.AreEqual(rig.Sim.Dungeon.Danger, d.LastDangerAfter);
+            Assert.AreEqual(night.Raided, d.LastRaided);
             Assert.AreEqual(d.ExpectedTotalGold, d.TotalGold, "골드 보존");
+            Assert.AreEqual(rig.Sim.MagicIssuedTotal, d.MagicIssuedTotal);
         }
     }
 }

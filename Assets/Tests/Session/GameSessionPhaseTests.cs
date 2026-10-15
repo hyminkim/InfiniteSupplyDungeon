@@ -39,9 +39,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             new Command { Name = "SetDisplayMax", Call = s => s.SetDisplayMax(ItemId.IronSword), LegalIn = ShopOpsOrSettlement },
             new Command { Name = "ClearDisplay", Call = s => s.ClearDisplay(), LegalIn = ShopOpsOrSettlement },
             new Command { Name = "ConfirmDisplay", Call = s => s.ConfirmDisplay(), LegalIn = ShopOpsOrSettlement },
-            new Command { Name = "Research", Call = s => s.Research(ItemId.IronSword), LegalIn = ShopOpsOnly },
             new Command { Name = "Discard", Call = s => s.Discard(ItemId.Potion, 1), LegalIn = ShopOpsOrSettlement },
-            new Command { Name = "Expand", Call = s => s.Expand(ExpansionZone.Workshop), LegalIn = ShopOpsOnly },
             new Command { Name = "RepairWarehouse", Call = s => s.RepairWarehouse(), LegalIn = ShopOpsOrSettlement },
         };
 
@@ -59,8 +57,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         public void Constructor_initializes_a_fresh_sim_but_accepts_an_initialized_one()
         {
             var fresh = new EconomySimulation(SimulationParameters.Default, new Random(3));
-            Assert.AreEqual(0, fresh.Day);
+            Assert.IsFalse(fresh.IsInitialized);
             var session = new GameSession(fresh);
+            Assert.IsTrue(fresh.IsInitialized);
             Assert.AreEqual(1, fresh.Day);
             Assert.AreEqual(1, session.Day);
 
@@ -246,16 +245,15 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(5, rig.ChangedCount);
             Assert.IsTrue(s.ClearDisplay().Ok);
             Assert.AreEqual(6, rig.ChangedCount);
-            Assert.IsTrue(s.Expand(ExpansionZone.Workshop).Ok);
-            Assert.AreEqual(7, rig.ChangedCount);
             Assert.IsTrue(s.SetBuy(ItemId.Herb, 2).Ok);
+            Assert.AreEqual(7, rig.ChangedCount);
             Assert.IsTrue(s.ConfirmBuy().Ok);
-            Assert.AreEqual(9, rig.ChangedCount);
+            Assert.AreEqual(8, rig.ChangedCount);
             Assert.IsTrue(s.SetCraftMax(ItemId.Herb).Ok);
             Assert.IsTrue(s.ConfirmCraft().Ok);
-            Assert.AreEqual(11, rig.ChangedCount);
+            Assert.AreEqual(10, rig.ChangedCount);
             Assert.IsTrue(s.ClearCraft().Ok);
-            Assert.AreEqual(12, rig.ChangedCount);
+            Assert.AreEqual(11, rig.ChangedCount);
 
             int before = rig.ChangedCount;
             Assert.IsFalse(s.SetBuy(ItemId.Herb, -1).Ok);

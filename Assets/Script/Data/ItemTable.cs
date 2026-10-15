@@ -18,7 +18,7 @@ namespace InfiniteSupplyDungeon.Data
     }
 
     /// <summary>
-    /// 취급 품목(재료 4종 + 완제품 4종)의 표시용 데이터 테이블. 기본 내용은 8품목 전부의 한국어 이름과 한 줄 설명이다.
+    /// 취급 품목(원재료 5종 — 마석 포함 — + 완제품 4종)의 표시용 데이터 테이블. 기본 내용은 9품목 전부의 한국어 이름과 한 줄 설명이다.
     ///
     /// Data 계층 — Presentation이 표시 텍스트(이름·아이콘)를 읽으러 직접 참조해도 되지만, Domain에는 이 SO 자체를 넘기지 않는다.
     /// Domain은 ItemId enum과 ItemIds 헬퍼(재료/완제품 구조)만으로 이미 충분하다.
@@ -36,6 +36,7 @@ namespace InfiniteSupplyDungeon.Data
             new ItemDefinition { id = ItemId.LeatherArmor, displayName = "가죽 갑옷", description = "모험가의 방어력을 높이는 방어구." },
             new ItemDefinition { id = ItemId.Potion, displayName = "체력 포션", description = "전투 중 체력을 회복시키는 소모품." },
             new ItemDefinition { id = ItemId.Rations, displayName = "보급 식량", description = "굶주림으로 약해지는 전투력을 막아 주는 식량." },
+            new ItemDefinition { id = ItemId.ManaStone, displayName = "마석", description = "던전 깊은 곳에서 나오는 마력의 결정. 왕국이 고정가로 사들인다." },
         };
 
         public ItemDefinition Get(ItemId id)

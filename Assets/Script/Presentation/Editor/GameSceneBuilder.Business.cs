@@ -1,4 +1,5 @@
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Session;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -241,9 +242,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 salesRows[i] = BuildAmountRow(page1, "Sale_" + i, UiColors.Cream, UiColors.Bright, false);
 
             BuildSectionHeader(page1, "CostHeader", "비용", SkinKeys.IconGold, UiColors.Warning, out var costValue);
-            var costRows = new RowRefs[ItemIds.Materials.Length + 2];
+            var costRows = new RowRefs[ShopCatalog.TradeMaterials.Count + 2];
             for (int i = 0; i < costRows.Length; i++)
-                costRows[i] = BuildAmountRow(page1, "Cost_" + i, UiColors.Cream, UiColors.Warning, i == ItemIds.Materials.Length);
+                costRows[i] = BuildAmountRow(page1, "Cost_" + i, UiColors.Cream, UiColors.Warning, i == ShopCatalog.TradeMaterials.Count);
 
             var profit = NewRect("ProfitBox", page1);
             profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 230f;

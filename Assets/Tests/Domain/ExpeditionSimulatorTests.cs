@@ -1,0 +1,202 @@
+using System;
+using NUnit.Framework;
+using InfiniteSupplyDungeon.Domain;
+
+namespace InfiniteSupplyDungeon.Tests.Domain
+{
+    // 명세 v1.1 §5.8 야간 원정 진격. 1일 차 기준: D = 250 → D_target = 2,500, N = 20 → S_max = 2,000, C = 100,
+    // 철검 20자루 → v_max = 200, 갑옷 20벌 → DEF = 300 → K/(K+DEF) = 1/3.
+    //
+    // ★ 명세 대조: §5.8 설계 의도는 1일 차 기준선(장비 완비)을 "20턴을 버텼지만 목표에 살짝 못 미치는 성공"이라고 쓴다.
+    //   명세 그대로(포션을 S ≤ S_max − Heal일 때 계속 복용, 이동 → 대성공 판정 → 기력 소모 → S ≤ 0이면 실패) 구현하면
+    //   포션 20개 + 식량 완비 기준선은 20턴째 기력 소모 직후 S = −11.8 이라 '실패'(x = 2,435.5, p = 0.974)가 된다. 수식은 조정하지 않았고
+    //   아래 BaselineNumbers 테스트가 그 값을 못 박아 둔다 (보고서 참고).
+    [TestFixture]
+    public class ExpeditionSimulatorTests
+    {
+        static readonly SimulationParameters P = SimulationParameters.Default;
+
+        static ExpeditionResult Baseline(int potions) =>
+            ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 1.0, heldPotion: potions);
+
+        [Test]
+        public void Baseline_NoPotions_ExhaustsMidway_NotInstantly()
+        {
+            var r = Baseline(0);
+
+            Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
+            Assert.AreEqual(16, r.Turns, "S_{t+1} = (29/30)S − 100 → 16턴째 탈진 (명세 §5.8 설계 의도의 '16~19턴 중도 탈진'과 같은 대역)");
+            Assert.AreEqual(1479.9, r.Depth, 0.1);
+            Assert.AreEqual(2500.0, r.TargetDepth, 1e-9);
+            Assert.AreEqual(1479.9 / 2500.0, r.Progress, 1e-4);
+            Assert.AreEqual(0, r.PotionsUsed);
+            Assert.AreEqual(0.0, r.FinalStamina);
+            Assert.AreEqual(2000.0, r.MaxStamina);
+        }
+
+        [Test]
+        public void BaselineNumbers_WithTwentyPotions_AreRecorded()
+        {
+            var r = Baseline(20);
+
+            Assert.AreEqual(20, r.Turns, "즉시 실패가 아니라 20턴째까지 간다");
+            Assert.AreEqual(2435.5, r.Depth, 0.1, "목표 2,500에 97.4%");
+            Assert.AreEqual(0.974, r.Progress, 0.001);
+            Assert.AreEqual(20, r.PotionsUsed);
+            Assert.AreEqual(OutcomeGrade.Success, r.Grade, "명세 §5.8: 1일 차 기준선은 목표 직전 성공(마지막 턴 소모는 탈진 판정 제외)");
+        }
+
+        [Test]
+        public void PotionsDelayExhaustion()
+        {
+            Assert.Greater(Baseline(20).Turns, Baseline(0).Turns);
+            Assert.Greater(Baseline(20).Depth, Baseline(0).Depth);
+        }
+
+        [Test]
+        public void StrongParty_BreaksThroughToTheBoss_GreatSuccess()
+        {
+            // ATK 400: 7턴째 x = 2,576.3 ≥ 2,500
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 400, defTotal: 300, foodRatio: 1.0, heldPotion: 20);
+
+            Assert.AreEqual(OutcomeGrade.GreatSuccess, r.Grade);
+            Assert.AreEqual(7, r.Turns);
+            Assert.AreEqual(2576.3, r.Depth, 0.1);
+            Assert.AreEqual(1.0, r.Progress, "p는 1로 클램프");
+            Assert.Greater(r.FinalStamina, 0);
+        }
+
+        [Test]
+        public void SurvivingWithoutWeapons_IsSuccessWithZeroDepth()
+        {
+            // 무기가 없으면 심도 0, 포션이 기력을 받쳐 20턴을 버티면 '성공' — 채굴 배율은 실패와 같은 0.4 (§5.1)
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 1.0, heldPotion: 20);
+
+            Assert.AreEqual(OutcomeGrade.Success, r.Grade);
+            Assert.AreEqual(0.0, r.Depth);
+            Assert.AreEqual(0.0, r.Progress);
+            Assert.AreEqual(20, r.Turns);
+            Assert.AreEqual(800.0, r.FinalStamina, 1e-6);
+            Assert.AreEqual(0.4, P.MiningMultiplierOf(r.Grade, r.Progress), 1e-12);
+        }
+
+        [Test]
+        public void NoWeaponsAndNoPotions_SurviveTwentyTurnsWithoutProgress()
+        {
+            // C = 100 × 20턴 = 2,000 = S_0 → 마지막 턴 소모 직후 S = 0이지만, 마지막 턴 소모는 탈진 판정에서 제외 → 심도 0의 성공(M = 0.4)
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 1.0, heldPotion: 0);
+
+            Assert.AreEqual(OutcomeGrade.Success, r.Grade);
+            Assert.AreEqual(0.0, r.Depth);
+            Assert.AreEqual(20, r.Turns);
+        }
+
+        [Test]
+        public void NoWeaponsAndHalfFood_ExhaustBeforeTheLastTurn()
+        {
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 0.5, heldPotion: 0);
+
+            Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
+            Assert.AreEqual(10, r.Turns);
+        }
+
+        [Test]
+        public void MissingFood_ShrinksTheStartingStamina()
+        {
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 0.5, heldPotion: 20);
+
+            Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
+            Assert.AreEqual(14, r.Turns);
+            Assert.AreEqual(1241.5, r.Depth, 0.1);
+        }
+
+        [Test]
+        public void FatigueEffect_MakesTheEnvironmentHarsher()
+        {
+            var calm = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 1.0);
+            var harsh = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 2.0);
+            var gentle = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 0.5);
+
+            Assert.Less(harsh.Turns, calm.Turns);
+            Assert.Greater(gentle.Turns, calm.Turns);
+        }
+
+        [Test]
+        public void DefenseSlowsTheDrain()
+        {
+            var naked = ExpeditionSimulator.Simulate(P, 250, 20, 200, 0, 1.0, 0);
+            var armored = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0);
+
+            Assert.Less(naked.Depth, armored.Depth);
+        }
+
+        [Test]
+        public void PopulationIsFloored()
+        {
+            var a = ExpeditionSimulator.Simulate(P, 250, 20.9, 200, 300, 1.0, 20);
+            var b = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 20);
+
+            Assert.AreEqual(b.Depth, a.Depth);
+            Assert.AreEqual(b.Turns, a.Turns);
+            Assert.AreEqual(2000.0, a.MaxStamina);
+        }
+
+        [Test]
+        public void EquipmentOverload_MapsCountsToAtkDefAndFoodRatio()
+        {
+            var viaTotals = Baseline(20);
+            var viaCounts = ExpeditionSimulator.SimulateFromEquipment(P, 250, 20, equippedWeapon: 20, equippedArmor: 20, foodBought: 20, heldPotion: 20);
+
+            Assert.AreEqual(viaTotals.Depth, viaCounts.Depth, 1e-9);
+            Assert.AreEqual(viaTotals.Turns, viaCounts.Turns);
+
+            var halfFood = ExpeditionSimulator.SimulateFromEquipment(P, 250, 20, 20, 20, 10, 20);
+            Assert.AreEqual(14, halfFood.Turns, "식량 10/20 = 0.5");
+        }
+
+        [Test]
+        public void Deterministic_SameInputSameResult()
+        {
+            var a = Baseline(7);
+            var b = Baseline(7);
+
+            Assert.AreEqual(a.Grade, b.Grade);
+            Assert.AreEqual(a.Depth, b.Depth);
+            Assert.AreEqual(a.Turns, b.Turns);
+            Assert.AreEqual(a.PotionsUsed, b.PotionsUsed);
+        }
+
+        [Test]
+        public void Invariants_HoldOverRandomInputs()
+        {
+            var rng = new Random(77);
+            for (int trial = 0; trial < 500; trial++)
+            {
+                double d = rng.Next(1, 800);
+                double n = rng.Next(1, 100);
+                var r = ExpeditionSimulator.Simulate(P, d, n, rng.Next(0, 1500), rng.Next(0, 1500), rng.NextDouble(), rng.Next(0, 100));
+
+                Assert.GreaterOrEqual(r.FinalStamina, 0.0);
+                Assert.LessOrEqual(r.Progress, 1.0);
+                Assert.GreaterOrEqual(r.Progress, 0.0);
+                Assert.LessOrEqual(r.Turns, P.MaxTurns);
+                Assert.GreaterOrEqual(r.Turns, 1);
+                Assert.LessOrEqual(r.PotionsUsed, 99);
+                if (r.Grade == OutcomeGrade.GreatSuccess) Assert.GreaterOrEqual(r.Depth, r.TargetDepth);
+                else Assert.Less(r.Depth, r.TargetDepth);
+                if (r.Grade == OutcomeGrade.Success) Assert.AreEqual(P.MaxTurns, r.Turns);
+            }
+        }
+
+        [Test]
+        public void Parameters_AreHonoured()
+        {
+            var p = new SimulationParameters { MaxTurns = 3, PotionHeal = 100 };
+
+            var r = ExpeditionSimulator.Simulate(p, 250, 20, 200, 300, 1.0, 0);
+
+            Assert.AreEqual(OutcomeGrade.Success, r.Grade, "3턴만 버티면 된다");
+            Assert.AreEqual(3, r.Turns);
+        }
+    }
+}

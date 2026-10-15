@@ -46,9 +46,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             bool commonOk = LoadCommonAssets();
             var balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
             var recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
-            var events = AssetDatabase.LoadAssetAtPath<EventTable>("Assets/Script/Data/EventTable.asset");
             var items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
-            if (!commonOk || balance == null || recipes == null || events == null || items == null)
+            if (!commonOk || balance == null || recipes == null || items == null)
             {
                 Debug.LogError("[GameSceneBuilder] 필요한 에셋이 없다(폰트/스킨/데이터 테이블). Apply Import Settings → Build Font Asset → Rebuild Skins 순서로 먼저 실행하세요.");
                 return;
@@ -62,7 +61,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             LoadCommonAssets();
             balance = AssetDatabase.LoadAssetAtPath<BalanceTable>("Assets/Script/Data/BalanceTable.asset");
             recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>("Assets/Script/Data/RecipeTable.asset");
-            events = AssetDatabase.LoadAssetAtPath<EventTable>("Assets/Script/Data/EventTable.asset");
             items = AssetDatabase.LoadAssetAtPath<ItemTable>("Assets/Script/Data/ItemTable.asset");
 
             // ── 비UI 오브젝트 ───────────────────────────────────
@@ -70,7 +68,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var bootstrap = bootstrapObject.AddComponent<GameBootstrap>();
             SetRef(bootstrap, "balance", balance);
             SetRef(bootstrap, "recipes", recipes);
-            SetRef(bootstrap, "events", events);
             SetInt(bootstrap, "seed", 20260911);
             SetBool(bootstrap, "randomizeSeed", false);
 
@@ -80,7 +77,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var debugObject = new GameObject("DebugSessionView");
             var debugView = debugObject.AddComponent<DebugSessionView>();
             SetRef(debugView, "items", items);
-            SetRef(debugView, "events", events);
             debugView.enabled = false;
 
             // ── 캔버스 ──────────────────────────────────────────
@@ -99,7 +95,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var routerObject = new GameObject("GameScreenRouter");
             var router = routerObject.AddComponent<GameScreenRouter>();
             SetRef(router, "items", items);
-            SetRef(router, "events", events);
             SetRef(router, "shopOps", shopOps.GetComponent<ShopOpsScreen>());
             SetRef(router, "business", business.GetComponent<BusinessScreen>());
             SetRef(router, "settlement", settlement.GetComponent<SettlementPopup>());

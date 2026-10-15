@@ -72,7 +72,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Redraw();
         }
 
-        public override void Refresh(GameSession s, ItemTable itemTable, EventTable events)
+        public override void Refresh(GameSession s, ItemTable itemTable)
         {
             Wire();
             session = s;
@@ -100,10 +100,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 // 제품 이름은 카드 제목에 있으므로 첫 줄은 짧게 둔다(긴 이름이 오른쪽 버튼을 침범하지 않게).
                 card.SetMiddle(null, "제품 보유 " + (product.InWarehouse + product.OnCounter) + "개",
                     NameOf(items, line.Material) + " 보유 " + line.InWarehouse + "개");
-                int queued = line.InWorkshop / line.InputCount; // 이미 확정해 대기열에 든 완제품 수
+                int queued = line.InWorkshop / line.InputCount; // 이미 확정해 대기열에 든 가공 횟수
                 card.SetCaption(queued > 0 ? "가공 수량 (확정 " + queued + ")" : "가공 수량");
                 card.SetRange((line.InWorkshop + line.InWarehouse) / line.InputCount, 1);
-                card.SetValue(queued + line.ExpectedProducts);
+                card.SetValue(queued + line.Quantity / line.InputCount); // 카드 단위 = 가공 횟수
                 card.SetFooter("소모 원자재", NameOf(items, line.Material) + " " + (line.InWorkshop + line.Quantity) + "개");
             }
 
@@ -121,7 +121,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         static int ExpectedTotal(CraftPreview draft)
         {
             int total = 0;
-            foreach (var line in draft.Lines) total += line.InWorkshop / line.InputCount + line.ExpectedProducts;
+            foreach (var line in draft.Lines) total += line.InWorkshop / line.InputCount * line.OutputCount + line.ExpectedProducts; // 완제품 개수
             return total;
         }
 

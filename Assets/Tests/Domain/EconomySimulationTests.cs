@@ -1,205 +1,112 @@
 using System;
-using System.Collections.Generic;
-using System.Text;
 using NUnit.Framework;
 using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
+    // 명세 v1.1 §2.2 순서표 ①~⑪, §2.3 1일 차 특례를 오케스트레이터 수준에서 검증한다. 공식 자체는 Engine/* 테스트의 몫이다.
     [TestFixture]
     public class EconomySimulationTests
     {
-        static readonly ItemId[] AllItems = (ItemId[])Enum.GetValues(typeof(ItemId));
-        static readonly ExpansionZone[] Zones = { ExpansionZone.Warehouse, ExpansionZone.Counter, ExpansionZone.Workshop };
+        static readonly SimulationParameters P = SimulationParameters.Default;
 
-        // 이벤트·소문 경로까지 도는 스크립트 실행용(결정성/보존 테스트가 공유한다).
-        static readonly EventDefinitionData[] Events =
+        #region 1일 차 (§2.3)
+
+        [Test]
+        public void Initialize_Day1_MarketSupplyMatchesTheSpecNumbers()
         {
-            new EventDefinitionData(0, ShockVariable.Supply, ItemId.IronOre, -50, 3, new[] { 0 }, new[] { 1 }),
-            new EventDefinitionData(1, ShockVariable.Demand, ItemId.Potion, 50, 2, new[] { 2 }),
-            new EventDefinitionData(2, ShockVariable.Risk, ItemId.IronOre, 30, 2, new[] { 3 }),
-        };
+            var sim = DomainTestFactory.Sim();
 
-        static readonly NewsPhraseEntry[] Phrases =
-        {
-            new NewsPhraseEntry(10, RumourSource.GuildInformant, NewsTopic.SupplyUp | NewsTopic.SupplyDown | NewsTopic.SupplySteady),
-            new NewsPhraseEntry(11, RumourSource.Tavern, NewsTopic.CashRich | NewsTopic.CashPoor),
-        };
-
-        // 모험가 전력이 바닥이고 던전이 강해서 거의 매일 지고 자주 습격당한다(R ≈ 0.005).
-        static SimulationParameters Hostile() => new SimulationParameters { InitialWeapons = 0, InitialArmors = 0, InitialDanger = 100000 };
-
-        static EconomySimulation NewSim(int seed = 1, SimulationParameters p = null,
-            NewsPhraseEntry[] phrases = null, EventDefinitionData[] events = null)
-        {
-            var sim = new EconomySimulation(p ?? SimulationParameters.Default, new Random(seed), null, phrases, events);
-            sim.Initialize();
-            return sim;
+            // Supply_value = 20 × 250 × 1.0 = 5,000 → 총량 마석 3 / 고기 15 / 약초 12 / 철광석 5 / 가죽 7, 쿼터 50% 내림 분리 (§5.1).
+            Assert.AreEqual(2, sim.RemainingMarketSupplyOf(ItemId.ManaStone));
+            Assert.AreEqual(8, sim.RemainingMarketSupplyOf(ItemId.Foodstuff));
+            Assert.AreEqual(6, sim.RemainingMarketSupplyOf(ItemId.Herb));
+            Assert.AreEqual(3, sim.RemainingMarketSupplyOf(ItemId.IronOre));
+            Assert.AreEqual(4, sim.RemainingMarketSupplyOf(ItemId.Leather));
+            Assert.AreEqual(0, sim.RemainingMarketSupplyOf(ItemId.Potion), "완제품은 시장 매물이 없다");
         }
 
-        // 창고 과적이 풀릴 때까지 아무 품목이나 버린다(정확히 필요한 만큼만).
-        static void ClearOverflow(EconomySimulation sim)
+        [Test]
+        public void Initialize_Day1_GuildBuysItsQuotaAtBasePrices_AndDeliversTheMagic()
         {
-            foreach (var item in AllItems)
-            {
-                int over = sim.Shop.Overflow;
-                if (over <= 0) break;
-                int n = Math.Min(over, sim.Shop.WarehouseOf(item));
-                if (n > 0) sim.Discard(item, n);
-            }
-            Assert.AreEqual(0, sim.Shop.Overflow);
+            var sim = DomainTestFactory.Sim();
+
+            // 길드 쿼터 마석 1 / 고기 7 / 약초 6 / 철광석 2 / 가죽 3 을 BasePrice로 산다.
+            long spend = 1 * 200 + 7 * 100 + 6 * 100 + 2 * 150 + 3 * 100;
+            Assert.AreEqual(2100, spend);
+            Assert.AreEqual(10000 - spend + 200, sim.Guild.Gold, "마석 1개는 매입 직후 왕국에 200G로 납품된다");
+            Assert.AreEqual(10000 + spend, sim.Adventurers.Cash, "길드 매입 대금은 모험가 자금으로 들어간다");
+            Assert.AreEqual(200, sim.MagicIssuedTotal);
+            Assert.AreEqual(7, sim.Guild.RawStockOf(ItemId.Foodstuff));
+            Assert.AreEqual(6, sim.Guild.RawStockOf(ItemId.Herb));
+            Assert.AreEqual(2, sim.Guild.RawStockOf(ItemId.IronOre));
+            Assert.AreEqual(3, sim.Guild.RawStockOf(ItemId.Leather));
+            Assert.AreEqual(0, sim.Guild.RawStockOf(ItemId.ManaStone), "마석은 길드 재고에 남지 않는다");
+            foreach (var raw in ItemIds.Materials) Assert.AreEqual(0, sim.Guild.BacklogOf(raw), raw.ToString());
         }
 
-        static NightResult PlayDay(EconomySimulation sim, Action<EconomySimulation> trading = null)
+        [Test]
+        public void Initialize_Day1_PricesAreBasePrices_WithNoDelta()
         {
-            trading?.Invoke(sim);
-            ClearOverflow(sim);
-            sim.OpenBusiness();
-            ClearOverflow(sim);
-            return sim.EndDay();
-        }
+            var sim = DomainTestFactory.Sim();
+            var q = sim.CurrentQuote;
 
-        // 사고·진열·확장·연구·수리·폐기를 전부 건드리는 결정적 플레이어(상태에만 의존한다).
-        static void ScriptedTrading(EconomySimulation sim)
-        {
-            int day = sim.Day;
-            var shop = sim.Shop;
-
-            if (sim.CanScheduleRepair() == DomainError.None) sim.ScheduleRepair();
-
-            if (day % 37 == 5)
+            Assert.AreEqual(1, q.Day);
+            foreach (var raw in ItemIds.Materials)
             {
-                var product = ItemIds.Products[(day / 37) % ItemIds.Products.Length];
-                if (sim.CanResearchProduct(product) == DomainError.None) sim.ResearchProduct(product);
+                Assert.AreEqual(P.BaseBuyPrice[(int)raw], q[raw].Price, raw.ToString());
+                Assert.AreEqual(0, q[raw].Delta, raw.ToString());
             }
-
-            if (day % 23 == 3)
-            {
-                var zone = Zones[(day / 23) % Zones.Length];
-                int amount = sim.Parameters.ExpansionCosts.StepOf(zone);
-                if (sim.CanExpand(zone, amount) == DomainError.None) sim.Expand(zone, amount);
-            }
-
-            int cap = 8 + day % 13;
-            foreach (var material in ItemIds.Materials)
-            {
-                int qty = Math.Min(sim.RemainingQuotaOf(material), cap);
-                if (qty > 0 && sim.CanBuy(material, qty) == DomainError.None) sim.Buy(material, qty);
-            }
-
-            if (day % 3 == 0)
-            {
-                foreach (var item in AllItems)
-                {
-                    if (sim.CanDiscard(item, 1) != DomainError.None) continue;
-                    sim.Discard(item, 1);
-                    break;
-                }
-            }
-
             foreach (var product in ItemIds.Products)
             {
-                int move = Math.Min(shop.FreeCounterSpace, shop.WarehouseOf(product));
-                if (move > 0 && sim.CanSetCounter(product, shop.CounterOf(product) + move) == DomainError.None)
-                    sim.SetCounter(product, shop.CounterOf(product) + move);
+                Assert.AreEqual(P.BaseValue[(int)product], q[product].Price, product.ToString());
+                Assert.AreEqual(0, q[product].Delta, product.ToString());
+                Assert.AreEqual(0, q[product].MarketStock, product.ToString());
             }
-        }
-
-        static void AssertConserved(EconomySimulation sim, string when)
-        {
-            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold, $"골드 보존이 깨졌다: {when}");
-        }
-
-        // 상태 전체를 한 줄로. 실패한 명령이 아무것도 바꾸지 않았는지 비교한다.
-        static string Fingerprint(EconomySimulation sim)
-        {
-            var sb = new StringBuilder();
-            sb.Append(sim.Day).Append('|').Append(sim.Stage).Append('|')
-              .Append(sim.Shop.Gold).Append('|').Append(sim.Adventurers.Cash).Append('|').Append(sim.Competitor.Cash).Append('|')
-              .Append(sim.Shop.WarehouseUsed).Append('|').Append(sim.Shop.CounterUsed).Append('|').Append(sim.Shop.WorkshopUsed).Append('|')
-              .Append(sim.Shop.CraftCapacity).Append('|').Append(sim.Shop.CounterCapacity).Append('|').Append(sim.Shop.WarehouseBaseCapacity).Append('|')
-              .Append(sim.Dungeon.Danger).Append('|').Append(sim.Adventurers.Population).Append('|')
-              .Append(sim.ExpectedTotalGold).Append('|').Append(sim.TotalGold).Append('|');
-            foreach (var m in ItemIds.Materials) sb.Append(sim.RemainingQuotaOf(m)).Append(',');
-            foreach (var product in ItemIds.Products) sb.Append(sim.Research.Level(product)).Append(sim.Shop.CounterOf(product)).Append(',');
-            return sb.ToString();
-        }
-
-        // 하루가 끝난 시점의 관측값 전부(등급·위험도·인구·골드·현금·모든 시세·소문).
-        static string DaySnapshot(EconomySimulation sim)
-        {
-            var sb = new StringBuilder();
-            sb.Append("day=").Append(sim.Day)
-              .Append(" grade=").Append(sim.LastNight.Combat.Grade)
-              .Append(" danger=").Append(sim.Dungeon.Danger)
-              .Append(" N=").Append(sim.Adventurers.Population)
-              .Append(" playerGold=").Append(sim.Shop.Gold)
-              .Append(" cash=").Append(sim.Adventurers.Cash)
-              .Append(" comp=").Append(sim.Competitor.Cash)
-              .Append(" prices=");
-            foreach (var item in AllItems) sb.Append(sim.CurrentQuote[item].Price).Append(',');
-            sb.Append(" rumours=");
-            foreach (var r in sim.TodayRumours) sb.Append(r.Source).Append(':').Append(r.PhraseId).Append(',');
-            return sb.ToString();
-        }
-
-        #region 생성 · 초기화
-
-        [Test]
-        public void Constructor_ValidatesParameters()
-        {
-            Assert.Throws<ArgumentException>(() => new EconomySimulation(new SimulationParameters { PriceFloor = 0 }, new Random(1)));
-            Assert.Throws<ArgumentNullException>(() => new EconomySimulation(null, new Random(1)));
-            Assert.Throws<ArgumentNullException>(() => new EconomySimulation(SimulationParameters.Default, null));
+            Assert.AreEqual(2, q[ItemId.ManaStone].MarketStock);
+            Assert.AreEqual(8, q[ItemId.Foodstuff].MarketStock);
         }
 
         [Test]
-        public void Initialize_StartsDayOneInTradingWithQuotaAndBaseQuote()
+        public void Initialize_Day1_StartsInTradingWithNoPreviousNight()
         {
-            var sim = NewSim();
+            var sim = DomainTestFactory.Sim();
 
             Assert.AreEqual(1, sim.Day);
             Assert.AreEqual(DayStage.Trading, sim.Stage);
+            Assert.IsNull(sim.Dungeon.LastResult);
+            Assert.IsNull(sim.Dungeon.LastProgress);
             Assert.IsNull(sim.LastBusiness);
-            Assert.IsNull(sim.LastNight);
-            Assert.IsEmpty(sim.TodayRumours);
-
-            foreach (var m in ItemIds.Materials)
-            {
-                Assert.AreEqual(sim.Parameters.BaseBuyPriceOf(m), sim.CurrentQuote[m].Price, "1일차 재료 시세는 기준 매입가");
-                Assert.AreEqual(sim.CurrentQuote[m].MarketStock, sim.RemainingQuotaOf(m), "시세표의 MarketStock이 플레이어 잔여 할당이다");
-            }
-            foreach (var product in ItemIds.Products)
-                Assert.AreEqual(sim.Parameters.BaseValueOf(product), sim.CurrentQuote[product].Price);
-
-            Assert.Greater(sim.Competitor.WorkshopOf(ItemId.IronOre) + sim.Competitor.WorkshopOf(ItemId.Leather)
-                         + sim.Competitor.WorkshopOf(ItemId.Herb) + sim.Competitor.WorkshopOf(ItemId.Foodstuff), 0, "경쟁 상점이 아침에 샀다");
-            AssertConserved(sim, "Initialize");
+            Assert.AreEqual(0, sim.LastNight.Day);
+            Assert.AreEqual(0, sim.TodayRumours.Count);
+            Assert.AreEqual(250.0, sim.Dungeon.Danger);
+            Assert.AreEqual(sim.TotalGold, sim.InitialTotalGold + sim.MagicIssuedTotal);
         }
 
         [Test]
-        public void Initialize_Twice_Throws()
+        public void Initialize_CalledTwice_Throws()
         {
-            var sim = NewSim();
+            var sim = DomainTestFactory.Sim();
 
             Assert.Throws<InvalidOperationException>(() => sim.Initialize());
         }
 
         [Test]
-        public void BeforeInitialize_EveryCommandIsWrongStage()
+        public void BeforeInitialize_CommandsAreRejected_AndQuoteThrows()
         {
-            var sim = new EconomySimulation(SimulationParameters.Default, new Random(1));
+            var sim = new EconomySimulation(P, new Random(1));
 
-            Assert.AreEqual(DomainError.WrongStage, sim.CanBuy(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanSetCounter(ItemId.IronSword, 0));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanDiscard(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Counter, 5));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanResearchProduct(ItemId.IronSword));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanScheduleRepair());
+            Assert.AreEqual(DomainError.WrongStage, sim.CanBuy(ItemId.Herb, 1));
             Assert.AreEqual(DomainError.WrongStage, sim.CanOpenBusiness());
             Assert.AreEqual(DomainError.WrongStage, sim.CanEndDay());
-            Assert.Throws<InvalidOperationException>(() => sim.OpenBusiness());
-            Assert.Throws<InvalidOperationException>(() => sim.EndDay());
+            Assert.Throws<InvalidOperationException>(() => { var _ = sim.CurrentQuote; });
+        }
+
+        [Test]
+        public void Constructor_RejectsNulls()
+        {
+            Assert.Throws<ArgumentNullException>(() => new EconomySimulation(null, new Random(1)));
+            Assert.Throws<ArgumentNullException>(() => new EconomySimulation(P, null));
         }
 
         #endregion
@@ -207,574 +114,451 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         #region 단계 검사
 
         [Test]
-        public void TradingOnlyCommands_InSettlement_AreWrongStageAndChangeNothing()
+        public void Stage_BeforeOpening_EndDayIsWrongStage()
         {
-            var sim = NewSim();
-            sim.OpenBusiness();
-            string before = Fingerprint(sim);
-
-            Assert.AreEqual(DomainError.WrongStage, sim.CanBuy(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanLoadWorkshop(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Counter, 5));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanResearchProduct(ItemId.IronSword));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanOpenBusiness());
-            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.IronOre, 1));
-            Assert.Throws<InvalidOperationException>(() => sim.LoadWorkshop(ItemId.IronOre, 1));
-            Assert.Throws<InvalidOperationException>(() => sim.Expand(ExpansionZone.Counter, 5));
-            Assert.Throws<InvalidOperationException>(() => sim.ResearchProduct(ItemId.IronSword));
-            Assert.Throws<InvalidOperationException>(() => sim.OpenBusiness());
-
-            Assert.AreEqual(before, Fingerprint(sim));
-        }
-
-        [Test]
-        public void EndDay_InTrading_IsWrongStageAndChangesNothing()
-        {
-            var sim = NewSim();
-            string before = Fingerprint(sim);
+            var sim = DomainTestFactory.Sim();
 
             Assert.AreEqual(DomainError.WrongStage, sim.CanEndDay());
             Assert.Throws<InvalidOperationException>(() => sim.EndDay());
-
-            Assert.AreEqual(before, Fingerprint(sim));
         }
 
         [Test]
-        public void DiscardAndRepair_AreAllowedInBothStages_ExpandOnlyInTrading()
+        public void Stage_AfterOpening_TradingCommandsAreWrongStage()
         {
-            var sim = NewSim(p: Hostile());
-            sim.Shop.AddToWarehouse(ItemId.IronOre, 10);
-
-            Assert.AreEqual(DomainError.None, sim.CanDiscard(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.None, sim.CanExpand(ExpansionZone.Counter, 5));
-            Assert.AreEqual(DomainError.NothingToRepair, sim.CanScheduleRepair(), "단계가 아니라 수리할 게 없어서 거절된다");
-
-            sim.OpenBusiness();
-
-            Assert.AreEqual(DomainError.None, sim.CanDiscard(ItemId.IronOre, 1));
-            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Counter, 5), "정산 중 확장은 막힌다");
-            Assert.AreEqual(DomainError.WrongStage, sim.CanExpand(ExpansionZone.Warehouse, 10));
-            Assert.AreEqual(DomainError.NothingToRepair, sim.CanScheduleRepair());
-        }
-
-        [Test]
-        public void SetCounter_IsAllowedInBothStages()
-        {
-            var sim = NewSim();
-            sim.Shop.AddToWarehouse(ItemId.Potion, 10);
-            sim.SetCounter(ItemId.Potion, 4);
+            var sim = DomainTestFactory.Sim();
+            sim.Buy(ItemId.Herb, 2);
             sim.OpenBusiness();
 
             Assert.AreEqual(DayStage.Settlement, sim.Stage);
-            int potions = sim.Shop.CounterOf(ItemId.Potion) + sim.Shop.WarehouseOf(ItemId.Potion);
-            Assert.AreEqual(DomainError.None, sim.CanSetCounter(ItemId.Potion, 0));
-            sim.SetCounter(ItemId.Potion, 0);
-            Assert.AreEqual(0, sim.Shop.CounterOf(ItemId.Potion));
-            Assert.AreEqual(potions, sim.Shop.WarehouseOf(ItemId.Potion), "내린 물건은 창고로");
-            AssertConserved(sim, "SetCounter in Settlement");
+            Assert.AreEqual(DomainError.WrongStage, sim.CanBuy(ItemId.Herb, 1));
+            Assert.AreEqual(DomainError.WrongStage, sim.CanLoadWorkshop(ItemId.Herb, 1));
+            Assert.AreEqual(DomainError.WrongStage, sim.CanOpenBusiness());
+            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.Herb, 1));
+            Assert.Throws<InvalidOperationException>(() => sim.OpenBusiness());
+            Assert.AreEqual(DomainError.None, sim.CanEndDay());
         }
 
         [Test]
-        public void LoadWorkshop_IsTradingOnly_AndMovesWarehouseStockWithoutTouchingGold()
+        public void Stage_DiscardAndRepair_AreAllowedInBothStages()
         {
-            var sim = NewSim();
-            sim.Shop.AddToWarehouse(ItemId.IronOre, 10);
-            long gold = sim.Shop.Gold;
+            var sim = DomainTestFactory.Sim();
+            sim.Buy(ItemId.Herb, 3);
 
-            Assert.AreEqual(DomainError.NotEnoughStock, sim.CanLoadWorkshop(ItemId.IronOre, 11));
-            sim.LoadWorkshop(ItemId.IronOre, 5); // 5회 = 철광석 10개
-            Assert.AreEqual(10, sim.Shop.WorkshopOf(ItemId.IronOre));
-            Assert.AreEqual(0, sim.Shop.WarehouseOf(ItemId.IronOre));
-            Assert.AreEqual(gold, sim.Shop.Gold);
-
+            Assert.AreEqual(DomainError.None, sim.CanDiscard(ItemId.Herb, 1), "Trading");
             sim.OpenBusiness();
-            Assert.AreEqual(5, sim.LastBusiness.Craft.Crafted[ItemId.IronSword]);
-            Assert.AreEqual(DomainError.WrongStage, sim.CanLoadWorkshop(ItemId.IronOre, 1));
+            Assert.AreEqual(DomainError.None, sim.CanDiscard(ItemId.Herb, 1), "Settlement");
+            sim.Discard(ItemId.Herb, 1);
+            Assert.AreEqual(2, sim.Shop.WarehouseOf(ItemId.Herb));
+            Assert.AreEqual(DomainError.NothingToRepair, sim.CanRepair(), "손상이 없으면 수리할 것이 없다");
         }
 
         [Test]
-        public void Buy_BeyondTheFreeWarehouseSpace_IsWouldOverflow()
+        public void Stage_SetCounterIsAllowedInSettlement_ForWarehouseClearance()
         {
-            var p = new SimulationParameters { InitialWarehouseCapacity = 10 };
-            var sim = NewSim(p: p);
-            int quota = sim.RemainingQuotaOf(ItemId.Herb);
-            Assert.Greater(quota, 10, "이 시드의 할당은 창고 10칸보다 많다");
-            string before = Fingerprint(sim);
+            var sim = DomainTestFactory.Sim();
+            sim.Buy(ItemId.Herb, 6);
+            sim.LoadWorkshop(ItemId.Herb, 6);
+            sim.OpenBusiness();
 
-            Assert.AreEqual(DomainError.WouldOverflow, sim.CanBuy(ItemId.Herb, 11));
-            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.Herb, 11));
-            Assert.AreEqual(before, Fingerprint(sim));
-
-            Assert.AreEqual(DomainError.None, sim.CanBuy(ItemId.Herb, 10));
-            sim.Buy(ItemId.Herb, 10);
-            Assert.AreEqual(0, sim.Shop.Overflow);
-            Assert.AreEqual(DomainError.WouldOverflow, sim.CanBuy(ItemId.Herb, 1));
+            Assert.AreEqual(12, sim.Shop.WarehouseOf(ItemId.Potion));
+            Assert.AreEqual(DomainError.None, sim.CanSetCounter(ItemId.Potion, 12));
+            sim.SetCounter(ItemId.Potion, 12);
+            Assert.AreEqual(12, sim.Shop.CounterOf(ItemId.Potion));
         }
 
         #endregion
 
-        #region 길드 할당 · 매입
+        #region 매입 한도 (§5.5-1)
 
         [Test]
-        public void Buy_MoreThanRemainingQuota_IsQuotaExceeded()
+        public void Buy_AboveTodaysRemainingMarketSupply_IsQuotaExceeded()
         {
-            var sim = NewSim();
-            int quota = sim.RemainingQuotaOf(ItemId.IronOre);
-            string before = Fingerprint(sim);
+            var sim = DomainTestFactory.Sim();
 
-            Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.IronOre, quota + 1));
-            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.IronOre, quota + 1));
-            Assert.AreEqual(before, Fingerprint(sim));
+            Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.Herb, 7), "오늘 약초 시장 물량은 6");
+            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.Herb, 7));
+
+            sim.Buy(ItemId.Herb, 4);
+            Assert.AreEqual(2, sim.RemainingMarketSupplyOf(ItemId.Herb));
+            Assert.AreEqual(2, sim.CurrentQuote[ItemId.Herb].MarketStock, "시세표의 매물도 줄어든다");
+            Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.Herb, 3));
+            Assert.AreEqual(DomainError.None, sim.CanBuy(ItemId.Herb, 2));
+            sim.Buy(ItemId.Herb, 2);
+            Assert.AreEqual(0, sim.RemainingMarketSupplyOf(ItemId.Herb));
+            Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.Herb, 1));
         }
 
         [Test]
-        public void Buy_ChecksArgumentsBeforeQuota()
+        public void Buy_PaymentGoesFromThePlayerToTheAdventurers()
         {
-            var sim = NewSim();
+            var sim = DomainTestFactory.Sim();
+            long goldBefore = sim.Shop.Gold, cashBefore = sim.Adventurers.Cash;
 
-            Assert.AreEqual(DomainError.InvalidQuantity, sim.CanBuy(ItemId.IronOre, 0));
-            Assert.AreEqual(DomainError.NotAMaterial, sim.CanBuy(ItemId.IronSword, 1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => sim.Buy(ItemId.IronOre, 0));
-            Assert.Throws<ArgumentException>(() => sim.RemainingQuotaOf(ItemId.IronSword));
+            long cost = sim.Buy(ItemId.IronOre, 3);
+
+            Assert.AreEqual(450, cost);
+            Assert.AreEqual(goldBefore - 450, sim.Shop.Gold);
+            Assert.AreEqual(cashBefore + 450, sim.Adventurers.Cash);
+            Assert.AreEqual(3, sim.Shop.WarehouseOf(ItemId.IronOre));
+            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
         }
 
         [Test]
-        public void Buy_PaysTheAdventurersAndDrawsDownTheQuota()
+        public void Buy_RejectsBadInput_NotEnoughGold_AndFullWarehouse()
         {
-            var sim = NewSim();
-            int quota = sim.RemainingQuotaOf(ItemId.Herb);
-            int qty = Math.Min(10, quota);
-            int price = sim.CurrentQuote[ItemId.Herb].Price;
-            long gold = sim.Shop.Gold, cash = sim.Adventurers.Cash, total = sim.TotalGold;
+            var sim = DomainTestFactory.Sim();
 
-            long paid = sim.Buy(ItemId.Herb, qty);
+            Assert.AreEqual(DomainError.InvalidQuantity, sim.CanBuy(ItemId.Herb, 0));
+            Assert.AreEqual(DomainError.NotAMaterial, sim.CanBuy(ItemId.Potion, 1));
 
-            Assert.AreEqual((long)qty * price, paid);
-            Assert.AreEqual(gold - paid, sim.Shop.Gold);
-            Assert.AreEqual(cash + paid, sim.Adventurers.Cash, "낸 돈은 모험가에게 간다(폐쇄계)");
-            Assert.AreEqual(total, sim.TotalGold, "이동일 뿐 총량은 그대로");
-            Assert.AreEqual(quota - qty, sim.RemainingQuotaOf(ItemId.Herb));
-            Assert.AreEqual(qty, sim.Shop.WarehouseOf(ItemId.Herb), "산 재료는 전부 창고로");
-            Assert.AreEqual(0, sim.Shop.WorkshopOf(ItemId.Herb));
-            AssertConserved(sim, "Buy");
+            // 2000G로 고기 8(800) + 약초 6(600) + 철광석 3(450) = 1850을 사면 가죽 4(400)는 150G로 못 산다.
+            sim.Buy(ItemId.Foodstuff, 8);
+            sim.Buy(ItemId.Herb, 6);
+            sim.Buy(ItemId.IronOre, 3);
+            Assert.AreEqual(DomainError.NotEnoughGold, sim.CanBuy(ItemId.Leather, 4));
+            Assert.AreEqual(DomainError.None, sim.CanBuy(ItemId.Leather, 1));
+
+            var tiny = DomainTestFactory.Sim(1, new SimulationParameters { InitialCapWarehouse = 5 });
+            Assert.AreEqual(DomainError.WouldOverflow, tiny.CanBuy(ItemId.Foodstuff, 6), "창고 빈 자리 5를 넘는다");
+            Assert.AreEqual(DomainError.None, tiny.CanBuy(ItemId.Foodstuff, 5));
         }
 
         [Test]
-        public void Buy_UnaffordableIsNotEnoughGold_AfterQuotaPasses()
+        public void Buy_ManaStoneIsBuyable()
         {
-            var p = new SimulationParameters { InitialPlayerGold = 5 };
-            var sim = NewSim(p: p);
+            var sim = DomainTestFactory.Sim();
 
-            Assert.AreEqual(DomainError.NotEnoughGold, sim.CanBuy(ItemId.IronOre, 1));
-        }
+            Assert.AreEqual(DomainError.None, sim.CanBuy(ItemId.ManaStone, 2));
+            sim.Buy(ItemId.ManaStone, 2);
 
-        [Test]
-        public void UnboughtQuota_VanishesAtNightAndTheNewQuotaMatchesTheNewQuote()
-        {
-            var sim = NewSim();
-            sim.Buy(ItemId.IronOre, Math.Min(5, sim.RemainingQuotaOf(ItemId.IronOre)));
-
-            PlayDay(sim);
-
-            foreach (var m in ItemIds.Materials)
-                Assert.AreEqual(sim.CurrentQuote[m].MarketStock, sim.RemainingQuotaOf(m), "잔여 할당은 새 시세표의 MarketStock으로 다시 시작한다");
+            Assert.AreEqual(2, sim.Shop.WarehouseOf(ItemId.ManaStone));
+            Assert.AreEqual(1600, sim.Shop.Gold);
         }
 
         #endregion
 
-        #region 과적
+        #region 창고 과적 (§5.7-2)
 
         [Test]
-        public void Overflow_BlocksOpenBusinessUntilDiscarded()
+        public void Overflow_BlocksOpenBusiness_UntilCleared()
         {
-            var sim = NewSim();
-            sim.Shop.AddToWarehouse(ItemId.IronOre, 150); // 창고 100 → 과적 50
-            Assert.AreEqual(50, sim.Shop.Overflow);
-            string before = Fingerprint(sim);
+            var sim = DomainTestFactory.Sim();
+            sim.Shop.AddToWarehouse(ItemId.Herb, 60); // 용량 50 초과 — 습격으로 용량이 줄어든 상황의 대용
 
+            Assert.AreEqual(10, sim.Shop.Overflow);
             Assert.AreEqual(DomainError.OverflowNotCleared, sim.CanOpenBusiness());
             Assert.Throws<InvalidOperationException>(() => sim.OpenBusiness());
-            Assert.AreEqual(before, Fingerprint(sim));
 
-            sim.Discard(ItemId.IronOre, 50);
-
+            sim.Discard(ItemId.Herb, 10);
             Assert.AreEqual(DomainError.None, sim.CanOpenBusiness());
-            Assert.DoesNotThrow(() => sim.OpenBusiness());
         }
 
         [Test]
-        public void Overflow_BlocksOpenBusinessUntilTheWarehouseIsExpanded()
+        public void Overflow_AfterCraftedGoodsArrive_BlocksEndDay_UntilCleared()
         {
-            var sim = NewSim();
-            sim.Shop.AddToWarehouse(ItemId.IronOre, 150);
-            long gold = sim.Shop.Gold;
-            long expectedCost = sim.QuoteExpansion(ExpansionZone.Warehouse, 50);
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialCapWarehouse = 10 });
+            sim.Buy(ItemId.Herb, 6);
+            sim.LoadWorkshop(ItemId.Herb, 6);
 
-            Assert.AreEqual(DomainError.OverflowNotCleared, sim.CanOpenBusiness());
-            long cost = sim.Expand(ExpansionZone.Warehouse, 50);
+            sim.OpenBusiness(); // 약초 6 → 포션 12가 창고(용량 10)에 입고된다
 
-            Assert.AreEqual(expectedCost, cost);
-            Assert.AreEqual(gold - cost, sim.Shop.Gold);
-            Assert.AreEqual(cost, sim.ExpansionSpentTotal);
-            Assert.AreEqual(0, sim.Shop.Overflow);
-            Assert.AreEqual(DomainError.None, sim.CanOpenBusiness());
-            AssertConserved(sim, "Expand");
-        }
-
-        [Test]
-        public void Overflow_BlocksEndDayUntilCleared()
-        {
-            var sim = NewSim();
-            sim.OpenBusiness();
-            sim.Shop.AddToWarehouse(ItemId.Leather, 150);
-            string before = Fingerprint(sim);
-
+            Assert.AreEqual(2, sim.Shop.Overflow);
+            Assert.AreEqual(2, sim.LastBusiness.PlayerCrafted.OverflowAfter);
             Assert.AreEqual(DomainError.OverflowNotCleared, sim.CanEndDay());
             Assert.Throws<InvalidOperationException>(() => sim.EndDay());
-            Assert.AreEqual(before, Fingerprint(sim));
 
-            ClearOverflow(sim);
-
+            sim.Discard(ItemId.Potion, 2);
             Assert.AreEqual(DomainError.None, sim.CanEndDay());
             Assert.DoesNotThrow(() => sim.EndDay());
         }
 
-        [Test]
-        public void Expand_WithoutGold_IsNotEnoughGoldAndCostsNothing()
-        {
-            var sim = NewSim(p: new SimulationParameters { InitialPlayerGold = 10 });
-
-            Assert.AreEqual(DomainError.NotEnoughGold, sim.CanExpand(ExpansionZone.Workshop, 1));
-            Assert.AreEqual(DomainError.InvalidQuantity, sim.CanExpand(ExpansionZone.Workshop, 0));
-            Assert.Throws<InvalidOperationException>(() => sim.Expand(ExpansionZone.Workshop, 1));
-            Assert.AreEqual(0, sim.ExpansionSpentTotal);
-        }
-
         #endregion
 
-        #region 영업 개시
+        #region 영업 개시 (⑦~⑨)
 
         [Test]
-        public void OpenBusiness_SellsFromTheCounterAndCrafts()
+        public void OpenBusiness_Day1_AdventurersBuyFromTheGuild_WithinTheirBudget()
         {
-            // CompetitorInitialShelf의 기본값은 Step 4에서 식량 100이 됐다 — 진열대가 빈 기획서 값을 명시적으로 고정한다
-            // (아니면 경쟁 상점이 식량 수요를 나눠 가져 "플레이어가 20개 다 판다"가 성립하지 않는다).
-            var sim = NewSim(p: new SimulationParameters { CompetitorInitialShelf = new int[ItemIds.Count] });
-            sim.Shop.AddToWarehouse(ItemId.Rations, 20);
-            sim.SetCounter(ItemId.Rations, 20);
-            int herbQty = Math.Min(10, sim.RemainingQuotaOf(ItemId.Herb));
-            Assert.Greater(herbQty, 0);
-            sim.Buy(ItemId.Herb, herbQty);
-            sim.LoadWorkshop(ItemId.Herb, herbQty);
-            int rationPrice = sim.CurrentQuote[ItemId.Rations].Price;
+            var sim = DomainTestFactory.Sim();
+            long cashBefore = sim.Adventurers.Cash;
+
+            var result = sim.OpenBusiness();
+
+            foreach (var product in ItemIds.Products)
+                Assert.AreEqual(20, result.Market.Demand[(int)product], product + " 수요는 N = 20 (맨몸 시작)");
+            Assert.Greater(result.Market.Sold(ItemId.Rations), 0);
+            Assert.GreaterOrEqual(result.Market.Sold(ItemId.Rations), result.Market.Sold(ItemId.Potion), "식량은 포션보다 가중치가 커 더 많이 충족된다(부드러운 가중 배분)");
+            Assert.AreEqual(result.Market.Sold(ItemId.IronSword), sim.Adventurers.EquippedWeapons, "산 철검이 착용 장비가 된다");
+            Assert.AreEqual(result.Market.Sold(ItemId.LeatherArmor), sim.Adventurers.EquippedArmors);
+            Assert.AreEqual(result.Market.Sold(ItemId.Potion), sim.Adventurers.HeldPotion);
+            Assert.AreEqual(cashBefore - result.Market.TotalRevenue, sim.Adventurers.Cash);
+            Assert.GreaterOrEqual(sim.Adventurers.Cash, 0);
+            Assert.AreEqual(0, result.Market.SoldPlayer[(int)ItemId.IronSword], "플레이어는 매대가 비어 있다");
+            Assert.AreEqual(0, result.PlayerRevenue);
+        }
+
+        [Test]
+        public void OpenBusiness_Day1_WithAmpleAdventurerCash_GuildStockCoversEveryoneFully()
+        {
+            // 길드 초기 재고는 20명 전원의 초기 수요 100% 충족 수량이다(§4.3.2). 예산이 넉넉하면 전부 팔린다.
+            var rich = new SimulationParameters { InitialMarketCash = 100000 };
+            var sim = DomainTestFactory.Sim(1, rich);
+
+            var result = sim.OpenBusiness();
+
+            Assert.AreEqual(20, sim.Adventurers.EquippedWeapons);
+            Assert.AreEqual(20, sim.Adventurers.EquippedArmors);
+            Assert.AreEqual(20, sim.Adventurers.HeldPotion);
+            foreach (var product in ItemIds.Products)
+                Assert.AreEqual(20, result.Market.SoldGuild[(int)product], product.ToString());
+            Assert.AreEqual(1.0, result.Market.ProductCR[(int)ItemId.IronSword], 1e-12, "공급이 전부 팔렸다");
+        }
+
+        [Test]
+        public void OpenBusiness_GuildCraftsItsQuotaTheSameDay()
+        {
+            var sim = DomainTestFactory.Sim();
+
+            var result = sim.OpenBusiness();
+
+            // 길드 원재료: 철광석 2 → 철검 1, 가죽 3 → 갑옷 1, 약초 6 → 포션 12, 고기 7 → 식량 21 (§5.7-1).
+            Assert.AreEqual(1, result.GuildCrafted[ItemId.IronSword]);
+            Assert.AreEqual(1, result.GuildCrafted[ItemId.LeatherArmor]);
+            Assert.AreEqual(12, result.GuildCrafted[ItemId.Potion]);
+            Assert.AreEqual(21, result.GuildCrafted[ItemId.Rations]);
+            foreach (var raw in ItemIds.Materials) Assert.AreEqual(0, sim.Guild.RawStockOf(raw), raw.ToString());
+        }
+
+        [Test]
+        public void OpenBusiness_PlayerCraftedGoodsArriveInTheWarehouse()
+        {
+            var sim = DomainTestFactory.Sim();
+            sim.Buy(ItemId.IronOre, 3);
+            sim.LoadWorkshop(ItemId.IronOre, 1);
+
+            var result = sim.OpenBusiness();
+
+            Assert.AreEqual(1, result.PlayerCrafted.Crafted[ItemId.IronSword]);
+            Assert.AreEqual(1, sim.Shop.WarehouseOf(ItemId.IronSword));
+            Assert.AreEqual(1, sim.Shop.WarehouseOf(ItemId.IronOre), "작업장에 올리지 않은 철광석 1개는 창고에 남는다");
+        }
+
+        [Test]
+        public void OpenBusiness_PlayerSalesLandInShopGold_ExactlyAsReported()
+        {
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 1_000_000 }); // 부유한 모험가: 습격 없는 성공 1일 차
+            sim.Buy(ItemId.Herb, 6);
+            sim.LoadWorkshop(ItemId.Herb, 6);
+            sim.OpenBusiness();
+            sim.EndDay();
+            int stocked = sim.Shop.WarehouseOf(ItemId.Potion); // 성공한 밤이라 습격이 없다 → 12개
+            Assert.Greater(stocked, 0);
+            sim.SetCounter(ItemId.Potion, stocked);
             long goldBefore = sim.Shop.Gold;
+            int price = sim.CurrentQuote[ItemId.Potion].Price;
 
             var result = sim.OpenBusiness();
 
-            Assert.AreEqual(DayStage.Settlement, sim.Stage);
-            Assert.AreSame(result, sim.LastBusiness);
-            Assert.AreEqual(20, result.Purchase.PlayerSold[ItemId.Rations], "모험가는 식량부터 산다");
-            Assert.AreEqual((long)20 * rationPrice, result.Purchase.PlayerRevenue);
-            Assert.AreEqual(20, sim.Adventurers.RationsToday);
-            Assert.AreEqual(0, sim.Shop.CounterOf(ItemId.Rations));
-            Assert.AreEqual(70, result.UpkeepPaid, "BaseUpkeep 20 + 창고 100 · 0.5");
-            Assert.AreEqual(0, result.UpkeepUnpaid);
-            Assert.AreEqual(goldBefore + result.Purchase.PlayerRevenue - result.UpkeepPaid, sim.Shop.Gold);
-
-            Assert.AreEqual(herbQty, result.Craft.Crafted[ItemId.Potion], "약초 1개 → 포션 1개");
-            Assert.AreEqual(0, result.Purchase.PlayerSold[ItemId.Potion], "오늘 만든 건 오늘 팔리지 않는다");
-            Assert.AreEqual(herbQty, sim.Shop.WarehouseOf(ItemId.Potion), "제작된 완제품은 창고로 들어온다");
-            Assert.AreEqual(0, sim.Shop.CounterOf(ItemId.Potion));
-            Assert.Greater(result.CompetitorCrafted.Total, 0, "경쟁 상점도 정산에서 만든다");
-            AssertConserved(sim, "OpenBusiness");
+            int sold = result.Market.SoldPlayer[(int)ItemId.Potion];
+            Assert.Greater(sold, 0, "수요가 남아 있어 매대 물량이 일부 팔린다");
+            Assert.AreEqual(sold * (long)price, result.Market.PlayerRevenue);
+            Assert.AreEqual(goldBefore + result.PlayerRevenue, sim.Shop.Gold);
+            Assert.AreEqual(stocked - sold, sim.Shop.CounterOf(ItemId.Potion));
+            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
         }
 
         [Test]
-        public void OpenBusiness_UnpaidUpkeepIsReportedNotDebt()
+        public void OpenBusiness_StoresTodaysConsumptionRate_ForTomorrowsPrices()
         {
-            var sim = NewSim(p: new SimulationParameters { InitialPlayerGold = 30 });
+            // ⑨: 소화율과 완제품 시세가 전일 값으로 저장되고, 시세표는 오늘 값 그대로다.
+            var sim = DomainTestFactory.Sim();
+            var before = sim.CurrentQuote;
+
+            sim.OpenBusiness();
+
+            foreach (var product in ItemIds.Products)
+                Assert.AreEqual(before[product].Price, sim.CurrentQuote[product].Price, "영업 중 시세는 고정");
+        }
+
+        [Test]
+        public void OpenBusiness_UpkeepIsPaidAndCountedAsDestroyedMoney()
+        {
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { MaintBase = 30 });
 
             var result = sim.OpenBusiness();
 
-            Assert.AreEqual(30, result.UpkeepPaid);
-            Assert.AreEqual(40, result.UpkeepUnpaid);
+            Assert.AreEqual(30, result.MaintPaid);
+            Assert.AreEqual(0, result.MaintUnpaid);
+            Assert.AreEqual(30, sim.MaintPaidTotal);
+            Assert.AreEqual(1970, sim.Shop.Gold);
+            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
+        }
+
+        [Test]
+        public void OpenBusiness_UpkeepBeyondGold_PaysWhatThereIs()
+        {
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { MaintBase = 5000 });
+
+            var result = sim.OpenBusiness();
+
+            Assert.AreEqual(2000, result.MaintPaid);
+            Assert.AreEqual(3000, result.MaintUnpaid);
             Assert.AreEqual(0, sim.Shop.Gold);
-            AssertConserved(sim, "unpaid upkeep");
+            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
         }
 
         #endregion
 
-        #region 하루 종료
+        #region 하루 종료 (⑩~⑪ → 다음 날 아침)
 
         [Test]
-        public void EndDay_AdvancesTheDayAndPostsANewQuote()
+        public void EndDay_AdvancesToDay2_InTradingStage_WithTheNightRecorded()
         {
-            var sim = NewSim();
-            var p = sim.Parameters;
-            long danger = sim.Dungeon.Danger;
+            var sim = DomainTestFactory.Sim();
             sim.OpenBusiness();
 
             var night = sim.EndDay();
 
             Assert.AreEqual(2, sim.Day);
-            Assert.AreEqual(2, sim.CurrentQuote.Day);
             Assert.AreEqual(DayStage.Trading, sim.Stage);
-            Assert.AreSame(night, sim.LastNight);
-            Assert.AreEqual(1, night.Day, "Day는 끝난 날");
-            Assert.AreEqual(danger, night.DangerBefore);
-            Assert.AreEqual(sim.Dungeon.Danger, night.DangerAfter);
-            long reduced = danger - (long)Math.Floor(danger * p.DangerReductionOf(night.Combat.Grade));
-            Assert.AreEqual(reduced + DungeonState.Regen(1, p), night.DangerAfter, "감소 다음에 Regen(끝난 날)");
-            Assert.AreEqual(-1, night.FiredEventId);
-            Assert.IsEmpty(night.Rumours);
-
-            foreach (var m in ItemIds.Materials)
-            {
-                int price = sim.CurrentQuote[m].Price;
-                int basePrice = p.BaseBuyPriceOf(m);
-                Assert.GreaterOrEqual(price, (int)Math.Ceiling(basePrice * p.PriceFloor));
-                Assert.LessOrEqual(price, (int)Math.Floor(basePrice * p.PriceCeiling));
-                Assert.AreEqual(price - p.BaseBuyPriceOf(m), sim.CurrentQuote[m].Delta, "Delta는 어제 시세 대비");
-            }
-            AssertConserved(sim, "EndDay");
+            Assert.AreEqual(2, sim.CurrentQuote.Day);
+            Assert.AreEqual(1, night.Day);
+            Assert.AreEqual(night.Day, sim.LastNight.Day);
+            Assert.AreEqual(night.Grade, sim.Dungeon.LastResult);
+            Assert.AreEqual(night.Progress, sim.Dungeon.LastProgress.Value, 1e-12);
+            Assert.AreEqual(250.0, night.DangerBefore);
+            Assert.AreEqual(sim.Dungeon.Danger, night.DangerAfter, 1e-12);
+            Assert.AreEqual(sim.LastBusiness.Day, 1);
         }
 
         [Test]
-        public void EndDay_ManaGoldAndLivingCostFollowTheGrade()
+        public void EndDay_WithFullGearOnDay1_IsTheSpecBaselineSuccess()
         {
-            var sim = NewSim();
-            var p = sim.Parameters;
-            long danger = sim.Dungeon.Danger;
-            long cashBefore = sim.Adventurers.Cash;
-            long compBefore = sim.Competitor.Cash;
-            int n = sim.Adventurers.Population;
+            // §5.8: 1일 차 기준선(장비·포션·식량 완비) = 목표 직전 성공.
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 100000 });
             sim.OpenBusiness();
-            long cashAfterBusiness = sim.Adventurers.Cash;
-            long compAfterBusiness = sim.Competitor.Cash;
+
             var night = sim.EndDay();
 
-            Assert.AreEqual(AdventurerMarket.ManaGold(night.Combat.Grade, danger, p), night.ManaGold, "감소 전 위험도로 계산");
-            if (night.Combat.Grade == OutcomeGrade.Fail)
-                Assert.AreEqual(0, night.ManaGold);
-            Assert.AreEqual(night.ManaGold, sim.ManaGoldTotal);
-            Assert.AreEqual(night.LivingCost, sim.LivingCostTotal);
-            Assert.AreEqual(Math.Min(cashAfterBusiness + night.ManaGold, (long)n * p.LivingCostPerCapita), night.LivingCost);
-            Assert.GreaterOrEqual(cashBefore, 0);
-            Assert.GreaterOrEqual(compBefore, 0);
-            Assert.GreaterOrEqual(compAfterBusiness, 0);
-        }
-
-        [Test]
-        public void RngDraws_AreFixedPerPhase()
-        {
-            var rng = new DrawCountingRandom(7);
-            var sim = new EconomySimulation(SimulationParameters.Default, rng);
-
-            sim.Initialize();
-            Assert.AreEqual(4, rng.Draws, "Initialize: 공급 비율 4회");
-
-            sim.Buy(ItemId.IronOre, Math.Min(3, sim.RemainingQuotaOf(ItemId.IronOre)));
-            sim.Shop.AddToWarehouse(ItemId.Rations, 5);
-            sim.SetCounter(ItemId.Rations, 5);
-            sim.Expand(ExpansionZone.Counter, 5);
-            sim.ResearchProduct(ItemId.IronSword);
-            sim.OpenBusiness();
-            Assert.AreEqual(4, rng.Draws, "명령과 OpenBusiness는 뽑지 않는다");
-
-            sim.EndDay();
-            Assert.AreEqual(4 + 3 + 4, rng.Draws, "EndDay: 전투 3 + 이벤트 0 + 공급 4 + 소문 0(문구 없음)");
-        }
-
-        #endregion
-
-        #region 습격 · 수리
-
-        // 습격이 나올 때까지 하루씩 돌린다. 매일 창고에 철광석을 채워 손실이 0이 아니게 한다.
-        static NightResult PlayUntilRaid(EconomySimulation sim, out int oreBeforeNight)
-        {
-            for (int day = 0; day < 120; day++)
-            {
-                sim.Shop.AddToWarehouse(ItemId.IronOre, 40);
-                ClearOverflow(sim);
-                sim.OpenBusiness();
-                ClearOverflow(sim);
-                oreBeforeNight = sim.Shop.WarehouseOf(ItemId.IronOre);
-                var night = sim.EndDay();
-                if (night.Combat.RaidTriggered) return night;
-            }
-            Assert.Fail("120일 안에 습격이 나오지 않았다");
-            oreBeforeNight = 0;
-            return null;
-        }
-
-        [Test]
-        public void Raid_LeavesTheWarehouseDamagedAndLootsThirtyPercent()
-        {
-            var sim = NewSim(seed: 3, p: Hostile());
+            Assert.AreEqual(OutcomeGrade.Success, night.Grade);
+            Assert.AreEqual(0.5, night.PopulationDelta, "성공이면 인구 +0.5");
+            Assert.AreEqual(20.5, sim.Adventurers.Population);
+            Assert.IsFalse(night.Raided);
             Assert.IsFalse(sim.Shop.WarehouseDamaged);
+        }
 
-            var night = PlayUntilRaid(sim, out int oreBefore);
+        [Test]
+        public void EndDay_WithNoGear_FailsAndTheWarehouseIsRaided()
+        {
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 0, InitialGuildGold = 0 });
+            sim.Buy(ItemId.Herb, 6);
+            sim.OpenBusiness();
+            Assert.AreEqual(0, sim.Adventurers.EquippedWeapons, "예산 0이라 아무것도 못 샀다");
 
+            var night = sim.EndDay();
+
+            Assert.AreEqual(OutcomeGrade.Fail, night.Grade);
+            Assert.IsTrue(night.Raided);
             Assert.IsTrue(night.Raid.NewlyDamaged);
             Assert.IsTrue(sim.Shop.WarehouseDamaged);
-            int looted = night.Raid.Looted[ItemId.IronOre];
-            Assert.AreEqual((int)Math.Floor(oreBefore * 0.30), looted);
-            Assert.Greater(looted, 0);
-            Assert.AreEqual(oreBefore - looted, sim.Shop.WarehouseOf(ItemId.IronOre));
-            Assert.AreEqual(OutcomeGrade.Fail, night.Combat.Grade, "습격은 실패한 밤에만");
-            AssertConserved(sim, "Raid");
+            Assert.AreEqual(20.0, sim.Adventurers.Population, "실패면 인구 정체");
+            Assert.AreEqual(0.0, night.PopulationDelta);
+            Assert.AreEqual(250.0 + 10.0 + 25.0, night.DangerAfter, 1e-9, "250 + 회복 10 + 실패 25");
         }
 
         [Test]
-        public void NoRaid_MeansADefaultRaidLoss()
+        public void EndDay_Day2Supply_UsesTheDangerBeforeTheUpdate()
         {
-            var sim = NewSim(seed: 5);
+            // 판단(§5.1): Supply_value = α × D_t × M_result, D_t는 원정을 수행한 당일(갱신 전) 위험도.
+            // α를 키우고 길드 금고를 넉넉히 줘서 이월(Backlog)이 끼지 않게 한 뒤, 2일 차 시장 물량을 식으로 재계산해 맞춘다.
+            var p = new SimulationParameters { SupplyValueAlpha = 2000.0, InitialGuildGold = 2_000_000_000L };
+            var sim = DomainTestFactory.Sim(1, p);
             sim.OpenBusiness();
 
             var night = sim.EndDay();
 
-            if (!night.Combat.RaidTriggered)
+            Assert.AreNotEqual(night.DangerBefore, night.DangerAfter, "갱신 전후 값이 달라야 이 테스트가 의미가 있다");
+            double supply = p.SupplyValueAlpha * night.DangerBefore * p.MiningMultiplierOf(night.Grade, night.Progress);
+            foreach (var raw in ItemIds.Materials)
             {
-                Assert.IsTrue(night.Raid.IsQuiet);
-                Assert.AreEqual(0, night.Raid.TotalLooted);
+                int total = (int)Math.Floor(supply * p.MaterialRatio[(int)raw] / p.BaseBuyPrice[(int)raw] + 1e-9);
+                int quota = (int)Math.Floor(total * p.GuildQuotaRatio + 1e-9);
+                Assert.AreEqual(total - quota, sim.RemainingMarketSupplyOf(raw), raw.ToString());
             }
         }
 
         [Test]
-        public void ScheduledRepair_IsPaidNowAndAppliedTheNextMorning()
+        public void EndDay_Day2Quote_ComparesWithYesterdaysPrices()
         {
-            var sim = NewSim(seed: 3, p: Hostile());
-            PlayUntilRaid(sim, out _);
-            long repairCost = sim.Shop.RepairCost;
-            long gold = sim.Shop.Gold;
-            Assert.GreaterOrEqual(gold, repairCost, "테스트 전제: 수리비는 있다");
+            var sim = DomainTestFactory.Sim();
+            var day1 = sim.CurrentQuote;
+            sim.OpenBusiness();
+            sim.EndDay();
+            var day2 = sim.CurrentQuote;
 
-            Assert.AreEqual(DomainError.None, sim.CanScheduleRepair());
-            long paid = sim.ScheduleRepair();
+            foreach (var id in new[] { ItemId.IronOre, ItemId.Leather, ItemId.Herb, ItemId.Foodstuff, ItemId.ManaStone,
+                                       ItemId.IronSword, ItemId.LeatherArmor, ItemId.Potion, ItemId.Rations })
+            {
+                Assert.AreEqual(day2[id].Price - day1[id].Price, day2[id].Delta, id.ToString());
+                Assert.GreaterOrEqual(day2[id].Price, 1, id.ToString());
+            }
+            Assert.AreNotEqual(0, day2[ItemId.IronOre].Delta, "일차가 바뀌면 원재료 시세가 움직인다");
+        }
 
-            Assert.AreEqual(repairCost, paid);
-            Assert.AreEqual(gold - paid, sim.Shop.Gold);
-            Assert.AreEqual(paid, sim.RepairSpentTotal);
-            Assert.IsTrue(sim.Shop.RepairScheduled);
-            Assert.IsTrue(sim.Shop.WarehouseDamaged, "복구는 다음 날 아침이다");
-            Assert.AreEqual(DomainError.AlreadyScheduled, sim.CanScheduleRepair());
-            AssertConserved(sim, "ScheduleRepair");
+        [Test]
+        public void EndDay_Day2Quote_FollowsTheTimeLagChain()
+        {
+            // §2.4: 완제품 시세(④)는 당일 원재료 시세(②)·전일 완제품 소화율·갱신 후 D·③ 이후의 MarketCash·갱신 후 N으로 계산한다.
+            // 같은 입력으로 모델을 직접 불러 오케스트레이터가 낸 시세와 맞춘다. 아침 이후 Cash가 바뀐 것이 없으니 지금 Cash가 ④의 입력이다.
+            var sim = DomainTestFactory.Sim();
+            var business = sim.OpenBusiness();
+            sim.EndDay();
 
-            PlayDay(sim);
+            var rawPrice = new int[ItemIds.Count];
+            foreach (var raw in ItemIds.Materials) rawPrice[(int)raw] = sim.CurrentQuote[raw].Price;
+            var expected = ProductPriceModel.Compute(P, sim.Recipes, rawPrice, business.Market.ProductCR,
+                sim.Dungeon.Danger, sim.Adventurers.Cash, sim.Adventurers.Population);
 
-            Assert.IsFalse(sim.Shop.WarehouseDamaged, "다음 날 아침에 복구됐다(같은 밤 습격이 있어도 그 뒤에 반영된다)");
-            Assert.IsFalse(sim.Shop.RepairScheduled);
-            AssertConserved(sim, "repair applied");
+            foreach (var product in ItemIds.Products)
+                Assert.AreEqual(expected[(int)product], sim.CurrentQuote[product].Price, product.ToString());
         }
 
         #endregion
 
-        #region 결정성 · 보존 · 안정성
+        #region 난수 규율
 
-        static List<string> RunScripted(int seed, int days)
+        [Test]
+        public void Rng_CommandsAndOpenBusinessNeverDraw_EndDayDrawsOnePerEquippedItem()
         {
-            var sim = NewSim(seed, phrases: Phrases, events: Events);
-            var log = new List<string>();
-            for (int i = 0; i < days; i++)
-            {
-                PlayDay(sim, ScriptedTrading);
-                log.Add(DaySnapshot(sim));
-            }
-            return log;
+            var rng = new DrawCountingRandom(5);
+            var sim = new EconomySimulation(P, rng);
+            sim.Initialize();
+            sim.Buy(ItemId.Herb, 3);
+            sim.Discard(ItemId.Herb, 1);
+            sim.LoadWorkshop(ItemId.Herb, 2);
+            sim.OpenBusiness();
+            Assert.AreEqual(0, rng.Draws, "Initialize와 명령과 영업 개시는 난수를 쓰지 않는다");
+
+            int equipped = sim.Adventurers.EquippedWeapons + sim.Adventurers.EquippedArmors;
+            Assert.Greater(equipped, 0);
+            sim.EndDay();
+
+            Assert.AreEqual(equipped, rng.Draws, "철검·갑옷 각 1회. 습격 확률 1.0은 판정을 뽑지 않는다");
         }
 
         [Test]
-        public void SameSeedAndScript_ProduceIdenticalRuns()
+        public void Rng_RaidRollIsDrawnAfterTheBreakageDraws_WhenTheChanceIsFractional()
         {
-            var a = RunScripted(20260911, 200);
-            var b = RunScripted(20260911, 200);
+            var p = new SimulationParameters { RaidChanceOnFail = 0.5, InitialMarketCash = 0, InitialGuildGold = 0 };
+            var rng = new DrawCountingRandom(5);
+            var sim = new EconomySimulation(p, rng);
+            sim.Initialize();
+            sim.OpenBusiness();
 
-            Assert.AreEqual(a.Count, b.Count);
-            for (int i = 0; i < a.Count; i++)
-                Assert.AreEqual(a[i], b[i], $"{i + 1}일차 다음 아침에서 갈라졌다");
-        }
+            var night = sim.EndDay();
 
-        [Test]
-        public void DifferentSeeds_ProduceDifferentRuns()
-        {
-            var a = RunScripted(1, 30);
-            var b = RunScripted(2, 30);
-
-            CollectionAssert.AreNotEqual(a, b);
-        }
-
-        [Test]
-        public void PlayerActions_DoNotShiftTheRandomStream()
-        {
-            // 전투력이 달라지므로 두 세계의 등급 열까지 같을 수는 없다. 하지만 난수 소비 횟수만은 행동과 무관하다.
-            var idleRng = new DrawCountingRandom(11);
-            var busyRng = new DrawCountingRandom(11);
-            var idle = new EconomySimulation(SimulationParameters.Default, idleRng);
-            var busy = new EconomySimulation(SimulationParameters.Default, busyRng);
-            idle.Initialize();
-            busy.Initialize();
-
-            for (int i = 0; i < 40; i++)
-            {
-                PlayDay(idle);
-                PlayDay(busy, ScriptedTrading);
-                Assert.AreEqual(idleRng.Draws, busyRng.Draws, $"{i + 1}일차: 행동이 rng 소비 수를 바꿨다");
-            }
-        }
-
-        [TestCase(300, 1, false)]
-        [TestCase(300, 2, true)]
-        public void ScriptedPlayer_KeepsGoldConservedEveryDay(int days, int seed, bool hostile)
-        {
-            var sim = NewSim(seed, hostile ? Hostile() : null, Phrases, Events);
-            bool anyEvent = false;
-
-            for (int i = 0; i < days; i++)
-            {
-                ScriptedTrading(sim);
-                AssertConserved(sim, $"day {sim.Day} trading");
-                ClearOverflow(sim);
-                sim.OpenBusiness();
-                AssertConserved(sim, $"day {sim.Day} business");
-                ClearOverflow(sim);
-                var night = sim.EndDay();
-                AssertConserved(sim, $"day {night.Day} night");
-                anyEvent |= night.FiredEventId >= 0;
-            }
-
-            Assert.Greater(sim.ExpansionSpentTotal, 0, "스크립트가 확장을 했어야 한다");
-            Assert.Greater(sim.ResearchSpentTotal, 0, "스크립트가 연구를 했어야 한다");
-            Assert.Greater(sim.UpkeepPaidTotal, 0);
-            Assert.Greater(sim.LivingCostTotal, 0);
-            Assert.IsTrue(anyEvent, "이벤트 경로가 한 번은 돌았어야 한다");
-            if (hostile) Assert.Greater(sim.RepairSpentTotal, 0, "습격이 잦은 설정에서는 수리도 했어야 한다");
-            else Assert.Greater(sim.ManaGoldTotal, 0);
-            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
-        }
-
-        [Test]
-        public void IdleRunOfAThousandDays_NeverThrowsAndNeverGoesNegativeOrNaN()
-        {
-            var sim = NewSim(9, phrases: Phrases, events: Events);
-
-            for (int i = 0; i < 1000; i++)
-            {
-                NightResult night = null;
-                Assert.DoesNotThrow(() => night = PlayDay(sim), $"{i + 1}일차");
-
-                Assert.GreaterOrEqual(sim.Dungeon.Danger, 0, "Danger");
-                Assert.GreaterOrEqual(sim.Adventurers.Population, 0, "N");
-                Assert.GreaterOrEqual(sim.Adventurers.Cash, 0, "adventurer cash");
-                Assert.GreaterOrEqual(sim.Competitor.Cash, 0, "competitor cash");
-                Assert.GreaterOrEqual(sim.Shop.Gold, 0, "player gold");
-                Assert.IsFalse(double.IsNaN(night.Combat.Ratio) || double.IsInfinity(night.Combat.Ratio), "ratio");
-                Assert.IsFalse(double.IsNaN(night.Combat.CpTotal), "cpTotal");
-                foreach (var item in AllItems)
-                {
-                    Assert.GreaterOrEqual(sim.CurrentQuote[item].Price, 1, $"{item} price");
-                }
-                AssertConserved(sim, $"idle day {i + 1}");
-            }
+            Assert.AreEqual(OutcomeGrade.Fail, night.Grade);
+            Assert.AreEqual(1, rng.Draws, "장비 0개 → 파손 추첨 0회, 습격 판정 1회");
         }
 
         #endregion

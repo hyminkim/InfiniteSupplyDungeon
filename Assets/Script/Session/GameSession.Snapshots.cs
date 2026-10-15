@@ -7,7 +7,7 @@ namespace InfiniteSupplyDungeon.Session
     // 스냅샷 읽기. 읽을 때마다 새 불변 객체를 만든다(값은 복사본이고 Domain 객체를 품지 않는다) — 이전에 받은 스냅샷은
     // 뒤이은 명령·전이가 있어도 바뀌지 않는다. 8품목·몇 줄 규모라 캐시할 만큼 비싸지 않다.
     //
-    // 스냅샷에 넣는 것은 기획서가 플레이어에게 보여 주기로 한 정보뿐이다(§4.2-5, §6). 그 밖의 값(위험도·모험가·경쟁 상점·확률)은
+    // 스냅샷에 넣는 것은 기획서가 플레이어에게 보여 주기로 한 정보뿐이다(§4.2-5, §6). 그 밖의 값(위험도·인구·모험가 자금·길드 상태·쿼터·이월 물량·확률)은
     // 이 파일의 어느 타입에도 없고 <see cref="Debug"/>에만 있다.
     public sealed partial class GameSession
     {
@@ -58,7 +58,7 @@ namespace InfiniteSupplyDungeon.Session
             var rows = new QuoteRow[ItemIds.Materials.Length + ItemIds.Products.Length];
             int i = 0;
             foreach (var material in ItemIds.Materials)
-                rows[i++] = new QuoteRow(material, true, quote[material].Price, quote[material].Delta, sim.RemainingQuotaOf(material));
+                rows[i++] = new QuoteRow(material, true, quote[material].Price, quote[material].Delta, sim.RemainingMarketSupplyOf(material));
             foreach (var product in ItemIds.Products)
                 rows[i++] = new QuoteRow(product, false, quote[product].Price, quote[product].Delta, 0);
             return new QuoteBoard(quote.Day, Array.AsReadOnly(rows));
@@ -68,7 +68,7 @@ namespace InfiniteSupplyDungeon.Session
         {
             var shop = sim.Shop;
             var warehouse = new WarehouseView(shop.WarehouseUsed, shop.EffectiveWarehouseCapacity, shop.WarehouseBaseCapacity,
-                shop.WarehouseDamaged, shop.RepairScheduled, shop.RepairCost, shop.Overflow);
+                shop.WarehouseDamaged, shop.RepairCost, shop.Overflow);
 
             var rows = new ShopItemRow[ItemIds.Materials.Length + ItemIds.Products.Length];
             int i = 0;
@@ -106,19 +106,23 @@ namespace InfiniteSupplyDungeon.Session
         BuyPreview BuildBuyPreview()
         {
             var shop = sim.Shop;
-            var lines = new BuyLine[ItemIds.Materials.Length];
+            // 줄은 거래 탭에 보이는 4종뿐이지만 합계는 초안 전체(프로그램적으로 마석을 담았다면 그것까지)를 센다.
+            var lines = new BuyLine[ShopCatalog.TradeMaterials.Count];
             long totalCost = 0;
             int totalUnits = 0;
+            foreach (var material in ItemIds.Materials)
+            {
+                int quantity = buyDraft[(int)material];
+                totalCost += (long)quantity * PriceOf(material);
+                totalUnits += quantity;
+            }
             for (int i = 0; i < lines.Length; i++)
             {
-                var material = ItemIds.Materials[i];
+                var material = ShopCatalog.TradeMaterials[i];
                 int price = PriceOf(material);
                 int quantity = buyDraft[(int)material];
-                long cost = (long)quantity * price;
-                lines[i] = new BuyLine(material, price, sim.RemainingQuotaOf(material), quantity, BuyMax(material), cost,
+                lines[i] = new BuyLine(material, price, sim.RemainingMarketSupplyOf(material), quantity, BuyMax(material), (long)quantity * price,
                     purchaseQuantityByMaterial[(int)material]);
-                totalCost += cost;
-                totalUnits += quantity;
             }
 
             return new BuyPreview(Array.AsReadOnly(lines), totalCost, totalUnits,
@@ -138,7 +142,7 @@ namespace InfiniteSupplyDungeon.Session
                 int quantity = craftDraft[(int)material];
                 draftTotal += quantity / recipe.InputCount; // 작업장 자리는 가공 횟수 단위
                 lines.Add(new CraftLine(material, recipe.Product, recipe.InputCount, shop.WarehouseOf(material), shop.WorkshopOf(material),
-                    quantity, CraftMax(material), quantity / recipe.InputCount));
+                    quantity, CraftMax(material), quantity / recipe.InputCount * recipe.OutputCount, recipe.OutputCount));
             }
             return new CraftPreview(lines.AsReadOnly(), shop.WorkshopUsed + draftTotal, shop.CraftCapacity, ValidateCraftDraft());
         }
@@ -168,10 +172,10 @@ namespace InfiniteSupplyDungeon.Session
             for (int i = 0; i < rows.Length; i++)
             {
                 var product = ItemIds.Products[i];
-                int quantity = result.Purchase.PlayerSold[product];
+                int quantity = result.Market.SoldPlayer[(int)product];
                 rows[i] = new SoldRow(product, quantity, (long)quantity * quoteToday[product].Price);
             }
-            return new BusinessReport(Array.AsReadOnly(rows), result.Purchase.PlayerRevenue, customerCount);
+            return new BusinessReport(Array.AsReadOnly(rows), result.Market.PlayerRevenue, customerCount);
         }
 
         SettlementReport BuildSettlementReport()
@@ -180,34 +184,29 @@ namespace InfiniteSupplyDungeon.Session
             var crafted = new List<CraftedRow>();
             foreach (var product in ItemIds.Products)
             {
-                int quantity = result.Craft.Crafted[product];
+                int quantity = result.PlayerCrafted.Crafted[product];
                 if (quantity > 0) crafted.Add(new CraftedRow(product, quantity));
             }
 
-            var purchases = new CostRow[ItemIds.Materials.Length];
+            var purchases = new CostRow[ShopCatalog.TradeMaterials.Count];
             for (int i = 0; i < purchases.Length; i++)
             {
-                var material = ItemIds.Materials[i];
+                var material = ShopCatalog.TradeMaterials[i];
                 purchases[i] = new CostRow(material, purchaseQuantityByMaterial[(int)material], purchaseCostByMaterial[(int)material]);
             }
 
-            long revenue = result.Purchase.PlayerRevenue;
+            long revenue = result.Market.PlayerRevenue;
             long purchaseCost = PurchaseCostToday;
-            long netProfit = revenue - purchaseCost - result.UpkeepPaid - otherCostToday; // ★ 매입·유지비·연구/확장/수리비를 모두 뺀다.
-            return new SettlementReport(sim.Day, revenue, purchaseCost, result.UpkeepPaid, result.UpkeepUnpaid, netProfit,
+            long netProfit = revenue - purchaseCost - result.MaintPaid - otherCostToday; // ★ 매입·유지비·수리비를 모두 뺀다.
+            return new SettlementReport(sim.Day, revenue, purchaseCost, result.MaintPaid, result.MaintUnpaid, netProfit,
                 sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday);
         }
 
+        // v1.1 원정은 라운드별 전투 로그가 없다(§5.8은 턴 시뮬레이션의 요약만 남긴다) — 연출용 라운드는 비어 있다.
+        // TODO(step 5): 밤 화면을 새 원정 요약(진격률·턴 수)에 맞춰 다시 짠다.
         NightReport BuildNightReport(NightResult result)
         {
-            var log = result.Combat.Log.Rounds;
-            var rounds = new CombatRoundView[log.Count];
-            for (int i = 0; i < rounds.Length; i++)
-            {
-                var r = log[i];
-                rounds[i] = new CombatRoundView(r.Round, r.AdventurerDamage, r.MonsterDamage, r.AdventurerHp, r.MonsterHp, r.PotionUsed);
-            }
-            return new NightReport(result.Day, result.Combat.Grade, Array.AsReadOnly(rounds));
+            return new NightReport(result.Day, result.Grade, Array.AsReadOnly(new CombatRoundView[0]));
         }
 
         // 밤이 끝난 직후(sim이 이미 다음 날 아침이다)에 만든다. 어제 소문은 지금 공개돼 있는 아침 보고에서 가져온다.
@@ -219,7 +218,7 @@ namespace InfiniteSupplyDungeon.Session
                     previous.Add(new RumourView(rumour.Source, rumour.PhraseId, false));
 
             var today = new List<RumourView>();
-            foreach (var rumour in result.Rumours)
+            foreach (var rumour in sim.TodayRumours)
                 today.Add(new RumourView(rumour.Source, rumour.PhraseId, true));
 
             var losses = new List<ItemAmount>();
@@ -227,47 +226,40 @@ namespace InfiniteSupplyDungeon.Session
                 if (result.Raid.Looted[material] > 0) losses.Add(new ItemAmount(material, result.Raid.Looted[material]));
             foreach (var product in ItemIds.Products)
                 if (result.Raid.Looted[product] > 0) losses.Add(new ItemAmount(product, result.Raid.Looted[product]));
-            var raid = new RaidReport(result.Combat.RaidTriggered, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged);
+            var raid = new RaidReport(result.Raided, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged);
 
-            return new MorningReport(sim.Day, result.Combat.Grade, raid, today.AsReadOnly(), previous.AsReadOnly(),
+            return new MorningReport(sim.Day, result.Grade, raid, today.AsReadOnly(), previous.AsReadOnly(),
                 business != null ? business.TotalRevenue : 0);
         }
 
         UpgradeBoard BuildUpgrades()
         {
             var shop = sim.Shop;
-            var zones = new List<ZoneUpgrade>();
-            foreach (ExpansionZone zone in Enum.GetValues(typeof(ExpansionZone)))
-            {
-                int step = sim.Parameters.ExpansionCosts.StepOf(zone);
-                long cost = sim.QuoteExpansion(zone, step);
-                zones.Add(new ZoneUpgrade(zone, shop.CapacityOf(zone), step, cost, cost <= shop.Gold));
-            }
-
-            var research = new ResearchRow[ItemIds.Products.Length];
-            for (int i = 0; i < research.Length; i++)
-            {
-                var product = ItemIds.Products[i];
-                long cost = sim.Research.CostOfNext(product, sim.Parameters);
-                research[i] = new ResearchRow(product, sim.Research.Level(product), cost, cost <= shop.Gold);
-            }
-
-            var repair = new RepairRow(shop.WarehouseDamaged, shop.RepairScheduled, shop.RepairCost, shop.RepairCost <= shop.Gold);
-            return new UpgradeBoard(zones.AsReadOnly(), Array.AsReadOnly(research), repair);
+            return new UpgradeBoard(new RepairRow(shop.WarehouseDamaged, shop.RepairCost, shop.RepairCost <= shop.Gold));
         }
 
         DebugSnapshot BuildDebug()
         {
             var last = sim.LastNight;
-            bool hasCombat = last != null;
-            var combat = hasCombat ? last.Combat : default;
+            bool hasNight = last.Day > 0;
+            var guild = sim.Guild;
+            var adventurers = sim.Adventurers;
             return new DebugSnapshot(
-                sim.Dungeon.Danger, sim.Adventurers.Population, sim.Adventurers.EquippedWeapons, sim.Adventurers.EquippedArmors,
-                sim.Adventurers.Cash, sim.Competitor.Cash, sim.EquipmentBaselineCp,
-                hasCombat, combat.FailChance, combat.SuccessChance, combat.GreatChance, combat.Ratio, combat.CpTotal,
-                combat.EffectiveDanger, combat.RaidChance, combat.RaidTriggered,
-                hasCombat ? last.FiredEventId : EventScheduler.NoEvent,
+                sim.Dungeon.Danger, adventurers.Population, adventurers.Cash,
+                adventurers.EquippedWeapons, adventurers.EquippedArmors, adventurers.HeldPotion,
+                guild.Gold, ToArray(guild.ProductStock), ToArray(guild.RawStock), ToArray(guild.Backlog),
+                ToArray(sim.PrevRawCR), ToArray(sim.PrevProductCR),
+                hasNight, last.Grade, last.Progress, last.Depth, last.Turns, last.PotionsUsed,
+                last.WeaponsBroken, last.ArmorsBroken, last.Raided, last.PopulationDelta, last.DangerBefore, last.DangerAfter,
+                sim.InitialTotalGold, sim.MagicIssuedTotal, sim.RepairSpentTotal, sim.MaintPaidTotal,
                 sim.TotalGold, sim.ExpectedTotalGold);
+        }
+
+        static T[] ToArray<T>(IReadOnlyList<T> source)
+        {
+            var copy = new T[source.Count];
+            for (int i = 0; i < copy.Length; i++) copy[i] = source[i];
+            return copy;
         }
     }
 }

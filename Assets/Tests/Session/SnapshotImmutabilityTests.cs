@@ -30,16 +30,17 @@ namespace InfiniteSupplyDungeon.Tests.Session
             int herbQuota = quote.RowOf(ItemId.Herb).AvailableToBuy;
             long herbCost = buy.LineOf(ItemId.Herb).Cost;
             int potionTarget = display.LineOf(ItemId.Potion).Target;
-            long workshopCost = upgrades.ZoneOf(ExpansionZone.Workshop).NextCost;
-            int workshopCapacity = upgrades.ZoneOf(ExpansionZone.Workshop).Capacity;
-            long adventurerCash = debug.AdventurerCash;
+            long repairCost = upgrades.Repair.Cost;
+            bool repairDamaged = upgrades.Repair.Damaged;
+            long marketCash = debug.MarketCash;
+            int warehouseUsed = shop.Warehouse.Used;
 
             // 세션 명령과 도메인 직접 조작 양쪽으로 세계를 흔든다.
             Assert.IsTrue(s.ConfirmBuy().Ok);
-            Assert.IsTrue(s.Expand(ExpansionZone.Workshop).Ok);
+            Assert.IsTrue(s.Discard(ItemId.Potion, 2).Ok);
             Assert.IsTrue(s.ConfirmDisplay().Ok);
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 7);
-            rig.Sim.Shop.Spend(100);
+            rig.Sim.Shop.Earn(100);
 
             Assert.AreNotEqual(gold, s.Shop.Gold, "세계는 실제로 바뀌었다");
             Assert.AreEqual(gold, shop.Gold);
@@ -48,9 +49,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(3, buy.LineOf(ItemId.Herb).Quantity);
             Assert.AreEqual(herbCost, buy.LineOf(ItemId.Herb).Cost);
             Assert.AreEqual(potionTarget, display.LineOf(ItemId.Potion).Target);
-            Assert.AreEqual(workshopCost, upgrades.ZoneOf(ExpansionZone.Workshop).NextCost);
-            Assert.AreEqual(workshopCapacity, upgrades.ZoneOf(ExpansionZone.Workshop).Capacity);
-            Assert.AreEqual(adventurerCash, debug.AdventurerCash);
+            Assert.AreEqual(repairCost, upgrades.Repair.Cost);
+            Assert.AreEqual(repairDamaged, upgrades.Repair.Damaged);
+            Assert.AreEqual(marketCash, debug.MarketCash);
+            Assert.AreEqual(warehouseUsed, shop.Warehouse.Used);
+            Assert.AreNotEqual(warehouseUsed, s.Shop.Warehouse.Used, "세계는 실제로 바뀌었다(창고)");
         }
 
         [Test]
@@ -90,8 +93,6 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             AssertReadOnly(s.Shop.Items, default(ShopItemRow));
             AssertReadOnly(s.Quote.Rows, default(QuoteRow));
-            AssertReadOnly(s.Upgrades.Zones, default(ZoneUpgrade));
-            AssertReadOnly(s.Upgrades.Research, default(ResearchRow));
             AssertReadOnly(s.Business.PlayerSold, default(SoldRow));
             AssertReadOnly(s.Settlement.Crafted, default(CraftedRow));
             AssertReadOnly(s.Settlement.Sales, default(SoldRow));
@@ -123,11 +124,12 @@ namespace InfiniteSupplyDungeon.Tests.Session
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
+            rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 5);
             var first = s.Shop;
-            Assert.IsTrue(s.Expand(ExpansionZone.Counter).Ok);
+            Assert.IsTrue(s.Discard(ItemId.Potion, 5).Ok);
             var second = s.Shop;
             Assert.AreNotSame(first, second);
-            Assert.Less(first.Counter.Capacity, second.Counter.Capacity);
+            Assert.Greater(first.Warehouse.Used, second.Warehouse.Used);
         }
     }
 }

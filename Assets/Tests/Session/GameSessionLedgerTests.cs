@@ -14,6 +14,14 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void RumourBoard_grows_by_one_day_per_night_and_does_not_leak_during_the_night()
         {
+            // 단계 3·4(사건·소문 선정)가 들어오기 전까지 도메인의 오늘 소문(TodayRumours)은 항상 비어 있다.
+            // 그래서 게시판은 "소문 0개짜리 하루치"가 밤마다 하나씩 쌓이는 모양만 검증한다.
+            // TODO(step 4): 소문이 실제로 공시되면 아래 IsNew 검사(가장 최근 날만 NEW)를 되살린다.
+            RumourBoard_growth_core();
+        }
+
+        void RumourBoard_growth_core()
+        {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
             Assert.IsNotNull(s.RumourBoard);
@@ -36,7 +44,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 for (int i = 0; i < board.Days.Count; i++)
                 {
                     bool isNewest = i == board.Days.Count - 1;
-                    Assert.Greater(board.Days[i].Rumours.Count, 0);
+                    Assert.AreEqual(0, board.Days[i].Rumours.Count, "도메인의 소문이 비어 있는 동안");
                     foreach (var rumour in board.Days[i].Rumours) Assert.AreEqual(isNewest, rumour.IsNew, $"night {night} day index {i}");
                 }
                 Assert.AreEqual(s.Morning.Rumours.Count, board.Days[board.Days.Count - 1].Rumours.Count);
@@ -46,7 +54,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void RumourBoard_appends_a_day_even_when_there_are_no_rumours()
         {
-            var rig = SessionTestFactory.NewRig(withPhrases: false);
+            var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
             SessionTestFactory.FinishDay(s);
             Assert.AreEqual(1, s.RumourBoard.Days.Count);
@@ -120,7 +128,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // ── 정산 내역 ────────────────────────────────────────────
 
         [Test]
-        public void Settlement_breaks_down_purchases_sales_and_other_costs()
+        public void Settlement_breaks_down_purchases_sales_and_upkeep()
         {
             var rig = SessionTestFactory.NewRig();
             rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 5);
@@ -133,18 +141,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.SetBuy(ItemId.Herb, 1).Ok); Assert.IsTrue(s.ConfirmBuy().Ok);
             Assert.IsTrue(s.SetBuy(ItemId.Leather, 3).Ok); Assert.IsTrue(s.ConfirmBuy().Ok);
 
-            long expandCost = s.Upgrades.ZoneOf(ExpansionZone.Workshop).NextCost;
-            long researchCost = s.Upgrades.ResearchOf(ItemId.IronSword).NextCost;
-            Assert.IsTrue(s.Expand(ExpansionZone.Workshop).Ok);
-            Assert.IsTrue(s.Research(ItemId.IronSword).Ok);
-
             Assert.IsTrue(s.SetDisplayMax(ItemId.IronSword).Ok);
             Assert.IsTrue(s.ConfirmDisplay().Ok);
             Assert.IsTrue(s.OpenBusiness().Ok);
             Assert.IsTrue(s.Continue().Ok);
             var report = s.Settlement;
 
-            Assert.AreEqual(ItemIds.Materials.Length, report.Purchases.Count);
+            Assert.AreEqual(4, report.Purchases.Count, "거래 탭의 재료 4종(마석 제외)");
             foreach (var row in report.Purchases)
             {
                 if (row.Item == ItemId.Herb) { Assert.AreEqual(3, row.Quantity); Assert.AreEqual(3L * herbPrice, row.Cost); }
@@ -153,7 +156,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             }
             Assert.AreEqual(3L * herbPrice + 3L * leatherPrice, report.PurchaseCost);
 
-            Assert.AreEqual(expandCost + researchCost, report.OtherCost);
+            Assert.AreEqual(0, report.OtherCost, "수리하지 않았다");
             Assert.AreEqual(ItemIds.Products.Length, report.Sales.Count);
             long salesSum = 0;
             foreach (var row in report.Sales)
@@ -168,12 +171,41 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         [Test]
+        public void Repair_is_immediate_and_its_cost_shows_up_as_OtherCost_in_the_settlement()
+        {
+            // 첫날 밤에 반드시 습격당하는 세계에서 둘째 날 아침: 창고가 손상돼 있다.
+            var rig = SessionTestFactory.NewRig();
+            var s = rig.Session;
+            SessionTestFactory.FinishDay(s);
+            Assert.IsTrue(s.Shop.Warehouse.Damaged);
+            Assert.IsTrue(s.Morning.Raid.Occurred);
+            Assert.IsTrue(s.Morning.Raid.WarehouseNewlyDamaged);
+            Assert.AreEqual(200, s.Upgrades.Repair.Cost);
+            Assert.IsTrue(s.Upgrades.Repair.CanAfford);
+            long gold = s.Shop.Gold;
+            long spentBefore = rig.Sim.RepairSpentTotal;
+
+            Assert.IsTrue(s.RepairWarehouse().Ok);
+            Assert.IsFalse(s.Shop.Warehouse.Damaged, "수리는 즉시 반영된다(예약 없음)");
+            Assert.AreEqual(gold - 200, s.Shop.Gold);
+            Assert.AreEqual(spentBefore + 200, rig.Sim.RepairSpentTotal);
+            Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
+            Assert.AreEqual(s.Debug.ExpectedTotalGold, s.Debug.TotalGold);
+
+            Assert.IsTrue(s.OpenBusiness().Ok);
+            Assert.IsTrue(s.Continue().Ok);
+            var report = s.Settlement;
+            Assert.AreEqual(200, report.OtherCost);
+            Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid - 200, report.NetProfit);
+            Assert.AreEqual(gold + report.NetProfit, report.GoldNow);
+        }
+
+        [Test]
         public void Settlement_breakdown_resets_every_day()
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
             s.SetBuy(ItemId.Herb, 2); s.ConfirmBuy();
-            s.Expand(ExpansionZone.Counter);
             SessionTestFactory.FinishDay(s);
 
             Assert.IsTrue(s.OpenBusiness().Ok);
@@ -194,7 +226,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(0, s.Shop.ItemOf(ItemId.IronOre).AverageCost);
 
             int p1 = s.Quote.RowOf(ItemId.IronOre).Price;
-            Assert.IsTrue(s.SetBuy(ItemId.IronOre, 4).Ok);
+            Assert.IsTrue(s.SetBuy(ItemId.IronOre, 3).Ok);
             Assert.IsTrue(s.ConfirmBuy().Ok);
             Assert.AreEqual(p1, s.Shop.ItemOf(ItemId.IronOre).AverageCost, "첫 매입의 평균은 그 가격");
 
@@ -202,10 +234,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
             int p2 = s.Quote.RowOf(ItemId.IronOre).Price;
             var row = s.Shop.ItemOf(ItemId.IronOre);
             int held = row.InWarehouse + row.InWorkshop;
-            Assert.IsTrue(s.SetBuy(ItemId.IronOre, 6).Ok);
+            int second = s.Quote.RowOf(ItemId.IronOre).AvailableToBuy;
+            Assert.Greater(second, 0);
+            Assert.AreNotEqual(p1, p2, "둘째 날 시세가 달라야 가중 평균이 의미가 있다");
+            Assert.IsTrue(s.SetBuy(ItemId.IronOre, second).Ok);
             Assert.IsTrue(s.ConfirmBuy().Ok);
 
-            double expected = held + 6 > 0 ? (p1 * (double)held + p2 * 6.0) / (held + 6) : 0;
+            double expected = (p1 * (double)held + p2 * (double)second) / (held + second);
             Assert.AreEqual((int)Math.Round(expected, MidpointRounding.AwayFromZero), s.Shop.ItemOf(ItemId.IronOre).AverageCost);
         }
 
@@ -225,21 +260,35 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         [Test]
-        public void Crafted_product_cost_is_the_material_average_times_the_input_count()
+        public void Crafted_product_cost_is_the_material_average_times_the_input_count_per_output()
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
             int orePrice = s.Quote.RowOf(ItemId.IronOre).Price;
-            Assert.IsTrue(s.SetBuy(ItemId.IronOre, 6).Ok);
+            Assert.IsTrue(s.SetBuy(ItemId.IronOre, 3).Ok);
             Assert.IsTrue(s.ConfirmBuy().Ok);
-            Assert.IsTrue(s.SetCraftMax(ItemId.IronOre).Ok);
+            Assert.IsTrue(s.SetCraftMax(ItemId.IronOre).Ok); // 3개 중 2개(1회)
             Assert.IsTrue(s.ConfirmCraft().Ok);
 
             Assert.AreEqual(0, s.Shop.ItemOf(ItemId.IronSword).AverageCost, "아직 만들기 전");
             Assert.IsTrue(s.OpenBusiness().Ok);
-            Assert.AreEqual(3, rig.Sim.LastBusiness.Craft.Crafted[ItemId.IronSword]);
+            Assert.AreEqual(1, rig.Sim.LastBusiness.PlayerCrafted.Crafted[ItemId.IronSword]);
             Assert.AreEqual(2 * orePrice, s.Shop.ItemOf(ItemId.IronSword).AverageCost, "철검 1개 = 철광석 2개");
             Assert.AreEqual(orePrice, s.Shop.ItemOf(ItemId.IronOre).AverageCost, "재료의 평균은 그대로");
+        }
+
+        [Test]
+        public void Crafted_product_cost_divides_by_the_output_count()
+        {
+            // 약초 1회 → 포션 2개: 포션 1개의 단가 = 약초 평균 × 1 ÷ 2.
+            var rig = SessionTestFactory.NewRig();
+            var s = rig.Session;
+            int herbPrice = s.Quote.RowOf(ItemId.Herb).Price;
+            s.SetBuy(ItemId.Herb, 2); s.ConfirmBuy();
+            s.SetCraftMax(ItemId.Herb); s.ConfirmCraft();
+            Assert.IsTrue(s.OpenBusiness().Ok);
+            Assert.AreEqual(4, rig.Sim.LastBusiness.PlayerCrafted.Crafted[ItemId.Potion]);
+            Assert.AreEqual((int)Math.Round(herbPrice / 2.0, MidpointRounding.AwayFromZero), s.Shop.ItemOf(ItemId.Potion).AverageCost);
         }
 
         [Test]
@@ -253,8 +302,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             s.SetCraftMax(ItemId.Herb); s.ConfirmCraft();
 
             Assert.IsTrue(s.OpenBusiness().Ok);
-            // heldBefore 4 (평균 0) + 새로 4개 (단가 herbPrice) → 평균 herbPrice / 2
-            double expected = herbPrice * 4.0 / 8.0;
+            // heldBefore 4 (평균 0) + 새로 8개 (단가 herbPrice / 2) → 평균 herbPrice * 4 / 12
+            double expected = herbPrice * 4.0 / 12.0;
             Assert.AreEqual((int)Math.Round(expected, MidpointRounding.AwayFromZero), s.Shop.ItemOf(ItemId.Potion).AverageCost);
         }
     }

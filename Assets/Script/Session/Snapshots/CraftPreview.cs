@@ -9,7 +9,7 @@ namespace InfiniteSupplyDungeon.Session
     {
         public ItemId Material { get; }
         public ItemId Product { get; }
-        /// <summary>완제품 1개에 드는 재료 수. 투입 수량은 이 값의 배수로만 정해진다.</summary>
+        /// <summary>1회 가공에 드는 재료 수. 투입 수량은 이 값의 배수로만 정해진다.</summary>
         public int InputCount { get; }
         public int InWarehouse { get; }
         /// <summary>이미 작업장에 들어 있는 수량(투입은 되돌릴 수 없다).</summary>
@@ -18,11 +18,13 @@ namespace InfiniteSupplyDungeon.Session
         public int Quantity { get; }
         /// <summary>창고 재고와 작업장 빈 자리(다른 줄의 몫을 뺀)가 허락하는 최대 수량 — 슬라이더의 오른쪽 끝.</summary>
         public int MaxQuantity { get; }
-        /// <summary>★ Quantity / InputCount. 영업 개시 때 이만큼 만들어진다(작업장에 이미 있던 재료는 따로 센다).</summary>
+        /// <summary>★ (Quantity / InputCount) × OutputCount. 영업 개시 때 이만큼 만들어진다(작업장에 이미 있던 재료는 따로 센다).</summary>
         public int ExpectedProducts { get; }
+        /// <summary>1회 가공으로 나오는 완제품 수(철검 1 / 갑옷 1 / 포션 2 / 식량 3).</summary>
+        public int OutputCount { get; }
 
         public CraftLine(ItemId material, ItemId product, int inputCount, int inWarehouse, int inWorkshop,
-            int quantity, int maxQuantity, int expectedProducts)
+            int quantity, int maxQuantity, int expectedProducts, int outputCount = 1)
         {
             Material = material;
             Product = product;
@@ -32,6 +34,7 @@ namespace InfiniteSupplyDungeon.Session
             Quantity = quantity;
             MaxQuantity = maxQuantity;
             ExpectedProducts = expectedProducts;
+            OutputCount = outputCount;
         }
     }
 

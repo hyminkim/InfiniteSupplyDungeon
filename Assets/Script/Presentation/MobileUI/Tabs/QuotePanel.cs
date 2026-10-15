@@ -32,7 +32,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("재료 4 → 완제품 4")]
         [SerializeField] Row[] rows;
 
-        public override void Refresh(GameSession session, ItemTable items, EventTable events)
+        public override void Refresh(GameSession session, ItemTable items)
         {
             if (session == null) return;
             var history = session.QuoteHistory;
@@ -45,8 +45,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             for (int i = 0; i < rows.Length; i++)
             {
-                bool material = i < ItemIds.Materials.Length;
-                var id = material ? ItemIds.Materials[i] : ItemIds.Products[i - ItemIds.Materials.Length];
+                // 시세 스냅샷에는 마석 행도 있지만 패널은 행이 8개(거래 재료 4 + 완제품 4)다 — 마석 행은 단계 5에서 붙인다.
+                bool material = i < ShopCatalog.TradeMaterials.Count;
+                var id = material ? ShopCatalog.TradeMaterials[i] : ItemIds.Products[i - ShopCatalog.TradeMaterials.Count];
                 var row = rows[i];
                 var current = days[0].RowOf(id);
 

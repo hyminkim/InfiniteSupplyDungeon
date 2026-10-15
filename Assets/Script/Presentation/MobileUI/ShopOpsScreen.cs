@@ -24,7 +24,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         ShopTabView[] views;
         GameSession lastSession;
         ItemTable lastItems;
-        EventTable lastEvents;
         bool pendingDayStart;
         bool wired;
 
@@ -75,12 +74,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetTab(ShopTab.Info);
         }
 
-        public void Refresh(GameSession session, ItemTable items, EventTable events)
+        public void Refresh(GameSession session, ItemTable items)
         {
             Wire();
             lastSession = session;
             lastItems = items;
-            lastEvents = events;
 
             if (topBar != null) topBar.Refresh(session);
 
@@ -90,7 +88,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 pendingDayStart = false;
                 if (views.Length > 0 && views[(int)ShopTab.Info] is InfoTab info)
                 {
-                    info.Refresh(session, items, events);
+                    info.Refresh(session, items);
                     info.SelectSubTab(InfoSubTab.Quote);
                 }
 
@@ -122,7 +120,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (lastSession == null || views == null) return;
             int index = (int)current;
-            if (index < views.Length && views[index] != null) views[index].Refresh(lastSession, lastItems, lastEvents);
+            if (index < views.Length && views[index] != null) views[index].Refresh(lastSession, lastItems);
         }
 
         void ApplyIllustration()

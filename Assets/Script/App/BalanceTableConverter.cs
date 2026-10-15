@@ -20,132 +20,82 @@ namespace InfiniteSupplyDungeon.App
             if (t == null) throw new ArgumentNullException(nameof(t));
 
             var baseBuyPrice = new int[ItemIds.Count];
-            var supplyWeight = new double[ItemIds.Count];
-            for (int i = 0; i < supplyWeight.Length; i++) supplyWeight[i] = 1.0; // 재료가 아닌 칸은 읽히지 않는다(Domain 기본값과 같게 1.0).
-            FillRows(t.Materials, ItemIds.Materials, "materials", "재료", row => row?.id, (row, id) =>
+            var materialRatio = new double[ItemIds.Count];
+            FillRows(t.Materials, ItemIds.Materials, "materials", "원재료", row => row?.id, (row, id) =>
             {
                 baseBuyPrice[(int)id] = row.baseBuyPrice;
-                supplyWeight[(int)id] = row.supplyWeight;
+                materialRatio[(int)id] = row.ratio;
             });
 
             var baseValue = new int[ItemIds.Count];
-            var competitorShelf = new int[ItemIds.Count];
+            var guildStock = new int[ItemIds.Count];
+            var buyWeight = new double[ItemIds.Count];
             FillRows(t.Products, ItemIds.Products, "products", "완제품", row => row?.id, (row, id) =>
             {
                 baseValue[(int)id] = row.baseValue;
-                competitorShelf[(int)id] = row.competitorInitialShelf;
+                guildStock[(int)id] = row.initialGuildStock;
+                buyWeight[(int)id] = row.buyWeight;
             });
+
+            var eventCountWeights = new double[t.EventCountWeights.Count];
+            for (int i = 0; i < eventCountWeights.Length; i++) eventCountWeights[i] = t.EventCountWeights[i];
 
             return new SimulationParameters
             {
                 BaseBuyPrice = baseBuyPrice,
-                SupplyRatioBaseWeight = supplyWeight,
+                MaterialRatio = materialRatio,
                 BaseValue = baseValue,
-                CompetitorInitialShelf = competitorShelf,
-                ExpansionCosts = new ExpansionCostTable(
-                    ToCurve(t.WarehouseExpansion, "warehouseExpansion"),
-                    ToCurve(t.CounterExpansion, "counterExpansion"),
-                    ToCurve(t.WorkshopExpansion, "workshopExpansion")),
+                InitialGuildProductStock = guildStock,
+                BuyWeight = buyWeight,
+                EventCountWeights = eventCountWeights,
 
-                // 품목
-                CpSword = t.CpSword,
-                CpArmor = t.CpArmor,
-                CpBare = t.CpBare,
-                // 던전
-                RegenBase = t.RegenBase,
-                RegenGamma = t.RegenGamma,
-                ReductionGreat = t.ReductionGreat,
-                ReductionSuccess = t.ReductionSuccess,
-                DangerReductionOnFail = t.DangerReductionOnFail,
-                InitialDanger = t.InitialDanger,
-                SupplyValueRate = t.SupplyValueRate,
-                SupplyMultGreat = t.SupplyMultGreat,
-                SupplyMultSuccess = t.SupplyMultSuccess,
-                SupplyMultFail = t.SupplyMultFail,
-                SupplyRatioFloor = t.SupplyRatioFloor,
-                // 길드 할당
-                CompetitorQuota = t.CompetitorQuota,
-                // 전투력
-                ResearchCpBonus = t.ResearchCpBonus,
-                PotionBonusRate = t.PotionBonusRate,
-                RationPenalty = t.RationPenalty,
+                // 월드·던전
                 InitialPopulation = t.InitialPopulation,
-                InitialWeapons = t.InitialWeapons,
-                InitialArmors = t.InitialArmors,
-                InitialAdventurerCash = t.InitialAdventurerCash,
-                // 전투 판정
-                FailBase = t.FailBase,
-                FailSlope = t.FailSlope,
-                FailMin = t.FailMin,
-                FailMax = t.FailMax,
-                GreatCap = t.GreatCap,
-                GreatSlope = t.GreatSlope,
-                RaidBase = t.RaidBase,
-                RaidSlope = t.RaidSlope,
-                RaidCap = t.RaidCap,
-                // 전투 후
-                WeaponBreakRate = t.WeaponBreakRate,
-                ArmorBreakRate = t.ArmorBreakRate,
-                BaseGold = t.BaseGold,
-                GoldExponent = t.GoldExponent,
-                GoldMultGreat = t.GoldMultGreat,
-                GoldMultSuccess = t.GoldMultSuccess,
-                LivingCostPerCapita = t.LivingCostPerCapita,
-                PopulationRateGreat = t.PopulationRateGreat,
-                PopulationRateSuccess = t.PopulationRateSuccess,
-                PopulationAlpha = t.PopulationAlpha,
-                PopulationRateOnFail = t.PopulationRateOnFail,
-                // 공시가
-                PriceElasticity = t.PriceElasticity,
-                PriceFloor = t.PriceFloor,
-                PriceCeiling = t.PriceCeiling,
-                PriceSmoothing = t.PriceSmoothing,
-                ResearchValueBonus = t.ResearchValueBonus,
-                CpOptMultiplier = t.CpOptMultiplier,
-                // 모험가 구매
-                SpendPropensity = t.SpendPropensity,
-                MarketScale = t.MarketScale,
-                ReservationTheta = t.ReservationTheta,
-                PreferenceBetaLow = t.PreferenceBetaLow,
-                PreferenceBetaHigh = t.PreferenceBetaHigh,
-                // 경쟁 상점
-                CompetitorInitialCash = t.CompetitorInitialCash,
-                CompetitorShelfDecayRate = t.CompetitorShelfDecayRate,
-                SalesSplitOfferExponent = t.SalesSplitOfferExponent,
-                // 플레이어 상점
-                DamagedWarehouseRate = t.DamagedWarehouseRate,
-                RaidLossRate = t.RaidLossRate,
-                EmergencyExpansionMultiplier = t.EmergencyExpansionMultiplier,
-                BaseRepairFee = t.BaseRepairFee,
-                BaseUpkeep = t.BaseUpkeep,
-                UpkeepPerSlot = t.UpkeepPerSlot,
+                PopGrowthPerSuccess = t.PopGrowthPerSuccess,
+                InitialDanger = t.InitialDanger,
+                BaseRegen = t.BaseRegen,
+                RegenAcceleration = t.RegenAcceleration,
+                // 채굴·위험도 변동
+                SupplyValueAlpha = t.SupplyValueAlpha,
+                MultGreatSuccess = t.MultGreatSuccess,
+                MultSuccess = t.MultSuccess,
+                MultFailure = t.MultFailure,
+                DangerDeltaGreat = t.DangerDeltaGreat,
+                DangerDeltaFailure = t.DangerDeltaFailure,
+                DangerDeltaSuccessCoef = t.DangerDeltaSuccessCoef,
+                // 파손·습격·원정
+                BreakRateWeapon = t.BreakRateWeapon,
+                BreakRateArmor = t.BreakRateArmor,
+                RaidChanceOnFail = t.RaidChanceOnFail,
+                TargetDepthCoef = t.TargetDepthCoef,
+                DefenseCoefK = t.DefenseCoefK,
+                PotionHeal = t.PotionHeal,
+                MaxTurns = t.MaxTurns,
+                AtkPerSword = t.AtkPerSword,
+                DefPerArmor = t.DefPerArmor,
+                StaminaPerAdventurer = t.StaminaPerAdventurer,
+                EnvFatigueRate = t.EnvFatigueRate,
+                // 길드·시장
+                GuildWeightFloor = t.GuildWeightFloor,
+                GuildQuotaRatio = t.GuildQuotaRatio,
+                MagicPegValue = t.MagicPegValue,
+                MLife = t.MLife,
+                // 초기 상태
                 InitialPlayerGold = t.InitialPlayerGold,
-                InitialCraftCapacity = t.InitialCraftCapacity,
-                InitialCounterCapacity = t.InitialCounterCapacity,
-                InitialWarehouseCapacity = t.InitialWarehouseCapacity,
-                // 연구
-                ResearchBaseCost = t.ResearchBaseCost,
-                // 소문
-                AmbiguityHighChance = t.AmbiguityHighChance,
-                SupplyTrendBand = t.SupplyTrendBand,
-                CashRichMultiple = t.CashRichMultiple,
-                CashPoorMultiple = t.CashPoorMultiple,
-                ThreatDeficit = t.ThreatDeficit,
-                // 이벤트
-                EventDailyChancePerMyriad = t.EventDailyChancePerMyriad,
-                MaxConcurrentEvents = t.MaxConcurrentEvents,
-                EventSupplyFloorPercent = t.EventSupplyFloorPercent,
-                EventSupplyCeilingPercent = t.EventSupplyCeilingPercent,
-                EventDemandFloorPercent = t.EventDemandFloorPercent,
-                EventDemandCeilingPercent = t.EventDemandCeilingPercent,
-                EventRiskBonusCap = t.EventRiskBonusCap,
+                InitialMarketCash = t.InitialMarketCash,
+                InitialGuildGold = t.InitialGuildGold,
+                InitialCapWarehouse = t.InitialCapWarehouse,
+                InitialCapCraft = t.InitialCapCraft,
+                InitialCapCounter = t.InitialCapCounter,
+                // 창고·수리·습격
+                RepairFeeBase = t.RepairFeeBase,
+                MaintBase = t.MaintBase,
+                MaintPerSlot = t.MaintPerSlot,
+                RaidLossRate = t.RaidLossRate,
+                DamagedWarehouseRate = t.DamagedWarehouseRate,
+                // 기타
+                InitialConsumptionRate = t.InitialConsumptionRate,
             };
-        }
-
-        static ExpansionCurve ToCurve(ExpansionCurveRow row, string name)
-        {
-            if (row == null) throw new ArgumentException($"BalanceTable.{name}이(가) 비어 있다.");
-            return new ExpansionCurve(row.stepAmount, row.baseUnitCost, row.growthPerHundredCapacity);
         }
 
         // required의 품목마다 정확히 한 행이 있어야 한다. 빠지거나 겹치거나 엉뚱한 종류의 ItemId가 있으면 ArgumentException.

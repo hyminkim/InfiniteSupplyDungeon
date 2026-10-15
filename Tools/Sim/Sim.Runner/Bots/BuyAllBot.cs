@@ -15,7 +15,7 @@ namespace Sim.Runner.Bots
         public void Trade(GameSession session)
         {
             // [Max]를 재료 순서로 누르면 앞 줄 비용이 뒤 줄 한도에서 빠진다 — 줄마다 골드를 순서대로 쓰는 것과 같다.
-            foreach (var material in ItemIds.Materials)
+            foreach (var material in ShopCatalog.TradeMaterials)
                 BotUtil.Require(session.SetBuyMax(material), "SetBuyMax");
             if (session.BuyDraft.TotalUnits > 0)
                 BotUtil.Require(session.ConfirmBuy(), "ConfirmBuy");

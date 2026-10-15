@@ -68,7 +68,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (popup != null && session != null) popup.Open(session, items);
         }
 
-        public override void Refresh(GameSession session, ItemTable items, EventTable events)
+        public override void Refresh(GameSession session, ItemTable items)
         {
             Wire();
             this.session = session;
@@ -94,7 +94,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (warehouse.Damaged)
                 {
                     int percent = warehouse.BaseCapacity > 0 ? Mathf.RoundToInt(warehouse.EffectiveCapacity * 100f / warehouse.BaseCapacity) : 0;
-                    damagedText.text = "습격으로 손상됨: 용량 " + percent + "%" + (warehouse.RepairScheduled ? " · 수리 예약됨" : "");
+                    damagedText.text = "습격으로 손상됨: 용량 " + percent + "%";
                 }
             }
 
@@ -102,8 +102,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             for (int i = 0; i < rows.Length; i++)
             {
-                var id = i < ItemIds.Materials.Length ? ItemIds.Materials[i] : ItemIds.Products[i - ItemIds.Materials.Length];
-                bool material = i < ItemIds.Materials.Length;
+                var id = i < ShopCatalog.TradeMaterials.Count ? ShopCatalog.TradeMaterials[i] : ItemIds.Products[i - ShopCatalog.TradeMaterials.Count];
+                bool material = i < ShopCatalog.TradeMaterials.Count;
                 var data = shop.ItemOf(id);
                 var row = rows[i];
                 int held = data.InWarehouse + data.OnCounter + data.InWorkshop;

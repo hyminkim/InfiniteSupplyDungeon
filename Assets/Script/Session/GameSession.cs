@@ -28,7 +28,7 @@ namespace InfiniteSupplyDungeon.Session
         // 이 판의 연출용 난수. ★ 시뮬레이션의 rng와 절대 섞지 않는다 — 연출이 경제 결과를 흔들면 같은 시드가 같은 세계를 낳지 못한다.
         readonly Random presentationRng;
 
-        // 오늘 확정한 재료 매입비·수량(재료별)과 그 밖의 비용(연구·확장·수리). 결산의 순수익 식이 쓴다(Domain은 따로 세지 않는다).
+        // 오늘 확정한 재료 매입비·수량(재료별)과 그 밖의 비용(수리). 결산의 순수익 식이 쓴다(Domain은 따로 세지 않는다).
         readonly long[] purchaseCostByMaterial = new long[ItemIds.Count];
         readonly int[] purchaseQuantityByMaterial = new int[ItemIds.Count];
         long otherCostToday;
@@ -64,7 +64,7 @@ namespace InfiniteSupplyDungeon.Session
         public GameSession(EconomySimulation sim, int presentationSeed = 0)
         {
             this.sim = sim ?? throw new ArgumentNullException(nameof(sim));
-            if (sim.Day == 0) sim.Initialize();
+            if (!sim.IsInitialized) sim.Initialize();
             if (sim.Stage != DayStage.Trading)
                 throw new ArgumentException("세션은 거래 단계의 시뮬레이션에서만 시작할 수 있다.", nameof(sim));
             presentationRng = new Random(presentationSeed);
@@ -73,10 +73,9 @@ namespace InfiniteSupplyDungeon.Session
         }
 
         /// <summary>시드 하나로 시뮬레이션까지 만들어 세션을 시작한다.</summary>
-        public static GameSession Create(SimulationParameters parameters, int seed,
-            NewsPhraseEntry[] phrases = null, EventDefinitionData[] events = null)
+        public static GameSession Create(SimulationParameters parameters, int seed, RecipeBook recipes = null, IEffectModifiers effects = null)
         {
-            var simulation = new EconomySimulation(parameters, new Random(seed), null, phrases, events);
+            var simulation = new EconomySimulation(parameters, new Random(seed), recipes, effects);
             return new GameSession(simulation, seed);
         }
 
@@ -145,7 +144,7 @@ namespace InfiniteSupplyDungeon.Session
 
             // ★ 연출용 손님 수. 시뮬레이션 rng가 아니라 presentationRng로 뽑는다.
             // 사용자 승인 하에 일부러 거칠게 노출한다: N = uniform[pop/2, pop]이고 밖으로 나가는 것은 1 + N/100뿐이다(N도 인구도 아니다).
-            int pop = sim.Adventurers.Population;
+            int pop = sim.Adventurers.Count;
             int n = pop <= 0 ? 0 : presentationRng.Next((pop + 1) / 2, pop + 1);
             int customers = 1 + n / 100;
 
@@ -178,18 +177,18 @@ namespace InfiniteSupplyDungeon.Session
             }
         }
 
-        // 제작 직후 완제품의 평균 단가를 갱신한다: 단가 = 재료 평균 × 투입 수량. 제작된 만큼을 기존 보유분에 가중 평균한다.
+        // 제작 직후 완제품의 평균 단가를 갱신한다: 단가 = 재료 평균 × 투입 수량 ÷ 산출 수량(1회 가공 = 투입 N개 → 산출 M개). 제작된 만큼을 기존 보유분에 가중 평균한다.
         void UpdateAverageCostAfterCraft(BusinessResult result)
         {
             foreach (var material in ItemIds.Materials)
             {
                 if (!sim.Recipes.HasRecipeFor(material)) continue;
                 var recipe = sim.Recipes.OfMaterial(material);
-                int crafted = result.Craft.Crafted[recipe.Product];
+                int crafted = result.PlayerCrafted.Crafted[recipe.Product];
                 if (crafted <= 0) continue;
 
                 var product = recipe.Product;
-                double unitCost = averageCost[(int)material] * recipe.InputCount;
+                double unitCost = averageCost[(int)material] * recipe.InputCount / recipe.OutputCount;
                 int heldBefore = sim.Shop.WarehouseOf(product) + sim.Shop.CounterOf(product) - crafted;
                 averageCost[(int)product] = (averageCost[(int)product] * heldBefore + unitCost * crafted) / (heldBefore + crafted);
             }
@@ -207,8 +206,8 @@ namespace InfiniteSupplyDungeon.Session
             pendingMorning = BuildMorningReport(result);
 
             var revealed = new List<RumourView>();
-            foreach (var rumour in result.Rumours) revealed.Add(new RumourView(rumour.Source, rumour.PhraseId, true));
-            pendingRumourDay = new RumourDay(sim.Day, revealed.AsReadOnly(), result.Combat.RaidTriggered);
+            foreach (var rumour in sim.TodayRumours) revealed.Add(new RumourView(rumour.Source, rumour.PhraseId, true));
+            pendingRumourDay = new RumourDay(sim.Day, revealed.AsReadOnly(), result.Raided);
             phase = GamePhase.Night;
         }
 
@@ -246,44 +245,18 @@ namespace InfiniteSupplyDungeon.Session
             return Succeed();
         }
 
-        /// <summary>구역을 한 단계(<see cref="ZoneUpgrade.Step"/>칸) 늘린다(ShopOps 전용 — 정산 중 확장은 막는다).</summary>
-        public CommandResult Expand(ExpansionZone zone)
-        {
-            if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
-            if (!Enum.IsDefined(typeof(ExpansionZone), zone)) return CommandResult.Fail(DomainError.InvalidQuantity);
-
-            int step = sim.Parameters.ExpansionCosts.StepOf(zone);
-            var error = sim.CanExpand(zone, step);
-            if (error != DomainError.None) return CommandResult.Fail(error);
-
-            otherCostToday += sim.Expand(zone, step);
-            ClampDrafts();
-            return Succeed();
-        }
-
-        /// <summary>완제품 연구 한 레벨(ShopOps).</summary>
-        public CommandResult Research(ItemId product)
-        {
-            if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
-            if (!IsKnownItem(product)) return CommandResult.Fail(DomainError.NotAProduct);
-
-            var error = sim.CanResearchProduct(product);
-            if (error != DomainError.None) return CommandResult.Fail(error);
-
-            otherCostToday += sim.ResearchProduct(product);
-            ClampDrafts();
-            return Succeed();
-        }
-
-        /// <summary>창고 수리를 예약한다(ShopOps, Settlement). 복구는 다음 날 아침.</summary>
+        /// <summary>
+        /// 창고 수리(ShopOps, Settlement). v1.1은 즉시 반영이다 — 수리비를 내는 순간 손상이 풀린다(§5.9-2).
+        /// 손상이 없으면 NothingToRepair, 골드가 모자라면 NotEnoughGold. 수리비는 결산의 OtherCost에 잡힌다.
+        /// </summary>
         public CommandResult RepairWarehouse()
         {
             if (phase != GamePhase.ShopOps && phase != GamePhase.Settlement) return CommandResult.Fail(DomainError.WrongStage);
 
-            var error = sim.CanScheduleRepair();
+            var error = sim.CanRepair();
             if (error != DomainError.None) return CommandResult.Fail(error);
 
-            otherCostToday += sim.ScheduleRepair();
+            otherCostToday += sim.Repair();
             ClampDrafts();
             return Succeed();
         }

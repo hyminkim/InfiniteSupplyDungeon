@@ -31,7 +31,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void OnEnable() => scrollPending = true;
 
-        public override void Refresh(GameSession session, ItemTable items, EventTable events)
+        public override void Refresh(GameSession session, ItemTable items)
         {
             if (session == null) return;
             var board = session.RumourBoard;
@@ -43,11 +43,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             bool grew = signature != -1;
             signature = sig;
 
-            Rebuild(board, events);
+            Rebuild(board);
             if (grew) scrollPending = true;
         }
 
-        void Rebuild(RumourBoard board, EventTable events)
+        void Rebuild(RumourBoard board)
         {
             foreach (var go in spawned) if (go != null) Destroy(go);
             spawned.Clear();
@@ -76,7 +76,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 foreach (var rumour in day.Rumours)
                 {
                     var card = Instantiate(rumourCardPrefab, content);
-                    card.Set(rumour.Source, events != null ? events.PhraseTextOf(rumour.PhraseId) : "");
+                    // TODO(step 4): 소문 문구는 ContentTable(RumourSpec)에서 PhraseId로 찾는다. 도메인 소문이 비어 있는 동안은 그려질 카드가 없다.
+                    card.Set(rumour.Source, "#" + rumour.PhraseId);
                     spawned.Add(card.gameObject);
                 }
             }

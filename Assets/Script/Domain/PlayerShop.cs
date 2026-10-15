@@ -2,12 +2,12 @@ using System;
 
 namespace InfiniteSupplyDungeon.Domain
 {
-    /// <summary>제작 정산(<see cref="PlayerShop.Craft"/>)의 결과.</summary>
+    /// <summary>가공품 입고(<see cref="PlayerShop.Craft"/>)의 결과.</summary>
     public readonly struct CraftResult
     {
-        /// <summary>완제품별 제작 수량.</summary>
+        /// <summary>완제품별 입고 수량.</summary>
         public readonly ItemTally Crafted;
-        /// <summary>제작 후 창고 과적. 0이 아니면 하루를 끝내기 전에 비워야 한다(§3.3).</summary>
+        /// <summary>입고 후 창고 과적. 0이 아니면 결산 팝업을 닫기 전에 창고 정리가 필요하다(§5.7-2).</summary>
         public readonly int OverflowAfter;
 
         public CraftResult(ItemTally crafted, int overflowAfter)
@@ -18,9 +18,13 @@ namespace InfiniteSupplyDungeon.Domain
     }
 
     /// <summary>
-    /// 플레이어 상점(기획서 §3.3, §3.4, §4.3, 도메인_모델.md §3.9): 골드와 세 공간 — 창고(재료+완제품),
-    /// 매대(완제품, 팔 물건), 작업장(재료, 제작 대기). 단계(Trading/Settlement) 검사와 일일 물량 상한(길드 할당)은
+    /// 플레이어 상점(명세 v1.1 §4.3.1, §5.5, §5.7, §5.9): 골드와 세 공간 — 창고(원재료+완제품),
+    /// 매대(완제품, 팔 물건), 작업장(원재료, 가공 대기열). 단계(Preparation/Settlement) 검사는
     /// 호출자(Session)의 몫이라 여기서 하지 않는다 — 이 클래스는 물건과 돈이 규칙에 맞게 오가는지만 지킨다.
+    /// 시장 공급량(Qty_market)의 상한도 여기가 아니라 호출자가 지킨다(MaxBuy_i의 min 항 중 하나).
+    ///
+    /// v1.1 변경: 구역 확장·긴급 확장·연구비 지출은 없다(용량 확장은 다음 빌드의 R&amp;D로만 가능, §5.7-2) —
+    /// 용량 프로퍼티는 읽기 전용이고, 수리는 예약이 아니라 즉시 반영이다(§5.9-2).
     ///
     /// 모든 명령은 <c>CanXxx</c>(사유를 <see cref="DomainError"/>로) / <c>Xxx</c>(같은 조건에서 예외) 쌍이다.
     /// 밸런스 상수는 생성 시 받은 <see cref="SimulationParameters"/>에서 읽는다(손상 시 창고 용량이 상수에 의존하므로).
@@ -36,26 +40,25 @@ namespace InfiniteSupplyDungeon.Domain
         readonly int[] counter = new int[ItemIds.Count];
         readonly int[] workshop = new int[ItemIds.Count];
 
-        // 제작 정산은 매일 도는 경로라 누산기를 재사용한다(ItemTally.Builder와 같은 이유).
+        // 가공품 입고는 매일 도는 경로라 누산기를 재사용한다(ItemTally.Builder와 같은 이유).
         readonly ItemTally.Builder craftedBuilder = new ItemTally.Builder();
         readonly ItemTally.Builder lootBuilder = new ItemTally.Builder();
 
         public long Gold { get; private set; }
-        /// <summary>작업장 용량. 가공 횟수(배치) 단위로 센다 — 재료를 몇 개 넣었는지가 아니라 몇 번 가공하는지가 자리를 차지한다(기획서 CraftCapacity).</summary>
+        /// <summary>작업장 용량(CraftCapacity). 가공 횟수(배치) 단위로 센다 — 재료를 몇 개 넣었는지가 아니라 몇 번 가공하는지가 자리를 차지한다(§4.3.1).</summary>
         public int CraftCapacity { get; private set; }
-        /// <summary>매대 용량. 진열 중인 완제품 총 수량의 상한이다.</summary>
+        /// <summary>매대 용량(CounterCapacity). 진열 중인 완제품 총 수량의 상한이다.</summary>
         public int CounterCapacity { get; private set; }
-        /// <summary>손상 전 창고 용량.</summary>
+        /// <summary>손상 전 창고 용량(WarehouseCapacity).</summary>
         public int WarehouseBaseCapacity { get; private set; }
-        /// <summary>창고 확장 횟수 + 1(시작 1). 수리비가 여기에 비례한다.</summary>
+        /// <summary>창고 확장 레벨(시작 1, §4.3.1). 수리비 산정 기준이다. R&amp;D 창고 확장(RND-001)이 오는 다음 빌드 전까지 1로 고정이다.</summary>
         public int WarehouseLevel { get; private set; } = 1;
+        /// <summary>IsWarehouseDamaged(§4.3.1). 습격 시 참, <see cref="Repair"/>로 해제.</summary>
         public bool WarehouseDamaged { get; private set; }
-        /// <summary>수리비를 이미 냈고 다음 날 아침에 복구될 예정이다.</summary>
-        public bool RepairScheduled { get; private set; }
 
         public PlayerShop(SimulationParameters parameters, RecipeBook recipes = null)
-            : this(parameters, parameters.InitialPlayerGold, parameters.InitialCraftCapacity,
-                   parameters.InitialCounterCapacity, parameters.InitialWarehouseCapacity, recipes)
+            : this(parameters, parameters.InitialPlayerGold, parameters.InitialCapCraft,
+                   parameters.InitialCapCounter, parameters.InitialCapWarehouse, recipes)
         {
         }
 
@@ -78,11 +81,11 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── 조회 ─────────────────────────────────────────────────
 
-        /// <summary>★ Formula: 유효 창고 용량 = 손상 ? floor(base · DamagedWarehouseRate) : base (기획서: 60%).</summary>
+        /// <summary>★ Formula §5.7-2: 유효 창고 용량 = 손상 ? floor(base · DamagedWarehouseRate) : base (명세: 60%, 내림).</summary>
         public int EffectiveWarehouseCapacity =>
             WarehouseDamaged ? (int)Math.Floor(WarehouseBaseCapacity * p.DamagedWarehouseRate) : WarehouseBaseCapacity;
 
-        /// <summary>창고에 든 총 수량(재료 + 완제품).</summary>
+        /// <summary>창고에 든 총 수량(원재료 + 완제품).</summary>
         public int WarehouseUsed => Sum(warehouse);
         public int Overflow => Math.Max(0, WarehouseUsed - EffectiveWarehouseCapacity);
 
@@ -105,15 +108,15 @@ namespace InfiniteSupplyDungeon.Domain
         public int CounterOf(ItemId product) => counter[(int)product];
         public int WorkshopOf(ItemId material) => workshop[(int)material];
 
-        /// <summary>수리비 = BaseRepairFee · WarehouseLevel (기획서: 200 × 등급).</summary>
-        public long RepairCost => p.BaseRepairFee * WarehouseLevel;
+        /// <summary>★ Formula §5.9-2: 수리비 = RepairFeeBase · WarehouseLevel (명세: 200 × 레벨).</summary>
+        public long RepairCost => (long)p.RepairFeeBase * WarehouseLevel;
 
-        // ── 재료 매입 ────────────────────────────────────────────
+        // ── 원재료 매입 (§5.5-1) ─────────────────────────────────
 
         /// <summary>
-        /// 재료 매입 가능 여부. 길드 할당 잔여량(QuotaExceeded)과 단계(WrongStage)는 호출자가 이미 확인했다고 본다.
-        /// 매입한 재료는 전부 창고로 들어오므로 창고 빈 자리를 넘겨서는 살 수 없다(WouldOverflow) — 매입으로 과적이 생기지 않는다
-        /// (UI 기획: 슬라이더는 창고 빈 자리를 넘지 못한다).
+        /// 원재료 매입 가능 여부(§5.5-1). 시장 공급량(Qty_market)과 단계(WrongStage)는 호출자가 이미 확인했다고 본다.
+        /// 마석(ManaStone)도 원재료이므로 살 수 있다(R&amp;D용, §4.3.1 RawStock 주석) — 마석 카드를 숨기는 건 UI의 몫이다.
+        /// 매입한 재료는 전부 창고로 들어오므로 창고 빈 자리를 넘겨서는 살 수 없다(WouldOverflow) — MaxBuy_i의 '남은 창고 여유 공간' 항.
         /// </summary>
         public DomainError CanBuy(ItemId material, int quantity, int unitPrice)
         {
@@ -124,7 +127,7 @@ namespace InfiniteSupplyDungeon.Domain
             return DomainError.None;
         }
 
-        /// <summary>매입: 전부 창고로 들어온다(작업장 투입은 <see cref="LoadWorkshop"/>으로 따로 한다). 쓴 금액을 돌려준다.</summary>
+        /// <summary>매입: 전부 창고로 들어온다(작업장 투입은 <see cref="LoadWorkshop"/>으로 따로 한다). 쓴 금액을 돌려준다. (모험가 수입 MarketCash 가산은 호출자가 한다.)</summary>
         public long Buy(ItemId material, int quantity, int unitPrice)
         {
             DomainErrors.ThrowIfError(CanBuy(material, quantity, unitPrice), nameof(Buy));
@@ -135,12 +138,12 @@ namespace InfiniteSupplyDungeon.Domain
             return cost;
         }
 
-        // ── 작업장 투입 (수동 제작) ──────────────────────────────
+        // ── 작업장 투입 (가공 대기열 등록, §5.5-2) ───────────────
 
         /// <summary>
-        /// 창고의 재료를 가공 횟수(batches)만큼 작업장으로 옮길 수 있는지. 재료는 batches × 투입 수가 든다.
+        /// 창고의 원재료를 가공 횟수(batches)만큼 작업장으로 옮길 수 있는지. 재료는 batches × 투입 수가 든다.
         /// 창고 재료가 모자라면 NotEnoughStock, 작업장 빈 자리(가공 횟수)가 모자라면 WorkshopFull.
-        /// 단계(Trading)는 호출자의 몫이다.
+        /// 레시피가 없는 마석은 NotAMaterial로 거절한다. 단계는 호출자의 몫이다.
         /// </summary>
         public DomainError CanLoadWorkshop(ItemId material, int batches)
         {
@@ -152,7 +155,7 @@ namespace InfiniteSupplyDungeon.Domain
             return DomainError.None;
         }
 
-        /// <summary>창고의 재료를 batches번 가공할 만큼(batches × 투입 수) 작업장으로 옮긴다. 되돌리는 명령은 없다(영업 개시 때 제작된다).</summary>
+        /// <summary>창고의 원재료를 batches번 가공할 만큼(batches × 투입 수) 작업장으로 옮긴다. 되돌리는 명령은 없다(§5.5: 취소 불가, 영업 개시 때 입고).</summary>
         public void LoadWorkshop(ItemId material, int batches)
         {
             DomainErrors.ThrowIfError(CanLoadWorkshop(material, batches), nameof(LoadWorkshop));
@@ -161,7 +164,7 @@ namespace InfiniteSupplyDungeon.Domain
             workshop[(int)material] += units;
         }
 
-        // ── 매대 ─────────────────────────────────────────────────
+        // ── 매대 (§5.5-3) ────────────────────────────────────────
 
         /// <summary>
         /// 매대 진열 목표를 target으로 맞출 수 있는지. 늘릴 땐 창고 재고가 받쳐 줘야 하고, 줄일 땐 되돌린 물건이
@@ -196,7 +199,7 @@ namespace InfiniteSupplyDungeon.Domain
             warehouse[(int)product] -= delta;
         }
 
-        /// <summary>매대에서 팔린다. 받은 금액을 돌려주고 골드에 더한다. 모험가 구매(<see cref="AdventurerPurchasing"/>)가 부른다.</summary>
+        /// <summary>매대에서 팔린다(§5.6). 받은 금액을 돌려주고 골드에 더한다. <see cref="MarketClearing"/> 결과를 반영하는 호출자가 부른다.</summary>
         public long SellFromCounter(ItemId product, int quantity, int price)
         {
             if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity));
@@ -210,7 +213,7 @@ namespace InfiniteSupplyDungeon.Domain
             return revenue;
         }
 
-        // ── 창고 비우기 / 확장 (§4.3-3) ──────────────────────────
+        // ── 창고 비우기 (§5.7-2 초과분 무상 폐기) ────────────────
 
         /// <summary>창고에서 버릴 수 있는지. 매대·작업장의 물건은 여기서 버리지 않는다.</summary>
         public DomainError CanDiscard(ItemId item, int quantity)
@@ -226,65 +229,13 @@ namespace InfiniteSupplyDungeon.Domain
             warehouse[(int)item] -= quantity;
         }
 
-        /// <summary>
-        /// ★ Formula: 확장 비용 = 곡선 비용(현재 용량, amount). 창고에 과적이 있는 동안의 창고 확장만
-        /// EmergencyExpansionMultiplier(1.5)배(올림)다(§4.3-3, TODO(design)). Expand에 넘길 cost를 이 값으로 만든다.
-        /// </summary>
-        public long QuoteExpansion(ExpansionCostTable table, ExpansionZone zone, int amount)
-        {
-            long cost = table.CostOf(zone, CapacityOf(zone), amount);
-            if (zone == ExpansionZone.Warehouse && Overflow > 0)
-                cost = (long)Math.Ceiling(cost * p.EmergencyExpansionMultiplier);
-            return cost;
-        }
-
-        public int CapacityOf(ExpansionZone zone)
-        {
-            switch (zone)
-            {
-                case ExpansionZone.Warehouse: return WarehouseBaseCapacity;
-                case ExpansionZone.Counter: return CounterCapacity;
-                case ExpansionZone.Workshop: return CraftCapacity;
-                default: throw new ArgumentOutOfRangeException(nameof(zone), zone, null);
-            }
-        }
-
-        public DomainError CanExpand(ExpansionZone zone, int amount, long cost)
-        {
-            if (amount <= 0 || cost < 0) return DomainError.InvalidQuantity;
-            if (cost > Gold) return DomainError.NotEnoughGold;
-            return DomainError.None;
-        }
-
-        /// <summary>구역 용량을 amount만큼 늘리고 cost를 낸다. 창고 확장은 <see cref="WarehouseLevel"/>도 1 올린다.</summary>
-        public void Expand(ExpansionZone zone, int amount, long cost)
-        {
-            DomainErrors.ThrowIfError(CanExpand(zone, amount, cost), nameof(Expand));
-
-            switch (zone)
-            {
-                case ExpansionZone.Warehouse:
-                    WarehouseBaseCapacity += amount;
-                    WarehouseLevel++;
-                    break;
-                case ExpansionZone.Counter:
-                    CounterCapacity += amount;
-                    break;
-                case ExpansionZone.Workshop:
-                    CraftCapacity += amount;
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(zone), zone, null);
-            }
-            Gold -= cost;
-        }
-
-        // ── 제작 정산 (Q9, Q14) ──────────────────────────────────
+        // ── 가공품 입고 (§5.7-1) ─────────────────────────────────
 
         /// <summary>
-        /// 정산 때의 제작. 작업장에 든 재료만 쓴다 — 창고에서 자동으로 끌어오지 않는다(Q14 확정: 투입은 <see cref="LoadWorkshop"/>).
-        /// 재료별 ★ products = floor(units / InputCount), 나머지 재료는 창고로 돌아간다.
-        /// 완제품은 창고로 들어온다(매대 진열은 플레이어가 한다). 과적은 허용하고 정산에서 비운다.
+        /// 정산 때의 가공품 입고(§5.7-1). 작업장에 든 재료만 쓴다 — 창고에서 자동으로 끌어오지 않는다(투입은 <see cref="LoadWorkshop"/>).
+        /// 재료별 ★ Formula §5.5-2/§5.7-1: batches = floor(units / InputCount), products = batches · OutputCount.
+        /// 투입은 항상 배치 단위라 나머지는 보통 0이지만, 복원 훅으로 들어온 값이 사라지지 않도록 나머지 재료는 창고로 돌려보낸다.
+        /// 완제품은 창고로 들어온다(매대 진열은 플레이어가 한다). 과적은 허용하고 창고 정리(§5.7-2)로 푼다.
         /// </summary>
         public CraftResult Craft(RecipeBook recipes)
         {
@@ -298,9 +249,10 @@ namespace InfiniteSupplyDungeon.Domain
 
                 var recipe = recipes.OfMaterial(material);
                 int units = workshop[(int)material];
-                int products = units / recipe.InputCount;
+                int batches = units / recipe.InputCount;
+                int products = batches * recipe.OutputCount;
                 workshop[(int)material] = 0;
-                warehouse[(int)material] += units - products * recipe.InputCount; // 나머지는 창고로
+                warehouse[(int)material] += units - batches * recipe.InputCount; // 나머지는 창고로
 
                 if (products <= 0) continue;
 
@@ -311,12 +263,12 @@ namespace InfiniteSupplyDungeon.Domain
             return new CraftResult(craftedBuilder.Build(), Overflow);
         }
 
-        // ── 습격 / 수리 (§4.3-2, §5.1-2) ─────────────────────────
+        // ── 습격 / 수리 (§5.9-2) ─────────────────────────────────
 
         /// <summary>
-        /// ★ Formula: 습격 — 창고의 각 품목이 floor(재고 · RaidLossRate)(기획서: 30%)만큼 털리고, 아직 손상 전이면
-        /// 손상된다(이미 손상이면 겹치지 않는다). 매대·작업장은 습격 대상이 아니다(Q12). rng를 쓰지 않는다.
-        /// 창고 용량이 60%로 줄면서 생긴 과적은 다음 날 영업 개시 전에 비워야 한다.
+        /// ★ Formula §5.9-2: 습격 — 창고의 각 품목(원재료·완제품)이 floor(재고 · RaidLossRate)(명세: 30%)만큼 털리고,
+        /// 아직 손상 전이면 손상된다(이미 손상이면 겹치지 않는다). 매대·작업장은 습격 대상이 아니다(명세는 '창고 내'만 규정). rng를 쓰지 않는다.
+        /// 발동 여부(P_raid)는 호출자(<see cref="PostExpedition"/>의 결과)가 정한다. 용량이 60%로 줄면서 생긴 과적은 창고 정리(§5.7-2)로 푼다.
         /// </summary>
         public RaidLoss Raid()
         {
@@ -334,40 +286,34 @@ namespace InfiniteSupplyDungeon.Domain
             return new RaidLoss(lootBuilder.Build(), newlyDamaged);
         }
 
-        public DomainError CanScheduleRepair()
+        /// <summary>수리 가능 여부. 손상이 없으면 NothingToRepair, 골드가 모자라면 NotEnoughGold(§5.9-2: 눌러도 작동하지 않음).</summary>
+        public DomainError CanRepair()
         {
             if (!WarehouseDamaged) return DomainError.NothingToRepair;
-            if (RepairScheduled) return DomainError.AlreadyScheduled;
             if (RepairCost > Gold) return DomainError.NotEnoughGold;
             return DomainError.None;
         }
 
-        /// <summary>수리비를 지금 내고 다음 날 아침 복구를 예약한다. 낸 금액을 돌려준다.</summary>
-        public long ScheduleRepair()
+        /// <summary>
+        /// 수리비를 내고 파손을 **즉시** 해제한다(§5.9-2 — 옛 '다음 날 아침 복구 예약'은 폐기). 낸 금액을 돌려준다.
+        /// [닫기](보류)는 이 메서드를 부르지 않는 것으로 표현하므로 별도 상태가 없다.
+        /// </summary>
+        public long Repair()
         {
-            DomainErrors.ThrowIfError(CanScheduleRepair(), nameof(ScheduleRepair));
+            DomainErrors.ThrowIfError(CanRepair(), nameof(Repair));
 
             long cost = RepairCost;
             Gold -= cost;
-            RepairScheduled = true;
-            return cost;
-        }
-
-        /// <summary>날이 바뀔 때 예약된 수리를 반영한다. 반영했으면 true.</summary>
-        public bool ApplyScheduledRepair()
-        {
-            if (!RepairScheduled) return false;
             WarehouseDamaged = false;
-            RepairScheduled = false;
-            return true;
+            return cost;
         }
 
         // ── 유지비 / 골드 ────────────────────────────────────────
 
-        /// <summary>정산 때의 유지비(싱크) 청구액. ★ Formula: floor(BaseUpkeep + WarehouseBaseCapacity · UpkeepPerSlot) (TODO(design), Q4).</summary>
-        public long UpkeepDue => (long)Math.Floor(p.BaseUpkeep + WarehouseBaseCapacity * p.UpkeepPerSlot);
+        /// <summary>★ Formula §5.7-3: 유지비 청구액 = MaintBase + 창고 용량 · MaintPerSlot (기본 둘 다 0 = 비활성). 내림 계약을 지킨다.</summary>
+        public long UpkeepDue => (long)Math.Floor((double)p.MaintBase + (double)WarehouseBaseCapacity * p.MaintPerSlot);
 
-        /// <summary>유지비를 가진 골드 한도까지 낸다. 못 낸 몫은 unpaid로만 남긴다(아직 빚은 없다).</summary>
+        /// <summary>유지비를 가진 골드 한도까지 낸다(§5.7-3: 소지금이 부족하면 가진 만큼만, Gold가 음수가 되지 않는다). 못 낸 몫은 unpaid로만 남긴다(빚은 없다).</summary>
         public (long paid, long unpaid) PayUpkeep()
         {
             long due = UpkeepDue;
@@ -381,20 +327,6 @@ namespace InfiniteSupplyDungeon.Domain
         {
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "음수는 넣을 수 없다.");
             Gold += amount;
-        }
-
-        public DomainError CanSpend(long amount)
-        {
-            if (amount < 0) return DomainError.InvalidQuantity;
-            if (amount > Gold) return DomainError.NotEnoughGold;
-            return DomainError.None;
-        }
-
-        /// <summary>연구비 같은 싱크로 골드를 낸다.</summary>
-        public void Spend(long amount)
-        {
-            DomainErrors.ThrowIfError(CanSpend(amount), nameof(Spend));
-            Gold -= amount;
         }
 
         // ── 복원 훅 ──────────────────────────────────────────────

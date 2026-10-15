@@ -7,7 +7,7 @@ using InfiniteSupplyDungeon.Session;
 
 namespace InfiniteSupplyDungeon.Tests.Session
 {
-    // 정보 비대칭 규칙(기획서 §4.2-5, §6.1)의 지킴이. 스냅샷은 플레이어가 봐도 되는 것만 담아야 하고, 숨겨야 할 값은
+    // 정보 비대칭 규칙(기획서 §4.2-5, §6.1; v1.1 §4.3.2 길드 정보 비공개)의 지킴이. 스냅샷은 플레이어가 봐도 되는 것만 담아야 하고, 숨겨야 할 값은
     // DebugSnapshot에만 있어야 한다. 새 스냅샷 필드를 만들다 실수로 위험도·인구·확률 같은 값을 꺼내면 여기서 빨개진다.
     [TestFixture]
     public class InformationRuleTests
@@ -15,9 +15,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // 이 이름을 포함하는(대소문자 무시) 공개 멤버는 DebugSnapshot 밖에 있으면 안 된다.
         static readonly string[] Forbidden =
         {
-            "Danger", "Population", "AdventurerCash", "CompetitorCash", "CpTotal", "FailChance", "FiredEventId",
-            "EquippedWeapons", "EquippedArmors", "EquipmentBaselineCp", "SuccessChance", "GreatChance", "RaidChance",
-            "TotalSupply", "ExpectedTotalGold",
+            "Danger", "Population", "MarketCash", "EquippedWeapons", "EquippedArmors", "HeldPotion",
+            "Guild", "Backlog", "Quota", "PrevRawCR", "PrevProductCR", "Progress", "Depth", "RaidChance",
+            "TotalSupply", "ExpectedTotalGold", "MagicIssued", "RepairSpentTotal", "MaintPaidTotal", "InitialTotalGold",
+            "EventId",
         };
 
         // Domain의 변경 가능한 객체가 스냅샷을 통해 새어 나가지 않는지 볼 때 허용하는 Domain 타입: 열거형만.
@@ -68,7 +69,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void The_forbidden_names_really_do_exist_on_DebugSnapshot()
         {
-            foreach (string name in new[] { "Danger", "Population", "AdventurerCash", "CompetitorCash", "CpTotal", "FailChance", "FiredEventId" })
+            foreach (string name in new[] { "Danger", "Population", "MarketCash", "EquippedWeapons", "EquippedArmors", "HeldPotions",
+                                            "GuildGold", "GuildProductStock", "GuildRawStock", "GuildBacklog", "PrevRawCR", "PrevProductCR",
+                                            "LastProgress", "ExpectedTotalGold" })
                 Assert.IsNotNull(typeof(DebugSnapshot).GetProperty(name), name);
         }
 

@@ -19,7 +19,6 @@ namespace InfiniteSupplyDungeon.App
     {
         [SerializeField] BalanceTable balance;
         [SerializeField] RecipeTable recipes;
-        [SerializeField] EventTable events;
 
         [Tooltip("시뮬레이션 시드. 같은 시드면 같은 게임이 재현된다.")]
         [SerializeField] int seed = 20260911;
@@ -33,9 +32,9 @@ namespace InfiniteSupplyDungeon.App
 
         void Start()
         {
-            if (balance == null || recipes == null || events == null)
+            if (balance == null || recipes == null)
             {
-                Debug.LogError("[GameBootstrap] balance / recipes / events 중 비어 있는 ScriptableObject가 있어 시작하지 않는다.", this);
+                Debug.LogError("[GameBootstrap] balance / recipes 중 비어 있는 ScriptableObject가 있어 시작하지 않는다.", this);
                 enabled = false;
                 return;
             }
@@ -44,10 +43,9 @@ namespace InfiniteSupplyDungeon.App
 
             var parameters = BalanceTableConverter.ToParameters(balance);
             var recipeBook = RecipeTableConverter.ToRecipeBook(recipes);
-            var phrases = EventTableConverter.ToNewsPhrases(events);
-            var eventDefinitions = EventTableConverter.ToEventDefinitions(events);
 
-            var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, phrases, eventDefinitions);
+            // TODO(step 3): ContentTable → ContentTableConverter → 사건 레이어(IEffectModifiers)를 여기서 꽂는다. 그전까지는 효과가 없다(NoEffects).
+            var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, NoEffects.Instance);
             Session = new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
 
             foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))

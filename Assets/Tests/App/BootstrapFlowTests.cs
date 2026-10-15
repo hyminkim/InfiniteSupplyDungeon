@@ -14,23 +14,18 @@ namespace InfiniteSupplyDungeon.Tests.App
         const string Folder = "Assets/Script/Data/";
         const int Seed = 20260911;
 
-        EventTable events;
-
         GameSession BuildSession()
         {
             var balance = AssetDatabase.LoadAssetAtPath<BalanceTable>(Folder + "BalanceTable.asset");
             var recipes = AssetDatabase.LoadAssetAtPath<RecipeTable>(Folder + "RecipeTable.asset");
-            events = AssetDatabase.LoadAssetAtPath<EventTable>(Folder + "EventTable.asset");
             Assert.IsNotNull(balance);
             Assert.IsNotNull(recipes);
-            Assert.IsNotNull(events);
 
             var simulation = new EconomySimulation(
                 BalanceTableConverter.ToParameters(balance),
                 new System.Random(Seed),
                 RecipeTableConverter.ToRecipeBook(recipes),
-                EventTableConverter.ToNewsPhrases(events),
-                EventTableConverter.ToEventDefinitions(events));
+                NoEffects.Instance);
             return new GameSession(simulation, Seed);
         }
 
@@ -109,13 +104,8 @@ namespace InfiniteSupplyDungeon.Tests.App
 
                 var morning = session.Morning;
                 Assert.IsNotNull(morning, $"{tag}: 아침 보고가 없다.");
-                Assert.GreaterOrEqual(morning.Rumours.Count, 1, $"{tag}: 소문이 하나도 없다.");
-                foreach (var rumour in morning.Rumours)
-                {
-                    Assert.That(rumour.PhraseId, Is.InRange(0, events.Phrases.Count - 1), $"{tag}: 소문 PhraseId가 EventTable 밖이다.");
-                    Assert.IsFalse(events.PhraseTextOf(rumour.PhraseId).StartsWith("#"), $"{tag}: 소문 문구를 못 찾았다.");
-                }
-
+                // TODO(step 4): 사건·소문 선정이 들어오면 소문이 1개 이상 공시되는지(그리고 텍스트가 ContentTable에서 풀리는지) 다시 검사한다.
+                Assert.AreEqual(0, morning.Rumours.Count, $"{tag}: 사건 레이어(단계 3) 전에는 도메인 소문이 비어 있다.");
             }
 
             Assert.AreEqual(4, session.Day);
@@ -148,7 +138,7 @@ namespace InfiniteSupplyDungeon.Tests.App
 
             var morning = session.Morning;
             var text = morning.Grade + ":" + morning.Raid.TotalLost;
-            foreach (var rumour in morning.Rumours) text += ":" + rumour.PhraseId;
+            text += ":" + morning.Rumours.Count;
             return text;
         }
     }

@@ -81,7 +81,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
-        #region 과적 허용 → 폐기 (§3.3, §4.3-3)
+        #region 과적 허용 → 폐기 (§5.7-2)
 
         [Test]
         public void Overflow_CanOnlyComeFromOtherSources_AndDiscardClearsIt()
@@ -107,58 +107,6 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(DomainError.InvalidQuantity, shop.CanDiscard(ItemId.Herb, 0));
             Assert.Throws<InvalidOperationException>(() => shop.Discard(ItemId.Herb, 4));
             Assert.AreEqual(3, shop.WarehouseOf(ItemId.Herb));
-        }
-
-        [Test]
-        public void Expand_Warehouse_ClearsOverflow_AndEmergencyPriceAppliesOnlyWhileOverflowing()
-        {
-            var shop = DomainTestFactory.Shop(gold: 100000, craftCapacity: 0, warehouseCapacity: 10);
-            var table = P.ExpansionCosts;
-            long normal = table.CostOf(ExpansionZone.Warehouse, 10, 10);
-
-            Assert.AreEqual(normal, shop.QuoteExpansion(table, ExpansionZone.Warehouse, 10));
-
-            shop.AddToWarehouse(ItemId.IronOre, 15); // 과적 5
-            long emergency = shop.QuoteExpansion(table, ExpansionZone.Warehouse, 10);
-            Assert.AreEqual((long)Math.Ceiling(normal * 1.5), emergency);
-            Assert.AreEqual(table.CostOf(ExpansionZone.Counter, 30, 5), shop.QuoteExpansion(table, ExpansionZone.Counter, 5),
-                "긴급 할증은 창고 확장에만 붙는다");
-
-            long goldBefore = shop.Gold;
-            shop.Expand(ExpansionZone.Warehouse, 10, emergency);
-
-            Assert.AreEqual(20, shop.WarehouseBaseCapacity);
-            Assert.AreEqual(0, shop.Overflow);
-            Assert.AreEqual(goldBefore - emergency, shop.Gold);
-        }
-
-        [Test]
-        public void Expand_Zones_RaiseTheirOwnCapacities_AndWarehouseRaisesLevel()
-        {
-            var shop = DomainTestFactory.Shop(gold: 1000, craftCapacity: 20, counterCapacity: 30, warehouseCapacity: 100);
-
-            shop.Expand(ExpansionZone.Counter, 5, 100);
-            shop.Expand(ExpansionZone.Workshop, 2, 100);
-            Assert.AreEqual(35, shop.CounterCapacity);
-            Assert.AreEqual(22, shop.CraftCapacity);
-            Assert.AreEqual(1, shop.WarehouseLevel);
-
-            shop.Expand(ExpansionZone.Warehouse, 10, 100);
-            Assert.AreEqual(110, shop.WarehouseBaseCapacity);
-            Assert.AreEqual(2, shop.WarehouseLevel);
-            Assert.AreEqual(700, shop.Gold);
-        }
-
-        [Test]
-        public void Expand_NotEnoughGold_IsRefusedAndChangesNothing()
-        {
-            var shop = DomainTestFactory.Shop(gold: 50);
-
-            Assert.AreEqual(DomainError.NotEnoughGold, shop.CanExpand(ExpansionZone.Counter, 5, 100));
-            Assert.Throws<InvalidOperationException>(() => shop.Expand(ExpansionZone.Counter, 5, 100));
-
-            Assert.AreEqual(30, shop.CounterCapacity);
-            Assert.AreEqual(50, shop.Gold);
         }
 
         #endregion
@@ -347,7 +295,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void Craft_RationsRecipeIsOneToOne()
+        public void Craft_RationsRecipeIsOneToThree()
         {
             var shop = DomainTestFactory.Shop(craftCapacity: 10, counterCapacity: 100);
             Stock(shop, ItemId.Foodstuff, 7);
@@ -355,7 +303,50 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             var result = shop.Craft(Recipes);
 
-            Assert.AreEqual(7, result.Crafted[ItemId.Rations]);
+            Assert.AreEqual(21, result.Crafted[ItemId.Rations], "고기 1개 → 식량 3개 (§4.2)");
+        }
+
+        [Test]
+        public void Craft_HerbBatchGivesTwoPotions()
+        {
+            var shop = DomainTestFactory.Shop(craftCapacity: 10, counterCapacity: 100);
+            Stock(shop, ItemId.Herb, 4);
+            shop.LoadWorkshop(ItemId.Herb, 4);
+
+            var result = shop.Craft(Recipes);
+
+            Assert.AreEqual(8, result.Crafted[ItemId.Potion], "약초 4회 → 포션 8병 (§5.5 예시)");
+            Assert.AreEqual(8, shop.WarehouseOf(ItemId.Potion));
+            Assert.AreEqual(0, shop.WarehouseOf(ItemId.Herb));
+        }
+
+        [Test]
+        public void Craft_IronAndLeatherKeepOneProductPerBatch()
+        {
+            var shop = DomainTestFactory.Shop(craftCapacity: 10, counterCapacity: 100);
+            Stock(shop, ItemId.IronOre, 6);
+            Stock(shop, ItemId.Leather, 6);
+            shop.LoadWorkshop(ItemId.IronOre, 3);
+            shop.LoadWorkshop(ItemId.Leather, 2);
+
+            var result = shop.Craft(Recipes);
+
+            Assert.AreEqual(3, result.Crafted[ItemId.IronSword], "철광석 6개 = 3회 → 철검 3");
+            Assert.AreEqual(2, result.Crafted[ItemId.LeatherArmor], "가죽 6개 = 2회 → 갑옷 2");
+        }
+
+        [Test]
+        public void ManaStone_CanBeBought_ButHasNoRecipe()
+        {
+            var shop = DomainTestFactory.Shop(gold: 1000, craftCapacity: 10);
+
+            Assert.AreEqual(DomainError.None, shop.CanBuy(ItemId.ManaStone, 4, 200));
+            shop.Buy(ItemId.ManaStone, 4, 200);
+
+            Assert.AreEqual(4, shop.WarehouseOf(ItemId.ManaStone));
+            Assert.AreEqual(200, shop.Gold);
+            Assert.IsFalse(Recipes.HasRecipeFor(ItemId.ManaStone));
+            Assert.AreEqual(DomainError.NotAMaterial, shop.CanLoadWorkshop(ItemId.ManaStone, 1), "마석은 가공할 수 없다");
         }
 
         [Test]
@@ -442,62 +433,63 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
-        #region 수리
+        #region 수리 (§5.9-2: 즉시 반영)
 
         [Test]
-        public void Repair_IsPaidNow_AppliedOnlyWhenTheDayTurns()
+        public void Repair_IsPaidAndAppliedImmediately()
         {
-            var shop = DomainTestFactory.Shop(gold: 1000);
+            var shop = DomainTestFactory.Shop(gold: 1000, warehouseCapacity: 100);
             shop.Raid();
+            Assert.AreEqual(60, shop.EffectiveWarehouseCapacity);
 
-            Assert.AreEqual(DomainError.None, shop.CanScheduleRepair());
-            long cost = shop.ScheduleRepair();
+            Assert.AreEqual(DomainError.None, shop.CanRepair());
+            long cost = shop.Repair();
 
-            Assert.AreEqual(200, cost, "200 · 창고 등급 1");
+            Assert.AreEqual(200, cost, "200 · 창고 레벨 1");
             Assert.AreEqual(800, shop.Gold);
-            Assert.IsTrue(shop.RepairScheduled);
-            Assert.IsTrue(shop.WarehouseDamaged, "아직 복구 전");
-
-            Assert.IsTrue(shop.ApplyScheduledRepair());
-            Assert.IsFalse(shop.WarehouseDamaged);
-            Assert.IsFalse(shop.RepairScheduled);
+            Assert.IsFalse(shop.WarehouseDamaged, "예약이 아니라 즉시 해제");
             Assert.AreEqual(100, shop.EffectiveWarehouseCapacity);
         }
 
         [Test]
-        public void Repair_RefusalReasons()
+        public void Repair_RefusalReasons_AndNothingChangesWhenRefused()
         {
             var shop = DomainTestFactory.Shop(gold: 100);
-            Assert.AreEqual(DomainError.NothingToRepair, shop.CanScheduleRepair());
+            Assert.AreEqual(DomainError.NothingToRepair, shop.CanRepair());
+            Assert.Throws<InvalidOperationException>(() => shop.Repair());
 
             shop.Raid();
-            Assert.AreEqual(DomainError.NotEnoughGold, shop.CanScheduleRepair());
+            Assert.AreEqual(DomainError.NotEnoughGold, shop.CanRepair());
+            Assert.Throws<InvalidOperationException>(() => shop.Repair());
+            Assert.IsTrue(shop.WarehouseDamaged, "소지금이 모자라면 눌러도 작동하지 않는다");
+            Assert.AreEqual(100, shop.Gold);
 
             shop.Earn(1000);
-            shop.ScheduleRepair();
-            Assert.AreEqual(DomainError.AlreadyScheduled, shop.CanScheduleRepair());
-            Assert.Throws<InvalidOperationException>(() => shop.ScheduleRepair());
+            shop.Repair();
+            Assert.AreEqual(DomainError.NothingToRepair, shop.CanRepair(), "고친 뒤에는 다시 고칠 게 없다");
         }
 
         [Test]
-        public void Repair_CostScalesWithWarehouseLevel()
+        public void Repair_CostFollowsRepairFeeBase()
         {
-            var shop = DomainTestFactory.Shop(gold: 10000);
-            shop.Expand(ExpansionZone.Warehouse, 10, 0);
-            shop.Expand(ExpansionZone.Warehouse, 10, 0);
+            var shop = new PlayerShop(new SimulationParameters { RepairFeeBase = 350 }, 1000, 20, 20, 50);
             shop.Raid();
 
-            Assert.AreEqual(600, shop.RepairCost, "200 · 등급 3");
+            Assert.AreEqual(350, shop.RepairCost);
         }
 
         [Test]
-        public void ApplyScheduledRepair_WithoutSchedule_DoesNothing()
+        public void DeferredRepair_LeavesTheWarehouseDamaged_UntilPaid()
         {
-            var shop = DomainTestFactory.Shop();
-            shop.Raid();
+            var shop = DomainTestFactory.Shop(gold: 1000, warehouseCapacity: 100);
+            Stock(shop, ItemId.IronOre, 90);
+            shop.Raid(); // 90 → 63 (용량 60 → 과적 3). [닫기]로 보류했다고 치고 아무것도 호출하지 않는다.
 
-            Assert.IsFalse(shop.ApplyScheduledRepair());
             Assert.IsTrue(shop.WarehouseDamaged);
+            Assert.AreEqual(3, shop.Overflow);
+
+            shop.Repair();
+            Assert.AreEqual(0, shop.Overflow, "수리하면 용량이 돌아와 과적이 풀린다");
         }
 
         #endregion
@@ -505,13 +497,26 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         #region 유지비 · 골드
 
         [Test]
-        public void PayUpkeep_PaysFullWhenAffordable()
+        public void PayUpkeep_IsDisabledByDefault()
         {
             var shop = DomainTestFactory.Shop(gold: 100, warehouseCapacity: 100);
 
             var (paid, unpaid) = shop.PayUpkeep();
 
-            Assert.AreEqual(70, paid, "floor(20 + 100 · 0.5)");
+            Assert.AreEqual(0, paid, "MaintBase = MaintPerSlot = 0 (§7.1)");
+            Assert.AreEqual(0, unpaid);
+            Assert.AreEqual(100, shop.Gold);
+        }
+
+        [Test]
+        public void PayUpkeep_PaysFullWhenAffordable()
+        {
+            var p = new SimulationParameters { MaintBase = 20, MaintPerSlot = 1 };
+            var shop = new PlayerShop(p, 100, 20, 20, 50);
+
+            var (paid, unpaid) = shop.PayUpkeep();
+
+            Assert.AreEqual(70, paid, "20 + 50 · 1 (§5.7-3)");
             Assert.AreEqual(0, unpaid);
             Assert.AreEqual(30, shop.Gold);
         }
@@ -519,26 +524,24 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void PayUpkeep_PartialWhenShortOfGold_RecordsTheUnpaidPart()
         {
-            var shop = DomainTestFactory.Shop(gold: 30, warehouseCapacity: 100);
+            var p = new SimulationParameters { MaintBase = 20, MaintPerSlot = 1 };
+            var shop = new PlayerShop(p, 30, 20, 20, 50);
 
             var (paid, unpaid) = shop.PayUpkeep();
 
             Assert.AreEqual(30, paid);
             Assert.AreEqual(40, unpaid);
-            Assert.AreEqual(0, shop.Gold, "빚은 지지 않는다");
+            Assert.AreEqual(0, shop.Gold, "빚은 지지 않는다(Gold는 음수가 되지 않는다)");
         }
 
         [Test]
-        public void Spend_And_Earn_MoveGold()
+        public void Earn_AddsGold_AndRejectsNegative()
         {
             var shop = DomainTestFactory.Shop(gold: 100);
 
             shop.Earn(50);
-            shop.Spend(120);
 
-            Assert.AreEqual(30, shop.Gold);
-            Assert.AreEqual(DomainError.NotEnoughGold, shop.CanSpend(31));
-            Assert.Throws<InvalidOperationException>(() => shop.Spend(31));
+            Assert.AreEqual(150, shop.Gold);
             Assert.Throws<ArgumentOutOfRangeException>(() => shop.Earn(-1));
         }
 
@@ -547,10 +550,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var shop = new PlayerShop(P);
 
-            Assert.AreEqual(5000, shop.Gold);
+            Assert.AreEqual(2000, shop.Gold);
             Assert.AreEqual(20, shop.CraftCapacity);
-            Assert.AreEqual(30, shop.CounterCapacity);
-            Assert.AreEqual(100, shop.WarehouseBaseCapacity);
+            Assert.AreEqual(20, shop.CounterCapacity);
+            Assert.AreEqual(50, shop.WarehouseBaseCapacity);
             Assert.AreEqual(1, shop.WarehouseLevel);
         }
 

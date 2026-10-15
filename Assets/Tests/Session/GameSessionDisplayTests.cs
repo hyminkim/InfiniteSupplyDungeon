@@ -11,7 +11,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // (도메인 쪽에서 세계를 차린다 — 세션 명령으로는 시작 재고를 만들 수 없다.)
         static Rig FullCounterRig(int extraWarehouse = 0)
         {
-            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCounterCapacity = 4 });
+            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialCapCounter = 4 });
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 14);
             rig.Sim.Shop.AddToWarehouse(ItemId.Rations, 10);
             if (extraWarehouse > 0) rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, extraWarehouse);
@@ -142,8 +142,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void ConfirmDisplay_is_all_or_nothing_when_the_warehouse_cannot_take_the_returned_goods()
         {
-            // 창고를 꽉 채워 둔다(포션 10 + 식량 10 + 철검 80 = 100/100): 포션을 내리면 4개가 들어갈 자리가 없다.
-            var rig = FullCounterRig(extraWarehouse: 80);
+            // 창고를 꽉 채워 둔다(포션 10 + 식량 10 + 철검 30 = 50/50): 포션을 내리면 4개가 들어갈 자리가 없다.
+            var rig = FullCounterRig(extraWarehouse: 30);
             var s = rig.Session;
             Assert.AreEqual(0, s.Shop.Warehouse.Overflow);
             Assert.AreEqual(s.Shop.Warehouse.EffectiveCapacity, s.Shop.Warehouse.Used);
@@ -194,19 +194,6 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Discard(ItemId.Potion, 6).Ok);
             Assert.AreEqual(4, s.DisplayDraft.LineOf(ItemId.Potion).Target);
             Assert.IsTrue(s.DisplayDraft.CanConfirm.Ok);
-        }
-
-        [Test]
-        public void Expanding_the_counter_raises_the_maximum()
-        {
-            var rig = FullCounterRig();
-            var s = rig.Session;
-            Assert.AreEqual(0, s.DisplayDraft.LineOf(ItemId.Rations).MaxTarget);
-            int step = s.Upgrades.ZoneOf(ExpansionZone.Counter).Step;
-
-            Assert.IsTrue(s.Expand(ExpansionZone.Counter).Ok);
-            Assert.AreEqual(4 + step, s.Shop.Counter.Capacity);
-            Assert.AreEqual(System.Math.Min(10, step), s.DisplayDraft.LineOf(ItemId.Rations).MaxTarget);
         }
     }
 }

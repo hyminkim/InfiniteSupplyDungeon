@@ -1,5 +1,6 @@
 using System;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Session;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -32,8 +33,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var rumourCardPrefab = BuildRumourCardPrefab();
 
             var info = BuildInfoTab(tabHost, dayBannerPrefab, rumourCardPrefab);
-            var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Materials.Length, out _);
-            var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Materials.Length, out _);
+            var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, cardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _);
+            var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, cardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _);
             var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
             var warehouse = BuildWarehouseTab(tabHost, summaryPrefab);
 

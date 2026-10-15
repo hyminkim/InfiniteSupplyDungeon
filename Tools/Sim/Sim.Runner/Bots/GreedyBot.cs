@@ -6,12 +6,11 @@ using InfiniteSupplyDungeon.Session;
 namespace Sim.Runner.Bots
 {
     /// <summary>
-    /// 마진을 보고 움직이는 봇. 순서: 수리 → 연구 → 작업장 확장 → 매입 → 진열 → 과적 비우기.
+    /// 마진을 보고 움직이는 봇. 순서: 수리 → 매입 → 진열 → 과적 비우기. (v1.1 빌드에는 골드 연구·확장이 없다.)
     /// - 매입: 완제품 시세 ≥ 1.2 · 투입량 · 재료 시세인 재료만, 마진이 큰 것부터, 창고 빈 자리와 골드가 허락하는 만큼.
     ///   한 줄씩 초안을 세우고 바로 확정한다. 산 뒤에는 재료를 작업장에 넣을 수 있는 만큼 넣는다(<see cref="BotUtil.CraftAll"/>).
     /// - 진열: 시세가 높은 완제품부터 매대를 채운다(꽉 찼으면 더 싼 진열품을 창고로 내리고 바꾼다).
-    /// - 수리: 창고가 손상됐고 골드 ≥ 수리비 2배. 연구: 가장 많이 팔린 완제품, 골드 ≥ 비용 5배.
-    /// - 확장: 어제 작업장이 제한 요인이었고(창고에 못 넣은 재료가 남음) 골드 ≥ 작업장 1칸 확장비 5배. 확장은 ShopOps(Trade)에서만 한다.
+    /// - 수리: 창고가 손상됐고 골드 ≥ 수리비 2배(수리는 즉시 반영된다).
     /// - 과적: 가치가 가장 낮은 것부터 버린다.
     /// 판매 누계는 정산 단계에서 영업 결과(<see cref="GameSession.Business"/>)를 읽어 쌓는다 — 다음 ShopOps가 열리면 사라지는 값이라서다.
     /// </summary>
@@ -19,20 +18,15 @@ namespace Sim.Runner.Bots
     {
         const double MarginThreshold = 1.2;
         const int RepairGoldFactor = 2;
-        const int ResearchGoldFactor = 5;
-        const int ExpandGoldFactor = 5;
 
         readonly RecipeBook recipes = RecipeBook.Default;
         readonly long[] soldTotals = new long[ItemIds.Count];
-        bool workshopWasFull;
 
         public string Name => "greedy";
 
         public void Trade(GameSession session)
         {
             Repair(session);
-            Research(session);
-            ExpandWorkshop(session);
             Buy(session);
             Display(session);
             BotUtil.ClearOverflow(session);
@@ -56,47 +50,19 @@ namespace Sim.Runner.Bots
         void Repair(GameSession session)
         {
             var repair = session.Upgrades.Repair;
-            if (!repair.Damaged || repair.Scheduled || !repair.CanAfford) return;
+            if (!repair.Damaged || !repair.CanAfford) return;
             if (session.Shop.Gold >= RepairGoldFactor * repair.Cost)
                 session.RepairWarehouse();
-        }
-
-        void Research(GameSession session)
-        {
-            ItemId best = default;
-            long bestSold = 0;
-            foreach (var product in ItemIds.Products)
-            {
-                if (soldTotals[(int)product] > bestSold)
-                {
-                    best = product;
-                    bestSold = soldTotals[(int)product];
-                }
-            }
-            if (bestSold == 0) return;
-
-            var row = session.Upgrades.ResearchOf(best);
-            if (session.Shop.Gold >= ResearchGoldFactor * row.NextCost && row.CanAfford)
-                session.Research(best);
-        }
-
-        void ExpandWorkshop(GameSession session)
-        {
-            if (!workshopWasFull) return;
-            var zone = session.Upgrades.ZoneOf(ExpansionZone.Workshop);
-            if (!zone.CanAfford) return;
-            if (session.Shop.Gold >= ExpandGoldFactor * zone.NextCost)
-                session.Expand(ExpansionZone.Workshop);
         }
 
         void Buy(GameSession session)
         {
             var quote = session.Quote;
             var candidates = new List<(ItemId material, double margin)>();
-            foreach (var material in ItemIds.Materials)
+            foreach (var material in ShopCatalog.TradeMaterials)
             {
                 var recipe = recipes.OfMaterial(material);
-                double cost = (double)recipe.InputCount * quote.RowOf(material).Price;
+                double cost = (double)recipe.InputCount * quote.RowOf(material).Price / recipe.OutputCount; // 완제품 1개당 재료비
                 if (cost <= 0) continue;
                 double margin = quote.RowOf(recipe.Product).Price / cost;
                 if (margin >= MarginThreshold) candidates.Add((material, margin));
@@ -121,7 +87,7 @@ namespace Sim.Runner.Bots
                 if (!session.ConfirmBuy().Ok) session.ClearBuy();
             }
 
-            workshopWasFull = BotUtil.CraftAll(session);
+            BotUtil.CraftAll(session);
         }
 
         void Display(GameSession session)

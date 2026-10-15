@@ -9,13 +9,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 모바일 UI의 유일한 <see cref="ISessionView"/>. <c>Changed</c>를 구독해 단계별 화면을 보여 주고 활성 화면의 <c>Refresh</c>를 부른다:
     /// ShopOps → ShopOps 화면, Business → 영업 화면(들어올 때 한 번만 연출 시작), Settlement → 영업 화면(마지막 모습) + 결산 창,
     /// Night → 밤 전투 화면(들어올 때 한 번만 연출 시작). 창고 정리 창은 어느 단계에서든 열려 있으면 같이 갱신한다.
-    /// 표시 텍스트용 ItemTable·EventTable을 들고 있다가 아래 화면들에 넘긴다.
+    /// 표시 텍스트용 ItemTable을 들고 있다가 아래 화면들에 넘긴다.
     /// "새 하루 시작"(ShopOps로 돌아왔는데 Day가 다르거나 첫 바인딩)을 감지해 <see cref="DayStarted"/>를 올린다.
     /// </summary>
     public sealed class GameScreenRouter : MonoBehaviour, ISessionView
     {
         [SerializeField] ItemTable items;
-        [SerializeField] EventTable events;
         [SerializeField] ShopOpsScreen shopOps;
         [SerializeField] BusinessScreen business;
         [SerializeField] SettlementPopup settlement;
@@ -30,7 +29,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public event Action DayStarted;
 
         public ItemTable Items => items;
-        public EventTable Events => events;
 
         public void Bind(GameSession s)
         {
@@ -79,16 +77,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     lastShopOpsDay = day;
                     DayStarted?.Invoke();
                 }
-                if (shopOps != null) shopOps.Refresh(session, items, events);
+                if (shopOps != null) shopOps.Refresh(session, items);
             }
             else if (isBusiness)
             {
                 // 연출은 Business에 들어올 때만 시작한다(그 사이의 Changed로 다시 시작하지 않는다).
-                if (entered && business != null) business.Begin(session, items, events);
+                if (entered && business != null) business.Begin(session, items);
             }
             else if (isSettlement)
             {
-                if (business != null) business.ShowFinal(session, items, events);
+                if (business != null) business.ShowFinal(session, items);
                 if (settlement != null)
                 {
                     if (entered) settlement.Open();

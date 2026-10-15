@@ -13,7 +13,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// </summary>
     public sealed class TradeTab : ShopTabView
     {
-        [Tooltip("ItemIds.Materials 순서")]
+        [Tooltip("ShopCatalog.TradeMaterials 순서")]
         [SerializeField] QuantityCard[] cards;
         [SerializeField] SummaryBar summary;
 
@@ -29,9 +29,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (wired) return;
             wired = true;
-            for (int i = 0; i < cards.Length && i < ItemIds.Materials.Length; i++)
+            for (int i = 0; i < cards.Length && i < ShopCatalog.TradeMaterials.Count; i++)
             {
-                var material = ItemIds.Materials[i];
+                var material = ShopCatalog.TradeMaterials[i];
                 cards[i].ValueRequested += v => OnValue(material, v);
                 cards[i].MaxRequested += () => OnMax(material);
             }
@@ -61,7 +61,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Redraw();
         }
 
-        public override void Refresh(GameSession s, ItemTable itemTable, EventTable events)
+        public override void Refresh(GameSession s, ItemTable itemTable)
         {
             Wire();
             session = s;
@@ -76,9 +76,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var quote = session.Quote;
             if (draft == null || quote == null) return;
 
-            for (int i = 0; i < cards.Length && i < ItemIds.Materials.Length; i++)
+            for (int i = 0; i < cards.Length && i < ShopCatalog.TradeMaterials.Count; i++)
             {
-                var material = ItemIds.Materials[i];
+                var material = ShopCatalog.TradeMaterials[i];
                 var line = draft.LineOf(material);
                 var row = quote.RowOf(material);
                 var card = cards[i];

@@ -36,7 +36,7 @@ namespace InfiniteSupplyDungeon.Tests.App
 
         static bool IsScalar(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(double);
 
-        // init 설정자가 있는 int/long/double 프로퍼티(배열·ExpansionCosts·계산 프로퍼티는 빠진다).
+        // init 설정자가 있는 int/long/double 프로퍼티(배열·계산 프로퍼티는 빠진다).
         static List<PropertyInfo> ScalarParameterProperties() =>
             typeof(SimulationParameters).GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .Where(p => p.SetMethod != null && p.SetMethod.IsPublic && IsScalar(p.PropertyType))
@@ -64,9 +64,7 @@ namespace InfiniteSupplyDungeon.Tests.App
                 var e = property.GetValue(expected);
                 var a = property.GetValue(actual);
 
-                if (property.PropertyType == typeof(ExpansionCostTable))
-                    AssertSameExpansion((ExpansionCostTable)e, (ExpansionCostTable)a);
-                else if (property.PropertyType.IsArray)
+                if (property.PropertyType.IsArray)
                     AssertSameArray(property.Name, (Array)e, (Array)a);
                 else
                     Assert.AreEqual(e, a, property.Name);
@@ -77,22 +75,7 @@ namespace InfiniteSupplyDungeon.Tests.App
         {
             Assert.AreEqual(expected.Length, actual.Length, $"{name}.Length");
             for (int i = 0; i < expected.Length; i++)
-                Assert.AreEqual(expected.GetValue(i), actual.GetValue(i), $"{name}[{(ItemId)i}]");
-        }
-
-        static void AssertSameExpansion(ExpansionCostTable expected, ExpansionCostTable actual)
-        {
-            foreach (ExpansionZone zone in Enum.GetValues(typeof(ExpansionZone)))
-            {
-                Assert.AreEqual(expected.StepOf(zone), actual.StepOf(zone), $"{zone} step");
-                foreach (int capacity in new[] { 0, 20, 100, 250, 1000 })
-                    Assert.AreEqual(expected.NextCostOf(zone, capacity), actual.NextCostOf(zone, capacity), $"{zone} next cost at {capacity}");
-
-                var e = expected.CurveOf(zone);
-                var a = actual.CurveOf(zone);
-                Assert.AreEqual(e.BaseUnitCost, a.BaseUnitCost, $"{zone} base");
-                Assert.AreEqual(e.GrowthPerHundredCapacity, a.GrowthPerHundredCapacity, $"{zone} growth");
-            }
+                Assert.AreEqual(expected.GetValue(i), actual.GetValue(i), $"{name}[{i}]");
         }
 
         // ── b) 프로퍼티 ↔ 필드 짝 ───────────────────────────────
@@ -101,7 +84,7 @@ namespace InfiniteSupplyDungeon.Tests.App
         public void EveryScalarParameter_HasAMatchingField()
         {
             var properties = ScalarParameterProperties();
-            Assert.Greater(properties.Count, 60, "스칼라 프로퍼티를 못 찾았다 — 리플렉션 필터가 어긋났다.");
+            Assert.Greater(properties.Count, 30, "스칼라 프로퍼티를 못 찾았다 — 리플렉션 필터가 어긋났다.");
 
             foreach (var property in properties)
             {
@@ -161,26 +144,53 @@ namespace InfiniteSupplyDungeon.Tests.App
             var table = NewTable();
             var materials = RowList<MaterialBalance>(table, "materials");
             materials.Single(m => m.id == ItemId.Leather).baseBuyPrice = 77;
-            materials.Single(m => m.id == ItemId.Leather).supplyWeight = 2.5;
+            materials.Single(m => m.id == ItemId.Leather).ratio = 0.5;
             materials.Single(m => m.id == ItemId.Foodstuff).baseBuyPrice = 9;
+            materials.Single(m => m.id == ItemId.ManaStone).baseBuyPrice = 333;
 
             var products = RowList<ProductBalance>(table, "products");
             products.Single(p => p.id == ItemId.Potion).baseValue = 33;
-            products.Single(p => p.id == ItemId.Rations).competitorInitialShelf = 9;
+            products.Single(p => p.id == ItemId.Rations).initialGuildStock = 9;
+            products.Single(p => p.id == ItemId.IronSword).buyWeight = 2.5;
 
             var result = BalanceTableConverter.ToParameters(table);
 
             Assert.AreEqual(77, result.BaseBuyPrice[(int)ItemId.Leather]);
             Assert.AreEqual(9, result.BaseBuyPrice[(int)ItemId.Foodstuff]);
-            Assert.AreEqual(10, result.BaseBuyPrice[(int)ItemId.IronOre]);
+            Assert.AreEqual(333, result.BaseBuyPrice[(int)ItemId.ManaStone]);
+            Assert.AreEqual(150, result.BaseBuyPrice[(int)ItemId.IronOre]);
             Assert.AreEqual(0, result.BaseBuyPrice[(int)ItemId.IronSword], "완제품 칸의 매입가는 0이다.");
-            Assert.AreEqual(2.5, result.SupplyRatioBaseWeight[(int)ItemId.Leather]);
-            Assert.AreEqual(1.0, result.SupplyRatioBaseWeight[(int)ItemId.IronOre]);
-            Assert.AreEqual(1.0, result.SupplyRatioBaseWeight[(int)ItemId.Potion], "재료가 아닌 칸의 가중치도 1.0이다(Domain 기본값).");
+            Assert.AreEqual(0.5, result.MaterialRatio[(int)ItemId.Leather]);
+            Assert.AreEqual(0.15, result.MaterialRatio[(int)ItemId.IronOre]);
+            Assert.AreEqual(0.15, result.MaterialRatio[(int)ItemId.ManaStone]);
+            Assert.AreEqual(0.0, result.MaterialRatio[(int)ItemId.Potion], "원재료가 아닌 칸의 배분율은 0이다.");
             Assert.AreEqual(33, result.BaseValue[(int)ItemId.Potion]);
-            Assert.AreEqual(0, result.BaseValue[(int)ItemId.IronOre], "재료 칸의 가치는 0이다.");
-            Assert.AreEqual(9, result.CompetitorInitialShelf[(int)ItemId.Rations]);
-            Assert.AreEqual(0, result.CompetitorInitialShelf[(int)ItemId.IronSword]);
+            Assert.AreEqual(0, result.BaseValue[(int)ItemId.IronOre], "원재료 칸의 가치는 0이다.");
+            Assert.AreEqual(9, result.InitialGuildProductStock[(int)ItemId.Rations]);
+            Assert.AreEqual(20, result.InitialGuildProductStock[(int)ItemId.IronSword]);
+            Assert.AreEqual(0, result.InitialGuildProductStock[(int)ItemId.IronOre]);
+            Assert.AreEqual(2.5, result.BuyWeight[(int)ItemId.IronSword]);
+            Assert.AreEqual(4.0, result.BuyWeight[(int)ItemId.Rations]);
+            Assert.AreEqual(0.0, result.BuyWeight[(int)ItemId.Herb], "원재료 칸의 구매 가중치는 0이다.");
+        }
+
+        [Test]
+        public void EventCountWeights_AreCopiedNotShared()
+        {
+            var table = NewTable();
+            typeof(BalanceTable).GetField("eventCountWeights", AnyInstance).SetValue(table, new[] { 0.1, 0.2, 0.3, 0.4 });
+
+            var result = BalanceTableConverter.ToParameters(table);
+
+            CollectionAssert.AreEqual(new[] { 0.1, 0.2, 0.3, 0.4 }, result.EventCountWeights);
+            result.EventCountWeights[0] = 9;
+            Assert.AreEqual(0.1, table.EventCountWeights[0], "도메인 쪽 배열을 고쳐도 SO가 바뀌지 않는다.");
+        }
+
+        [Test]
+        public void DefaultTable_PassesDomainValidation()
+        {
+            Assert.DoesNotThrow(() => BalanceTableConverter.ToParameters(NewTable()).Validate());
         }
 
         [Test]
@@ -232,21 +242,6 @@ namespace InfiniteSupplyDungeon.Tests.App
             RowList<MaterialBalance>(table, "materials").Add(new MaterialBalance { id = ItemId.IronSword, baseBuyPrice = 1 });
 
             Assert.Throws<ArgumentException>(() => BalanceTableConverter.ToParameters(table));
-        }
-
-        [Test]
-        public void ExpansionRows_LandInTheRightZones()
-        {
-            var table = NewTable();
-            typeof(BalanceTable).GetField("workshopExpansion", AnyInstance).SetValue(table, new ExpansionCurveRow(3, 4, 5));
-
-            var costs = BalanceTableConverter.ToParameters(table).ExpansionCosts;
-
-            Assert.AreEqual(3, costs.StepOf(ExpansionZone.Workshop));
-            Assert.AreEqual(4, costs.CurveOf(ExpansionZone.Workshop).BaseUnitCost);
-            Assert.AreEqual(5, costs.CurveOf(ExpansionZone.Workshop).GrowthPerHundredCapacity);
-            Assert.AreEqual(10, costs.StepOf(ExpansionZone.Warehouse), "다른 구역은 그대로다.");
-            Assert.AreEqual(5, costs.StepOf(ExpansionZone.Counter));
         }
 
         [Test]

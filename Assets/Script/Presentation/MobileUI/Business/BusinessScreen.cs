@@ -61,7 +61,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         GameSession session;
         ItemTable items;
-        EventTable events;
         bool wired;
 
         readonly int[] displayed = new int[4];
@@ -96,11 +95,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         // ── 진입 ────────────────────────────────────────────────
 
         /// <summary>Business 단계에 들어올 때 한 번. 연출을 처음부터 시작한다.</summary>
-        public void Begin(GameSession s, ItemTable itemTable, EventTable eventTable)
+        public void Begin(GameSession s, ItemTable itemTable)
         {
             Wire();
             StopAnimation();
-            Bind(s, itemTable, eventTable);
+            Bind(s, itemTable);
             ReadNumbers();
             ShowNumbers();
             if (skipButton != null) skipButton.gameObject.SetActive(true);
@@ -108,22 +107,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         /// <summary>Settlement 단계(또는 연출 없이 들어올 때): 연출을 멈추고 마지막 모습으로 둔다.</summary>
-        public void ShowFinal(GameSession s, ItemTable itemTable, EventTable eventTable)
+        public void ShowFinal(GameSession s, ItemTable itemTable)
         {
             Wire();
             StopAnimation();
-            Bind(s, itemTable, eventTable);
+            Bind(s, itemTable);
             if (openedDay != s.Day) ReadNumbers(); // 영업 연출 없이 결산에 들어온 경우의 안전판
             ApplyFinalNumbers();
             ShowNumbers();
             if (skipButton != null) skipButton.gameObject.SetActive(false);
         }
 
-        void Bind(GameSession s, ItemTable itemTable, EventTable eventTable)
+        void Bind(GameSession s, ItemTable itemTable)
         {
             session = s;
             items = itemTable;
-            events = eventTable;
             if (subText != null) subText.text = s.Day + "일차 - 오후";
         }
 
@@ -170,8 +168,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var rumours = new List<string>();
             var morning = session.Morning;
-            if (morning != null && morning.Day == session.Day && events != null)
-                foreach (var rumour in morning.Rumours) rumours.Add(events.PhraseTextOf(rumour.PhraseId));
+            // TODO(step 4): 소문 문구를 ContentTable(RumourSpec)에서 PhraseId로 찾는다. 도메인 소문이 비어 있는 동안은 말풍선에 쓸 소문이 없다.
+            if (morning != null && morning.Day == session.Day)
+                foreach (var rumour in morning.Rumours) rumours.Add("#" + rumour.PhraseId);
 
             var plans = BusinessPlan.Build(customers, sold, rumours, session.Day);
 

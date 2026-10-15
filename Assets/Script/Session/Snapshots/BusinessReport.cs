@@ -20,7 +20,7 @@ namespace InfiniteSupplyDungeon.Session
     }
 
     /// <summary>
-    /// 영업 개시 결과(연출의 재료). ★ 플레이어 몫만 있다 — 경쟁 상점이 얼마나 팔았는지는 플레이어가 알 수 없는 정보다.
+    /// 영업 개시 결과(연출의 재료). ★ 플레이어 몫만 있다 — 길드 매장이 얼마나 팔았는지는 플레이어가 알 수 없는 정보다.
     /// Business 단계부터 다음 ShopOps 시작까지 유지된다(봇·UI가 정산 단계에서 다시 읽을 수 있게).
     /// </summary>
     public sealed class BusinessReport

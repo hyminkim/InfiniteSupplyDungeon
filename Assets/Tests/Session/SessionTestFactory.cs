@@ -25,30 +25,19 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
     internal static class SessionTestFactory
     {
-        // 두 출처 모두 어떤 토픽에도 걸리는 문구가 있어 매일 소문이 두 개 뜬다.
-        public static readonly NewsPhraseEntry[] Phrases =
-        {
-            new NewsPhraseEntry(100, RumourSource.GuildInformant, NewsTopic.SupplyUp | NewsTopic.SupplyDown | NewsTopic.SupplySteady),
-            new NewsPhraseEntry(101, RumourSource.GuildInformant, NewsTopic.SupplyUp | NewsTopic.SupplyDown | NewsTopic.SupplySteady),
-            new NewsPhraseEntry(102, RumourSource.GuildInformant, NewsTopic.SupplyUp | NewsTopic.SupplyDown | NewsTopic.SupplySteady),
-            new NewsPhraseEntry(200, RumourSource.Tavern, NewsTopic.CashRich | NewsTopic.CashPoor),
-            new NewsPhraseEntry(201, RumourSource.Tavern, NewsTopic.Threat | NewsTopic.Calm),
-            new NewsPhraseEntry(202, RumourSource.Tavern, NewsTopic.CashRich | NewsTopic.CashPoor | NewsTopic.Threat | NewsTopic.Calm),
-        };
-
         public static readonly ItemId[] AllItems = (ItemId[])Enum.GetValues(typeof(ItemId));
 
         // 세션은 1일차 ShopOps에서 바로 시작한다(아침 보고·시세표는 ShopOps 안에서 읽는다).
-        public static Rig NewRig(int seed = 1, SimulationParameters p = null, bool withPhrases = true, int presentationSeed = 0)
+        public static Rig NewRig(int seed = 1, SimulationParameters p = null, int presentationSeed = 0)
         {
-            var sim = new EconomySimulation(p ?? SimulationParameters.Default, new Random(seed), null, withPhrases ? Phrases : null, null);
+            var sim = new EconomySimulation(p ?? SimulationParameters.Default, new Random(seed));
             var session = new GameSession(sim, presentationSeed);
             return new Rig(session, sim);
         }
 
-        // 거의 매일 지고 자주 습격당하는 세계(EconomySimulationTests.Hostile과 같은 값).
+        // 장비 없이 위험도만 큰 세계 — 매일 원정이 실패하고 습격이 난다(P_raid 기본 1.0).
         public static SimulationParameters Hostile() =>
-            new SimulationParameters { InitialWeapons = 0, InitialArmors = 0, InitialDanger = 100000 };
+            new SimulationParameters { InitialDanger = 100000 };
 
         // 창고 과적이 풀릴 때까지 아무 품목이나 버린다(정확히 필요한 만큼만).
         public static void ClearOverflow(GameSession session)
@@ -87,7 +76,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var shop = s.Shop;
             sb.Append(shop.Gold).Append('|')
               .Append(shop.Warehouse.Used).Append('/').Append(shop.Warehouse.EffectiveCapacity).Append('/').Append(shop.Warehouse.BaseCapacity)
-              .Append(shop.Warehouse.Damaged).Append(shop.Warehouse.RepairScheduled).Append('|')
+              .Append(shop.Warehouse.Damaged).Append('|')
               .Append(shop.Counter.Used).Append('/').Append(shop.Counter.Capacity).Append('|')
               .Append(shop.Workshop.Used).Append('/').Append(shop.Workshop.Capacity).Append('|');
             foreach (var row in shop.Items) sb.Append(row.InWarehouse).Append(',').Append(row.OnCounter).Append(',').Append(row.InWorkshop).Append(',').Append(row.AverageCost).Append(';');
@@ -95,8 +84,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             foreach (var row in s.Quote.Rows) sb.Append(row.Price).Append(',').Append(row.AvailableToBuy).Append(';');
 
             var up = s.Upgrades;
-            foreach (var z in up.Zones) sb.Append(z.Capacity).Append(',').Append(z.NextCost).Append(';');
-            foreach (var r in up.Research) sb.Append(r.Level).Append(';');
+            sb.Append(up.Repair.Damaged).Append(',').Append(up.Repair.Cost).Append(';');
 
             var buy = s.BuyDraft;
             if (buy != null) foreach (var l in buy.Lines) sb.Append(l.Quantity).Append(';');
@@ -107,8 +95,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             // 숨은 값도 같이 본다: 명령이 세계를 몰래 움직이지 않았는지.
             var d = s.Debug;
-            sb.Append('|').Append(d.Danger).Append(',').Append(d.Population).Append(',').Append(d.AdventurerCash).Append(',')
-              .Append(d.CompetitorCash).Append(',').Append(d.TotalGold);
+            sb.Append('|').Append(d.Danger).Append(',').Append(d.Population).Append(',').Append(d.MarketCash).Append(',')
+              .Append(d.GuildGold).Append(',').Append(d.TotalGold);
             sb.Append('|').Append(rig.Sim.Day).Append(rig.Sim.Stage);
             return sb.ToString();
         }

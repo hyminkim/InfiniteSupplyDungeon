@@ -174,7 +174,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 Set(row.note, "");
             }
 
-            int upkeepSlot = ItemIds.Materials.Length; // 유지비·기타는 뒤쪽 고정 칸.
+            int upkeepSlot = ShopCatalog.TradeMaterials.Count; // 유지비·기타는 뒤쪽 고정 칸.
             var upkeep = costRows.Length > upkeepSlot ? costRows[upkeepSlot] : null;
             var other = costRows.Length > upkeepSlot + 1 ? costRows[upkeepSlot + 1] : null;
             for (; slot < upkeepSlot && slot < costRows.Length; slot++) Show(costRows[slot], false);

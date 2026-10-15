@@ -18,7 +18,7 @@ namespace InfiniteSupplyDungeon.Presentation
     /// · <see cref="Refresh"/>가 모든 스냅샷을 캐시 필드로 읽고, <c>OnGUI</c>는 캐시만 그린다(OnGUI 안에서 스냅샷을 읽지 않는다).
     /// · 버튼 클릭은 바로 명령을 부르지 않고 큐에 넣어 <c>Update</c>에서 실행한다 — IMGUI는 Layout/Repaint 사이에 컨트롤 수가
     ///   바뀌면 예외를 던지는데, 명령이 상태를 바꾸는 순간이 항상 OnGUI 밖이 되도록 하려는 것이다.
-    /// · 표시 이름·소문 문구는 Data(ItemTable · EventTable)에서 읽는다. 둘 다 선택 사항이며 없으면 enum 이름 / "#id"로 대신한다.
+    /// · 표시 이름은 Data(ItemTable)에서 읽는다. 선택 사항이며 없으면 enum 이름으로 대신한다. 소문 문구는 단계 4(ContentTable)에서 붙인다 — 지금은 "#id"다.
     ///
     /// Presentation 계층 — Session과 Data(표시 텍스트 전용)를 참조한다. Domain은 스냅샷이 싣고 오는 값 enum(ItemId 등)만 쓰고
     /// Domain 서비스는 만들거나 부르지 않는다. App을 참조하지 않는다.
@@ -26,7 +26,6 @@ namespace InfiniteSupplyDungeon.Presentation
     public sealed class DebugSessionView : MonoBehaviour, ISessionView
     {
         [SerializeField] ItemTable items;
-        [SerializeField] EventTable events;
 
         [Tooltip("이 높이(px)를 기준으로 GUI를 비례 확대한다. 화면이 작은 기기에서도 읽히게 한다.")]
         [SerializeField] float referenceHeight = 900f;
@@ -105,8 +104,20 @@ namespace InfiniteSupplyDungeon.Presentation
         {
             var sb = new StringBuilder();
             foreach (var property in typeof(DebugSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-                sb.Append(property.Name).Append(": ").Append(Convert.ToString(property.GetValue(debug), CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append(property.Name).Append(": ").Append(Format(property.GetValue(debug))).Append('\n');
             return sb.ToString();
+        }
+
+        // 배열·목록(길드 재고 등)은 쉼표로 풀어 한 줄에 보여 준다.
+        static string Format(object value)
+        {
+            if (value is System.Collections.IEnumerable list && !(value is string))
+            {
+                var parts = new List<string>();
+                foreach (var element in list) parts.Add(Convert.ToString(element, CultureInfo.InvariantCulture));
+                return "[" + string.Join(", ", parts) + "]";
+            }
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
         }
 
         // 클릭은 큐에 쌓고 Update에서 실행한다(클래스 주석 참조).
@@ -119,7 +130,8 @@ namespace InfiniteSupplyDungeon.Presentation
 
         string NameOf(ItemId id) => items != null ? items.DisplayNameOf(id) : id.ToString();
 
-        string PhraseOf(int phraseId) => events != null ? events.PhraseTextOf(phraseId) : $"#{phraseId}";
+        // TODO(step 4): 소문 문구를 ContentTable(RumourSpec)에서 PhraseId로 찾는다.
+        string PhraseOf(int phraseId) => $"#{phraseId}";
 
         static string SourceLabel(RumourSource source) => source == RumourSource.GuildInformant ? "길드 정보원" : "모험가 주점";
 
@@ -134,16 +146,6 @@ namespace InfiniteSupplyDungeon.Presentation
                 case OutcomeGrade.GreatSuccess: return "대성공";
                 case OutcomeGrade.Success: return "성공";
                 default: return "실패";
-            }
-        }
-
-        static string ZoneLabel(ExpansionZone zone)
-        {
-            switch (zone)
-            {
-                case ExpansionZone.Warehouse: return "창고";
-                case ExpansionZone.Counter: return "매대";
-                default: return "작업장";
             }
         }
 
@@ -439,7 +441,7 @@ namespace InfiniteSupplyDungeon.Presentation
             if (shop == null || shop.Warehouse.Overflow <= 0) return;
 
             int overflow = shop.Warehouse.Overflow;
-            ErrorLine($"창고 과적 {overflow}칸 — 비우거나 창고를 늘려야 진행할 수 있다");
+            ErrorLine($"창고 과적 {overflow}칸 — 비워야 진행할 수 있다");
             foreach (var row in shop.Items)
             {
                 if (row.InWarehouse <= 0) continue;
@@ -455,40 +457,17 @@ namespace InfiniteSupplyDungeon.Presentation
             GUILayout.Space(6);
         }
 
-        // 확장·연구는 ShopOps에서만 한다(정산 중에는 수리만).
+        // v1.1 빌드에는 골드 확장·연구가 없다(창고 수리만). 수리는 즉시 반영된다.
         void DrawUpgrades(bool shopOps)
         {
             if (upgrades == null) return;
 
             Heading("업그레이드");
-            if (shopOps)
-            {
-                foreach (var zone in upgrades.Zones)
-                {
-                    var z = zone.Zone;
-                    GUILayout.BeginHorizontal();
-                    GUILayout.Label($"{ZoneLabel(z)} 용량 {zone.Capacity} (+{zone.Step}) — {Money(zone.NextCost)}G", labelStyle);
-                    Cmd("확장", () => session.Expand(z), zone.CanAfford, 70, true);
-                    GUILayout.EndHorizontal();
-                }
-
-                foreach (var research in upgrades.Research)
-                {
-                    var product = research.Product;
-                    GUILayout.BeginHorizontal();
-                    GUILayout.Label($"연구 {NameOf(product)} Lv{research.Level} — 다음 {Money(research.NextCost)}G", labelStyle);
-                    Cmd("연구", () => session.Research(product), research.CanAfford, 70, true);
-                    GUILayout.EndHorizontal();
-                }
-            }
-
             var repair = upgrades.Repair;
             GUILayout.BeginHorizontal();
-            string repairText = !repair.Damaged ? "창고 정상"
-                : repair.Scheduled ? "창고 파손 — 수리 예약됨(다음 아침 복구)"
-                : $"창고 파손 — 수리 {Money(repair.Cost)}G";
+            string repairText = !repair.Damaged ? "창고 정상" : $"창고 파손 — 수리 {Money(repair.Cost)}G";
             GUILayout.Label(repairText, labelStyle);
-            Cmd("수리", () => session.RepairWarehouse(), repair.Damaged && !repair.Scheduled && repair.CanAfford, 70, true);
+            Cmd("수리", () => session.RepairWarehouse(), repair.Damaged && repair.CanAfford, 70, true);
             GUILayout.EndHorizontal();
         }
 
@@ -549,17 +528,15 @@ namespace InfiniteSupplyDungeon.Presentation
 
         void DrawNight()
         {
-            Heading("밤 — 던전 전투");
+            Heading("밤 — 던전 원정");
             if (night == null)
             {
-                Line("(전투 없음)");
+                Line("(원정 없음)");
                 ContinueButton();
                 return;
             }
 
-            Line($"결과: <b>{GradeLabel(night.Grade)}</b> ({night.Rounds.Count}라운드)");
-            foreach (var round in night.Rounds)
-                Line($"R{round.Round}: 모험가 {round.AdventurerDamage}뎀 · 몬스터 {round.MonsterDamage}뎀 | HP 모험가 {round.AdventurerHp} / 몬스터 {round.MonsterHp}{(round.PotionUsed ? " · 포션" : "")}");
+            Line($"결과: <b>{GradeLabel(night.Grade)}</b>");
 
             GUILayout.Space(6);
             ContinueButton();
@@ -577,7 +554,7 @@ namespace InfiniteSupplyDungeon.Presentation
             if (warehouse.Damaged)
             {
                 ErrorLine($"창고 파손 — 용량 잠김(기본 {warehouse.BaseCapacity} → {warehouse.EffectiveCapacity})");
-                Line(warehouse.RepairScheduled ? "수리 예약됨(다음 아침 복구)" : $"수리 비용 {Money(warehouse.RepairCost)}G");
+                Line($"수리 비용 {Money(warehouse.RepairCost)}G");
             }
             Line($"매대 {shop.Counter.Used}/{shop.Counter.Capacity}");
             Line($"작업장 {shop.Workshop.Used}/{shop.Workshop.Capacity}");

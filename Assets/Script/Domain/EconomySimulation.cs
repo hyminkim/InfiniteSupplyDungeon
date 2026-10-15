@@ -3,517 +3,472 @@ using System.Collections.Generic;
 
 namespace InfiniteSupplyDungeon.Domain
 {
-    /// <summary>하루의 두 단계. 밤은 <see cref="EconomySimulation.EndDay"/> 안에서 한 번에 지나가므로 단계가 아니다.</summary>
+    /// <summary>하루의 단계. 영업 준비(매입·가공·진열)와 결산(정리·하루 종료) 두 단계만 플레이어가 만진다.</summary>
     public enum DayStage
     {
-        /// <summary>①~② 아침 시세가 뜨고 플레이어가 사고 진열하는 단계.</summary>
+        /// <summary>영업 준비 — 순서 ⑥. 매입·가공 등록·진열.</summary>
         Trading,
-        /// <summary>③ 영업이 끝나고 정산(비우기·확장·수리)하는 단계.</summary>
+        /// <summary>결산 — 영업 개시(⑦~⑨) 이후. 창고 정리 후 하루를 끝낸다.</summary>
         Settlement,
     }
 
-    /// <summary>영업 개시 한 번의 결과(도메인_모델.md §4).</summary>
-    public sealed class BusinessResult
-    {
-        /// <summary>모험가 구매(판매 수량·매출).</summary>
-        public PurchaseResult Purchase { get; init; }
-        /// <summary>낸 유지비(싱크).</summary>
-        public long UpkeepPaid { get; init; }
-        /// <summary>골드가 모자라 못 낸 유지비. 아직 빚으로 쌓지 않는다.</summary>
-        public long UpkeepUnpaid { get; init; }
-        /// <summary>플레이어 제작 정산. <see cref="CraftResult.OverflowAfter"/>가 0이 아니면 하루 종료 전에 비워야 한다.</summary>
-        public CraftResult Craft { get; init; }
-        /// <summary>경쟁 상점이 만든 완제품.</summary>
-        public ItemTally CompetitorCrafted { get; init; }
-    }
-
     /// <summary>
-    /// 하룻밤의 결과(도메인_모델.md §4). 아침 화면에는 등급만 보여주고(§6.1-1) 나머지는 로그·테스트·밸런싱용이다.
-    /// <see cref="FiredEventId"/>도 화면에 노출하지 않는다.
-    /// </summary>
-    public sealed class NightResult
-    {
-        /// <summary>방금 끝난 날.</summary>
-        public int Day { get; init; }
-        public CombatOutcome Combat { get; init; }
-        public int WeaponsBroken { get; init; }
-        public int ArmorsBroken { get; init; }
-        public long ManaGold { get; init; }
-        public long LivingCost { get; init; }
-        public int PopulationDelta { get; init; }
-        /// <summary>습격이 없었으면 default(빈 손실, 새 손상 없음).</summary>
-        public RaidLoss Raid { get; init; }
-        /// <summary>밤이 시작될 때의 위험도(전투 판정에 쓰인 값, 이벤트 보정 이전).</summary>
-        public long DangerBefore { get; init; }
-        /// <summary>감소와 회복을 거친 다음 날 아침의 위험도.</summary>
-        public long DangerAfter { get; init; }
-        /// <summary>이번 밤에 발동한 이벤트. 없으면 <see cref="EventScheduler.NoEvent"/>. 로그·테스트 전용.</summary>
-        public int FiredEventId { get; init; }
-        /// <summary>다음 날 아침 게시판의 소문(복사본).</summary>
-        public IReadOnlyList<Rumour> Rumours { get; init; }
-    }
-
-    /// <summary>
-    /// 하루 파이프라인 전체(도메인_모델.md §4). 던전·모험가·플레이어 상점·경쟁 상점·연구·시세·이벤트·소문을 소유하고,
-    /// 명령의 단계 검사와 밤의 순서를 한곳에서 정한다. 하위 클래스들은 자기 규칙만 지키고 단계·일일 물량 상한은 여기서 본다.
+    /// 일일 순환의 오케스트레이터(명세 v1.1 §2.2 순서표 ①~⑪). **하루 순서의 유일한 소유자**다 — 계산 모델(Engine/*)은 서로를 모르고,
+    /// 상태 클래스(<see cref="PlayerShop"/>, <see cref="AdventurerMarket"/>, <see cref="GuildState"/>, <see cref="DungeonState"/>)는 공식을 모른다.
+    /// 이 클래스가 모델을 정해진 순서로 부르고 결과를 상태에 적는다. 플레이어 명령(CanX/X)도 여기로 들어와 단계(Trading/Settlement)를 검사한다.
     ///
-    /// ★ 골드는 세 주머니(플레이어·경쟁 상점·모험가) 사이를 **이동**만 한다 — 원천은 마석 금화 하나, 싱크는 생활비·유지비·
-    /// 확장·연구·수리 다섯이다. 그래서 <see cref="TotalGold"/> == <see cref="ExpectedTotalGold"/>가 늘 성립해야 하고, 테스트가 매일 검사한다.
+    /// 흐름: <see cref="Initialize"/>(1일 차 아침, §2.3) → [매입·가공·진열] → <see cref="OpenBusiness"/>(⑦~⑨) → [창고 정리] →
+    /// <see cref="EndDay"/>(⑩~⑪, Day++, 다음 날 아침 ①~④⑤) → ...
     ///
-    /// ★ rng는 <see cref="Initialize"/>(4회)와 <see cref="EndDay"/>(전투 3 + 이벤트 0/2 + 공급 4 + 소문 0~3)에서만 뽑는다.
-    /// 명령과 <see cref="OpenBusiness"/>는 절대 뽑지 않는다 — 플레이어가 무엇을 하든 같은 시드가 같은 세계를 낳는다.
+    /// 난수 규율(결정성): 난수는 <see cref="EndDay"/>에서만 뽑는다. 순서는 (1) 철검 EquippedWeapon개 각각 NextDouble 1회,
+    /// (2) 갑옷 EquippedArmor개 각각 1회, (3) 원정이 실패이고 0 &lt; P_raid &lt; 1일 때만 습격 판정 NextDouble 1회 — <see cref="PostExpedition.Resolve"/>의 순서 그대로다.
+    /// 플레이어 명령과 <see cref="OpenBusiness"/>와 아침 처리는 난수를 쓰지 않는다. 그래서 같은 시드 + 같은 명령열이면 시세·결과가 항상 같다.
+    ///
+    /// 통화 원장(§1.2, §5.10): 새 통화가 생기는 곳은 길드의 마석 왕국 납품(<see cref="MagicIssuedTotal"/>) 한 곳, 사라지는 곳은 수리비·유지비뿐이다.
+    /// 그 밖의 모든 이동(매입·판매·길드 매입)은 Shop.Gold / Guild.Gold / Adventurers.Cash 사이의 이동이라
+    /// <see cref="TotalGold"/> == <see cref="ExpectedTotalGold"/>가 모든 명령 뒤에 성립해야 한다. 사건 즉시형(골드 증감)은 이번 빌드 범위가 아니다.
+    ///
+    /// 시차 체인(§2.4): 원재료 시세(②)는 전일 완제품 시세(PrevProductPrice)와 전일 원재료 소화율을, 완제품 시세(④)는 당일 원재료 시세와 전일 완제품 소화율을 읽는다.
+    /// PrevXxx 저장은 ⑨(영업 개시 끝)에서 한다.
+    ///
+    /// 판단(명세 모호 — "어느 D인가"): 명세 §5.1은 Supply_value의 D를 "원정을 수행한 당일 위험도 D_t(갱신 전 값)"로 못박았다. 그래서 ①의 Supply_value는
+    /// 갱신 전 D_t로 구해 ②의 P_min(= Base × Cost_total / Supply_value)에도 그대로 쓰인다. 반면 §5.4의 P_max 위험도 항(1 + (D−100)/200 × 2)과 §5.2의 N은
+    /// "오늘의 시장 상태"를 묘사하는 입력이라 갱신 후 D_{t+1}, N_{t+1}(= 새 날의 Dungeon.Danger, Adventurers.Population)을 쓴다.
+    /// 이렇게 읽어야 1일 차(D0)에서 2일 차로 넘어갈 때 완제품 시세 상한이 새 날의 위험도를 반영하고, 대성공(D 하락)·실패(D 상승)가 이튿날 시세에 즉시 보인다는
+    /// §5.1 설계 의도("익일 장비 시세가 디플레이션")와 맞는다. 되돌리려면 StartNextMorning의 danger 인자만 바꾸면 된다.
+    ///
+    /// 판단(명세 공백): 사건·소문 선정(⑤)은 단계 3의 몫이라 <see cref="SelectEventsAndRumours"/>가 빈 훅으로 ④ 바로 뒤에 놓여 있다. 1일 차는 호출하지 않는다(§2.3).
+    /// 판단(명세 공백): 결산 단계(Settlement)에서도 창고→매대 이동(SetCounter)을 허용한다 — §5.7-2 창고 정리의 1단계가 "매대 이동"이기 때문이다.
+    /// 매입과 작업장 투입은 Trading 전용이다.
     ///
     /// Domain 계층 — UnityEngine에 의존하지 않는다.
     /// </summary>
     public sealed class EconomySimulation
     {
-        readonly SimulationParameters p;
         readonly Random rng;
-        readonly RecipeBook recipes;
-        readonly MarketModel marketModel;
-        readonly EventScheduler events;
-        readonly NewsModel news;
+        readonly List<Rumour> todayRumours = new List<Rumour>();
 
-        // 오늘 플레이어가 아직 살 수 있는 길드 할당 잔여, 그리고 오늘 실제로 산 수량(수요 집계용). ItemId가 인덱스다.
-        readonly int[] playerQuotaRemaining = new int[ItemIds.Count];
-        readonly int[] playerBoughtToday = new int[ItemIds.Count];
+        // 시세와 시차 체인 상태(§4.3.3).
+        int[] currentRawPrice;          // CurrentRawPrice
+        int[] currentProductPrice;      // CurrentProductPrice
+        int[] prevProductPrice;         // PrevProductPrice (⑨에서 저장)
+        double[] prevRawCR;             // PrevRawCR
+        double[] prevProductCR;         // PrevProductCR
+        int[] yesterdayRawPrice;        // 시세표 Delta 계산용(어제의 원재료 시세). 1일 차는 null.
+        int[] yesterdayProductPrice;    // 시세표 Delta 계산용(어제의 완제품 시세). 1일 차는 null.
 
-        ItemTally competitorQuotaToday;
-        ItemTally playerSupplyToday;
-        ItemTally competitorBoughtToday;
-        long totalSupplyToday;
+        // 오늘의 채굴·매입 상태.
+        MiningResult mining;
+        readonly int[] boughtByPlayer = new int[ItemIds.Count];
+        int[] qtyGuildToday = new int[ItemIds.Count];
+        int foodBoughtToday;            // ⑦에서 모험가가 산 식량 = 원정 식량 충족의 근거(§5.8)
 
-        DailyQuote quote;
-        Rumour[] rumoursToday = Array.Empty<Rumour>();
         bool initialized;
+        DailyQuote quote;
+        bool quoteDirty = true;
 
-        public EconomySimulation(SimulationParameters parameters, Random rng, RecipeBook recipes = null,
-            NewsPhraseEntry[] phrases = null, EventDefinitionData[] events = null)
+        public SimulationParameters Parameters { get; }
+        public RecipeBook Recipes { get; }
+        public IEffectModifiers Effects { get; }
+
+        /// <summary><see cref="Initialize"/>(1일 차 아침)를 이미 불렀는가. Session이 "이미 시작한 시뮬레이션인가"를 가리는 데 쓴다.
+        public bool IsInitialized => initialized;
+
+        public int Day { get; private set; } = 1;
+        public DayStage Stage { get; private set; } = DayStage.Trading;
+
+        public PlayerShop Shop { get; }
+        public AdventurerMarket Adventurers { get; }
+        public DungeonState Dungeon { get; }
+        public GuildState Guild { get; }
+
+        /// <summary>마지막 영업의 결과. 첫 영업 전에는 null.</summary>
+        public BusinessResult LastBusiness { get; private set; }
+
+        /// <summary>마지막 밤의 결과. 첫 밤 전에는 default(Day == 0).</summary>
+        public NightResult LastNight { get; private set; }
+
+        /// <summary>오늘 공시된 소문. 단계 3(사건 레이어) 전까지는 비어 있다.</summary>
+        public IReadOnlyList<Rumour> TodayRumours => todayRumours;
+
+        // ── 통화 원장 ────────────────────────────────────────────
+
+        /// <summary>시작 시점의 전체 통화(플레이어 + 길드 + 모험가).</summary>
+        public long InitialTotalGold { get; }
+        /// <summary>마석 왕국 납품으로 새로 발행된 누적 통화 — 유일한 발행원(§1.2).</summary>
+        public long MagicIssuedTotal { get; private set; }
+        /// <summary>창고 수리비로 소멸한 누적 통화.</summary>
+        public long RepairSpentTotal { get; private set; }
+        /// <summary>창고 유지비로 소멸한 누적 통화.</summary>
+        public long MaintPaidTotal { get; private set; }
+
+        // ── 디버그 조회(시뮬레이션·개발용; 플레이어 스냅샷으로는 내보내지 않는다) ──
+        /// <summary>전일 원재료 소화율 PrevRawCR(ItemId 인덱스). 개발·시뮬레이션 전용 읽기 창구.</summary>
+        public IReadOnlyList<double> PrevRawCR => prevRawCR;
+        /// <summary>전일 완제품 소화율 PrevProductCR(ItemId 인덱스). 개발·시뮬레이션 전용 읽기 창구.</summary>
+        public IReadOnlyList<double> PrevProductCR => prevProductCR;
+
+        public long TotalGold => Shop.Gold + Guild.Gold + Adventurers.Cash;
+        public long ExpectedTotalGold => InitialTotalGold + MagicIssuedTotal - RepairSpentTotal - MaintPaidTotal;
+
+        public EconomySimulation(SimulationParameters parameters, Random rng, RecipeBook recipes = null, IEffectModifiers effects = null)
         {
-            p = parameters ?? throw new ArgumentNullException(nameof(parameters));
-            p.Validate();
+            Parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
             this.rng = rng ?? throw new ArgumentNullException(nameof(rng));
-            this.recipes = recipes ?? RecipeBook.Default;
+            Recipes = recipes ?? RecipeBook.Default;
+            Effects = effects ?? NoEffects.Instance;
 
-            Dungeon = new DungeonState(p);
-            Adventurers = new AdventurerMarket(p);
-            Shop = new PlayerShop(p, this.recipes);
-            Competitor = new CompetitorShop(p);
-            Research = new ResearchState();
-            marketModel = new MarketModel(p);
-            this.events = new EventScheduler(p, events);
-            news = new NewsModel(phrases, p);
+            Shop = new PlayerShop(parameters, Recipes);
+            Adventurers = new AdventurerMarket(parameters);
+            Dungeon = new DungeonState(parameters);
+            Guild = new GuildState(parameters);
 
             InitialTotalGold = TotalGold;
         }
 
-        // ── 읽기 전용 노출 ───────────────────────────────────────
+        // ── 조회 ─────────────────────────────────────────────────
 
-        public int Day { get; private set; }
-        public DayStage Stage { get; private set; } = DayStage.Trading;
-        /// <summary>오늘 시세표. <see cref="Initialize"/> 전에는 default라 읽을 수 없다.</summary>
-        public DailyQuote CurrentQuote => quote;
-        public PlayerShop Shop { get; }
-        public AdventurerMarket Adventurers { get; }
-        public DungeonState Dungeon { get; }
-        public CompetitorShop Competitor { get; }
-        public ResearchState Research { get; }
-        public SimulationParameters Parameters => p;
-        /// <summary>제작 레시피(Session이 투입 수량·완제품을 알아야 한다).</summary>
-        public RecipeBook Recipes => recipes;
-
-        /// <summary>이번 판의 마지막 영업 개시 결과. 첫 <see cref="OpenBusiness"/> 전에는 null.</summary>
-        public BusinessResult LastBusiness { get; private set; }
-        /// <summary>어젯밤의 결과. 1일차에는 null.</summary>
-        public NightResult LastNight { get; private set; }
-        /// <summary>오늘 아침 소문의 복사본. 1일차는 비어 있다.</summary>
-        public IReadOnlyList<Rumour> TodayRumours => Array.AsReadOnly((Rumour[])rumoursToday.Clone());
-
-        /// <summary>오늘 플레이어가 길드에서 더 살 수 있는 재료 수량(그날 안 사면 밤에 소멸한다, §4.2-3.1).</summary>
-        public int RemainingQuotaOf(ItemId material)
+        /// <summary>오늘의 공시 시세표. 원재료는 매입가, 완제품은 판매가, 등락은 어제 대비다. MarketStock은 지금 더 살 수 있는 시장 매물이다.</summary>
+        public DailyQuote CurrentQuote
         {
-            if (!ItemIds.IsMaterial(material)) throw new ArgumentException($"{material}은(는) 재료가 아니다.", nameof(material));
-            return playerQuotaRemaining[(int)material];
+            get
+            {
+                if (!initialized) throw new InvalidOperationException("Initialize를 먼저 불러야 시세표가 있다.");
+                if (quoteDirty)
+                {
+                    quote = BuildQuote();
+                    quoteDirty = false;
+                }
+                return quote;
+            }
         }
 
-        /// <summary>
-        /// ★ 장비 기준 전투력 = N · CpBasePerCapita. 오늘의 식량·포션을 아직 사기 전이라 식량 배율(굶음 페널티)이 들어가지 않는다.
-        /// 영업 개시 구매의 deficit, 시세, 소문이 모두 이 값을 쓴다 — CpTotal을 쓰면 아침마다 식량이 0이라 페널티가 항상 걸린다.
-        /// </summary>
-        public double EquipmentBaselineCp => Adventurers.Population * Adventurers.CpBasePerCapita(Research, p);
+        /// <summary>오늘 이 원재료를 시장에서 더 살 수 있는 수량(Qty_market − 오늘 이미 산 수량). 원재료가 아니면 0.</summary>
+        public int RemainingMarketSupplyOf(ItemId raw)
+        {
+            if (!initialized || !ItemIds.IsMaterial(raw)) return 0;
+            return Math.Max(0, mining.Market[(int)raw] - boughtByPlayer[(int)raw]);
+        }
 
-        // ── 골드 장부 ────────────────────────────────────────────
-
-        /// <summary>생성 시점의 세 주머니 합.</summary>
-        public long InitialTotalGold { get; }
-        /// <summary>지금의 세 주머니 합(플레이어 + 경쟁 상점 + 모험가).</summary>
-        public long TotalGold => Shop.Gold + Competitor.Cash + Adventurers.Cash;
-
-        /// <summary>누적 원천: 마석 금화.</summary>
-        public long ManaGoldTotal { get; private set; }
-        /// <summary>누적 싱크: 모험가 생활비.</summary>
-        public long LivingCostTotal { get; private set; }
-        public long UpkeepPaidTotal { get; private set; }
-        public long ExpansionSpentTotal { get; private set; }
-        public long ResearchSpentTotal { get; private set; }
-        public long RepairSpentTotal { get; private set; }
-
-        /// <summary>★ Formula: Initial + ManaGold − LivingCost − Upkeep − Expansion − Research − Repair. 항상 <see cref="TotalGold"/>와 같아야 한다.</summary>
-        public long ExpectedTotalGold =>
-            InitialTotalGold + ManaGoldTotal - LivingCostTotal - UpkeepPaidTotal - ExpansionSpentTotal - ResearchSpentTotal - RepairSpentTotal;
-
-        // ── 시작 ─────────────────────────────────────────────────
+        // ── 1일 차 아침 (§2.3) ───────────────────────────────────
 
         /// <summary>
-        /// 1일차 아침을 차린다: 공급(배율 1.0, rng 4회) → 길드 할당 → 기준 시세 → 경쟁 상점 아침 매입. 두 번 부르면 예외.
-        /// 1일차에는 어젯밤도 소문도 없다.
+        /// 1일 차 아침: 원정 결과 없이 Supply_value = α × D0 × 1.0, 길드 쿼터 분리(이월 0), 원재료·완제품 시세 = BasePrice,
+        /// ③ 길드 쿼터 매입(전일 ProductCR 대신 InitialConsumptionRate 가중)과 마석 납품. 사건 선정(⑤)은 생략한다.
+        /// 한 번만 부를 수 있다.
         /// </summary>
         public void Initialize()
         {
             if (initialized) throw new InvalidOperationException("Initialize는 한 번만 부를 수 있다.");
+            var p = Parameters;
 
-            Day = 1;
-            var supply = Dungeon.ProduceSupply(1.0, rng, events, p);
-            AssignQuota(supply);
-            quote = marketModel.Initial(Day, playerSupplyToday, Research);
-            CompetitorMorningBuy();
+            prevRawCR = FilledCR(p.InitialConsumptionRate);
+            prevProductCR = FilledCR(p.InitialConsumptionRate);
 
-            rumoursToday = Array.Empty<Rumour>();
-            Stage = DayStage.Trading;
+            // ① 채굴 입고 — 1일 차 특례: Supply_value = α × D0 × 1.0 (이월 0).
+            mining = MiningModel.Compute(MiningModel.Day1SupplyValue(p), p, Guild.BacklogArray, Effects);
+
+            // ② 원재료 시세 — 1일 차 특례: BasePrice.
+            currentRawPrice = RawPriceModel.Day1Prices(p);
+
+            // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월.
+            RunGuildQuotaPurchase();
+
+            // ④ 완제품 시세 — 1일 차 특례: BasePrice. 2일 차 계산의 PrevProductPrice도 이 값이다(§4.3.3).
+            currentProductPrice = ProductPriceModel.Day1Prices(p);
+            prevProductPrice = (int[])currentProductPrice.Clone();
+
+            // ⑤ 사건·소문 선정 — 1일 차는 생략(§2.3). 소문은 비어 있다(EVT-000/RUM-000 고정 공시는 단계 3).
+            todayRumours.Clear();
+
             initialized = true;
+            Day = 1;
+            Stage = DayStage.Trading;
+            quoteDirty = true;
         }
 
-        // ── 명령: 거래 단계 ──────────────────────────────────────
+        // ── 명령: 매입 (⑥-1) ────────────────────────────────────
 
-        /// <summary>재료 매입 가능 여부. 단계 → 인자 → 길드 잔여량 → 골드 순으로 본다.</summary>
-        public DomainError CanBuy(ItemId material, int quantity)
+        public DomainError CanBuy(ItemId raw, int quantity)
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: false);
-            if (error != DomainError.None) return error;
-
+            if (!InTrading) return DomainError.WrongStage;
+            if (!ItemIds.IsMaterial(raw)) return DomainError.NotAMaterial;
             if (quantity <= 0) return DomainError.InvalidQuantity;
-            if (!ItemIds.IsMaterial(material)) return DomainError.NotAMaterial;
-            if (quantity > playerQuotaRemaining[(int)material]) return DomainError.QuotaExceeded;
-            return Shop.CanBuy(material, quantity, quote[material].Price);
+            if (quantity > RemainingMarketSupplyOf(raw)) return DomainError.QuotaExceeded;
+            return Shop.CanBuy(raw, quantity, currentRawPrice[(int)raw]);
         }
 
-        /// <summary>
-        /// 길드에서 재료를 산다(시세표 가격). ★ 낸 돈은 모험가에게 간다 — 폐쇄계라 싱크가 아니라 이동이다
-        /// (경쟁 상점의 아침 매입과 같다). 오늘 산 양은 잔여 할당에서 빠지고 재료 수요로 집계된다. 쓴 금액을 돌려준다.
-        /// </summary>
-        public long Buy(ItemId material, int quantity)
+        /// <summary>시장에서 원재료를 산다(§5.5-1). 대금은 플레이어 골드에서 모험가 자금으로 옮겨간다. 낸 금액을 돌려준다.</summary>
+        public long Buy(ItemId raw, int quantity)
         {
-            DomainErrors.ThrowIfError(CanBuy(material, quantity), nameof(Buy));
+            DomainErrors.ThrowIfError(CanBuy(raw, quantity), nameof(Buy));
 
-            long paid = Shop.Buy(material, quantity, quote[material].Price);
-            Adventurers.EarnGold(paid);
-            playerQuotaRemaining[(int)material] -= quantity;
-            playerBoughtToday[(int)material] += quantity;
-            return paid;
+            long cost = Shop.Buy(raw, quantity, currentRawPrice[(int)raw]);
+            Adventurers.Earn(cost);
+            boughtByPlayer[(int)raw] += quantity;
+            quoteDirty = true;
+            return cost;
         }
+
+        // ── 명령: 진열·가공 등록 (⑥-2, ⑥-3) ─────────────────────
 
         public DomainError CanSetCounter(ItemId product, int target)
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: true);
-            if (error != DomainError.None) return error;
+            if (!initialized) return DomainError.WrongStage;
             return Shop.CanSetCounter(product, target);
         }
 
+        /// <summary>매대 진열 수량을 target으로 맞춘다. Trading은 물론 Settlement의 창고 정리(매대 이동, §5.7-2)에서도 쓴다.</summary>
         public void SetCounter(ItemId product, int target)
         {
             DomainErrors.ThrowIfError(CanSetCounter(product, target), nameof(SetCounter));
             Shop.SetCounter(product, target);
         }
 
-        /// <summary>연구 가능 여부. (프로퍼티 <see cref="Research"/>와 이름이 겹쳐 명령은 ResearchProduct다.)</summary>
-        public DomainError CanResearchProduct(ItemId product)
-        {
-            var error = CheckStage(allowTrading: true, allowSettlement: false);
-            if (error != DomainError.None) return error;
-            return Research.CanResearch(product, Shop.Gold, p);
-        }
-
-        /// <summary>연구 레벨을 올린다. 연구비는 싱크다. 낸 금액을 돌려준다.</summary>
-        public long ResearchProduct(ItemId product)
-        {
-            DomainErrors.ThrowIfError(CanResearchProduct(product), nameof(ResearchProduct));
-
-            long cost = Research.CostOfNext(product, p);
-            Shop.Spend(cost);
-            Research.Advance(product);
-            ResearchSpentTotal += cost;
-            return cost;
-        }
-
-        /// <summary>창고의 재료를 가공 횟수(batches)만큼 작업장으로 옮길 수 있는지(거래 단계 전용).</summary>
         public DomainError CanLoadWorkshop(ItemId material, int batches)
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: false);
-            if (error != DomainError.None) return error;
+            if (!InTrading) return DomainError.WrongStage;
             return Shop.CanLoadWorkshop(material, batches);
         }
 
-        /// <summary>수동 제작의 투입. 영업 개시 때 작업장의 재료가 제작된다. rng를 쓰지 않는다.</summary>
+        /// <summary>창고의 원재료를 batches번 가공할 만큼 작업장에 올린다(§5.5-2, 취소 불가). 완제품은 영업 개시 때 입고된다.</summary>
         public void LoadWorkshop(ItemId material, int batches)
         {
             DomainErrors.ThrowIfError(CanLoadWorkshop(material, batches), nameof(LoadWorkshop));
             Shop.LoadWorkshop(material, batches);
         }
 
-        // ── 명령: 어느 단계에서든 ────────────────────────────────
+        // ── 명령: 창고 정리·수리 (모든 단계) ─────────────────────
 
         public DomainError CanDiscard(ItemId item, int quantity)
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: true);
-            if (error != DomainError.None) return error;
+            if (!initialized) return DomainError.WrongStage;
             return Shop.CanDiscard(item, quantity);
         }
 
+        /// <summary>창고에서 0G로 폐기한다(§5.7-2). 통화는 움직이지 않는다.</summary>
         public void Discard(ItemId item, int quantity)
         {
             DomainErrors.ThrowIfError(CanDiscard(item, quantity), nameof(Discard));
             Shop.Discard(item, quantity);
         }
 
-        /// <summary>지금 이 확장에 드는 비용(창고에 과적이 있으면 긴급 배율 포함). 인자가 잘못되면 0이 아니라 예외다.</summary>
-        public long QuoteExpansion(ExpansionZone zone, int amount) => Shop.QuoteExpansion(p.ExpansionCosts, zone, amount);
-
-        public DomainError CanExpand(ExpansionZone zone, int amount)
+        public DomainError CanRepair()
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: false);
-            if (error != DomainError.None) return error;
-            if (amount <= 0) return DomainError.InvalidQuantity;
-            return Shop.CanExpand(zone, amount, QuoteExpansion(zone, amount));
+            if (!initialized) return DomainError.WrongStage;
+            return Shop.CanRepair();
         }
 
-        /// <summary>구역 용량을 늘린다. 비용은 싱크다. 낸 금액을 돌려준다.</summary>
-        public long Expand(ExpansionZone zone, int amount)
+        /// <summary>창고 수리(§5.9-2): 즉시 반영, 수리비는 시스템으로 소멸한다(<see cref="RepairSpentTotal"/>). 낸 금액을 돌려준다.</summary>
+        public long Repair()
         {
-            DomainErrors.ThrowIfError(CanExpand(zone, amount), nameof(Expand));
-
-            long cost = QuoteExpansion(zone, amount);
-            Shop.Expand(zone, amount, cost);
-            ExpansionSpentTotal += cost;
-            return cost;
-        }
-
-        public DomainError CanScheduleRepair()
-        {
-            var error = CheckStage(allowTrading: true, allowSettlement: true);
-            if (error != DomainError.None) return error;
-            return Shop.CanScheduleRepair();
-        }
-
-        /// <summary>수리비를 내고 다음 날 아침 복구를 예약한다. 수리비는 싱크다. 낸 금액을 돌려준다.</summary>
-        public long ScheduleRepair()
-        {
-            DomainErrors.ThrowIfError(CanScheduleRepair(), nameof(ScheduleRepair));
-
-            long cost = Shop.ScheduleRepair();
+            DomainErrors.ThrowIfError(CanRepair(), nameof(Repair));
+            long cost = Shop.Repair();
             RepairSpentTotal += cost;
             return cost;
         }
 
-        // ── 영업 개시 ────────────────────────────────────────────
+        // ── 영업 개시 (⑦~⑨) ─────────────────────────────────────
 
         public DomainError CanOpenBusiness()
         {
-            var error = CheckStage(allowTrading: true, allowSettlement: false);
-            if (error != DomainError.None) return error;
+            if (!InTrading) return DomainError.WrongStage;
             if (Shop.Overflow > 0) return DomainError.OverflowNotCleared;
             return DomainError.None;
         }
 
         /// <summary>
-        /// 영업 개시. 순서: 모험가 구매 → 유지비 → 플레이어 제작 → 경쟁 상점 제작. rng를 쓰지 않는다.
-        ///
-        /// ★ 구매에 넘기는 cpTotal은 <see cref="EquipmentBaselineCp"/>다 — 오늘의 식량·포션을 아직 사기 전이고,
-        /// CpTotal은 식량 0으로 보고 굶음 페널티를 걸어 버린다. 제작은 구매 뒤라 오늘 만든 물건은 오늘 팔리지 않는다(리드타임 1일).
+        /// 영업을 개시하고 결산(⑦~⑨)을 실행한다. Stage는 Settlement가 된다. 이 안에는 난수가 없다.
         /// </summary>
         public BusinessResult OpenBusiness()
         {
             DomainErrors.ThrowIfError(CanOpenBusiness(), nameof(OpenBusiness));
+            var p = Parameters;
 
-            var purchase = AdventurerPurchasing.Run(Adventurers, quote, Shop, Competitor, Research,
-                Dungeon.Danger, EquipmentBaselineCp, events, p);
+            // ⑦ 모험가 구매 — 플레이어 매대 + 길드 재고가 하나의 시장, 예산은 Adventurers.Cash.
+            var playerSupply = new int[ItemIds.Count];
+            foreach (var product in ItemIds.Products) playerSupply[(int)product] = Shop.CounterOf(product);
 
-            var (upkeepPaid, upkeepUnpaid) = Shop.PayUpkeep();
-            UpkeepPaidTotal += upkeepPaid;
+            var market = MarketClearing.Clear(p, Adventurers.Population, Adventurers.EquippedWeapons, Adventurers.EquippedArmors,
+                Adventurers.HeldPotion, Adventurers.Cash, currentProductPrice, playerSupply, Guild.ProductStockArray, prevProductCR);
 
-            var craft = Shop.Craft(recipes);
-            var competitorCrafted = Competitor.CraftAll(recipes);
-            // 밸런싱 손잡이(기본 0.1, 기획서 0): 제작 직후 진열대 감모. rate가 0이면 아무 일도 없다.
-            Competitor.DecayShelf(p.CompetitorShelfDecayRate);
+            foreach (var product in ItemIds.Products)
+            {
+                int j = (int)product;
+                if (market.SoldPlayer[j] > 0) Shop.SellFromCounter(product, market.SoldPlayer[j], currentProductPrice[j]);
+                if (market.SoldGuild[j] > 0) Guild.SellProduct(product, market.SoldGuild[j]);
+            }
+            Guild.Earn(market.GuildRevenue);
+            Adventurers.Spend(market.TotalRevenue);
+            Adventurers.AddEquipment(market.Sold(ItemId.IronSword), market.Sold(ItemId.LeatherArmor));
+            Adventurers.AddPotions(market.Sold(ItemId.Potion));
+            foodBoughtToday = market.Sold(ItemId.Rations); // 식량은 소모품 — 원정 식량 충족률의 근거로 오늘만 기억한다.
+
+            // ⑧ 가공품 입고(플레이어·길드) → 창고 유지비. 창고 초과 정리는 Settlement 단계에서 플레이어가 한다(CanEndDay).
+            var playerCrafted = Shop.Craft(Recipes);
+
+            var guildCrafting = GuildCrafting.Craft(Recipes, Guild.RawStockArray, Effects);
+            Guild.ApplyCrafting(guildCrafting.Products, guildCrafting.RawLeftover);
+            var guildCraftedBuilder = new ItemTally.Builder();
+            foreach (var product in ItemIds.Products) guildCraftedBuilder.Add(product, guildCrafting.Products[(int)product]);
+
+            var upkeep = Shop.PayUpkeep();
+            MaintPaidTotal += upkeep.paid;
+
+            // ⑨ 소화율과 완제품 시세를 전일 값으로 저장한다(§2.2 주석, §2.4).
+            foreach (var product in ItemIds.Products) prevProductCR[(int)product] = market.ProductCR[(int)product];
+            foreach (var raw in ItemIds.Materials)
+            {
+                int i = (int)raw;
+                prevRawCR[i] = RawPriceModel.RawCR(boughtByPlayer[i], qtyGuildToday[i], mining.Avail[i], prevRawCR[i]);
+            }
+            prevProductPrice = (int[])currentProductPrice.Clone();
 
             Stage = DayStage.Settlement;
-            LastBusiness = new BusinessResult
-            {
-                Purchase = purchase,
-                UpkeepPaid = upkeepPaid,
-                UpkeepUnpaid = upkeepUnpaid,
-                Craft = craft,
-                CompetitorCrafted = competitorCrafted,
-            };
+            quoteDirty = true;
+
+            LastBusiness = new BusinessResult(Day, market, playerCrafted, guildCraftedBuilder.Build(), upkeep.paid, upkeep.unpaid);
             return LastBusiness;
         }
 
-        // ── 하루 종료(밤) ────────────────────────────────────────
+        // ── 하루 종료 (⑩~⑪ → 다음 날 아침) ──────────────────────
 
         public DomainError CanEndDay()
         {
-            var error = CheckStage(allowTrading: false, allowSettlement: true);
-            if (error != DomainError.None) return error;
+            if (!initialized || Stage != DayStage.Settlement) return DomainError.WrongStage;
             if (Shop.Overflow > 0) return DomainError.OverflowNotCleared;
             return DomainError.None;
         }
 
         /// <summary>
-        /// 밤을 지나 다음 날 아침을 차린다. ★ 순서(도메인_모델.md §4)를 바꾸면 결과가 달라진다:
-        /// 전투 → 소진·파손 → 마석 금화·생활비·성장(감소 전 위험도) → 습격 → 위험도 감소·회복 → 이벤트 진행 →
-        /// 날짜·수리·공급·할당·시세 → 경쟁 상점 아침 매입 → 소문. rng는 전투 3 + 이벤트 0/2 + 공급 4 + 소문 0~3.
+        /// 야간(⑩~⑪)을 실행하고 Day를 올려 다음 날 아침(①~④, ⑤ 훅)까지 처리한다. 난수는 여기서만 뽑는다. Stage는 Trading으로 돌아온다.
         /// </summary>
         public NightResult EndDay()
         {
             DomainErrors.ThrowIfError(CanEndDay(), nameof(EndDay));
+            var p = Parameters;
 
-            int endedDay = Day;
-            long dangerBefore = Dungeon.Danger;
+            int dayDone = Day;
+            double dangerBefore = Dungeon.Danger; // D_t — 갱신 전 값(§5.1: Supply_value 기준)
+            double populationBefore = Adventurers.Population;
 
-            // 1. 전투 — 오늘 산 식량·포션으로.
-            var combat = CombatResolver.Resolve(Adventurers, Dungeon, Research, events, rng, p);
-            var grade = combat.Grade;
+            // ⑩ 원정 진격: 장비·오늘 산 식량·보유 포션으로 시뮬레이션한다(난수 없음).
+            var expedition = ExpeditionSimulator.SimulateFromEquipment(p, dangerBefore, populationBefore,
+                Adventurers.EquippedWeapons, Adventurers.EquippedArmors, foodBoughtToday, Adventurers.HeldPotion, Effects.Fatigue());
+            Adventurers.UsePotions(expedition.PotionsUsed);
+            foodBoughtToday = 0; // 식량은 출정 시 100% 소모된다(§5.9-1).
 
-            // 2. 오늘 산 소모품 소진, 장비 파손.
-            var (weaponsBroken, armorsBroken) = Adventurers.ConsumeAndBreak(p);
+            // ⑪ 원정 후처리: 철검 파손 → 갑옷 파손 → 습격 판정(난수는 이 순서로만 소비) → 위험도·인구.
+            var post = PostExpedition.Resolve(p, expedition.Grade, expedition.Progress, Adventurers.EquippedWeapons,
+                Adventurers.EquippedArmors, dangerBefore, populationBefore, rng, Effects);
+            Adventurers.Break(post.BrokenWeapons, post.BrokenArmors);
 
-            // 3. 마석 금화(원천) → 생활비(싱크) → 성장. 셋 다 ★ 위험도 감소 이전 값을 쓴다.
-            long manaGold = AdventurerMarket.ManaGold(grade, dangerBefore, p);
-            Adventurers.EarnGold(manaGold);
-            ManaGoldTotal += manaGold;
-            long livingCost = Adventurers.PayLivingCost(p);
-            LivingCostTotal += livingCost;
-            int populationDelta = Adventurers.Grow(grade, dangerBefore, p);
+            RaidLoss raidLoss = default;
+            if (post.Raid) raidLoss = Shop.Raid();
 
-            // 4. 습격 — 실패한 밤 중 굴림에 걸렸을 때만.
-            RaidLoss raid = default;
-            if (combat.RaidTriggered)
-                raid = Shop.Raid();
+            Dungeon.ApplyNight(expedition.Grade, expedition.Progress, post.NextDanger);
+            Adventurers.SetPopulation(post.NextPopulation);
 
-            // 5. 위험도: 승리 감소 다음에 회복. 회복은 방금 끝난 날 기준(Regen(t)의 t).
-            Dungeon.ApplyOutcome(grade, p);
-            Dungeon.Regenerate(endedDay, p);
-
-            // 6. 내일의 이벤트 충격.
-            events.Advance(rng);
-
-            // 7. 날짜 넘김: 예약 수리 반영 → 오늘 등급의 공급 → 할당 → 시세.
             Day++;
-            Shop.ApplyScheduledRepair();
-
-            long previousSupplyTotal = totalSupplyToday;
-            var demandYesterday = MaterialDemandOfEndedDay();
-
-            var supply = Dungeon.ProduceSupply(p.SupplyMultOf(grade), rng, events, p);
-            AssignQuota(supply); // 플레이어가 어제 못 산 몫은 여기서 그냥 사라진다.
-
-            double baselineCp = EquipmentBaselineCp;
-            var inputs = new MarketInputs
-            {
-                MaterialDemandYesterday = demandYesterday,
-                TotalSupplyToday = supply,
-                PlayerSupplyToday = playerSupplyToday,
-                ShelvedProducts = ShelvedProducts(),
-                Population = Adventurers.Population,
-                EquippedWeapons = Adventurers.EquippedWeapons,
-                EquippedArmors = Adventurers.EquippedArmors,
-                CpTotal = baselineCp,
-                Danger = Dungeon.Danger,
-                Research = Research,
-            };
-            quote = marketModel.Next(Day, quote, inputs);
-
-            // 8. 경쟁 상점 아침 매입.
-            CompetitorMorningBuy();
-
-            // 9. 소문.
-            var context = new NewsContext
-            {
-                TodaySupplyTotal = supply.Total,
-                YesterdaySupplyTotal = previousSupplyTotal,
-                Cash = Adventurers.Cash,
-                Population = Adventurers.Population,
-                AvgCost = p.AverageProductValue,
-                Deficit = AdventurerMarket.Deficit(baselineCp, Dungeon.Danger, p),
-            };
-            var rumours = news.SelectRumours(context, rng, events.FiredPhraseIds, events.FiredAmbiguousPhraseIds);
-            rumoursToday = new Rumour[rumours.Count];
-            for (int i = 0; i < rumoursToday.Length; i++) rumoursToday[i] = rumours[i];
-
             Stage = DayStage.Trading;
-            LastNight = new NightResult
-            {
-                Day = endedDay,
-                Combat = combat,
-                WeaponsBroken = weaponsBroken,
-                ArmorsBroken = armorsBroken,
-                ManaGold = manaGold,
-                LivingCost = livingCost,
-                PopulationDelta = populationDelta,
-                Raid = raid,
-                DangerBefore = dangerBefore,
-                DangerAfter = Dungeon.Danger,
-                FiredEventId = events.FiredEventId,
-                Rumours = Array.AsReadOnly((Rumour[])rumoursToday.Clone()),
-            };
-            return LastNight;
+
+            var night = new NightResult(dayDone, expedition.Grade, expedition.Depth, expedition.Progress, expedition.Turns,
+                expedition.PotionsUsed, post.BrokenWeapons, post.BrokenArmors, post.Raid, raidLoss,
+                post.NextPopulation - populationBefore, dangerBefore, post.NextDanger);
+            LastNight = night;
+
+            StartNextMorning(MiningModel.SupplyValue(dangerBefore, expedition.Grade, expedition.Progress, p));
+            return night;
         }
 
-        // ── 내부 ─────────────────────────────────────────────────
+        // ── 아침 처리 (2일 차 이후, ①~⑤) ────────────────────────
 
-        // 초기화 전에는 어떤 명령도 받지 않는다(Stage 기본값이 Trading이라 따로 막아야 한다).
-        DomainError CheckStage(bool allowTrading, bool allowSettlement)
+        void StartNextMorning(double supplyValue)
         {
-            if (!initialized) return DomainError.WrongStage;
-            bool allowed = Stage == DayStage.Trading ? allowTrading : allowSettlement;
-            return allowed ? DomainError.None : DomainError.WrongStage;
+            var p = Parameters;
+
+            // 어제 시세 보관(시세표 Delta용).
+            yesterdayRawPrice = currentRawPrice;
+            yesterdayProductPrice = currentProductPrice;
+
+            // 하루 단위 기록 초기화.
+            Array.Clear(boughtByPlayer, 0, boughtByPlayer.Length);
+
+            // ① 채굴 입고: 전날 밤 결과로 산출한 Supply_value(갱신 전 D_t 기준) + 길드 미매입 이월분으로 쿼터를 분리한다.
+            mining = MiningModel.Compute(supplyValue, p, Guild.BacklogArray, Effects);
+
+            // ② 원재료 시세: 전일 완제품 시세 + 전일 원재료 소화율 + Supply_value + 오늘의 N. (시차 체인 §2.4)
+            currentRawPrice = RawPriceModel.Compute(p, Recipes, supplyValue, Adventurers.Population, prevProductPrice, prevRawCR);
+
+            // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월.
+            RunGuildQuotaPurchase();
+
+            // ④ 완제품 시세: 당일 원재료 시세 + 전일 완제품 소화율 + 갱신 후 D + ③ 이후의 MarketCash + N. (판단: 클래스 주석 참조)
+            currentProductPrice = ProductPriceModel.Compute(p, Recipes, currentRawPrice, prevProductCR, Dungeon.Danger,
+                Adventurers.Cash, Adventurers.Population);
+
+            // ⑤ 사건·소문 선정 (단계 3에서 채운다).
+            SelectEventsAndRumours();
+
+            quoteDirty = true;
         }
 
-        // 하루 공급을 길드 할당으로 나누고 플레이어 몫과 오늘 매입 집계를 새로 시작한다.
-        void AssignQuota(ItemTally supply)
+        /// <summary>
+        /// ⑤ 사건·소문 선정 훅(명세 §5.11, §5.12): 기간 차감·만료 제거 → 발생 수 추첨 → 사건 선택(소문 중복 탈락) → 소문 공시.
+        /// 단계 3에서 구현한다. 지금은 아무 일도 하지 않고 소문 목록을 비운다. 2일 차 이후 아침에만 불린다(1일 차는 §2.3 특례로 생략).
+        /// 단계 3에서 난수를 쓰게 되면 이 클래스의 "난수는 EndDay에서만" 규율 문구를 함께 고쳐야 한다.
+        /// </summary>
+        void SelectEventsAndRumours()
         {
-            GuildQuota.Split(supply, p, out competitorQuotaToday, out playerSupplyToday);
-            totalSupplyToday = supply.Total;
-            foreach (var material in ItemIds.Materials)
+            todayRumours.Clear();
+        }
+
+        // ── 공통 ─────────────────────────────────────────────────
+
+        /// <summary>
+        /// ③ 길드 쿼터 매입을 실행해 상태에 반영한다: 길드 금고 → 모험가 자금(MarketCash)으로 매입 대금 이동, 마석 납품 대금 발행(길드 금고),
+        /// 마석 외 원재료는 길드 원재료 재고로 입고, 못 산 잔량은 이월.
+        /// 예산은 시작 시점의 길드 금고만이다(<see cref="GuildPurchaseModel"/> 판단). 가중치는 전일 완제품 소화율이다.
+        /// </summary>
+        void RunGuildQuotaPurchase()
+        {
+            var purchase = GuildPurchaseModel.Purchase(Parameters, Recipes, mining.Quota, currentRawPrice, Guild.Gold, prevProductCR);
+
+            Guild.Spend(purchase.Spend);
+            Adventurers.Earn(purchase.Spend);
+            Guild.Earn(purchase.MagicDelivery);
+            MagicIssuedTotal += purchase.MagicDelivery;
+
+            foreach (var raw in ItemIds.Materials)
+                if (purchase.GuildRawIntake[(int)raw] > 0) Guild.ReceiveRaw(raw, purchase.GuildRawIntake[(int)raw]);
+            Guild.SetBacklog(purchase.Backlog);
+            qtyGuildToday = purchase.QtyGuild;
+        }
+
+        bool InTrading => initialized && Stage == DayStage.Trading;
+
+        double[] FilledCR(double value)
+        {
+            var a = new double[ItemIds.Count];
+            for (int i = 0; i < a.Length; i++) a[i] = value;
+            return a;
+        }
+
+        DailyQuote BuildQuote()
+        {
+            var quotes = new ItemQuote[ItemIds.Count];
+            foreach (var raw in ItemIds.Materials)
             {
-                playerQuotaRemaining[(int)material] = playerSupplyToday[material];
-                playerBoughtToday[(int)material] = 0;
+                int i = (int)raw;
+                quotes[i] = ItemQuote.WithPrevious(currentRawPrice[i], yesterdayRawPrice == null ? (int?)null : yesterdayRawPrice[i],
+                    RemainingMarketSupplyOf(raw));
             }
-        }
-
-        // 경쟁 상점이 오늘 아침 산 것. 낸 돈은 모험가에게 돌아간다(이동).
-        void CompetitorMorningBuy()
-        {
-            var (bought, spent) = Competitor.MorningBuy(competitorQuotaToday, quote, p);
-            Adventurers.EarnGold(spent);
-            competitorBoughtToday = bought;
-        }
-
-        // 방금 끝난 날 두 상점이 산 재료 수량 — 재료 가격의 수요 쪽. AssignQuota가 집계를 지우기 전에 읽어야 한다.
-        ItemTally MaterialDemandOfEndedDay()
-        {
-            var builder = new ItemTally.Builder();
-            foreach (var material in ItemIds.Materials)
-                builder.Add(material, playerBoughtToday[(int)material] + competitorBoughtToday[material]);
-            return builder.Build();
-        }
-
-        // 시세 시점의 진열 재고: 플레이어 매대 + 경쟁 상점 진열대.
-        ItemTally ShelvedProducts()
-        {
-            var builder = new ItemTally.Builder();
             foreach (var product in ItemIds.Products)
-                builder.Add(product, Shop.CounterOf(product) + Competitor.ShelfOf(product));
-            return builder.Build();
+            {
+                int j = (int)product;
+                quotes[j] = ItemQuote.WithPrevious(currentProductPrice[j], yesterdayProductPrice == null ? (int?)null : yesterdayProductPrice[j], 0);
+            }
+            return new DailyQuote(Day, quotes);
         }
     }
 }

@@ -16,7 +16,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>정보 탭의 하위 패널(시장 가격 공시·길드 게시판)이 따르는 공통 바탕.</summary>
     public abstract class InfoPanel : MonoBehaviour
     {
-        public abstract void Refresh(GameSession session, ItemTable items, EventTable events);
+        public abstract void Refresh(GameSession session, ItemTable items);
     }
 
     /// <summary>
@@ -38,7 +38,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         InfoSubTab current = InfoSubTab.Quote;
         GameSession session;
         ItemTable items;
-        EventTable events;
         bool wired;
 
         public InfoSubTab CurrentSubTab => current;
@@ -77,7 +76,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             bool changed = tab != current;
             current = tab;
             ApplyVisual();
-            if (session != null && panels[(int)current] != null) panels[(int)current].Refresh(session, items, events);
+            if (session != null && panels[(int)current] != null) panels[(int)current].Refresh(session, items);
             if (changed) RaiseIllustrationChanged();
         }
 
@@ -94,13 +93,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        public override void Refresh(GameSession s, ItemTable itemTable, EventTable eventTable)
+        public override void Refresh(GameSession s, ItemTable itemTable)
         {
             Wire();
             session = s;
             items = itemTable;
-            events = eventTable;
-            if (panels[(int)current] != null) panels[(int)current].Refresh(session, items, events);
+            if (panels[(int)current] != null) panels[(int)current].Refresh(session, items);
         }
     }
 }

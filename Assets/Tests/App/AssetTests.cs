@@ -28,23 +28,32 @@ namespace InfiniteSupplyDungeon.Tests.App
         }
 
         [Test]
+        public void BalanceTableAsset_EqualsTheDomainDefaults()
+        {
+            // 에셋이 코드 기본값과 어긋나면(필드를 추가하고 에셋을 안 바꿨을 때 등) 여기서 걸린다.
+            var expected = SimulationParameters.Default;
+            var actual = BalanceTableConverter.ToParameters(Load<BalanceTable>("BalanceTable"));
+
+            foreach (var property in typeof(SimulationParameters).GetProperties())
+            {
+                if (property.GetIndexParameters().Length > 0 || property.SetMethod == null) continue;
+                var e = property.GetValue(expected);
+                var a = property.GetValue(actual);
+                if (e is Array ea) CollectionAssert.AreEqual(ea, (Array)a, property.Name);
+                else Assert.AreEqual(e, a, property.Name);
+            }
+        }
+
+        [Test]
         public void RecipeTableAsset_Converts_ToFourRecipes()
         {
             var book = RecipeTableConverter.ToRecipeBook(Load<RecipeTable>("RecipeTable"));
 
-            foreach (var material in ItemIds.Materials) Assert.IsTrue(book.HasRecipeFor(material), material.ToString());
-        }
-
-        [Test]
-        public void EventTableAsset_Converts_WithoutThrowing()
-        {
-            var table = Load<EventTable>("EventTable");
-
-            var phrases = EventTableConverter.ToNewsPhrases(table);
-            var events = EventTableConverter.ToEventDefinitions(table);
-
-            Assert.Greater(phrases.Length, 0);
-            Assert.Greater(events.Length, 0);
+            Assert.AreEqual(4, book.Recipes.Count);
+            foreach (var material in ItemIds.Materials)
+                Assert.AreEqual(material != ItemId.ManaStone, book.HasRecipeFor(material), material.ToString());
+            Assert.AreEqual(2, book.OutputCountOf(ItemId.Herb), "에셋의 약초 산출량(포션 2)");
+            Assert.AreEqual(3, book.OutputCountOf(ItemId.Foodstuff), "에셋의 식재료 산출량(식량 3)");
         }
 
         [Test]
@@ -58,6 +67,7 @@ namespace InfiniteSupplyDungeon.Tests.App
                 Assert.AreNotEqual(id.ToString(), table.DisplayNameOf(id), $"{id}의 표시 이름이 enum 이름 그대로다.");
             }
             Assert.AreEqual(ItemIds.Count, table.Items.Count);
+            Assert.AreEqual("마석", table.DisplayNameOf(ItemId.ManaStone));
         }
 
         [Test]
