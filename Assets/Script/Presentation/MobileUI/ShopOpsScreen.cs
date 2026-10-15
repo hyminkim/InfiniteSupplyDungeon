@@ -136,6 +136,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var view = views[index];
             var keys = view.IllustrationLayerKeys;
+            if (layered != null) layered.SetAdjust(view.IllustrationLayerAdjust);
             if (layered != null) layered.SetFocusY(view.IllustrationFocusY);
             bool useLayers = layered != null && keys != null && layered.TrySetKeys(keys);
             if (layered != null) layered.gameObject.SetActive(useLayers);

@@ -14,6 +14,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 움직임(패럴랙스)은 기본적으로 꺼져 있다(parallaxPixels = 0). parallaxPixels를 0보다 크게 하면 앞 레이어일수록 크게 흔들리고,
     /// 이때 가장자리가 드러나지 않도록 배율에 흔들림 폭만큼 여유를 둔다.
     /// 레이어마다 별도 GameObject(Back/Mid/Fore)라 나중에 Animator나 스프라이트 교체 애니메이션을 붙일 수 있다(<see cref="SetLayerKey"/>).
+    /// <see cref="SetAdjust"/>로 레이어별 조정(<see cref="LayerAdjust"/>)을 얹을 수 있다: scale은 맞춰진 크기에 곱하는 균등 배율, scaleX는 가로 추가 배율,
+    /// offset은 부모 크기에 대한 비율(화면 비율이 바뀌어도 같은 모양), pinBottomLeft는 앞 2장의 불투명 내용을 영역 왼쪽·아래 변에 붙인다.
+    /// 인스펙터에서 플레이 중에 만지는 값이라 설정돼 있으면 LateUpdate가 매 프레임 다시 배치한다.
     /// 레이어 스프라이트가 없으면 <see cref="TrySetKeys"/>가 false를 돌려주고, 호출한 쪽이 단일 일러스트로 폴백한다.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
@@ -40,6 +43,32 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Sprite lastSprite;
         Vector2 lastSize = new Vector2(-1f, -1f);
         float baseY; // fitInside 모드에서 모든 레이어의 바닥선 y
+        Vector2 parentSize; // 비율 오프셋을 픽셀로 바꿀 때 쓰는 현재 부모(Layers 영역) 크기
+        LayerAdjust[] adjust; // null = 조정 없음
+
+        /// <summary>레이어별 조정값(인덱스 = layers 인덱스)을 참조로 받는다. 인스펙터에서 고치는 값을 매 프레임 읽으려고 복사하지 않는다.</summary>
+        public void SetAdjust(LayerAdjust[] value)
+        {
+            adjust = value;
+            if (isActiveAndEnabled) Apply();
+        }
+
+        LayerAdjust AdjustOf(int i) => adjust != null && i >= 0 && i < adjust.Length ? adjust[i] : null;
+
+        // 배율. 맞춰진 크기에 곱하므로 화면 비율과 무관하다.
+        Vector2 Scaled(int i, Vector2 size)
+        {
+            var a = AdjustOf(i);
+            return a == null ? size : new Vector2(size.x * a.scale * a.scaleX, size.y * a.scale);
+        }
+
+        // 앞 레이어를 좌하단에 붙이는 모드인가(fitInside 전용, 뒤 레이어 제외).
+        bool IsPinned(int i)
+        {
+            var a = AdjustOf(i);
+            return fitInside && i >= 1 && a != null && a.pinBottomLeft;
+        }
+
         /// <summary>
         /// 레이어 키를 적용한다. 키 수가 레이어 수 이하여야 하고(남는 레이어는 꺼진다), 스킨에 없는 키가 있으면 아무것도 바꾸지 않고 false.
         /// </summary>
@@ -87,7 +116,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (layers == null || layers.Length == 0 || layers[0] == null) return;
             var size = ((RectTransform)transform).rect.size;
-            if (BackSprite != lastSprite || size != lastSize) Apply();
+            // 조정값이 있으면 인스펙터 편집을 따라가도록 매 프레임 다시 배치한다(레이어 3장이라 싸다).
+            if (adjust != null || BackSprite != lastSprite || size != lastSize) Apply();
             else Move();
         }
 
@@ -114,6 +144,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var back = BackSprite;
             Vector2 size = ((RectTransform)transform).rect.size;
+            parentSize = size;
             lastSprite = back;
             lastSize = size;
             if (back == null || back.rect.width <= 0f || back.rect.height <= 0f) return;
@@ -142,16 +173,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (i == 0)
                 {
                     rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-                    rt.sizeDelta = refSize * coverScale;
+                    rt.sizeDelta = Scaled(i, refSize * coverScale);
                     continue;
                 }
                 Vector2 spriteSize = image.sprite != null ? image.sprite.rect.size : refSize;
                 float height = spriteSize.x > 0f ? spriteSize.y * (refSize.x / spriteSize.x) * scale : refSize.y * scale;
-                var bottomCenter = new Vector2(0.5f, 0f);
-                rt.anchorMin = bottomCenter;
-                rt.anchorMax = bottomCenter;
-                rt.pivot = bottomCenter;
-                rt.sizeDelta = new Vector2(width, height);
+                // 좌하단 고정이면 앵커·피벗을 (0,0)에 둬 Move가 contentMin만큼 밀어 내용 가장자리를 영역 변에 붙인다.
+                var corner = IsPinned(i) ? Vector2.zero : new Vector2(0.5f, 0f);
+                rt.anchorMin = corner;
+                rt.anchorMax = corner;
+                rt.pivot = corner;
+                rt.sizeDelta = Scaled(i, new Vector2(width, height));
             }
         }
 
@@ -173,7 +205,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 rt.anchorMin = new Vector2(anchorX, anchorY);
                 rt.anchorMax = new Vector2(anchorX, anchorY);
                 rt.pivot = new Vector2(anchorX, anchorY);
-                rt.sizeDelta = new Vector2(width, height);
+                rt.sizeDelta = Scaled(i, new Vector2(width, height));
             }
         }
 
@@ -195,7 +227,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 float depth = used > 1 ? Mathf.Lerp(0.25f, 1f, rank / (float)(used - 1)) : 1f;
                 // 높이가 다른 레이어도 기준 레이어와 바닥선이 맞도록 피벗 차이만큼 보정한다.
                 float y = fitInside ? (i == 0 ? 0f : baseY) : anchorY * (image.rectTransform.sizeDelta.y - refHeight);
+                var a = AdjustOf(i);
                 var pos = new Vector2(parallaxPixels * depth * wave, y);
+                if (IsPinned(i))
+                {
+                    // 피벗이 좌하단이라 내용 가장자리(contentMin)만큼 왼쪽·아래로 당기면 불투명 부분이 영역 변에 닿는다.
+                    var size = image.rectTransform.sizeDelta;
+                    pos = new Vector2(parallaxPixels * depth * wave - a.contentMin.x * size.x, -a.contentMin.y * size.y);
+                }
+                // 오프셋은 부모 크기에 대한 비율이라 픽셀로 바꿔 더한다.
+                if (a != null) pos += new Vector2(a.offset.x * parentSize.x, a.offset.y * parentSize.y);
                 image.rectTransform.anchoredPosition = pos;
             }
         }

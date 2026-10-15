@@ -30,6 +30,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override float IllustrationFocusY => 0.8f;
 
+        // 중·앞 레이어를 좌하단에 붙여 불투명 내용이 영역 왼쪽·아래에 닿게 한다.
+        // contentMin은 illust_workshop_mid/fore.png(941x1672)의 알파 바운딩 박스에서 구했다:
+        // mid는 내용 아래 여백 122px·왼쪽 0, fore는 50px·0.
+        protected override LayerAdjust[] DefaultLayerAdjust() => new[]
+        {
+            new LayerAdjust(),
+            new LayerAdjust { pinBottomLeft = true, contentMin = new Vector2(0f, 122f / 1672f) },
+            new LayerAdjust { pinBottomLeft = true, contentMin = new Vector2(0f, 50f / 1672f), offset = new Vector2(0f, -0.05f) }, // 영역 높이의 5%만큼 아래로
+        };
+
         void Awake() => Wire();
 
         void Wire()

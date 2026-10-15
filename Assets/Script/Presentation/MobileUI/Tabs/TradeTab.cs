@@ -28,6 +28,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override float IllustrationFocusY => 0.85f;
 
+        // 전경만 가로로 1.5배 늘린다(세로는 그대로, 비율 값이라 화면 비율이 달라도 같은 모양).
+        protected override LayerAdjust[] DefaultLayerAdjust() =>
+            new[] { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { scaleX = 1.5f, offset = new Vector2(0f, -0.01f) } };
+
         void Awake() => Wire();
 
         void Wire()
