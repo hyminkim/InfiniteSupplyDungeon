@@ -23,6 +23,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustTrade;
 
+        public override string[] IllustrationLayerKeys { get; } =
+            new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeMid, SkinKeys.IllustTradeFore };
+
+        public override float IllustrationFocusY => 0.85f;
+
         void Awake() => Wire();
 
         void Wire()

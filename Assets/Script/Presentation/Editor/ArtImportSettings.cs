@@ -10,12 +10,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// <summary>
     /// <c>ISD/Art/Apply Import Settings</c>. Assets/Art/Sample · Final의 모든 PNG를 단일 스프라이트로 통일한다.
     /// Sample은 AI 이미지를 줄인 것이라 Bilinear, Final은 정식 도트 아트라 Point.
+    /// 단 Final/Illustrations, Final/Icons(256px로 줄인 아이콘이라 UI에서 비정수 배율로 줄어 그려진다),
+    /// Final/Title의 title_bg_*(레이어 배경, 비정수 배율)는 Point면 일렁이므로 Bilinear. title_logo는 Point.
     /// 9-slice 보더는 Tools/ArtCrop/slices.json(Sample)·slices_final.json(Final) (키 = 루트 아래 경로, 값 = [L,B,R,T])에서 읽는다.
     /// </summary>
     public static class ArtImportSettings
     {
         const string SamplePath = "Assets/Art/Sample";
         const string FinalPath = "Assets/Art/Final";
+        const string FinalIllustrationsPath = "Assets/Art/Final/Illustrations/";
+        const string FinalIconsPath = "Assets/Art/Final/Icons/";
+        const string FinalTitlePath = "Assets/Art/Final/Title/";
 
         [MenuItem("ISD/Art/Apply Import Settings")]
         public static void Apply()
@@ -64,7 +69,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 importer.alphaIsTransparency = true;
                 importer.mipmapEnabled = false;
                 importer.wrapMode = TextureWrapMode.Clamp;
-                importer.filterMode = filter;
+                // 일러스트·아이콘·타이틀 배경은 비정수 배율로 줄여 그려지므로 Point 샘플링이면 일렁인다.
+                importer.filterMode = UsesBilinear(path) ? FilterMode.Bilinear : filter;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.maxTextureSize = 2048;
                 importer.spritePixelsPerUnit = 100f;
@@ -74,6 +80,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 count++;
             }
             return count;
+        }
+
+        static bool UsesBilinear(string path)
+        {
+            if (path.StartsWith(FinalIllustrationsPath, System.StringComparison.Ordinal)) return true;
+            if (path.StartsWith(FinalIconsPath, System.StringComparison.Ordinal)) return true;
+            return path.StartsWith(FinalTitlePath, System.StringComparison.Ordinal)
+                && Path.GetFileName(path).StartsWith("title_bg_", System.StringComparison.Ordinal);
         }
 
         // slices.json은 {"경로": [L,B,R,T], ...} 모양이라 JsonUtility로는 못 읽는다. 정규식으로 충분하다.

@@ -45,6 +45,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             return sprite;
         }
 
+        /// <summary>Final 또는 Sample 스킨에 이 키의 스프라이트가 있는지. 경고를 남기지 않는다.</summary>
+        public bool Has(string key)
+        {
+            if (finalSkin != null && finalSkin.Find(key) != null) return true;
+            return sampleSkin != null && sampleSkin.Find(key) != null;
+        }
+
         public TMP_FontAsset Font
         {
             get

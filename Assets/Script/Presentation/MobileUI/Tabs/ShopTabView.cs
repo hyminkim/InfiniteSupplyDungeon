@@ -14,6 +14,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>이 탭을 보여 줄 때 위쪽에 깔 일러스트 스킨 키. 정보 탭은 하위 탭을 따라 바뀐다.</summary>
         public abstract string IllustrationKey { get; }
 
+        /// <summary>겹쳐 쌓는 일러스트 레이어 키(뒤→앞 순서). null이면 <see cref="IllustrationKey"/> 단일 일러스트를 쓴다.</summary>
+        public virtual string[] IllustrationLayerKeys => null;
+
+        /// <summary>키가 큰 레이어 일러스트를 낮은 일러스트 창에 넣을 때 남겨 둘 부분. 0 = 아래쪽, 1 = 위쪽.</summary>
+        public virtual float IllustrationFocusY => 0f;
+
         /// <summary>다른 탭으로 보내 달라는 요청(예: 매입 확정 뒤 공방 탭).</summary>
         public event Action<ShopTab> TabRequested;
 

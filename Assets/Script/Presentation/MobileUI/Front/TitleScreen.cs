@@ -15,12 +15,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text promptText;
         [SerializeField] Button tapButton;
         [SerializeField] Image fade;
+        [Tooltip("레이어 배경(뒤·중·앞). 레이어 스프라이트가 없으면 꺼 둔 채 singleArt를 쓴다.")]
+        [SerializeField] LayeredIllustration layered;
+        [Tooltip("단일 배경 스프라이트(레이어 폴백).")]
+        [SerializeField] GameObject singleArt;
 
         bool tapped;
 
         void Start()
         {
             tapButton.onClick.AddListener(OnTap);
+            if (layered != null && layered.TrySetKeys(new[] { SkinKeys.TitleBgBack, SkinKeys.TitleBgMid, SkinKeys.TitleBgFore }))
+            {
+                layered.gameObject.SetActive(true);
+                if (singleArt != null) singleArt.SetActive(false);
+            }
             StartCoroutine(Blink());
         }
 

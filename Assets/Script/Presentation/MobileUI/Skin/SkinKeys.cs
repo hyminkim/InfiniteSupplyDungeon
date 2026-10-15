@@ -66,6 +66,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustWarehouse = "illust_warehouse";
         public const string IllustWorkshop = "illust_workshop";
         public const string IllustCounter = "illust_counter";
+        public const string IllustCounterBack = "illust_counter_back";
+        public const string IllustCounterMid = "illust_counter_mid";
+        public const string IllustCounterFore = "illust_counter_fore";
+        public const string IllustTradeBack = "illust_trade_back";
+        public const string IllustTradeMid = "illust_trade_mid";
+        public const string IllustTradeFore = "illust_trade_fore";
+        public const string IllustWorkshopBack = "illust_workshop_back";
+        public const string IllustWorkshopMid = "illust_workshop_mid";
+        public const string IllustWorkshopFore = "illust_workshop_fore";
+        public const string IllustRumourBack = "illust_rumour_back";
+        public const string IllustRumourFore = "illust_rumour_fore";
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
 
@@ -86,6 +97,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // 타이틀 · 로딩
         public const string TitleBg = "title_bg";
+        public const string TitleBgBack = "title_bg_back";
+        public const string TitleBgMid = "title_bg_mid";
+        public const string TitleBgFore = "title_bg_fore";
         public const string LoadingLabel = "loading_label";
         public const string LoadingSmith = "loading_smith";
         public const string LoadingDot = "loading_dot";
