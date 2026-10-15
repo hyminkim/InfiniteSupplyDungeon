@@ -3,7 +3,7 @@
     {
       "id": "title",
       "type": "text",
-      "text": "# 스크립트 관계도 v4 — 새 기획서 기준 재구성 (2026-09-30)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 새 기획서 위에 다시 지은 Domain·Session과, Step 5에서 지은 App·Data·IMGUI 디버그 뷰를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 회색 박스 = 아직 없는 것(예정) — 지금은 없다. (2026-10-09: Step 6a 규칙 변경 반영 — 페이즈 4개, 제작 명령, 신규 스냅샷)\n2026-10-10: Step 6 모바일 UI(6b 아트·6c ShopOps·6d 영업/결산/정리·6e 밤·6f 타이틀/로딩) 완료 반영 — AI 샘플 아트. 확장·수리·연구 UI와 저장은 보류.\n2026-10-10 후속: 매대 확정 버튼(확정 안 한 진열 초안은 영업 개시 때 버림) · 영업 개시는 창고 탭 · 탭 순서 정보·거래·공방·매대·창고 · 수량 직접 입력 · 공방은 완제품 단위(레시피는 기획서 2·3·1·1) · 판매 1개당 말풍선 1개.",
+      "text": "# 스크립트 관계도 v4 — v1.1 엔진 반영 (2026-10-15)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 시스템 명세서 v1.1 기준으로 다시 지은 Domain(엔진·사건 레이어)과 Session·App·Data·모바일 UI를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 수식은 Docs/무한공급던전 시스템 명세서(v1 1), 구현 설명은 Docs/도메인_모델.md.\n이력: 2026-10-09 Step 6a 규칙 변경(페이즈 4개, 제작 명령) · 2026-10-10 모바일 UI(Step 6) 완료 · 2026-10-15 v1.1 빌드 단계 1~5(콘텐츠 파이프라인·엔진 교체·사건 레이어·소문 텍스트·시세/게시판 UI) 반영. 확장·수리·연구 UI와 저장은 보류.",
       "x": 0,
       "y": 0,
       "width": 1000,
@@ -12,7 +12,7 @@
     {
       "id": "legend",
       "type": "text",
-      "text": "**읽는 법**\n· 색 = 계층(보라 ①Presentation / 하늘 ②Session / 초록 ③Domain / 노랑 ④Data / 주황 ⑤App). 회색 박스 = 예정.\n· 의존은 **Presentation → Session → Domain** 한 방향이다. Presentation은 예외적으로 Domain(스냅샷이 싣고 오는 값 enum만)과 Data(표시 텍스트만)도 참조하지만 Domain 서비스는 만들지도 부르지도 않는다. App은 Session·Domain·Data를 알고, Session·App은 Presentation을 참조하지 않는다.\n· asmdef가 이 방향을 컴파일 단계에서 강제한다. **Domain·Session은 noEngineReferences** — UnityEngine을 못 쓴다.\n· Step 6까지 끝났다: App·재작성한 Data·모바일 UI(AI 샘플 아트; 정식 아트는 Art/Final로 교체)·IMGUI 디버그 뷰가 있다. 보류: 확장·수리·연구 UI, 저장. 덱 시절 것은 삭제됐고 git 태그 `legacy-pc-prototype`에서 복원할 수 있다.",
+      "text": "**읽는 법**\n· 색 = 계층(보라 ①Presentation / 하늘 ②Session / 초록 ③Domain / 노랑 ④Data / 주황 ⑤App). 회색 = Unity 밖 도구.\n· 의존은 **Presentation → Session → Domain** 한 방향이다. Presentation은 예외적으로 Domain(스냅샷이 싣고 오는 값 enum만)과 Data(ItemTable 표시 텍스트만)도 참조하지만 Domain 서비스는 만들지도 부르지도 않는다. App은 Session·Domain·Data를 알고, Session·App은 Presentation을 참조하지 않는다.\n· asmdef가 이 방향을 컴파일 단계에서 강제한다. **Domain·Session은 noEngineReferences** — UnityEngine을 못 쓴다.\n· v1.1 빌드: 엔진(Engine/*)은 정적 순수 모델이고 하루 순서는 EconomySimulation 한 곳이 쥔다. 사건·소문은 EventDirector가 맡는다. 덱 시절 것은 삭제됐고 git 태그 `legacy-pc-prototype`에서 복원할 수 있다.",
       "x": 1040,
       "y": 0,
       "width": 840,
@@ -31,7 +31,7 @@
     {
       "id": "p_pattern",
       "type": "text",
-      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session이 내주는 스냅샷만 읽는다 — Domain 객체는 스냅샷에 들어 있지 않고, Domain은 값 enum(ItemId 등)만, Data는 표시 텍스트(ItemTable·EventTable)만 쓴다.",
+      "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session이 내주는 스냅샷만 읽는다 — Domain 객체는 스냅샷에 들어 있지 않고, Domain은 값 enum(ItemId 등)만, Data는 품목 표시 텍스트(ItemTable)만 쓴다. 소문 글은 스냅샷(`RumourView.Text`)에 이미 들어 있다.",
       "x": 490,
       "y": 1006,
       "width": 1360,
@@ -90,7 +90,7 @@
     {
       "id": "s_morning",
       "type": "text",
-      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고(`YesterdayRevenue` 포함). 소문은 문구 텍스트 대신 `PhraseId`만 담고, 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보.",
+      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고(`YesterdayRevenue` 포함). `RumourView`는 `Id`·`Text`(자리표시자 치환 완료)·`IsNew` 셋뿐 — 사건·종류·연결 정보 없음. 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보.",
       "x": 30,
       "y": 1728,
       "width": 440,
@@ -100,7 +100,7 @@
     {
       "id": "s_quote",
       "type": "text",
-      "text": "**QuoteBoard** (+`QuoteRow`)\n`Snapshots/QuoteBoard.cs`\n오늘의 시세표: 가격 + 전일 대비 등락 + 재료의 잔여 할당. 등락의 원인은 끝까지 공개하지 않는다. 최근 3일 기록은 `QuoteHistory`(0 = 오늘), 소문 기록은 `RumourBoard`(오래된 날 → 최근 날).",
+      "text": "**QuoteBoard** (+`QuoteRow`)\n`Snapshots/QuoteBoard.cs`\n오늘의 시세표: 원재료 5종(**마석 포함**)·완제품 4종의 가격 + 전일 대비 등락 + 재료의 잔여 할당. 등락의 원인은 끝까지 공개하지 않는다. 최근 3일 기록은 `QuoteHistory`(0 = 오늘).",
       "x": 490,
       "y": 1728,
       "width": 440,
@@ -140,7 +140,7 @@
     {
       "id": "s_business",
       "type": "text",
-      "text": "**BusinessReport** (+`SoldRow`)\n`Snapshots/BusinessReport.cs`\n영업 결과(연출 재료). ★플레이어 몫만 — 경쟁 상점 판매는 알 수 없는 정보. `CustomerCount` = 1 + N/100(N ∈ [인구/2, 인구], 연출 전용 난수 — 사용자 승인된 거친 노출).",
+      "text": "**BusinessReport** (+`SoldRow`)\n`Snapshots/BusinessReport.cs`\n영업 결과(연출 재료). ★플레이어 몫만 — 길드 판매는 알 수 없는 정보. `CustomerCount` = 1 + N/100(N ∈ [인구/2, 인구], 연출 전용 난수 — 사용자 승인된 거친 노출).",
       "x": 490,
       "y": 1960,
       "width": 440,
@@ -160,7 +160,7 @@
     {
       "id": "s_night",
       "type": "text",
-      "text": "**NightReport** (+`CombatRoundView`)\n`Snapshots/NightReport.cs`\n밤 전투 연출: 등급 + 라운드 로그가 전부. ★습격 여부는 담지 않는다(다음 날 아침에 공개).",
+      "text": "**NightReport** (+`CombatRoundView`)\n`Snapshots/NightReport.cs`\n밤 연출: 등급이 전부(v1.1 원정은 라운드 로그가 없어 `Rounds`는 비어 있다). ★습격 여부는 담지 않는다(다음 날 아침에 공개).",
       "x": 1410,
       "y": 1960,
       "width": 440,
@@ -170,7 +170,7 @@
     {
       "id": "s_upgrade",
       "type": "text",
-      "text": "**UpgradeBoard** (+`ZoneUpgrade`, `ResearchRow`, `RepairRow`)\n`Snapshots/UpgradeBoard.cs`\n구역 확장 3 + 연구 4 + 창고 수리. 어느 단계에 어떤 버튼이 열리는지는 명령 쪽이 정한다.",
+      "text": "**UpgradeBoard** (+`RepairRow`)\n`Snapshots/UpgradeBoard.cs`\n창고 수리 한 줄(손상 여부·비용·감당 가능)뿐. 확장·연구는 이번 빌드에 없다.",
       "x": 30,
       "y": 2136,
       "width": 440,
@@ -180,7 +180,7 @@
     {
       "id": "s_debug",
       "type": "text",
-      "text": "**DebugSnapshot** · ⚠️ 개발 전용\n`Snapshots/DebugSnapshot.cs`\n위험도·모험가 인구/자금·경쟁 상점·판정 확률 등 **원인 수치**를 담는 유일한 타입. 출시 UI는 읽으면 안 된다.",
+      "text": "**DebugSnapshot** · ⚠️ 개발 전용\n`Snapshots/DebugSnapshot.cs`\n위험도·모험가 인구/자금·길드 금고/재고/이월·전일 소화율·마지막 밤 상세·통화 원장 등 **원인 수치**를 담는 유일한 타입. 출시 UI는 읽으면 안 된다. 사건 ID는 여기에도 없다.",
       "x": 490,
       "y": 2136,
       "width": 440,
@@ -190,7 +190,7 @@
     {
       "id": "s_inforule",
       "type": "text",
-      "text": "**정보 규칙 (기획서 §4.2-5, §6.1)**\n일반 스냅샷 타입에는 위험도·인구·판정 확률 같은 원인 수치 멤버가 **하나도 없어야 한다**. `InformationRuleTests`가 리플렉션으로 지킨다(DebugSnapshot만 예외). 스냅샷은 불변이라 `SnapshotImmutabilityTests`가 따로 지킨다.",
+      "text": "**정보 규칙 (기획서 §4.2-5, §6.1)**\n일반 스냅샷 타입에는 위험도·인구·길드 재고/쿼터·사건 ID·소문↔사건 연결 같은 원인 수치 멤버가 **하나도 없어야 한다**. `InformationRuleTests`가 리플렉션으로 지킨다(DebugSnapshot만 예외). 스냅샷은 불변이라 `SnapshotImmutabilityTests`가 따로 지킨다.",
       "x": 950,
       "y": 2136,
       "width": 900,
@@ -200,7 +200,7 @@
     {
       "id": "s_gs",
       "type": "text",
-      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(확정하지 않은 매입·제작·진열 초안은 버린다) `Discard` `Expand`(ShopOps 전용) `Research` `RepairWarehouse`. `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, …)`로 시뮬레이션까지 만들고, 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
+      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(확정하지 않은 매입·제작·진열 초안은 버린다) `Discard` `RepairWarehouse`(확장·연구 명령은 없다). `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, recipes, effects, events, villageName, shopName)`로 시뮬레이션까지 만들고(`events`를 주면 효과 창구도 겸해 `effects`와 함께 줄 수 없다), 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
       "x": 30,
       "y": 2340,
       "width": 900,
@@ -234,15 +234,15 @@
       "x": 0,
       "y": 1426,
       "width": 1880,
-      "height": 1156,
+      "height": 1346,
       "color": "5"
     },
     {
       "id": "d_sim",
       "type": "text",
-      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs`\n**진입점.** 하루 = Trading(시세·매입·작업장 투입 `LoadWorkshop`·진열·확장·연구) → `OpenBusiness()`(작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()` → `NightResult`(밤 전투·습격·이벤트). 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 골드 원장(상점 + 경쟁 상점 + 모험가 합계)으로 골드 보존을 검증한다. `Random`을 주입받아 시드가 고정된다.",
+      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs` · `DayResults.cs`\n**진입점이자 하루 순서의 유일한 소유자**(명세 §2.2 ①~⑪). `Initialize()`(1일 차 아침) → Trading(⑥ 매입 `Buy`·작업장 투입 `LoadWorkshop`·진열 `SetCounter`) → `OpenBusiness()`(⑦~⑨, 작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()`(⑩~⑪ → Day++ → 다음 날 아침 ①~⑤) → `NightResult`. 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 통화 원장(플레이어 + 길드 + 모험가 합계 = 초기 + 마석 발행 − 수리비 − 유지비)을 검증한다. `Random`은 `EndDay`에서만 뽑아 시드가 고정된다.",
       "x": 30,
-      "y": 2782,
+      "y": 2972,
       "width": 1820,
       "height": 156,
       "color": "4"
@@ -250,9 +250,9 @@
     {
       "id": "d_dungeon",
       "type": "text",
-      "text": "**DungeonState**\n`Domain/DungeonState.cs`\n던전. 위험도(Danger) 하나로 압축 — 밤 전투의 적 전력이자 다음 날 재료 공급의 원천.",
+      "text": "**DungeonState**\n`Domain/DungeonState.cs`\n던전. 위험도 D와 전날 원정 결과·진격률 p. 상태만 들고 공식은 모른다(갱신값은 `PostExpedition`이 계산). D ≥ 1.",
       "x": 50,
-      "y": 3068,
+      "y": 3258,
       "width": 420,
       "height": 184,
       "color": "4"
@@ -260,9 +260,9 @@
     {
       "id": "d_adv",
       "type": "text",
-      "text": "**AdventurerMarket**\n`Domain/AdventurerMarket.cs`\n모험가 집단 = 시장 하나(인구·공용 현금·무기/방어구 수). 골드의 **유일한 원천**(마석 금화)이자 생활비 싱크.",
+      "text": "**AdventurerMarket**\n`Domain/AdventurerMarket.cs`\n모험가 집단 = 시장 하나: 인구 N(0.5 단위 실수)·MarketCash·착용 철검/갑옷·보유 포션. 자금·장비는 0 아래로 못 간다.",
       "x": 490,
-      "y": 3068,
+      "y": 3258,
       "width": 420,
       "height": 184,
       "color": "4"
@@ -270,29 +270,9 @@
     {
       "id": "d_shop",
       "type": "text",
-      "text": "**PlayerShop** (+`CraftResult`)\n`Domain/PlayerShop.cs`\n플레이어 상점. 골드와 창고·매대·공방의 용량·재고. 매입·진열·제작·비우기·확장·수리를 다룬다.",
+      "text": "**PlayerShop** (+`CraftResult`)\n`Domain/PlayerShop.cs`\n플레이어 상점. 골드와 창고·매대·작업장(배치 단위) 재고. 매입·작업장 투입·진열·폐기·가공품 입고·습격·수리(즉시)·유지비. 용량은 이번 빌드에서 고정.",
       "x": 50,
-      "y": 3272,
-      "width": 420,
-      "height": 184,
-      "color": "4"
-    },
-    {
-      "id": "d_comp",
-      "type": "text",
-      "text": "**CompetitorShop**\n`Domain/CompetitorShop.cs`\n경쟁 상점. 같은 시세로 사고팔지만 **용량 제한이 없다**. 아침에 길드 할당 안에서 사고 정산 때 전부 제작해 진열.",
-      "x": 490,
-      "y": 3272,
-      "width": 420,
-      "height": 184,
-      "color": "4"
-    },
-    {
-      "id": "d_research",
-      "type": "text",
-      "text": "**ResearchState**\n`Domain/ResearchState.cs`\n완제품별 연구 레벨. 장비 전투력(`CpMultiplierOf`)과 완제품 가치(`ValueOf`)를 올린다. 연구비 지불은 호출자 몫.",
-      "x": 50,
-      "y": 3476,
+      "y": 3462,
       "width": 420,
       "height": 184,
       "color": "4"
@@ -300,91 +280,11 @@
     {
       "id": "d_loop",
       "type": "text",
-      "text": "**폐쇄 순환계 (기획서 §5.1)**\n상점 → 장비 → 모험가 → 밤 전투 → 던전 위험도·재료 공급 → 길드 할당 → 상점. 습격은 창고만 턴다. 골드 원천은 마석 하나, 싱크는 생활비·유지비·확장·연구·수리.",
-      "x": 490,
-      "y": 3476,
+      "text": "**순환계 (명세 §1.2, §2.2)**\n원정(⑩) → 파손·습격·위험도·인구(⑪) → 채굴 입고(①) → 시세(②④) → 길드 매입·마석 납품(③) → 플레이어 매입·가공·진열(⑥) → 모험가 구매(⑦). 통화의 **발행처는 마석 왕국 납품 하나**, 소멸처는 수리비·창고 유지비뿐이다.",
+      "x": 50,
+      "y": 3666,
       "width": 420,
       "height": 184,
-      "color": "4"
-    },
-    {
-      "id": "d_quota",
-      "type": "text",
-      "text": "**GuildQuota** (static)\n`Domain/GuildQuota.cs`\n하루 공급을 경쟁 상점과 플레이어에게 나눈다. 플레이어 몫이 시세표의 `MarketStock`.",
-      "x": 970,
-      "y": 3068,
-      "width": 420,
-      "height": 184,
-      "color": "4"
-    },
-    {
-      "id": "d_market",
-      "type": "text",
-      "text": "**MarketModel** (+`MarketInputs`)\n`Domain/MarketModel.cs`\n하루치 시세(재료 매입가·완제품 판매가·전일 등락). 어제·오늘 관측값은 `MarketInputs`로 묶어 받는다.",
-      "x": 1410,
-      "y": 3068,
-      "width": 420,
-      "height": 184,
-      "color": "4"
-    },
-    {
-      "id": "d_purchase",
-      "type": "text",
-      "text": "**AdventurerPurchasing** (+`PurchaseResult`)\n`Domain/AdventurerPurchasing.cs`\n영업 개시 때의 모험가 구매: ①보급 식량 ②장비 ③포션(티어순). 결과는 플레이어·경쟁 매출을 분리해 돌려준다.",
-      "x": 970,
-      "y": 3272,
-      "width": 420,
-      "height": 212,
-      "color": "4"
-    },
-    {
-      "id": "d_combat",
-      "type": "text",
-      "text": "**CombatResolver** (+`CombatChances`)\n`Domain/CombatResolver.cs`\n밤 전투 판정. 총 전투력 대 (이벤트 보정) 위험도 비율로 등급 확률을 정하고 굴림 한 번으로 뽑는다.",
-      "x": 1410,
-      "y": 3272,
-      "width": 420,
-      "height": 212,
-      "color": "4"
-    },
-    {
-      "id": "d_outcome",
-      "type": "text",
-      "text": "**CombatOutcome** (+`OutcomeGrade`) · **CombatLog** (+`CombatRound`)\n`Domain/CombatOutcome.cs` · `CombatLog.cs`\n판정 결과와 그 입력(로그·테스트 전용). `CombatLog`는 연출용이라 판정에 관여하지 않고 자기 `Random`을 쓴다.",
-      "x": 970,
-      "y": 3504,
-      "width": 420,
-      "height": 240,
-      "color": "4"
-    },
-    {
-      "id": "d_news",
-      "type": "text",
-      "text": "**NewsModel** (+`Rumour`, `RumourSource`, `NewsTopic`, `NewsPhraseEntry`)\n`Domain/NewsModel.cs`\n소문 문구 표와 토픽 매핑. **효과와 문구를 분리**해 같은 문구가 여러 상황에 걸린다.",
-      "x": 1410,
-      "y": 3504,
-      "width": 420,
-      "height": 240,
-      "color": "4"
-    },
-    {
-      "id": "d_events",
-      "type": "text",
-      "text": "**EventScheduler** (+`EventShock.cs`: `ShockVariable`, `EventDefinitionData`)\n`Domain/EventScheduler.cs`\n이벤트 발동·지속·소멸과 공급/수요/위험도 배율 getter. 배율은 Market·Econ·Combat이 가져다 쓴다.",
-      "x": 970,
-      "y": 3764,
-      "width": 420,
-      "height": 212,
-      "color": "4"
-    },
-    {
-      "id": "d_tally",
-      "type": "text",
-      "text": "**ItemTally** (+`Builder`) · **RaidLoss**\n`Domain/ItemTally.cs` · `RaidLoss.cs`\n품목별 개수 묶음(불변, 빌더로 만든다)과 습격 손실 리포트(창고분만).",
-      "x": 1410,
-      "y": 3764,
-      "width": 420,
-      "height": 212,
       "color": "4"
     },
     {
@@ -392,27 +292,29 @@
       "type": "group",
       "label": "상태를 가진 행위자 (5)",
       "x": 30,
-      "y": 3008,
+      "y": 3198,
       "width": 900,
       "height": 988,
-      "color": "4"
+      "color": "4",
+      "text": "상태를 가진 행위자 (5)"
     },
     {
       "id": "grp_models",
       "type": "group",
       "label": "순수 계산 모델·규칙",
       "x": 950,
-      "y": 3008,
+      "y": 3198,
       "width": 900,
       "height": 988,
-      "color": "4"
+      "color": "4",
+      "text": "계산 모델 (정적 순수 클래스, 서로를 모른다) · Engine/"
     },
     {
       "id": "d_itemid",
       "type": "text",
-      "text": "**ItemId** · `ProductCategory` · `ItemIds`\n`Domain/ItemId.cs`\n재료 4 + 완제품 4. 창고 배열의 인덱스이자 재료/완제품 판정의 기준. Data가 이 enum을 쓰므로 Domain에 있다.",
+      "text": "**ItemId** · `ProductCategory` · `ItemIds`\n`Domain/ItemId.cs`\n원재료 5(**마석 포함**, 레시피 없음) + 완제품 4. append-only 열거형 — 창고 배열의 인덱스이자 재료/완제품 판정의 기준. Data가 이 enum을 쓰므로 Domain에 있다.",
       "x": 50,
-      "y": 4126,
+      "y": 4316,
       "width": 430,
       "height": 212,
       "color": "4"
@@ -420,9 +322,9 @@
     {
       "id": "d_recipe",
       "type": "text",
-      "text": "**CraftingRecipe** · `RecipeBook`\n`Domain/CraftingRecipe.cs`\n재료 N개 → 완제품 1개 규칙 한 줄과 그 묶음.",
+      "text": "**CraftingRecipe** · `RecipeBook`\n`Domain/CraftingRecipe.cs`\n재료 `InputCount`개 → 완제품 `OutputCount`개 (1회 가공 = 1배치) 규칙 한 줄과 그 묶음. 기본값은 명세 §4.2 표.",
       "x": 500,
-      "y": 4126,
+      "y": 4316,
       "width": 430,
       "height": 212,
       "color": "4"
@@ -432,17 +334,7 @@
       "type": "text",
       "text": "**DailyQuote** · `ItemQuote`\n`Domain/DailyQuote.cs`\n오늘의 공시 시세. 가격 + 전일 등락(+재료의 시장 공급량).",
       "x": 950,
-      "y": 4126,
-      "width": 430,
-      "height": 212,
-      "color": "4"
-    },
-    {
-      "id": "d_expansion",
-      "type": "text",
-      "text": "**ExpansionCost** (`ExpansionZone`, `ExpansionCurve`, `ExpansionCostTable`)\n`Domain/ExpansionCost.cs`\n창고/매대/공방 확장 비용 곡선. 곡선 형태는 자리표(TODO 기획).",
-      "x": 1400,
-      "y": 4126,
+      "y": 4316,
       "width": 430,
       "height": 212,
       "color": "4"
@@ -450,9 +342,9 @@
     {
       "id": "d_params",
       "type": "text",
-      "text": "**SimulationParameters**\n`Domain/SimulationParameters.cs`\n밸런스 상수 묶음(`init` 프로퍼티 60개쯤). 기본값이 문서 값이고 기획 미정은 `TODO(design)`.",
+      "text": "**SimulationParameters**\n`Domain/SimulationParameters.cs`\n명세 §7.1 파라미터의 코드 표현(`init` 프로퍼티, 기본값 = 명세 기본값, 명세 공백은 `판단` 주석). `Validate()`가 정합성 검사. `BalanceTable`이 거울.",
       "x": 50,
-      "y": 4358,
+      "y": 4548,
       "width": 430,
       "height": 184,
       "color": "4"
@@ -462,17 +354,7 @@
       "type": "text",
       "text": "**DomainError** · `DomainErrors`\n`Domain/DomainError.cs`\n명령 거절 사유. `CanXxx`가 돌려주고 `Xxx`는 같은 조건에서 예외를 던진다.",
       "x": 500,
-      "y": 4358,
-      "width": 430,
-      "height": 184,
-      "color": "4"
-    },
-    {
-      "id": "d_shim",
-      "type": "text",
-      "text": "**IsExternalInit** (shim)\n`Domain/IsExternalInit.cs`\n`init` 접근자를 쓰기 위한 컴파일러 보조 타입(LangVersion 9). 로직 없음.",
-      "x": 950,
-      "y": 4358,
+      "y": 4548,
       "width": 430,
       "height": 184,
       "color": "4"
@@ -480,9 +362,9 @@
     {
       "id": "d_pass",
       "type": "text",
-      "text": "**✅ 통과 기준**\n`Domain` 폴더만 떼어 콘솔 프로젝트에 넣어도 컴파일된다. `Domain.asmdef` references는 비어 있어 SO는 보이지도 않는다.",
-      "x": 1400,
-      "y": 4358,
+      "text": "**✅ 통과 기준** · `IsExternalInit`(shim)\n`Domain` 폴더만 떼어 콘솔 프로젝트에 넣어도 컴파일된다. `Domain.asmdef` references는 비어 있어 SO는 보이지도 않는다. `IsExternalInit.cs`는 `init` 접근자용 컴파일러 보조 타입(LangVersion 9).",
+      "x": 950,
+      "y": 4548,
       "width": 430,
       "height": 184,
       "color": "4"
@@ -492,17 +374,18 @@
       "type": "group",
       "label": "값 타입 · 보조",
       "x": 30,
-      "y": 4066,
+      "y": 4256,
       "width": 1820,
       "height": 496,
-      "color": "4"
+      "color": "4",
+      "text": "값 타입 · 보조"
     },
     {
       "id": "grp_domain",
       "type": "group",
       "label": "③ Domain — 순수 C# · asmdef: InfiniteSupplyDungeon.Domain (references: [] · noEngineReferences) · 수식 문서: Docs/도메인_모델.md",
       "x": 0,
-      "y": 2712,
+      "y": 2902,
       "width": 1880,
       "height": 1880,
       "color": "4"
@@ -510,7 +393,7 @@
     {
       "id": "a_boot",
       "type": "text",
-      "text": "**GameBootstrap** · MonoBehaviour · ✅ 완료(Step 5)\n`App/GameBootstrap.cs`\n`Start`: 변환 → `EconomySimulation(parameters, Random(seed), recipeBook, phrases, events)` → `GameSession` → 씬의 `ISessionView`를 전부 찾아 `Bind`. `OnDestroy`에서 `Unbind`. 시드 20260911 / `randomizeSeed`, 개발 도구용 읽기 전용 `Session`.",
+      "text": "**GameBootstrap** · MonoBehaviour · ✅ Step 5 / v1.1 단계 3 갱신\n`App/GameBootstrap.cs`\n`Start`: 변환 → `ContentTable`이 있으면 `new EventDirector(events, effects, rumours, parameters)` → `new EconomySimulation(parameters, Random(seed), recipeBook, null, events)` → `GameSession` → 씬의 `ISessionView`를 전부 찾아 `Bind`. `OnDestroy`에서 `Unbind`. 시드 20260911 / `randomizeSeed`, 읽기 전용 `Session`.",
       "x": 1990,
       "y": 446,
       "width": 460,
@@ -520,7 +403,7 @@
     {
       "id": "a_conv",
       "type": "text",
-      "text": "**Data → Domain 변환기 3종** · ✅ 완료(Step 5)\n`App/BalanceTableConverter.cs` · `RecipeTableConverter.cs` · `EventTableConverter.cs`\n`BalanceTable`→`SimulationParameters`, `RecipeTable`→`RecipeBook`, `EventTable`→`NewsPhraseEntry[]`·`EventDefinitionData[]`(목록 인덱스가 PhraseId·EventId). **SO를 읽는 유일한 곳**이라 Domain은 Data를 모른다.",
+      "text": "**Data → Domain 변환기 3종**\n`App/BalanceTableConverter.cs` · `RecipeTableConverter.cs` · `ContentTableConverter.cs`\n`BalanceTable`→`SimulationParameters`, `RecipeTable`→`RecipeBook`, `ContentTable`→`EventSpec[]`·`EffectSpec[]`·`RumourSpec[]`(한글 이름 switch 변환, **우선순위 `높음`·기간형 5종만 통과** — 빌드 범위는 여기서 결정). **SO를 읽는 유일한 곳**.",
       "x": 1990,
       "y": 690,
       "width": 460,
@@ -535,14 +418,15 @@
       "y": 376,
       "width": 520,
       "height": 544,
-      "color": "2"
+      "color": "2",
+      "text": "⑤ App 부트스트랩 — asmdef: InfiniteSupplyDungeon.App (Session·Domain·Data 참조) · v1.1에서 ContentTableConverter 추가"
     },
     {
       "id": "x_item",
       "type": "text",
-      "text": "**ItemTable** (SO)\n`Data/ItemTable.cs`\n8품목 전부의 표시 이름·설명·아이콘. `DisplayNameOf(ItemId)`는 정의가 없으면 enum 이름을 돌려준다. Presentation이 읽는다.",
+      "text": "**ItemTable** (SO)\n`Data/ItemTable.cs`\n품목의 표시 이름·설명·아이콘. `DisplayNameOf(ItemId)`는 정의가 없으면 enum 이름을 돌려준다. **Presentation이 읽는 유일한 표.**",
       "x": 1990,
-      "y": 2782,
+      "y": 2972,
       "width": 460,
       "height": 156,
       "color": "3"
@@ -550,9 +434,9 @@
     {
       "id": "x_recipe",
       "type": "text",
-      "text": "**RecipeTable** (SO)\n`Data/RecipeTable.cs`\n재료→완제품 4건(`inputCount` 포함, 목록 순서 = 제작 순서). 기본값은 `RecipeBook.Default`와 같다.",
+      "text": "**RecipeTable** (SO)\n`Data/RecipeTable.cs`\n재료→완제품 4건(`inputCount`·`outputCount` 포함, 목록 순서 = 제작 순서). 기본값은 `RecipeBook.Default`와 같다.",
       "x": 1990,
-      "y": 2958,
+      "y": 3148,
       "width": 460,
       "height": 156,
       "color": "3"
@@ -560,19 +444,9 @@
     {
       "id": "x_balance",
       "type": "text",
-      "text": "**BalanceTable** (SO)\n`Data/BalanceTable.cs`\n`SimulationParameters`의 거울: 스칼라마다 필드 하나(camelCase 이름·같은 자료형·같은 기본값), 품목별 `MaterialBalance` · `ProductBalance` 행, 확장 곡선 `ExpansionCurveRow` 3개(옛 CostCurve를 흡수). 어긋남은 Tests.App 리플렉션 테스트가 잡는다.",
+      "text": "**BalanceTable** (SO)\n`Data/BalanceTable.cs`\n`SimulationParameters`(명세 §7.1)의 거울: 스칼라마다 필드 하나(camelCase·같은 기본값), 품목별 `MaterialBalance`·`ProductBalance` 행, `eventCountWeights`. 인스펙터에서 편집. 어긋남은 Tests.App 리플렉션 테스트가 잡는다.",
       "x": 1990,
-      "y": 3134,
-      "width": 460,
-      "height": 220,
-      "color": "3"
-    },
-    {
-      "id": "x_event",
-      "type": "text",
-      "text": "**EventTable** (SO)\n`Data/EventTable.cs`\n문구 25건(`source`=RumourSource, `topics`=NewsTopic, None = 이벤트 전용)과 이벤트 7건(`ShockVariable` · `intensityPercent` · `phraseIds` + `ambiguousPhraseIds`). PhraseId·EventId = 목록 인덱스. `PhraseTextOf(id)`.",
-      "x": 1990,
-      "y": 3374,
+      "y": 3324,
       "width": 460,
       "height": 220,
       "color": "3"
@@ -580,9 +454,9 @@
     {
       "id": "x_note",
       "type": "text",
-      "text": "**✅ Step 5에서 재작성 완료**\n옛 프로토타입에서 남았던 SO를 새 모델에 맞게 다시 만들었다(`CostCurve`는 `BalanceTable`에 흡수돼 삭제). App 변환기가 Domain 값으로 바꿔 주입하고, Presentation은 `ItemTable`·`EventTable`의 표시 텍스트만 읽는다(`BalanceTable`·`RecipeTable`은 읽지 않는다).",
+      "text": "**콘텐츠 임포트** · `Data/Editor/ContentImporter.cs`\n에디터 전용(asmdef Data.Editor). 메뉴 `ISD/Content/Import content.json`이 `Docs/콘텐츠테이블/content.json`을 읽어 `ContentTable.asset`을 제자리에서 덮어쓴다(GUID 유지). 원본 xlsx → json 변환은 `Tools/ContentImport/xlsx_to_json.py`.",
       "x": 1990,
-      "y": 3614,
+      "y": 3804,
       "width": 460,
       "height": 240,
       "color": "3"
@@ -592,26 +466,27 @@
       "type": "group",
       "label": "④ Data — ScriptableObject · asmdef: InfiniteSupplyDungeon.Data (Domain 참조) · ✅ Step 5에서 재작성",
       "x": 1960,
-      "y": 2712,
+      "y": 2902,
       "width": 520,
       "height": 1192,
-      "color": "3"
+      "color": "3",
+      "text": "④ Data — ScriptableObject · asmdef: InfiniteSupplyDungeon.Data (Domain 참조) · v1.1: BalanceTable 개편, ContentTable 추가(EventTable 삭제)"
     },
     {
       "id": "t_tests",
       "type": "text",
-      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 347개 통과. 테스트 원본은 `Assets/Tests/Domain`, `Assets/Tests/Session`. `Assets/Tests/App`은 UnityEngine이 필요해 Unity EditMode에서만 돈다(Unity 전체 378개).",
+      "text": "**Sim.Tests** · dotnet\n`Tools/Sim/Sim.Tests`\nDomain + Session + 그 테스트 소스를 **링크**해 Unity 없이 `dotnet test`(NUnit 3). 지금 378개(+ Runner의 `ContentJsonLoader`와 그 테스트 `ContentJsonLoaderTests`가 추가로 링크됨). Unity EditMode 전체 426개: `Assets/Tests/Domain` · `Session` · `App`(UnityEngine 필요 — Unity에서만) · `Presentation`(v1.1 신설: 프리팹 배선 검사).",
       "x": 1990,
-      "y": 4054,
+      "y": 4244,
       "width": 460,
       "height": 232
     },
     {
       "id": "t_runner",
       "type": "text",
-      "text": "**Sim.Runner** · dotnet\n`Tools/Sim/Sim.Runner` (`Program.cs`, `Bots/`)\n봇(`idle` `buyall` `greedy` `smart` `trader`)이 **GameSession 명령만으로** N일을 헤드리스로 굴려 하루 한 줄씩 CSV를 남긴다. 밸런싱 도구. `EconomySimulation` 생성과 불변식 검사는 여기서만 직접 한다.",
+      "text": "**Sim.Runner** · dotnet\n`Tools/Sim/Sim.Runner` (`Program.cs`, `Bots/`)\n봇(`idle` `buyall` `greedy` `smart` `trader`)이 **GameSession 명령만으로** N일을 헤드리스로 굴려 하루 한 줄씩 CSV를 남긴다. 밸런싱 도구(`--set`·`--preset spec`). `EconomySimulation` 생성과 불변식 검사는 여기서만 직접 한다. 기본으로 `content.json`을 `ContentJsonLoader`(App 변환기의 헤드리스 거울)로 읽어 `EventDirector`를 붙인다(`--events off`로 끔).",
       "x": 1990,
-      "y": 4306,
+      "y": 4496,
       "width": 460,
       "height": 240
     },
@@ -620,14 +495,15 @@
       "type": "group",
       "label": "Tools/Sim — Unity 밖(Assets 바깥이라 임포트되지 않음)",
       "x": 1960,
-      "y": 3984,
+      "y": 4174,
       "width": 520,
-      "height": 572
+      "height": 812,
+      "text": "Tools — Unity 밖(Assets 바깥이라 임포트되지 않음): Sim · ContentImport"
     },
     {
       "id": "p_router",
       "type": "text",
-      "text": "**GameScreenRouter** · MonoBehaviour · ✅ 완료(Step 6c~6e)\n`Presentation/MobileUI/GameScreenRouter.cs`\n모바일 UI의 **유일한** `ISessionView`. `Changed`마다 단계별 화면을 켠다: ShopOps → ShopOpsScreen, Business → BusinessScreen(연출 1회 시작), Settlement → BusinessScreen(마지막 모습) + SettlementPopup, Night → NightScreen(연출 1회 시작). CleanupPopup은 어느 단계든 열려 있으면 같이 갱신. ItemTable·EventTable을 들고 화면들에 넘긴다.",
+      "text": "**GameScreenRouter** · MonoBehaviour · ✅ 완료(Step 6c~6e)\n`Presentation/MobileUI/GameScreenRouter.cs`\n모바일 UI의 **유일한** `ISessionView`. `Changed`마다 단계별 화면을 켠다: ShopOps → ShopOpsScreen, Business → BusinessScreen(연출 1회 시작), Settlement → BusinessScreen(마지막 모습) + SettlementPopup, Night → NightScreen(연출 1회 시작). CleanupPopup은 어느 단계든 열려 있으면 같이 갱신. 표시 텍스트용 ItemTable을 들고 화면들에 넘긴다.",
       "x": 30,
       "y": 446,
       "width": 440,
@@ -637,7 +513,7 @@
     {
       "id": "p_shopops",
       "type": "text",
-      "text": "**ShopOps 화면** · ✅ 완료(Step 6c)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바(창고·매대·공방 게이지, 소지금, 날짜) + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(시장 가격 공시·길드 게시판·아침 결과 하위 탭) · `TradeTab` · `WorkshopTab`(완제품 단위 — +1 = 완제품 1개, 세션의 재료 단위로 환산; 소모 원자재 표시) · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기). 내비 순서: 정보·거래·공방·매대·창고. 활성 탭만 `Refresh`.",
+      "text": "**ShopOps 화면** · ✅ 완료(Step 6c, v1.1 단계 5 갱신)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바 + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(하위 탭 2개: 시장 가격 공시 — **마석 시세 포함, 마지막 줄** · 길드 게시판 — 소문 글만) · `TradeTab`(**마석 카드 숨김**, `ShopCatalog`) · `WorkshopTab` · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기). 지난 밤 결과는 새 날 팝업(`MorningNotice`). 내비 순서: 정보·거래·공방·매대·창고.",
       "x": 490,
       "y": 446,
       "width": 440,
@@ -703,6 +579,195 @@
       "width": 440,
       "height": 260,
       "color": "6"
+    },
+    {
+      "id": "s_rumourboard",
+      "type": "text",
+      "text": "**RumourBoard** (+`RumourDay`)\n`Snapshots/RumourBoard.cs`\n공개된 날마다 소문 목록(오래된 날 → 최근 날, 최근 날만 `IsNew`). 1일 차는 환영 소문 RUM-000, 조용한 날은 빈 하루치. 습격은 있다/없다만(`RaidOccurred`). 밤 동안에는 새 아침 소문이 새지 않는다.",
+      "x": 30,
+      "y": 2572,
+      "width": 440,
+      "height": 170,
+      "color": "5"
+    },
+    {
+      "id": "s_catalog",
+      "type": "text",
+      "text": "**ShopCatalog** (static)\n`Session/ShopCatalog.cs`\n`TradeMaterials`: 거래·가공 카드에 보이는 원재료 4종(마석 제외). 매입 초안 줄과 결산 매입 표가 이 목록만 쓴다(가공 초안은 레시피를 따르므로 마석이 없다). 도메인은 마석 매입을 허용하고 UI만 막는다.",
+      "x": 490,
+      "y": 2572,
+      "width": 440,
+      "height": 170,
+      "color": "5"
+    },
+    {
+      "id": "s_rumourfmt",
+      "type": "text",
+      "text": "**RumourTextFormatter** (static)\n`Session/RumourTextFormatter.cs`\n소문 원문의 `{마을 이름}`·`{가게 이름}`을 플레이어 이름으로 치환(전부, 한 번 훑기, 그 밖의 중괄호는 그대로). 이름은 `GameSession` 생성 인자 — 이름 설정 화면 전까지 기본값(\"이름 없는 마을\", \"우리 상점\").",
+      "x": 950,
+      "y": 2572,
+      "width": 440,
+      "height": 170,
+      "color": "5"
+    },
+    {
+      "id": "d_guild",
+      "type": "text",
+      "text": "**GuildState**\n`Domain/GuildState.cs`\n상인 길드(옛 경쟁 상점 자리): 금고·완제품 재고·원재료 재고·미매입 이월·쿼터율. 가격 순응자라 시세를 정하지 않는다. **플레이어에게 비공개** — 스냅샷으로 내보내지 않는다.",
+      "x": 490,
+      "y": 3462,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_director",
+      "type": "text",
+      "text": "**EventDirector** (+`ActiveEvent`)\n`Domain/Events/EventDirector.cs`\n사건 레이어(선택 주입): ⑤ 기간 차감 → 발생 수 추첨 → 후보 풀 → 사건·소문 선택 → 효과 등록. `IEffectModifiers`를 구현해 엔진이 효과 배율 E를 읽는 유일한 접점이 된다.",
+      "x": 490,
+      "y": 3666,
+      "width": 420,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "d_mining",
+      "type": "text",
+      "text": "**MiningModel** ①\n`Domain/Engine/MiningModel.cs`\n채굴 입고(§5.1): `Supply_value = α·D·M_result`, 품목별 수량, 이월 합산, 길드 쿼터 분리. 훅 E^mine·E^quota. D는 갱신 전 D_t.",
+      "x": 970,
+      "y": 3250,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_rawprice",
+      "type": "text",
+      "text": "**RawPriceModel** ②\n`Domain/Engine/RawPriceModel.cs`\n원재료 시세(§5.2): 모험가 하한 P_min과 길드 상한 P_max 사이를 전일 소화율 RawCR이 정하는 ZOPA. 전일 완제품 시세를 읽는다. 0.5 올림.",
+      "x": 1410,
+      "y": 3250,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_guildbuy",
+      "type": "text",
+      "text": "**GuildPurchaseModel** ③\n`Domain/Engine/GuildPurchaseModel.cs`\n길드 쿼터 매입·마석 납품·미매입 이월(§5.3). 가중치 = 전일 완제품 소화율(하한 있음), 마석 w=1. 예산은 ③ 시작 시 길드 금고만.",
+      "x": 970,
+      "y": 3434,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_prodprice",
+      "type": "text",
+      "text": "**ProductPriceModel** ④\n`Domain/Engine/ProductPriceModel.cs`\n완제품 시세(§5.4): 길드 생산 원가 P_min과 모험가 상한 P_max(위험도 항·1인당 자금) 사이의 ZOPA, 전일 ProductCR이 위치를 정한다. 당일 원재료 시세를 읽는다.",
+      "x": 1410,
+      "y": 3434,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_effects",
+      "type": "text",
+      "text": "**IEffectModifiers** (+`NoEffects`)\n`Domain/Engine/IEffectModifiers.cs`\n사건 효과 배율 E의 읽기 창구(§5.12): `Mining` `QuotaRatio` `Break` `Fatigue` `Inflow` 5개. 효과가 없으면 전부 1.0. 나머지 4종 E는 모델의 선택 인자(고정 1.0).",
+      "x": 970,
+      "y": 3618,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_market",
+      "type": "text",
+      "text": "**MarketClearing** ⑦\n`Domain/Engine/MarketClearing.cs`\n모험가 구매·판매 정산(§5.6): 수요 → 예산 제약 가중 충족 → 플레이어 매대와 길드 재고가 한 시장에서 비례 소화. 결과 `MarketClearingResult`(ProductCR 포함).",
+      "x": 1410,
+      "y": 3618,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_gcraft",
+      "type": "text",
+      "text": "**GuildCrafting** ⑧\n`Domain/Engine/GuildCrafting.cs`\n길드 가공(§5.7-1): 쿼터로 산 원재료(마석 제외)를 당일 전량 배치 가공. 산출은 E^inflow 곱 후 내림. 용량 한도 없음.",
+      "x": 970,
+      "y": 3802,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_exped",
+      "type": "text",
+      "text": "**ExpeditionSimulator** ⑩\n`Domain/Engine/ExpeditionSimulator.cs`\n야간 원정 진격(§5.8): 기력·포션·심도의 턴제 시뮬레이션, 난수 없음. 등급(대성공/성공/실패)과 진격률 p. 훅 E^fatigue. 마지막 턴 소모는 탈진 판정에서 제외(판단, Q20).",
+      "x": 1410,
+      "y": 3802,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_post",
+      "type": "text",
+      "text": "**PostExpedition** ⑪\n`Domain/Engine/PostExpedition.cs`\n원정 후처리(§5.9): 개별 장비 파손 시행 → 습격 판정 → 위험도·인구 갱신. 난수는 이 순서로만 소비(철검 → 갑옷 → 습격 0~1회). 훅 E^break.",
+      "x": 970,
+      "y": 3986,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_alloc",
+      "type": "text",
+      "text": "**WeightedAllocation** · `EngineMath`\n`Domain/Engine/WeightedAllocation.cs` · `EngineMath.cs`\n③과 ⑦이 공유하는 가중 충족률 배분(λ 이분 탐색 100회, 내림 후 지출 ≤ 예산 보증)과 반올림·클램프 보조.",
+      "x": 1410,
+      "y": 3986,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
+      "id": "d_content",
+      "type": "text",
+      "text": "**Content/** (사건 콘텐츠 값)\n`Domain/Content/*`\n`EventSpec` · `EffectSpec` · `RumourSpec`(불변 데이터), `EffectKind` 외 열거형, `EffectTarget`, `EventCondition` + `EventConditionParser`(`일차`·`D` 조건). SO는 모른다 — 변환은 App의 `ContentTableConverter`.",
+      "x": 1400,
+      "y": 4316,
+      "width": 430,
+      "height": 212,
+      "color": "4"
+    },
+    {
+      "id": "d_tally",
+      "type": "text",
+      "text": "**ItemTally** · `RaidLoss` · 결과 값\n`Domain/ItemTally.cs` · `RaidLoss.cs` · `OutcomeGrade.cs`\n품목별 개수 묶음(불변, 빌더)과 습격 손실(창고분만), 원정 등급 enum.",
+      "x": 1400,
+      "y": 4548,
+      "width": 430,
+      "height": 184,
+      "color": "4"
+    },
+    {
+      "id": "x_content",
+      "type": "text",
+      "text": "**ContentTable** (SO) · 옛 EventTable 대체\n`Data/ContentTable.cs`\n콘텐츠 표 원문 문자열 행: 사건 281 · 효과 281 · 소문 49 (낮음 우선순위 포함). **손으로 편집하지 않는다** — 임포터가 덮어쓴다. 어느 우선순위·효과를 게임에 통과시킬지는 App이 정한다.",
+      "x": 1990,
+      "y": 3564,
+      "width": 460,
+      "height": 220,
+      "color": "3"
+    },
+    {
+      "id": "t_import",
+      "type": "text",
+      "text": "**ContentImport** · python\n`Tools/ContentImport/xlsx_to_json.py`\n콘텐츠 xlsx(사건·사건 효과·소문) → `Docs/콘텐츠테이블/content.json`. 건수(281 / 높음 171 / 281 / 49)와 소문↔사건 연결을 검증하고 실패하면 JSON을 쓰지 않는다(exit 1). `openpyxl` 필요.",
+      "x": 1990,
+      "y": 4756,
+      "width": 460,
+      "height": 200
     }
   ],
   "edges": [
@@ -721,7 +786,7 @@
       "fromSide": "left",
       "toNode": "grp_domain",
       "toSide": "left",
-      "label": "value enums via snapshots — 스냅샷이 싣고 오는 ItemId·OutcomeGrade·RumourSource·DomainError·ExpansionZone만. Domain 서비스는 만들지도 부르지도 않는다",
+      "label": "value enums via snapshots — 스냅샷이 싣고 오는 ItemId·OutcomeGrade·DomainError와 ItemIds 목록만. Domain 서비스는 만들지도 부르지도 않는다",
       "color": "6"
     },
     {
@@ -730,7 +795,7 @@
       "fromSide": "right",
       "toNode": "grp_data",
       "toSide": "left",
-      "label": "display text only — ItemTable 이름·설명(아이콘은 스킨), EventTable 소문 문구(PhraseTextOf)만. BalanceTable·RecipeTable은 읽지 않는다",
+      "label": "display text only — ItemTable 품목 이름·설명(아이콘은 스킨)만. 소문 글은 스냅샷에 들어 있다. BalanceTable·RecipeTable·ContentTable은 읽지 않는다",
       "color": "6"
     },
     {
@@ -782,7 +847,7 @@
       "fromSide": "bottom",
       "toNode": "grp_actors",
       "toSide": "top",
-      "label": "상태를 바꾼다 — 매입·진열·제작·확장·전투 후 갱신",
+      "label": "상태를 바꾼다 — 매입·진열·제작·시장 정산·원정 후 갱신",
       "color": "4"
     },
     {
@@ -791,7 +856,7 @@
       "fromSide": "bottom",
       "toNode": "grp_models",
       "toSide": "top",
-      "label": "순수 계산을 부른다 — 시세·구매·전투·소문·이벤트",
+      "label": "순수 계산을 부른다 — ①~④ 채굴·시세, ③ 길드 매입, ⑦ 구매, ⑧ 길드 가공, ⑩ 원정, ⑪ 후처리 (사건 효과는 IEffectModifiers로)",
       "color": "4"
     },
     {
@@ -800,7 +865,7 @@
       "fromSide": "left",
       "toNode": "grp_actors",
       "toSide": "right",
-      "label": "읽고 갱신 — 전투력·위험도·현금·재고",
+      "label": "입력 배열(ItemId 인덱스)로 값을 받아 계산 — 모델은 상태 클래스를 모른다",
       "color": "4"
     },
     {
@@ -845,7 +910,7 @@
       "fromSide": "left",
       "toNode": "grp_domain",
       "toSide": "right",
-      "label": "Data를 SimulationParameters 등 순수 값으로 변환해 주입",
+      "label": "Data를 SimulationParameters·RecipeBook·EventSpec 등 순수 값으로 변환해 주입",
       "color": "2"
     },
     {
@@ -863,7 +928,7 @@
       "fromSide": "left",
       "toNode": "grp_domain",
       "toSide": "right",
-      "label": "참조 — 값 enum만 (ItemId·RumourSource·NewsTopic·ShockVariable — SO 필드 타입)",
+      "label": "참조 — 값 enum만 (ItemId — SO 필드 타입)",
       "color": "3"
     },
     {
@@ -914,6 +979,23 @@
       "toSide": "right",
       "label": "스프라이트는 키로만",
       "color": "6"
+    },
+    {
+      "id": "e_import_data",
+      "fromNode": "grp_tools",
+      "fromSide": "top",
+      "toNode": "grp_data",
+      "toSide": "bottom",
+      "label": "xlsx → content.json → ISD/Content/Import content.json → ContentTable.asset"
+    },
+    {
+      "id": "e_dir_eff",
+      "fromNode": "d_director",
+      "fromSide": "right",
+      "toNode": "d_effects",
+      "toSide": "left",
+      "label": "implements — 엔진은 E를 이 창구로만 읽는다",
+      "color": "4"
     }
   ]
 }

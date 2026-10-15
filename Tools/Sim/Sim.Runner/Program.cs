@@ -17,6 +17,8 @@ namespace Sim.Runner
     ///
     /// 밸런싱 옵션: --preset spec은 명세 v1.1 기본값 그대로(덮어쓰기 없음)다 — 옛 원본 기획서 값 복원용 프리셋은 v1.1 컷오버에서 폐기했다(--set보다 먼저 적용).
     /// --set Name=Value(반복 가능, 배열은 Name[ItemId]=Value)로 SimulationParameters를 덮어쓰고,
+    /// 사건은 기본으로 켜진다: --events <path>는 content.json 경로(기본 Docs/콘텐츠테이블/content.json), --events off는 사건 없이 돌린다(옛 동작).
+    /// 사건이 켜져 있으면 CSV 끝에 eventsStarted/eventsActive 열이 붙고 요약에 `events:` 줄이 더해진다.
     /// --summary-only는 CSV를 쓰지 않는다. 요약 끝의 `metrics:` 줄은 key=value 목록이라 스크립트가 바로 읽는다.
     /// </summary>
     public static class Program
@@ -36,6 +38,7 @@ namespace Sim.Runner
             public bool SummaryOnly;
             public readonly List<string> Sets = new List<string>();
             public string Preset;
+            public string EventsPath; // null = 기본 content.json, "off" = 사건 끄기
         }
 
         /// <summary>
@@ -56,7 +59,7 @@ namespace Sim.Runner
             if (options == null)
             {
                 Console.Error.WriteLine(error);
-                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader] [--out file.csv] [--summary-only] [--preset spec] [--set Name=Value]...");
+                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader] [--out file.csv] [--summary-only] [--preset spec] [--events <content.json>|off] [--set Name=Value]...");
                 return ExitBadArgs;
             }
 
@@ -105,9 +108,26 @@ namespace Sim.Runner
                 return ExitBadArgs;
             }
 
+            ContentJsonLoader content = null;
+            if (!string.Equals(options.EventsPath, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                string path = options.EventsPath ?? ContentJsonLoader.DefaultPath();
+                if (path == null || !File.Exists(path))
+                {
+                    Console.Error.WriteLine($"error: content.json not found ({path ?? "repo root unknown"}); pass --events <path> or --events off");
+                    return ExitBadArgs;
+                }
+                try { content = ContentJsonLoader.LoadFile(path); }
+                catch (Exception e) when (e is ArgumentException || e is System.Text.Json.JsonException || e is KeyNotFoundException || e is InvalidOperationException || e is IOException)
+                {
+                    Console.Error.WriteLine($"error: cannot load events from {path}: {e.Message}");
+                    return ExitBadArgs;
+                }
+            }
+
             try
             {
-                return Run(options, bot, parameters, applied);
+                return Run(options, bot, parameters, applied, content);
             }
             catch (Exception e)
             {
@@ -149,6 +169,9 @@ namespace Sim.Runner
                     case "--preset":
                         options.Preset = value;
                         break;
+                    case "--events":
+                        options.EventsPath = value;
+                        break;
                     default:
                         error = $"unknown option '{key}'";
                         return null;
@@ -170,9 +193,10 @@ namespace Sim.Runner
             }
         }
 
-        static int Run(Options options, IBot bot, SimulationParameters parameters, List<string> overrides)
+        static int Run(Options options, IBot bot, SimulationParameters parameters, List<string> overrides, ContentJsonLoader content)
         {
-            var sim = new EconomySimulation(parameters, new Random(options.Seed));
+            EventDirector director = content?.CreateDirector(parameters);
+            var sim = new EconomySimulation(parameters, new Random(options.Seed), null, null, director);
             var session = new GameSession(sim); // Initialize도 여기서 한다.
 
             StreamWriter csv = null;
@@ -181,7 +205,7 @@ namespace Sim.Runner
                 string dir = Path.GetDirectoryName(Path.GetFullPath(options.OutPath));
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 csv = new StreamWriter(options.OutPath, false, new UTF8Encoding(false)) { NewLine = "\n" };
-                csv.WriteLine(Header());
+                csv.WriteLine(Header(director != null));
             }
 
             var gradeCounts = new int[3];
@@ -195,6 +219,7 @@ namespace Sim.Runner
             long guildRevenueTotal = 0;
             bool ledgerOk = true;
             var metrics = new RunMetrics(options.Days);
+            int eventsStartedTotal = 0, daysWithNewEvent = 0, daysWithActiveEvent = 0, maxActiveEvents = 0;
 
             try
             {
@@ -234,7 +259,18 @@ namespace Sim.Runner
                     }
 
                     metrics.Record(night.Day, sim, night, business, adventurersBeforeBusiness);
-                    csv?.WriteLine(Row(sim, night, business, quoteToday));
+                    int eventsStarted = 0, eventsActive = 0;
+                    if (director != null)
+                    {
+                        // 밤이 지난 뒤(=다음 날 아침) 값: 그 아침에 발생한 사건 수와 효과 적용 중인 사건 수. 다른 상태 열과 같은 시점이다.
+                        eventsStarted = director.TodayEventIds.Count;
+                        eventsActive = director.ActiveEvents.Count;
+                        eventsStartedTotal += eventsStarted;
+                        if (eventsStarted > 0) daysWithNewEvent++;
+                        if (eventsActive > 0) daysWithActiveEvent++;
+                        maxActiveEvents = Math.Max(maxActiveEvents, eventsActive);
+                    }
+                    csv?.WriteLine(Row(sim, night, business, quoteToday) + (director != null ? "," + eventsStarted + "," + eventsActive : ""));
                 }
             }
             finally
@@ -255,6 +291,11 @@ namespace Sim.Runner
                 playerRevenueTotal, guildRevenueTotal, sim.MagicIssuedTotal, sim.MaintPaidTotal, sim.RepairSpentTotal));
             Console.WriteLine("  overrides: " + (overrides.Count == 0 ? "none" : string.Join(" ", overrides)));
             Console.WriteLine(metrics.Format(sim));
+            if (director != null)
+                Console.WriteLine(string.Format(inv,
+                    "  events: perDay={0:0.00} daysWithNew={1} activeFrac={2:0.00} maxActive={3} (events={4} rumours={5})",
+                    (double)eventsStartedTotal / options.Days, daysWithNewEvent, (double)daysWithActiveEvent / options.Days, maxActiveEvents,
+                    content.Events.Length, content.Rumours.Length));
             return ExitOk;
         }
 
@@ -284,7 +325,7 @@ namespace Sim.Runner
             return null;
         }
 
-        static string Header()
+        static string Header(bool withEvents)
         {
             var sb = new StringBuilder("day,grade,progress,depth,turns,danger,dangerAfter,population,populationDelta,marketCash,weapons,armors,potions,potionsUsed,weaponsBroken,armorsBroken," +
                                        "playerGold,guildGold,totalGold,expectedTotalGold,magicIssuedTotal,raid,warehouseDamaged");
@@ -295,6 +336,7 @@ namespace Sim.Runner
             foreach (var raw in ItemIds.Materials) sb.Append(",guildRaw_").Append(raw);
             foreach (var raw in ItemIds.Materials) sb.Append(",guildBacklog_").Append(raw);
             sb.Append(",playerRevenue,guildRevenue,maintPaid");
+            if (withEvents) sb.Append(",eventsStarted,eventsActive");
             return sb.ToString();
         }
 

@@ -58,6 +58,8 @@ Drafts start each ShopOps at buy = 0, craft = 0 and display = current counter. A
 
 During Night, `Shop`, `Quote`, `QuoteHistory` and `Upgrades` show the state from before the night, so the raid cannot leak early.
 
+**Mana stone (v1.1).** `Quote` and `QuoteHistory` list all 5 raw materials, mana stone included (the price board is the one place the player sees it). `BuyDraft` and the settlement purchase table list only `ShopCatalog.TradeMaterials` (the other 4), and `CraftDraft` lists only recipes (mana stone has none); the session does not reject a mana-stone `SetBuy`/`ConfirmBuy` by itself, only the UI never offers it.
+
 ## Rumours
 
 Rumours are the only trace of the hidden events the player ever sees, and they come from the adventurer guild (the information source).

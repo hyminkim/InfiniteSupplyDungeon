@@ -19,6 +19,9 @@
     <Compile Include="../../../Assets/Script/Session/**/*.cs" LinkBase="Session" />
     <Compile Include="../../../Assets/Tests/Domain/**/*.cs" LinkBase="Tests/Domain" />
     <Compile Include="../../../Assets/Tests/Session/**/*.cs" LinkBase="Tests/Session" />
+    <Compile Include="*.cs" />
+    <!-- Headless content loader (mirrors the Unity ContentTableConverter); tested here so drift is caught. -->
+    <Compile Include="../Sim.Runner/ContentJsonLoader.cs" LinkBase="Runner" />
   </ItemGroup>
 
   <ItemGroup>
