@@ -5,7 +5,7 @@ using InfiniteSupplyDungeon.Session;
 namespace InfiniteSupplyDungeon.Tests.Session
 {
     // 제작(작업장 투입) 초안: 투입 수량의 배수 내림, 줄 사이의 작업장 공유, 전부 아니면 전무의 확정, 수동 제작의 결과.
-    // 기본 작업장은 20칸이고 레시피는 철광석 2→철검, 가죽 3→갑옷, 약초 1→포션, 식재료 1→식량이다.
+    // 기본 작업장은 가공 20회(재료 개수가 아니라 가공 횟수 단위)이고 레시피는 철광석 2→철검, 가죽 3→갑옷, 약초 1→포션, 식재료 1→식량이다.
     [TestFixture]
     public class GameSessionCraftTests
     {
@@ -76,22 +76,22 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Craft_lines_share_the_workshop_space()
         {
-            var rig = RigWithStock(ore: 30, leather: 30);
+            var rig = RigWithStock(ore: 50, leather: 30);
             var s = rig.Session;
             Assert.AreEqual(20, s.Shop.Workshop.Capacity);
 
             Assert.IsTrue(s.SetCraftMax(ItemId.IronOre).Ok);
-            Assert.AreEqual(20, s.CraftDraft.LineOf(ItemId.IronOre).Quantity, "작업장 20칸을 철광석이 다 쓴다");
+            Assert.AreEqual(40, s.CraftDraft.LineOf(ItemId.IronOre).Quantity, "작업장 20회를 철광석(2개/회)이 다 쓴다");
             Assert.IsTrue(s.SetCraftMax(ItemId.Leather).Ok);
             Assert.AreEqual(0, s.CraftDraft.LineOf(ItemId.Leather).Quantity, "남은 자리가 없다");
 
-            Assert.IsTrue(s.SetCraft(ItemId.IronOre, 10).Ok);
+            Assert.IsTrue(s.SetCraft(ItemId.IronOre, 12).Ok); // 6회
             Assert.IsTrue(s.SetCraftMax(ItemId.Leather).Ok);
             var draft = s.CraftDraft;
-            Assert.AreEqual(9, draft.LineOf(ItemId.Leather).Quantity, "남은 10칸 → 3의 배수 9");
-            Assert.AreEqual(10, draft.LineOf(ItemId.IronOre).MaxQuantity, "가죽 9를 빼고 남은 11칸 → 2의 배수 10");
-            Assert.AreEqual(19, draft.WorkshopUsedAfter);
-            Assert.AreEqual(5, draft.LineOf(ItemId.IronOre).ExpectedProducts);
+            Assert.AreEqual(30, draft.LineOf(ItemId.Leather).Quantity, "가죽 30개 = 10회, 남은 14회 안에 든다");
+            Assert.AreEqual(20, draft.LineOf(ItemId.IronOre).MaxQuantity, "가죽 10회를 빼고 남은 10회 → 철광석 20개");
+            Assert.AreEqual(16, draft.WorkshopUsedAfter, "철광석 6회 + 가죽 10회");
+            Assert.AreEqual(6, draft.LineOf(ItemId.IronOre).ExpectedProducts);
             Assert.IsTrue(draft.CanConfirm.Ok);
         }
 
@@ -100,13 +100,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
         {
             var rig = RigWithStock(ore: 30);
             rig.Sim.Shop.AddToWarehouse(ItemId.Leather, 15);
-            rig.Sim.LoadWorkshop(ItemId.Leather, 15); // 세션 밖에서 이미 15칸 사용
+            rig.Sim.LoadWorkshop(ItemId.Leather, 5); // 세션 밖에서 이미 5회(가죽 15개) 사용
             var s = rig.Session;
 
             Assert.AreEqual(15, s.CraftDraft.LineOf(ItemId.Leather).InWorkshop);
             Assert.IsTrue(s.SetCraftMax(ItemId.IronOre).Ok);
-            Assert.AreEqual(4, s.CraftDraft.LineOf(ItemId.IronOre).Quantity, "남은 5칸 → 2의 배수 4");
-            Assert.AreEqual(19, s.CraftDraft.WorkshopUsedAfter);
+            Assert.AreEqual(30, s.CraftDraft.LineOf(ItemId.IronOre).Quantity, "남은 15회 → 철광석 30개");
+            Assert.AreEqual(20, s.CraftDraft.WorkshopUsedAfter);
         }
 
         [Test]
@@ -124,7 +124,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(4, s.Shop.ItemOf(ItemId.IronOre).InWarehouse);
             Assert.AreEqual(9, s.Shop.ItemOf(ItemId.Leather).InWorkshop);
             Assert.AreEqual(0, s.Shop.ItemOf(ItemId.Leather).InWarehouse);
-            Assert.AreEqual(15, s.Shop.Workshop.Used);
+            Assert.AreEqual(6, s.Shop.Workshop.Used, "철광석 3회 + 가죽 3회");
             foreach (var line in s.CraftDraft.Lines) Assert.AreEqual(0, line.Quantity, "확정하면 초안은 0으로 돌아간다");
             Assert.AreEqual(15, s.CraftDraft.LineOf(ItemId.IronOre).InWorkshop + s.CraftDraft.LineOf(ItemId.Leather).InWorkshop);
         }
@@ -151,11 +151,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void ConfirmCraft_reports_WorkshopFull_when_the_space_was_taken_elsewhere()
         {
-            var rig = RigWithStock(ore: 30, leather: 15);
+            var rig = RigWithStock(ore: 30, leather: 48);
             var s = rig.Session;
-            s.SetCraft(ItemId.IronOre, 10);
+            s.SetCraft(ItemId.IronOre, 10); // 5회
 
-            rig.Sim.LoadWorkshop(ItemId.Leather, 15); // 세션 밖에서 작업장이 15칸 찼다(빈 자리 5 < 초안 10)
+            rig.Sim.LoadWorkshop(ItemId.Leather, 16); // 세션 밖에서 작업장이 16회 찼다(빈 자리 4 < 초안 5)
             string before = SessionTestFactory.Fingerprint(rig);
             int events = rig.ChangedCount;
             Assert.AreEqual(DomainError.WorkshopFull, s.CraftDraft.CanConfirm.Error);
@@ -170,7 +170,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var rig = RigWithStock(ore: 30);
             var s = rig.Session;
             s.SetCraftMax(ItemId.IronOre);
-            Assert.AreEqual(20, s.CraftDraft.LineOf(ItemId.IronOre).Quantity);
+            Assert.AreEqual(30, s.CraftDraft.LineOf(ItemId.IronOre).Quantity);
 
             Assert.IsTrue(s.Discard(ItemId.IronOre, 25).Ok);
             Assert.AreEqual(4, s.CraftDraft.LineOf(ItemId.IronOre).Quantity, "재고 5개 → 2의 배수 4");

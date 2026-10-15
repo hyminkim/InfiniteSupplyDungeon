@@ -132,11 +132,11 @@ namespace InfiniteSupplyDungeon.Session
             int draftTotal = 0;
             foreach (var material in ItemIds.Materials)
             {
-                draftTotal += craftDraft[(int)material];
                 if (!sim.Recipes.HasRecipeFor(material)) continue;
 
                 var recipe = sim.Recipes.OfMaterial(material);
                 int quantity = craftDraft[(int)material];
+                draftTotal += quantity / recipe.InputCount; // 작업장 자리는 가공 횟수 단위
                 lines.Add(new CraftLine(material, recipe.Product, recipe.InputCount, shop.WarehouseOf(material), shop.WorkshopOf(material),
                     quantity, CraftMax(material), quantity / recipe.InputCount));
             }

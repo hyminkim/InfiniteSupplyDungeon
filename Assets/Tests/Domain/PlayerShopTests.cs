@@ -239,33 +239,34 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void CanLoadWorkshop_ReportsEachRefusalReason()
         {
             var shop = DomainTestFactory.Shop(craftCapacity: 6);
-            Stock(shop, ItemId.IronOre, 10);
+            Stock(shop, ItemId.IronOre, 20); // 가공 횟수 단위: 철광석은 1회에 2개
 
             Assert.AreEqual(DomainError.None, shop.CanLoadWorkshop(ItemId.IronOre, 6));
             Assert.AreEqual(DomainError.InvalidQuantity, shop.CanLoadWorkshop(ItemId.IronOre, 0));
             Assert.AreEqual(DomainError.InvalidQuantity, shop.CanLoadWorkshop(ItemId.IronOre, -1));
             Assert.AreEqual(DomainError.NotAMaterial, shop.CanLoadWorkshop(ItemId.IronSword, 1));
             Assert.AreEqual(DomainError.NotEnoughStock, shop.CanLoadWorkshop(ItemId.Leather, 1), "창고에 없다");
-            Assert.AreEqual(DomainError.NotEnoughStock, shop.CanLoadWorkshop(ItemId.IronOre, 11));
-            Assert.AreEqual(DomainError.WorkshopFull, shop.CanLoadWorkshop(ItemId.IronOre, 7), "재고는 있지만 작업장이 6칸");
+            Assert.AreEqual(DomainError.NotEnoughStock, shop.CanLoadWorkshop(ItemId.IronOre, 11), "11회 = 철광석 22개");
+            Assert.AreEqual(DomainError.WorkshopFull, shop.CanLoadWorkshop(ItemId.IronOre, 7), "재고는 있지만 작업장이 6회");
         }
 
         [Test]
-        public void LoadWorkshop_MovesUnitsIntoTheWorkshop_AndSharesTheCapacity()
+        public void LoadWorkshop_MovesBatchesOfMaterialIntoTheWorkshop_AndSharesTheCapacity()
         {
-            var shop = DomainTestFactory.Shop(craftCapacity: 10);
+            var shop = DomainTestFactory.Shop(craftCapacity: 6);
             Stock(shop, ItemId.IronOre, 8);
-            Stock(shop, ItemId.Leather, 8);
+            Stock(shop, ItemId.Leather, 12);
 
-            shop.LoadWorkshop(ItemId.IronOre, 6);
+            shop.LoadWorkshop(ItemId.IronOre, 3); // 3회 = 철광석 6개
             Assert.AreEqual(6, shop.WorkshopOf(ItemId.IronOre));
             Assert.AreEqual(2, shop.WarehouseOf(ItemId.IronOre));
-            Assert.AreEqual(4, shop.FreeWorkshopSpace);
+            Assert.AreEqual(3, shop.WorkshopUsed, "자리는 재료 개수가 아니라 가공 횟수");
+            Assert.AreEqual(3, shop.FreeWorkshopSpace);
 
-            Assert.AreEqual(DomainError.WorkshopFull, shop.CanLoadWorkshop(ItemId.Leather, 5));
-            shop.LoadWorkshop(ItemId.Leather, 4);
+            Assert.AreEqual(DomainError.WorkshopFull, shop.CanLoadWorkshop(ItemId.Leather, 4));
+            shop.LoadWorkshop(ItemId.Leather, 3); // 3회 = 가죽 9개
             Assert.AreEqual(0, shop.FreeWorkshopSpace);
-            Assert.AreEqual(4, shop.WarehouseOf(ItemId.Leather));
+            Assert.AreEqual(3, shop.WarehouseOf(ItemId.Leather));
             Assert.Throws<InvalidOperationException>(() => shop.LoadWorkshop(ItemId.Leather, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => shop.LoadWorkshop(ItemId.Leather, 0));
         }
@@ -288,7 +289,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var shop = DomainTestFactory.Shop(craftCapacity: 20, counterCapacity: 100);
             Stock(shop, ItemId.IronOre, 9);
-            shop.LoadWorkshop(ItemId.IronOre, 9);
+            shop.LoadWorkshop(ItemId.IronOre, 4); // 4회 = 8개, 1개는 창고에 남는다
 
             var result = shop.Craft(Recipes);
 
@@ -298,19 +299,23 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void Craft_WorkshopCapacityIsCountedInMaterialUnits_AndUsesOnlyWhatWasLoaded()
+        public void Craft_WorkshopCapacityIsCountedInBatches_AndUsesOnlyWhatWasLoaded()
         {
-            var shop = DomainTestFactory.Shop(craftCapacity: 6, counterCapacity: 100);
-            Stock(shop, ItemId.IronOre, 4);
-            Stock(shop, ItemId.Leather, 6);
-            shop.LoadWorkshop(ItemId.IronOre, 4);
-            shop.LoadWorkshop(ItemId.Leather, 2); // 남은 2칸만
+            var shop = DomainTestFactory.Shop(craftCapacity: 4, counterCapacity: 100);
+            Stock(shop, ItemId.IronOre, 8);
+            Stock(shop, ItemId.Leather, 9);
+            shop.LoadWorkshop(ItemId.IronOre, 2); // 철광석 4개로 2회
+            shop.LoadWorkshop(ItemId.Leather, 2); // 가죽 6개로 2회 — 재료는 10개지만 자리는 4회
+
+            Assert.AreEqual(4, shop.WorkshopUsed);
+            Assert.AreEqual(0, shop.FreeWorkshopSpace);
 
             var result = shop.Craft(Recipes);
 
             Assert.AreEqual(2, result.Crafted[ItemId.IronSword]);
-            Assert.AreEqual(0, result.Crafted[ItemId.LeatherArmor], "가죽 2개는 3개 미만이라 못 만든다");
-            Assert.AreEqual(6, shop.WarehouseOf(ItemId.Leather), "가죽 2개는 창고로 돌아온다");
+            Assert.AreEqual(2, result.Crafted[ItemId.LeatherArmor]);
+            Assert.AreEqual(4, shop.WarehouseOf(ItemId.IronOre), "넣지 않은 재료는 창고에 그대로");
+            Assert.AreEqual(3, shop.WarehouseOf(ItemId.Leather));
         }
 
         [Test]
@@ -318,7 +323,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var shop = DomainTestFactory.Shop(craftCapacity: 10, counterCapacity: 3, warehouseCapacity: 100);
             Stock(shop, ItemId.IronOre, 10);
-            shop.LoadWorkshop(ItemId.IronOre, 10);
+            shop.LoadWorkshop(ItemId.IronOre, 5);
 
             var result = shop.Craft(Recipes);
 
@@ -332,7 +337,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var shop = DomainTestFactory.Shop(craftCapacity: 10, counterCapacity: 0, warehouseCapacity: 2);
             Stock(shop, ItemId.IronOre, 10);
-            shop.LoadWorkshop(ItemId.IronOre, 10);
+            shop.LoadWorkshop(ItemId.IronOre, 5);
 
             var result = shop.Craft(Recipes); // 재료 10 → 검 5 → 창고 5 (창고는 2칸)
 
@@ -401,7 +406,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var shop = DomainTestFactory.Shop(craftCapacity: 10);
             Stock(shop, ItemId.IronSword, 0, onCounter: 10);
             Stock(shop, ItemId.IronOre, 10);
-            shop.LoadWorkshop(ItemId.IronOre, 10); // 전부 작업장
+            shop.LoadWorkshop(ItemId.IronOre, 5); // 전부 작업장(5회)
 
             shop.Raid();
 

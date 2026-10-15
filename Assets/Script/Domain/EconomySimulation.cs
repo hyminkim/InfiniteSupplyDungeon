@@ -97,7 +97,7 @@ namespace InfiniteSupplyDungeon.Domain
 
             Dungeon = new DungeonState(p);
             Adventurers = new AdventurerMarket(p);
-            Shop = new PlayerShop(p);
+            Shop = new PlayerShop(p, this.recipes);
             Competitor = new CompetitorShop(p);
             Research = new ResearchState();
             marketModel = new MarketModel(p);
@@ -245,19 +245,19 @@ namespace InfiniteSupplyDungeon.Domain
             return cost;
         }
 
-        /// <summary>창고의 재료를 작업장으로 옮길 수 있는지(거래 단계 전용).</summary>
-        public DomainError CanLoadWorkshop(ItemId material, int quantity)
+        /// <summary>창고의 재료를 가공 횟수(batches)만큼 작업장으로 옮길 수 있는지(거래 단계 전용).</summary>
+        public DomainError CanLoadWorkshop(ItemId material, int batches)
         {
             var error = CheckStage(allowTrading: true, allowSettlement: false);
             if (error != DomainError.None) return error;
-            return Shop.CanLoadWorkshop(material, quantity);
+            return Shop.CanLoadWorkshop(material, batches);
         }
 
         /// <summary>수동 제작의 투입. 영업 개시 때 작업장의 재료가 제작된다. rng를 쓰지 않는다.</summary>
-        public void LoadWorkshop(ItemId material, int quantity)
+        public void LoadWorkshop(ItemId material, int batches)
         {
-            DomainErrors.ThrowIfError(CanLoadWorkshop(material, quantity), nameof(LoadWorkshop));
-            Shop.LoadWorkshop(material, quantity);
+            DomainErrors.ThrowIfError(CanLoadWorkshop(material, batches), nameof(LoadWorkshop));
+            Shop.LoadWorkshop(material, batches);
         }
 
         // ── 명령: 어느 단계에서든 ────────────────────────────────

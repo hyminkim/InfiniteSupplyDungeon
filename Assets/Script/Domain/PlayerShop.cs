@@ -30,6 +30,7 @@ namespace InfiniteSupplyDungeon.Domain
     public sealed class PlayerShop
     {
         readonly SimulationParameters p;
+        readonly RecipeBook recipes;
 
         readonly int[] warehouse = new int[ItemIds.Count];
         readonly int[] counter = new int[ItemIds.Count];
@@ -40,7 +41,7 @@ namespace InfiniteSupplyDungeon.Domain
         readonly ItemTally.Builder lootBuilder = new ItemTally.Builder();
 
         public long Gold { get; private set; }
-        /// <summary>작업장 용량. 재료 단위로 센다(제작 결과물이 아니라 투입 재료가 차지한다).</summary>
+        /// <summary>작업장 용량. 가공 횟수(배치) 단위로 센다 — 재료를 몇 개 넣었는지가 아니라 몇 번 가공하는지가 자리를 차지한다(기획서 CraftCapacity).</summary>
         public int CraftCapacity { get; private set; }
         /// <summary>매대 용량. 진열 중인 완제품 총 수량의 상한이다.</summary>
         public int CounterCapacity { get; private set; }
@@ -52,16 +53,18 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>수리비를 이미 냈고 다음 날 아침에 복구될 예정이다.</summary>
         public bool RepairScheduled { get; private set; }
 
-        public PlayerShop(SimulationParameters parameters)
+        public PlayerShop(SimulationParameters parameters, RecipeBook recipes = null)
             : this(parameters, parameters.InitialPlayerGold, parameters.InitialCraftCapacity,
-                   parameters.InitialCounterCapacity, parameters.InitialWarehouseCapacity)
+                   parameters.InitialCounterCapacity, parameters.InitialWarehouseCapacity, recipes)
         {
         }
 
         /// <summary>테스트·세이브 복원용.</summary>
-        public PlayerShop(SimulationParameters parameters, long gold, int craftCapacity, int counterCapacity, int warehouseBaseCapacity)
+        public PlayerShop(SimulationParameters parameters, long gold, int craftCapacity, int counterCapacity, int warehouseBaseCapacity,
+            RecipeBook recipes = null)
         {
             p = parameters ?? throw new ArgumentNullException(nameof(parameters));
+            this.recipes = recipes ?? RecipeBook.Default;
             if (gold < 0) throw new ArgumentOutOfRangeException(nameof(gold));
             if (craftCapacity < 0) throw new ArgumentOutOfRangeException(nameof(craftCapacity));
             if (counterCapacity < 0) throw new ArgumentOutOfRangeException(nameof(counterCapacity));
@@ -84,7 +87,17 @@ namespace InfiniteSupplyDungeon.Domain
         public int Overflow => Math.Max(0, WarehouseUsed - EffectiveWarehouseCapacity);
 
         public int CounterUsed => Sum(counter);
-        public int WorkshopUsed => Sum(workshop);
+        /// <summary>작업장이 차지한 가공 횟수 = 재료별 floor(든 재료 / 투입 수)의 합.</summary>
+        public int WorkshopUsed
+        {
+            get
+            {
+                int total = 0;
+                foreach (var material in ItemIds.Materials)
+                    if (recipes.HasRecipeFor(material)) total += workshop[(int)material] / recipes.InputCountOf(material);
+                return total;
+            }
+        }
         public int FreeCounterSpace => Math.Max(0, CounterCapacity - CounterUsed);
         public int FreeWorkshopSpace => Math.Max(0, CraftCapacity - WorkshopUsed);
 
@@ -125,24 +138,27 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 작업장 투입 (수동 제작) ──────────────────────────────
 
         /// <summary>
-        /// 창고의 재료를 작업장으로 옮길 수 있는지. 작업장 빈 자리가 모자라면 WorkshopFull.
+        /// 창고의 재료를 가공 횟수(batches)만큼 작업장으로 옮길 수 있는지. 재료는 batches × 투입 수가 든다.
+        /// 창고 재료가 모자라면 NotEnoughStock, 작업장 빈 자리(가공 횟수)가 모자라면 WorkshopFull.
         /// 단계(Trading)는 호출자의 몫이다.
         /// </summary>
-        public DomainError CanLoadWorkshop(ItemId material, int quantity)
+        public DomainError CanLoadWorkshop(ItemId material, int batches)
         {
-            if (quantity <= 0) return DomainError.InvalidQuantity;
+            if (batches <= 0) return DomainError.InvalidQuantity;
             if (!ItemIds.IsMaterial(material)) return DomainError.NotAMaterial;
-            if (quantity > warehouse[(int)material]) return DomainError.NotEnoughStock;
-            if (quantity > FreeWorkshopSpace) return DomainError.WorkshopFull;
+            if (!recipes.HasRecipeFor(material)) return DomainError.NotAMaterial;
+            if ((long)batches * recipes.InputCountOf(material) > warehouse[(int)material]) return DomainError.NotEnoughStock;
+            if (batches > FreeWorkshopSpace) return DomainError.WorkshopFull;
             return DomainError.None;
         }
 
-        /// <summary>창고의 재료를 작업장으로 옮긴다. 되돌리는 명령은 없다(영업 개시 때 제작되고 나머지만 창고로 돌아온다).</summary>
-        public void LoadWorkshop(ItemId material, int quantity)
+        /// <summary>창고의 재료를 batches번 가공할 만큼(batches × 투입 수) 작업장으로 옮긴다. 되돌리는 명령은 없다(영업 개시 때 제작된다).</summary>
+        public void LoadWorkshop(ItemId material, int batches)
         {
-            DomainErrors.ThrowIfError(CanLoadWorkshop(material, quantity), nameof(LoadWorkshop));
-            warehouse[(int)material] -= quantity;
-            workshop[(int)material] += quantity;
+            DomainErrors.ThrowIfError(CanLoadWorkshop(material, batches), nameof(LoadWorkshop));
+            int units = batches * recipes.InputCountOf(material);
+            warehouse[(int)material] -= units;
+            workshop[(int)material] += units;
         }
 
         // ── 매대 ─────────────────────────────────────────────────

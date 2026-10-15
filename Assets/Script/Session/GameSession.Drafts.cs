@@ -171,7 +171,7 @@ namespace InfiniteSupplyDungeon.Session
             foreach (var material in ItemIds.Materials)
             {
                 int quantity = craftDraft[(int)material];
-                if (quantity > 0) sim.LoadWorkshop(material, quantity);
+                if (quantity > 0) sim.LoadWorkshop(material, quantity / InputCountOf(material)); // 초안은 재료 개수, 작업장은 가공 횟수
             }
 
             Array.Clear(craftDraft, 0, craftDraft.Length);
@@ -179,17 +179,19 @@ namespace InfiniteSupplyDungeon.Session
             return Succeed();
         }
 
-        // ★ CraftMax = RoundDown(min(창고 재고, 작업장 빈 자리 − 다른 줄의 투입 합), 투입 수량), 0 미만이면 0. 레시피가 없는 재료는 0.
+        // ★ CraftMax(재료 개수) = 투입 수 × max(0, min(창고 재고 / 투입 수, 작업장 빈 자리 − 다른 줄의 가공 횟수 합)).
+        // 작업장 자리는 가공 횟수 단위다. 레시피가 없는 재료는 0.
         int CraftMax(ItemId material)
         {
             if (!sim.Recipes.HasRecipeFor(material)) return 0;
 
             int others = 0;
             foreach (var other in ItemIds.Materials)
-                if (other != material) others += craftDraft[(int)other];
+                if (other != material) others += craftDraft[(int)other] / InputCountOf(other);
 
-            int limit = Math.Min(sim.Shop.WarehouseOf(material), sim.Shop.FreeWorkshopSpace - others);
-            return Math.Max(0, RoundDown(Math.Max(0, limit), InputCountOf(material)));
+            int input = InputCountOf(material);
+            int batches = Math.Min(sim.Shop.WarehouseOf(material) / input, sim.Shop.FreeWorkshopSpace - others);
+            return Math.Max(0, batches) * input;
         }
 
         int InputCountOf(ItemId material) => sim.Recipes.HasRecipeFor(material) ? sim.Recipes.InputCountOf(material) : 1;
@@ -201,13 +203,13 @@ namespace InfiniteSupplyDungeon.Session
             if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
 
             bool any = false;
-            long total = 0;
+            long total = 0; // 가공 횟수의 합
             foreach (var material in ItemIds.Materials)
             {
                 int quantity = craftDraft[(int)material];
                 if (quantity == 0) continue;
                 any = true;
-                total += quantity;
+                total += quantity / InputCountOf(material);
             }
             if (!any) return CommandResult.Fail(DomainError.InvalidQuantity);
 
@@ -432,11 +434,11 @@ namespace InfiniteSupplyDungeon.Session
             int workshopSpace = sim.Shop.FreeWorkshopSpace;
             foreach (var material in ItemIds.Materials)
             {
-                int quantity = Math.Min(craftDraft[(int)material], sim.Shop.WarehouseOf(material));
-                quantity = Math.Min(quantity, workshopSpace);
-                quantity = sim.Recipes.HasRecipeFor(material) ? RoundDown(Math.Max(0, quantity), InputCountOf(material)) : 0;
-                craftDraft[(int)material] = quantity;
-                workshopSpace -= quantity;
+                int input = InputCountOf(material);
+                int batches = Math.Min(craftDraft[(int)material], sim.Shop.WarehouseOf(material)) / input;
+                batches = sim.Recipes.HasRecipeFor(material) ? Math.Max(0, Math.Min(batches, workshopSpace)) : 0;
+                craftDraft[(int)material] = batches * input;
+                workshopSpace -= batches;
             }
 
             int space = sim.Shop.CounterCapacity;

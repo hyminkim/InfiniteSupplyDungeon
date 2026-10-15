@@ -282,7 +282,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             long gold = sim.Shop.Gold;
 
             Assert.AreEqual(DomainError.NotEnoughStock, sim.CanLoadWorkshop(ItemId.IronOre, 11));
-            sim.LoadWorkshop(ItemId.IronOre, 10);
+            sim.LoadWorkshop(ItemId.IronOre, 5); // 5회 = 철광석 10개
             Assert.AreEqual(10, sim.Shop.WorkshopOf(ItemId.IronOre));
             Assert.AreEqual(0, sim.Shop.WarehouseOf(ItemId.IronOre));
             Assert.AreEqual(gold, sim.Shop.Gold);
