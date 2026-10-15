@@ -201,6 +201,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var layers = NewRect("Layers", illustration);
             Stretch(layers);
             var layered = layers.gameObject.AddComponent<LayeredIllustration>();
+            // 남는 좌우·위쪽을 채우는 어두운 배경(가장 먼저 만들어 Back/Mid/Fore 뒤에 그려진다). 스프라이트는 런타임에 뒤 레이어에서 복사한다.
+            var backdropRect = NewRect("Backdrop", layers);
+            var backdropImage = backdropRect.gameObject.AddComponent<Image>();
+            backdropImage.raycastTarget = false;
+            backdropImage.preserveAspect = false;
+            SetRef(layered, "backdrop", backdropImage);
+            SetBool(layered, "fitInside", true);
+            SetFloat(layered, "topInset", 150f); // ShopOpsLayout의 상단 바 높이(topBarHeight)와 같다
             var layerKeys = new[] { SkinKeys.IllustCounterBack, SkinKeys.IllustCounterMid, SkinKeys.IllustCounterFore };
             var layerNames = new[] { "Back", "Mid", "Fore" };
             var layerSkins = new Object[layerKeys.Length];
@@ -238,7 +246,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(layout, "topBar", topBarRect);
             SetRef(layout, "panel", panel);
             SetRef(layout, "nav", (RectTransform)nav.transform);
-            SetFloat(layout, "panelMinHeight", 1020f); // 카드 4장 + 요약 줄이 9:16에서 스크롤 없이 들어가는 높이
+            SetFloat(layout, "panelMinHeight", 760f); // 카드는 ScrollRect 안에 있어 패널이 낮으면 스크롤된다
+            SetFloat(layout, "panelShare", 0.5f); // 일러스트 : 패널 = 1 : 1
 
             SetRef(screen, "topBar", topBar);
             SetRef(screen, "nav", nav);
