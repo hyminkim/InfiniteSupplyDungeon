@@ -188,12 +188,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var plus = BuildRepeatButton(controls, "Plus", SkinKeys.BtnPlus, 234f, 32f, 56f, 54f);
 
-            var maxRect = NewRect("Max", controls);
-            TL(maxRect, 296f, 32f, 84f, 54f);
-            var maxImage = AddImage(maxRect, SkinKeys.BtnMax, true);
-            maxImage.raycastTarget = true;
-            var maxButton = maxRect.gameObject.AddComponent<Button>();
-            maxButton.targetGraphic = maxImage;
+            // MAX 글자가 박힌 버튼 그림은 가로로 긴 9-슬라이스라, 84×54 칸에 늘리면 글자가 찌그러진다 → 빈 버튼 + 글자로 만든다.
+            var maxButton = BuildBlankButton(controls, "Max", 296f, 32f, 84f, 54f, "MAX");
 
             var slider = BuildSlider(controls, 0f, 92f, 380f, 36f);
 
