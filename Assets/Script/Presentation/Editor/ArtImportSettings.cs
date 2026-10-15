@@ -10,7 +10,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// <summary>
     /// <c>ISD/Art/Apply Import Settings</c>. Assets/Art/Sample · Final의 모든 PNG를 단일 스프라이트로 통일한다.
     /// Sample은 AI 이미지를 줄인 것이라 Bilinear, Final은 정식 도트 아트라 Point.
-    /// 9-slice 보더는 Tools/ArtCrop/slices.json(키 = Sample 아래 경로, 값 = [L,B,R,T])에서 읽는다.
+    /// 9-slice 보더는 Tools/ArtCrop/slices.json(Sample)·slices_final.json(Final) (키 = 루트 아래 경로, 값 = [L,B,R,T])에서 읽는다.
     /// </summary>
     public static class ArtImportSettings
     {
@@ -20,14 +20,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         [MenuItem("ISD/Art/Apply Import Settings")]
         public static void Apply()
         {
-            var borders = LoadBorders();
+            var sampleBorders = LoadBorders("slices.json");
+            var finalBorders = LoadBorders("slices_final.json");
             int count = 0;
 
             AssetDatabase.StartAssetEditing();
             try
             {
-                count += ApplyFolder(SamplePath, FilterMode.Bilinear, borders);
-                count += ApplyFolder(FinalPath, FilterMode.Point, borders);
+                count += ApplyFolder(SamplePath, FilterMode.Bilinear, sampleBorders);
+                count += ApplyFolder(FinalPath, FilterMode.Point, finalBorders);
             }
             finally
             {
@@ -76,10 +77,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         }
 
         // slices.json은 {"경로": [L,B,R,T], ...} 모양이라 JsonUtility로는 못 읽는다. 정규식으로 충분하다.
-        static Dictionary<string, Vector4> LoadBorders()
+        static Dictionary<string, Vector4> LoadBorders(string fileName)
         {
             var result = new Dictionary<string, Vector4>();
-            string file = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Tools", "ArtCrop", "slices.json"));
+            string file = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Tools", "ArtCrop", fileName));
             if (!File.Exists(file))
             {
                 Debug.LogWarning($"[ArtImportSettings] {file} 가 없어 9-slice 보더를 적용하지 않는다.");
