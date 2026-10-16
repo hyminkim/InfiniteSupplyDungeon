@@ -4,7 +4,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// ShopOps 화면의 세로 분할(캔버스 단위). 아래에서부터 하단 내비(<see cref="navHeight"/>) → 패널 → 일러스트 순으로 쌓는다.
-    /// 패널은 내비 위쪽 공간의 <see cref="panelShare"/>를 차지하되 <see cref="panelMinHeight"/>보다 작아지지 않는다(기본 1:1).
+    /// 패널은 내비 위쪽 공간의 <see cref="panelShare"/>(기본 1:1)와 카드가 다 들어가는 높이(<see cref="panelFitHeight"/>, 일러스트 최소 높이까지만) 중 큰 값이며 <see cref="panelMinHeight"/>보다 작아지지 않는다.
     /// 패널이 낮으면 카드는 스크롤된다. 일러스트 = 남는 위쪽 전부.
     /// 상단 바(<see cref="topBarHeight"/>)는 일러스트 위쪽에 겹친다.
     /// 일러스트는 캔버스 전체 폭(콘텐츠 열 밖)이고, 상단 바·패널·내비는 1080 콘텐츠 열 안에 있다.
@@ -21,6 +21,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] float panelMinHeight = 760f;
         [Tooltip("내비 위쪽 공간 중 패널이 차지하는 비율. 0.5면 일러스트 : 패널 = 1 : 1.")]
         [Range(0.3f, 0.7f)] [SerializeField] float panelShare = 0.5f;
+        [Tooltip("카드 4장 + 요약 줄이 스크롤 없이 들어가는 패널 높이. 화면이 낮으면 일러스트 최소 높이를 지키는 선까지만 늘린다.")]
+        [SerializeField] float panelFitHeight = 1030f;
+        [SerializeField] float illustrationMinHeight = 380f;
         [SerializeField] float topBarHeight = 150f;
 
         float lastHeight = -1f;
@@ -41,7 +44,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             float total = ((RectTransform)transform).rect.height;
             lastHeight = total;
 
-            float panelHeight = Mathf.Max(panelMinHeight, (total - navHeight) * panelShare);
+            float available = total - navHeight;
+            float fit = Mathf.Min(panelFitHeight, available - illustrationMinHeight);
+            float panelHeight = Mathf.Max(panelMinHeight, available * panelShare, fit);
             float illustrationHeight = Mathf.Max(0f, total - navHeight - panelHeight);
 
             SetBottom(nav, 0f, navHeight);
