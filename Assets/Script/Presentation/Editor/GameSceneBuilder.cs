@@ -2,6 +2,7 @@ using System.IO;
 using InfiniteSupplyDungeon.App;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Presentation.Audio;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -109,6 +110,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             foreach (var column in canvasObject.GetComponentsInChildren<ContentColumn>(true)) column.Apply();
             foreach (var layout in canvasObject.GetComponentsInChildren<ShopOpsLayout>(true)) layout.Apply();
             foreach (var cover in canvasObject.GetComponentsInChildren<CoverImage>(true)) cover.Apply();
+
+            AddSoundHooks(canvasObject); // 프리팹 밖의 씬 버튼(DBG 토글 등)
 
             business.SetActive(false);
             settlement.SetActive(false);
@@ -394,6 +397,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 bg.raycastTarget = true;
                 var button = cell.gameObject.AddComponent<Button>();
                 button.targetGraphic = bg;
+                AddSoundHook(cell.gameObject, UiSoundKind.Switch);
 
                 var icon = NewRect("Icon", cell);
                 icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 1f);
@@ -459,10 +463,38 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         static GameObject SavePrefab(GameObject root, string name)
         {
+            AddSoundHooks(root);
             string path = $"{PrefabFolder}/{name}.prefab";
             // 반환값은 프리팹 에셋 루트다. 씬 인스턴스(= 연결된 root)를 돌려줘야 이후 배선·토글이 에셋을 건드리지 않는다.
             PrefabUtility.SaveAsPrefabAssetAndConnect(root, path, InteractionMode.AutomatedAction);
             return root;
+        }
+
+        // ── 소리 ────────────────────────────────────────────────
+
+        static UiSoundHook AddSoundHook(GameObject go, UiSoundKind kind)
+        {
+            var hook = go.AddComponent<UiSoundHook>();
+            SetInt(hook, "kind", (int)kind);
+            return hook;
+        }
+
+        /// <summary>
+        /// 아직 소리 훅이 없는 모든 Button에 클릭음을, Slider에 틱을 붙인다. 전환 버튼(Switch)과 확인 창의 확인 버튼(None)처럼
+        /// 만들 때 이미 훅을 단 것, 그리고 반복 때마다 스스로 틱을 내는 RepeatButton은 건드리지 않는다.
+        /// </summary>
+        static void AddSoundHooks(GameObject root)
+        {
+            foreach (var button in root.GetComponentsInChildren<Button>(true))
+            {
+                if (button.GetComponent<UiSoundHook>() != null || button.GetComponent<RepeatButton>() != null) continue;
+                AddSoundHook(button.gameObject, UiSoundKind.Click);
+            }
+            foreach (var slider in root.GetComponentsInChildren<Slider>(true))
+            {
+                if (slider.GetComponent<UiSoundHook>() != null) continue;
+                AddSoundHook(slider.gameObject, UiSoundKind.Tick);
+            }
         }
 
         // ── UI 도우미 ───────────────────────────────────────────

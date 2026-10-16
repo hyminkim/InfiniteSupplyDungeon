@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Presentation.Audio;
 using InfiniteSupplyDungeon.Session;
 using UnityEngine;
 
@@ -135,7 +136,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var popup = ConfirmPopup.Instance;
             if (popup == null) return;
-            popup.Show("영업 개시", BuildSummary(), OpenBusiness, "영업 개시");
+            popup.Show("영업 개시", BuildSummary(), OpenBusiness, "영업 개시", true, confirmSound: null);
         }
 
         void OpenCleanup()
@@ -192,7 +193,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (session == null) return;
             var result = session.OpenBusiness();
-            if (result.Ok) return;
+            if (result.Ok)
+            {
+                AudioManager.Sfx(SoundKeys.SfxOpenBusiness); // 확인 창은 이 경로에서 클릭음을 내지 않는다.
+                return;
+            }
             Toast.Show(UiText.ErrorText(result.Error));
             if (result.Error == DomainError.OverflowNotCleared) OpenCleanup();
         }

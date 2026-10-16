@@ -6,5 +6,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string Title = "Title";
         public const string Loading = "Loading";
         public const string Game = "Game";
+        public const string Credits = "Credits";
     }
 }

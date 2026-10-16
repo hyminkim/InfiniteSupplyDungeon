@@ -1,5 +1,6 @@
 using System;
 using InfiniteSupplyDungeon.Data;
+using InfiniteSupplyDungeon.Presentation.Audio;
 using InfiniteSupplyDungeon.Session;
 using UnityEngine;
 
@@ -50,7 +51,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (shopOps != null) shopOps.Detach();
         }
 
-        void OnDestroy() => Unbind();
+        void OnDestroy()
+        {
+            Unbind();
+            AudioManager.Duck(false);
+        }
+
+        // 배경음악: ShopOps/Business/Settlement는 영업 준비 곡(홀수 날 = 0번, 짝수 날 = 1번), Night는 전투 곡.
+        // 결산 창이 떠 있는 동안만 음량을 낮춘다. PlayBgm은 같은 곡이면 아무 일도 하지 않으므로 매번 불러도 된다.
+        void UpdateAudio(GamePhase phase, bool entered)
+        {
+            if (phase == GamePhase.Night) AudioManager.Bgm(SoundKeys.BgmNight);
+            else AudioManager.Bgm(SoundKeys.BgmShop, session.Day - 1);
+            AudioManager.Duck(phase == GamePhase.Settlement);
+            if (phase == GamePhase.Settlement && entered) AudioManager.Sfx(SoundKeys.SfxReceipt);
+        }
 
         void Refresh()
         {
@@ -63,6 +78,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             bool isNight = phase == GamePhase.Night;
             bool entered = lastPhase != phase;
             lastPhase = phase;
+
+            UpdateAudio(phase, entered);
 
             if (shopOps != null) shopOps.gameObject.SetActive(isShopOps);
             if (business != null) business.gameObject.SetActive(isBusiness || isSettlement);

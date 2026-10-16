@@ -1,5 +1,6 @@
 using System;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Presentation.Audio;
 using InfiniteSupplyDungeon.Session;
 using TMPro;
 using UnityEditor;
@@ -476,6 +477,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             confirmImage.raycastTarget = true;
             var confirmButton = confirmRect.gameObject.AddComponent<Button>();
             confirmButton.targetGraphic = confirmImage;
+            AddSoundHook(confirmRect.gameObject, UiSoundKind.None); // 소리는 ConfirmPopup이 직접 낸다(영업 개시는 문 소리).
             var confirmLabelRect = NewRect("Label", confirmRect);
             Stretch(confirmLabelRect, 30f, 8f, 30f, 8f);
             var confirmLabel = AddText(confirmLabelRect, "확인", 40, UiColors.Bright, TextAlignmentOptions.Midline, true);
@@ -673,6 +675,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 image.raycastTarget = true;
                 var button = rect.gameObject.AddComponent<Button>();
                 button.targetGraphic = image;
+                AddSoundHook(rect.gameObject, UiSoundKind.Switch);
                 var labelRect = NewRect("Label", rect);
                 Stretch(labelRect, 8f, 4f, 8f, 4f);
                 var text = AddText(labelRect, labels[i], 24, UiColors.Cream, TextAlignmentOptions.Midline, true);
@@ -936,6 +939,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         /// <summary>위젯을 프리팹 에셋으로 저장한다. 기본은 씬의 임시 원본을 지우고 에셋을 돌려준다(인스턴스는 호출자가 만든다).</summary>
         static GameObject SaveWidgetPrefab(GameObject root, string name, bool keepInScene = false)
         {
+            AddSoundHooks(root);
             string path = $"{PrefabFolder}/{name}.prefab";
             if (keepInScene)
             {

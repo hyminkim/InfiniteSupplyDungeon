@@ -1,3 +1,4 @@
+using InfiniteSupplyDungeon.Presentation.Audio;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -37,7 +38,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             held = true;
             timer = FirstDelay;
             interval = StartInterval;
-            onRepeat.Invoke();
+            Step();
         }
 
         public void OnPointerUp(PointerEventData eventData) => Stop();
@@ -47,6 +48,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void OnDisable() => Stop();
 
         void Stop() => held = false;
+
+        // 한 번 반복할 때마다 틱 소리를 낸다(연속 반복은 0.05초 이상 간격으로 솎는다).
+        void Step()
+        {
+            AudioManager.SfxThrottled(SoundKeys.SfxTick, UiSoundHook.SliderTickInterval);
+            onRepeat.Invoke();
+        }
 
         void Update()
         {
@@ -60,7 +68,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             timer -= Time.unscaledDeltaTime;
             while (held && timer <= 0f)
             {
-                onRepeat.Invoke();
+                Step();
                 timer += interval;
                 interval = Mathf.Max(MinInterval, interval * Acceleration);
             }

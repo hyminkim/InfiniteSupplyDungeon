@@ -1,4 +1,5 @@
 using System;
+using InfiniteSupplyDungeon.Presentation.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +22,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] Button cancelButton;
 
         Action onConfirm;
+        string confirmSfx = SoundKeys.SfxClick;
         bool wired;
 
         public static ConfirmPopup Instance { get; private set; }
@@ -51,11 +53,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (cancelButton != null) cancelButton.onClick.AddListener(Close);
         }
 
-        /// <summary>창을 연다. 확인을 누르면 먼저 닫고 <paramref name="onConfirmAction"/>을 부른다.</summary>
-        public void Show(string title, string body, Action onConfirmAction, string confirmText = "확인", bool showCancel = true)
+        /// <summary>
+        /// 창을 연다. 확인을 누르면 먼저 닫고 <paramref name="onConfirmAction"/>을 부른다.
+        /// 확인 버튼의 소리는 이 창이 직접 낸다: 기본은 클릭음, <paramref name="confirmSound"/>가 null이면 무음
+        /// (호출자가 결과에 맞는 소리를 직접 내는 경우 — 영업 개시).
+        /// </summary>
+        public void Show(string title, string body, Action onConfirmAction, string confirmText = "확인", bool showCancel = true,
+            string confirmSound = SoundKeys.SfxClick)
         {
             Wire();
             onConfirm = onConfirmAction;
+            confirmSfx = confirmSound;
             if (titleText != null) titleText.text = title;
             if (bodyText != null) bodyText.text = body;
             if (confirmLabel != null) confirmLabel.text = confirmText;
@@ -77,6 +85,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void OnConfirm()
         {
             var action = onConfirm;
+            if (confirmSfx != null) AudioManager.Sfx(confirmSfx);
             Close();
             action?.Invoke();
         }

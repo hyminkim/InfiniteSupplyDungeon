@@ -3,7 +3,7 @@
     {
       "id": "title",
       "type": "text",
-      "text": "# 스크립트 관계도 v4 — v1.1 엔진 반영 (2026-10-15)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 시스템 명세서 v1.1 기준으로 다시 지은 Domain(엔진·사건 레이어)과 Session·App·Data·모바일 UI를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 수식은 Docs/무한공급던전 시스템 명세서(v1 1), 구현 설명은 Docs/도메인_모델.md.\n이력: 2026-10-09 Step 6a 규칙 변경(페이즈 4개, 제작 명령) · 2026-10-10 모바일 UI(Step 6) 완료 · 2026-10-15 v1.1 빌드 단계 1~5(콘텐츠 파이프라인·엔진 교체·사건 레이어·소문 텍스트·시세/게시판 UI) 반영. 확장·수리·연구 UI와 저장은 보류.",
+      "text": "# 스크립트 관계도 v4 — v1.1 엔진 반영 (2026-10-16)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 시스템 명세서 v1.1 기준으로 다시 지은 Domain(엔진·사건 레이어)과 Session·App·Data·모바일 UI를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 수식은 Docs/무한공급던전 시스템 명세서(v1 1), 구현 설명은 Docs/도메인_모델.md.\n이력: 2026-10-09 Step 6a 규칙 변경(페이즈 4개, 제작 명령) · 2026-10-10 모바일 UI(Step 6) 완료 · 2026-10-15 v1.1 빌드 단계 1~5(콘텐츠 파이프라인·엔진 교체·사건 레이어·소문 텍스트·시세/게시판 UI) 반영. 2026-10-16 오디오 계층(BGM·효과음)과 크레딧 씬 추가. 확장·수리·연구 UI와 저장은 보류.",
       "x": 0,
       "y": 0,
       "width": 1000,
@@ -34,7 +34,7 @@
       "text": "**뷰 패턴 (계약)**\n① `Bind(session)`에서 `session.Changed` 구독 + 첫 그리기\n② 그릴 때마다 스냅샷 프로퍼티를 읽는다: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades`\n③ 버튼 → 세션 명령 호출 → `CommandResult`의 사유를 토스트·버튼 상태로\n④ `Unbind()`에서 구독 해제\nPresentation은 Session이 내주는 스냅샷만 읽는다 — Domain 객체는 스냅샷에 들어 있지 않고, Domain은 값 enum(ItemId 등)만, Data는 품목 표시 텍스트(ItemTable)만 쓴다. 소문 글은 스냅샷(`RumourView.Text`)에 이미 들어 있다.",
       "x": 490,
       "y": 1006,
-      "width": 1360,
+      "width": 920,
       "height": 260
     },
     {
@@ -503,7 +503,7 @@
     {
       "id": "p_router",
       "type": "text",
-      "text": "**GameScreenRouter** · MonoBehaviour · ✅ 완료(Step 6c~6e)\n`Presentation/MobileUI/GameScreenRouter.cs`\n모바일 UI의 **유일한** `ISessionView`. `Changed`마다 단계별 화면을 켠다: ShopOps → ShopOpsScreen, Business → BusinessScreen(연출 1회 시작), Settlement → BusinessScreen(마지막 모습) + SettlementPopup, Night → NightScreen(연출 1회 시작). CleanupPopup은 어느 단계든 열려 있으면 같이 갱신. 표시 텍스트용 ItemTable을 들고 화면들에 넘긴다.",
+      "text": "**GameScreenRouter** · MonoBehaviour · ✅ 완료(Step 6c~6e)\n`Presentation/MobileUI/GameScreenRouter.cs`\n모바일 UI의 **유일한** `ISessionView`. `Changed`마다 단계별 화면을 켠다: ShopOps → ShopOpsScreen, Business → BusinessScreen(연출 1회 시작), Settlement → BusinessScreen(마지막 모습) + SettlementPopup, Night → NightScreen(연출 1회 시작). 단계마다 BGM도 고른다(ShopOps·Business·Settlement → 영업 준비곡, 날짜로 곡 교대 / Night → 전투곡 / Settlement은 볼륨 덕킹 + 영수증 효과음). CleanupPopup은 어느 단계든 열려 있으면 같이 갱신. 표시 텍스트용 ItemTable을 들고 화면들에 넘긴다.",
       "x": 30,
       "y": 446,
       "width": 440,
@@ -543,7 +543,7 @@
     {
       "id": "p_front",
       "type": "text",
-      "text": "**타이틀·로딩** · ✅ 완료(Step 6f)\n`MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. '저장된 게임 불러오기' 버튼은 자리만(저장 보류).",
+      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16)\n`MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 자리만(저장 보류). 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
       "x": 30,
       "y": 726,
       "width": 440,
@@ -573,7 +573,7 @@
     {
       "id": "p_editor",
       "type": "text",
-      "text": "**에디터 도구** · asmdef InfiniteSupplyDungeon.Presentation.Editor · ✅ 완료(Step 6b~6f)\n`Presentation/Editor/*`\n`ISD/Build Game Scene` · `ISD/Build Title and Loading Scenes`(GameSceneBuilder*.cs) · `ISD/Art/Rebuild Skins` · `ISD/Art/Build Font Asset` · `ISD/Art/Apply Import Settings`. **빌더가 레이아웃의 단일 진실**이다(항상 새 씬 — 멱등). App·Data를 참조하는 이유: GameBootstrap·데이터 표를 씬에 배선.",
+      "text": "**에디터 도구** · asmdef InfiniteSupplyDungeon.Presentation.Editor · ✅ 완료(Step 6b~6f)\n`Presentation/Editor/*`\n`ISD/Build Game Scene` · `ISD/Build Title and Loading Scenes`(GameSceneBuilder*.cs, Credits.unity도 만든다) · `ISD/Audio/Build Sound Table` · `ISD/Audio/Apply Import Settings` · `ISD/Art/Rebuild Skins` · `ISD/Art/Build Font Asset` · `ISD/Art/Apply Import Settings`. **빌더가 레이아웃의 단일 진실**이다(항상 새 씬 — 멱등). App·Data를 참조하는 이유: GameBootstrap·데이터 표를 씬에 배선.",
       "x": 1410,
       "y": 726,
       "width": 440,
@@ -768,6 +768,16 @@
       "y": 4756,
       "width": 460,
       "height": 200
+    },
+    {
+      "id": "p_audio",
+      "type": "text",
+      "text": "**오디오** · MonoBehaviour · ✅ 완료(2026-10-16)\n`Presentation/Audio/*`: `AudioManager` · `SoundTable`(SO) · `SoundKeys` · `UiSoundHook`\n`AudioManager`는 씬에 두지 않고 `BeforeSceneLoad`에 스스로 만들어지는 DontDestroyOnLoad 싱글톤(BGM 2소스 크로스페이드, SFX 풀). `SoundTable`은 `Resources`에서 로드. Session·Domain은 오디오를 모른다. 볼륨 UI·저장 없음.",
+      "x": 1430,
+      "y": 1006,
+      "width": 420,
+      "height": 260,
+      "color": "6"
     }
   ],
   "edges": [
@@ -996,6 +1006,15 @@
       "toSide": "left",
       "label": "implements — 엔진은 E를 이 창구로만 읽는다",
       "color": "4"
+    },
+    {
+      "id": "e_audio_calls",
+      "fromNode": "p_widgets",
+      "fromSide": "bottom",
+      "toNode": "p_audio",
+      "toSide": "top",
+      "label": "Router·Title·위젯이 AudioManager.Bgm/Sfx 호출",
+      "color": "6"
     }
   ]
 }

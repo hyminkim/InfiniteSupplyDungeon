@@ -15,6 +15,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     {
         const string TitleScenePath = "Assets/Scenes/Title.unity";
         const string LoadingScenePath = "Assets/Scenes/Loading.unity";
+        const string CreditsScenePath = "Assets/Scenes/Credits.unity";
 
         [MenuItem("ISD/Build Title and Loading Scenes")]
         public static void BuildFrontScenes()
@@ -34,21 +35,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             EnsureFolder("Assets/Scenes");
             BuildTitleScene();
             BuildLoadingScene();
+            BuildCreditsScene();
 
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(TitleScenePath, true),
                 new EditorBuildSettingsScene(LoadingScenePath, true),
                 new EditorBuildSettingsScene(ScenePath, true),
+                new EditorBuildSettingsScene(CreditsScenePath, true),
                 new EditorBuildSettingsScene("Assets/Scenes/SampleScene.unity", true), // 디버그용으로 남겨 둔다.
             };
 
             AssetDatabase.SaveAssets();
-            Debug.Log("[GameSceneBuilder] Title.unity, Loading.unity 를 만들고 Build Settings를 Title → Loading → Game → SampleScene 순으로 맞췄다.");
+            Debug.Log("[GameSceneBuilder] Title.unity, Loading.unity, Credits.unity 를 만들고 Build Settings를 Title → Loading → Game → Credits → SampleScene 순으로 맞췄다.");
         }
 
         static void FinishFrontScene(UnityEngine.SceneManagement.Scene scene, RectTransform canvasRect, SafeAreaFitter fitter, string path)
         {
+            AddSoundHooks(canvasRect.gameObject);
             fitter.Apply();
             foreach (var cover in canvasRect.GetComponentsInChildren<CoverImage>(true)) cover.Apply();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -57,15 +61,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         // ── 타이틀 ──────────────────────────────────────────────
 
-        static void BuildTitleScene()
+        // 타이틀·크레딧이 같이 쓰는 레이어 배경(뒤: 산·던전, 앞: 마을). 노치 영역까지 덮도록 SafeArea 밖(캔버스 루트)에 둔다.
+        static LayeredIllustration BuildTitleLayers(RectTransform canvasRect)
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            LoadCommonAssets(); // NewScene이 에셋 참조를 날리므로 다시 읽는다.
-            CreateSkinProvider();
-            CreateEventSystem();
-            var canvasRect = CreateCanvas(new Color32(0x1B, 0x14, 0x10, 0xFF), out var safeArea, out var fitter);
-
-            // 레이어 배경(뒤: 산·던전, 앞: 마을). 노치 영역까지 덮도록 SafeArea 밖(캔버스 루트)에 둔다.
             var layersRoot = NewRect("Layers", canvasRect);
             Stretch(layersRoot);
             layersRoot.gameObject.AddComponent<RectMask2D>();
@@ -84,6 +82,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetObjectArray(layered, "layers", layerSkins);
             SetFloat(layered, "anchorY", 0.6f); // 세로로 넘치는 만큼 위쪽을 더 남겨 던전 문이 잘리지 않게 한다.
             layersRoot.SetSiblingIndex(1); // Background 바로 뒤
+
+            return layered;
+        }
+
+
+        static void BuildTitleScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            LoadCommonAssets(); // NewScene이 에셋 참조를 날리므로 다시 읽는다.
+            CreateSkinProvider();
+            CreateEventSystem();
+            var canvasRect = CreateCanvas(new Color32(0x1B, 0x14, 0x10, 0xFF), out var safeArea, out var fitter);
+
+            var layered = BuildTitleLayers(canvasRect);
 
             var catcher = NewRect("TapCatcher", canvasRect);
             Stretch(catcher);
@@ -115,12 +127,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", 40, Bright, TextAlignmentOptions.Midline, true);
             promptText.raycastTarget = false;
 
-            // 저장 기능은 보류라 일부러 리스너를 달지 않는다(버튼 모양만 있다).
+            // 저장 기능은 보류라 일부러 리스너를 달지 않는다(버튼 모양만 있다). 오른쪽에 크레딧 버튼이 나란히 선다.
             var load = NewRect("LoadButton", safeArea);
             load.anchorMin = load.anchorMax = new Vector2(0.5f, 0f);
             load.pivot = new Vector2(0.5f, 0f);
-            load.anchoredPosition = new Vector2(0f, 110f);
-            load.sizeDelta = new Vector2(560f, 100f);
+            load.anchoredPosition = new Vector2(-130f, 110f);
+            load.sizeDelta = new Vector2(440f, 100f);
             var loadImage = AddImage(load, SkinKeys.BtnBlank, true);
             loadImage.raycastTarget = true;
             var loadButton = load.gameObject.AddComponent<Button>();
@@ -128,6 +140,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var loadLabel = NewRect("Label", load);
             Stretch(loadLabel, 16f, 6f, 16f, 6f);
             AddText(loadLabel, "저장된 게임 불러오기", 34, Bright, TextAlignmentOptions.Midline, true);
+
+            var credits = NewRect("CreditsButton", safeArea);
+            credits.anchorMin = credits.anchorMax = new Vector2(0.5f, 0f);
+            credits.pivot = new Vector2(0.5f, 0f);
+            credits.anchoredPosition = new Vector2(240f, 110f);
+            credits.sizeDelta = new Vector2(220f, 100f);
+            var creditsImage = AddImage(credits, SkinKeys.BtnBlank, true);
+            creditsImage.raycastTarget = true;
+            var creditsButton = credits.gameObject.AddComponent<Button>();
+            creditsButton.targetGraphic = creditsImage;
+            var creditsLabel = NewRect("Label", credits);
+            Stretch(creditsLabel, 16f, 6f, 16f, 6f);
+            AddText(creditsLabel, "크레딧", 34, Bright, TextAlignmentOptions.Midline, true);
 
             var fadeRect = NewRect("Fade", canvasRect);
             Stretch(fadeRect);
@@ -139,10 +164,81 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var screen = screenObject.AddComponent<TitleScreen>();
             SetRef(screen, "promptText", promptText);
             SetRef(screen, "tapButton", tapButton);
+            SetRef(screen, "creditsButton", creditsButton);
             SetRef(screen, "fade", fadeImage);
             SetRef(screen, "layered", layered);
 
             FinishFrontScene(scene, canvasRect, fitter, TitleScenePath);
+        }
+
+        // ── 크레딧 ──────────────────────────────────────────────
+
+        static void BuildCreditsScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            LoadCommonAssets();
+            CreateSkinProvider();
+            CreateEventSystem();
+            var canvasRect = CreateCanvas(new Color32(0x1B, 0x14, 0x10, 0xFF), out var safeArea, out var fitter);
+
+            // 타이틀과 같은 배경 위에 어두운 막을 덮어 글이 읽히게 한다.
+            var layered = BuildTitleLayers(canvasRect);
+            var dim = NewRect("Dim", canvasRect);
+            Stretch(dim);
+            var dimImage = dim.gameObject.AddComponent<Image>();
+            dimImage.color = new Color(0f, 0f, 0f, 0.6f);
+            dimImage.raycastTarget = false;
+            dim.SetSiblingIndex(2);
+
+            var column = NewRect("Column", safeArea);
+            Stretch(column);
+            column.gameObject.AddComponent<ContentColumn>();
+
+            // 글 판. 위에는 제목 판, 아래에는 돌아가기 버튼 자리를 남긴다.
+            var frame = NewRect("Frame", column);
+            Stretch(frame, 40f, 230f, 40f, 170f);
+            AddImage(frame, SkinKeys.PanelFrame, true).raycastTarget = false;
+
+            var content = BuildScroll(frame, "BodyScroll", 60f, 50f, 60f, 60f, out var scroll);
+            var body = AddText(content, CreditsContent.Text, 36, Cream, TextAlignmentOptions.Top, false);
+            body.textWrappingMode = TextWrappingModes.Normal;
+            body.richText = true;
+            body.lineSpacing = 10f;
+            body.margin = new Vector4(0f, 20f, 0f, 20f);
+            var bodyFitter = content.gameObject.AddComponent<ContentSizeFitter>();
+            bodyFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var plate = NewRect("TitlePlate", column);
+            plate.anchorMin = plate.anchorMax = new Vector2(0.5f, 1f);
+            plate.pivot = new Vector2(0.5f, 0.5f);
+            plate.anchoredPosition = new Vector2(0f, -110f);
+            plate.sizeDelta = new Vector2(560f, 100f);
+            AddImage(plate, SkinKeys.PopupTitle, true).raycastTarget = false;
+            var titleRect = NewRect("Title", plate);
+            Stretch(titleRect, 40f, 8f, 40f, 8f);
+            AddText(titleRect, CreditsContent.Title, 44, Bright, TextAlignmentOptions.Midline, true);
+
+            var back = NewRect("BackButton", column);
+            back.anchorMin = back.anchorMax = new Vector2(0.5f, 0f);
+            back.pivot = new Vector2(0.5f, 0f);
+            back.anchoredPosition = new Vector2(0f, 60f);
+            back.sizeDelta = new Vector2(420f, 110f);
+            var backImage = AddImage(back, SkinKeys.CtaGreen, true);
+            backImage.raycastTarget = true;
+            var backButton = back.gameObject.AddComponent<Button>();
+            backButton.targetGraphic = backImage;
+            var backLabel = NewRect("Label", back);
+            Stretch(backLabel, 30f, 8f, 30f, 8f);
+            AddText(backLabel, "돌아가기", 42, Bright, TextAlignmentOptions.Midline, true);
+
+            var screenObject = new GameObject("CreditsScreen");
+            var screen = screenObject.AddComponent<CreditsScreen>();
+            SetRef(screen, "bodyText", body);
+            SetRef(screen, "scroll", scroll);
+            SetRef(screen, "backButton", backButton);
+            SetRef(screen, "layered", layered);
+
+            FinishFrontScene(scene, canvasRect, fitter, CreditsScenePath);
         }
 
         // ── 로딩 ────────────────────────────────────────────────
