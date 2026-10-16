@@ -37,7 +37,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             new LayerAdjust(),
             new LayerAdjust { pinBottomLeft = true, contentMin = new Vector2(0f, 122f / 1672f) },
-            new LayerAdjust { pinBottomLeft = true, contentMin = new Vector2(0f, 50f / 1672f), offset = new Vector2(0f, -0.05f) }, // 영역 높이의 5%만큼 아래로
+            new LayerAdjust { scale = 2.7f, scaleX = 20/27f, pinBottomLeft = true, contentMin = new Vector2(0f, 50f / 1672f), offset = new Vector2(0, -0.05f) }, // 영역 높이의 5%만큼 아래로
         };
 
         void Awake() => Wire();
