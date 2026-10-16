@@ -65,19 +65,25 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             CreateEventSystem();
             var canvasRect = CreateCanvas(new Color32(0x1B, 0x14, 0x10, 0xFF), out var safeArea, out var fitter);
 
-            // 노치 영역까지 덮도록 SafeArea 밖(캔버스 루트)에 둔다. 로고는 샘플 아트에 그려져 있다.
-            var art = NewRect("Art", canvasRect);
-            Stretch(art);
-            art.gameObject.AddComponent<RectMask2D>();
-            var cover = art.gameObject.AddComponent<CoverImage>();
-            var artChild = NewRect("Image", art);
-            var artImage = AddImage(artChild, SkinKeys.TitleBg, false);
-            artImage.preserveAspect = false;
-            SetRef(cover, "art", artImage);
-            SetFloat(cover, "anchorY", 0.6f);
-            SetFloat(cover, "anchorX", 0.5f);
-
-            art.SetSiblingIndex(1); // Background 바로 뒤
+            // 레이어 배경(뒤: 산·던전, 앞: 마을). 노치 영역까지 덮도록 SafeArea 밖(캔버스 루트)에 둔다.
+            var layersRoot = NewRect("Layers", canvasRect);
+            Stretch(layersRoot);
+            layersRoot.gameObject.AddComponent<RectMask2D>();
+            var layered = layersRoot.gameObject.AddComponent<LayeredIllustration>();
+            var layerKeys = new[] { SkinKeys.TitleBgBack, SkinKeys.TitleBgFore };
+            var layerNames = new[] { "Back", "Fore" };
+            var layerSkins = new Object[layerKeys.Length];
+            for (int i = 0; i < layerKeys.Length; i++)
+            {
+                var layerRect = NewRect(layerNames[i], layersRoot);
+                var layerImage = AddImage(layerRect, layerKeys[i], false);
+                layerImage.preserveAspect = false;
+                layerImage.raycastTarget = false;
+                layerSkins[i] = layerRect.GetComponent<SkinImage>();
+            }
+            SetObjectArray(layered, "layers", layerSkins);
+            SetFloat(layered, "anchorY", 0.6f); // 세로로 넘치는 만큼 위쪽을 더 남겨 던전 문이 잘리지 않게 한다.
+            layersRoot.SetSiblingIndex(1); // Background 바로 뒤
 
             var catcher = NewRect("TapCatcher", canvasRect);
             Stretch(catcher);
@@ -89,17 +95,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             tapButton.targetGraphic = catcherImage;
             catcher.SetSiblingIndex(2);
 
+            // 로고. 산 중턱의 밝은 영역(마을 레이어의 어두운 비네트 위)에 둔다.
+            var logo = NewRect("Logo", safeArea);
+            PlaceCentered(logo, new Vector2(0f, 150f), new Vector2(880f, 280f), new Vector2(0.5f, 0.5f));
+            var logoImage = AddImage(logo, SkinKeys.TitleLogo, false);
+            logoImage.preserveAspect = true;
+            logoImage.raycastTarget = false;
+
             var prompt = NewRect("Prompt", safeArea);
             prompt.anchorMin = prompt.anchorMax = new Vector2(0.5f, 0f);
             prompt.pivot = new Vector2(0.5f, 0f);
             prompt.anchoredPosition = new Vector2(0f, 250f);
             prompt.sizeDelta = new Vector2(720f, 124f);
-            var promptImage = AddImage(prompt, SkinKeys.TitlePrompt, true);
-            promptImage.pixelsPerUnitMultiplier = 0.7f;
+            // 옛 타이틀 그림에서 딴 판(ui_title_prompt)은 새 배경과 어울리지 않아, 불러오기 버튼과 같은 갈색 판을 쓴다.
+            var promptImage = AddImage(prompt, SkinKeys.BtnBlank, true);
             promptImage.raycastTarget = false;
             var promptLabel = NewRect("Label", prompt);
-            Stretch(promptLabel, 60f, 10f, 60f, 10f);
-            var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", 40, Bright, TextAlignmentOptions.Midline, false);
+            Stretch(promptLabel, 40f, 10f, 40f, 10f);
+            var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", 40, Bright, TextAlignmentOptions.Midline, true);
             promptText.raycastTarget = false;
 
             // 저장 기능은 보류라 일부러 리스너를 달지 않는다(버튼 모양만 있다).
@@ -127,6 +140,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "promptText", promptText);
             SetRef(screen, "tapButton", tapButton);
             SetRef(screen, "fade", fadeImage);
+            SetRef(screen, "layered", layered);
 
             FinishFrontScene(scene, canvasRect, fitter, TitleScenePath);
         }

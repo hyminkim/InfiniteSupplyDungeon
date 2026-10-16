@@ -2,12 +2,15 @@
 
 실행: python -I Tools/ArtCrop/import_official.py
  - 레이어 일러스트/타이틀 배경은 리샘플링 없이 복사한다.
+ - 타이틀 로고는 흰 카드 배경과 테두리를 투명하게 따내 Title/title_logo.png 로 저장한다(numpy, scipy 필요).
  - 아이템 아이콘은 알파 경계로 자르고 6% 여백을 둔 정사각형으로 256px 축소해 icon_/tile_ 로 저장한다.
 """
 import shutil
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SRC = ROOT / "Docs" / "아트원본" / "official-art"
@@ -26,7 +29,12 @@ LAYERS = [
     ("loadingscene/Loading_back.png", "Loading/loading_bg_back.png"),
     ("loadingscene/Loading_middle.png", "Loading/loading_bg_mid.png"),
     ("loadingscene/Loading_Foreground.png", "Loading/loading_bg_fore.png"),
+    # 타이틀 화면 배경(산·던전 / 마을) 레이어. 앞 레이어는 위쪽이 투명하다.
+    ("titlescene/Title_Back.png", "Title/title_bg_back.png"),
+    ("titlescene/Title_Fore.png", "Title/title_bg_fore.png"),
 ]
+
+TITLE_LOGO = ("titlescene/Title_Logo.png", "Title/title_logo.png")
 
 ICONS = {
     "ItemIcon_Herbs": "Herb",
@@ -57,6 +65,34 @@ def make_icon(path):
     return canvas.resize((SIZE, SIZE), Image.LANCZOS)
 
 
+def make_logo(path):
+    """흰 카드(둥근 테두리 포함) 위에 그려진 로고에서 배경만 투명하게 따낸다.
+
+    거의 흰색인 영역 중 가장자리에 닿은 것과 글자 속 구멍(12px 이상)을 배경으로 보고,
+    남은 덩어리 중 이미지 거의 전체에 걸친 것(카드 테두리)도 버린 뒤 내용 경계로 자른다.
+    """
+    rgb = np.array(Image.open(path).convert("RGB"))
+    white = rgb.min(axis=2) >= 235
+    labels, count = ndimage.label(white)
+    edge = set(labels[0, :]) | set(labels[-1, :]) | set(labels[:, 0]) | set(labels[:, -1])
+    sizes = ndimage.sum(white, labels, range(count + 1))
+    background = np.zeros(white.shape, bool)
+    for i in range(1, count + 1):
+        if i in edge or sizes[i] >= 12:
+            background |= labels == i
+
+    content = ~background
+    parts, n = ndimage.label(content, structure=np.ones((3, 3)))
+    height, width = content.shape
+    for i, (rows, cols) in enumerate(ndimage.find_objects(parts), start=1):
+        if cols.stop - cols.start > 0.9 * width or rows.stop - rows.start > 0.9 * height:
+            content[parts == i] = False
+
+    alpha = np.where(content, 255, 0).astype(np.uint8)
+    img = Image.fromarray(np.dstack([rgb, alpha]), "RGBA")
+    return img.crop(img.getchannel("A").getbbox())
+
+
 def main():
     for rel_src, rel_dst in LAYERS:
         src, dst = SRC / rel_src, FINAL / rel_dst
@@ -66,6 +102,15 @@ def main():
         shutil.copyfile(src, dst)
         with Image.open(dst) as im:
             print(f"copy  {rel_src} -> {rel_dst} {im.size}")
+
+    rel_src, rel_dst = TITLE_LOGO
+    src, dst = SRC / rel_src, FINAL / rel_dst
+    if not src.exists():
+        raise SystemExit(f"원본 없음: {src}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    logo = make_logo(src)
+    logo.save(dst, optimize=True)
+    print(f"logo  {rel_src} -> {rel_dst} {logo.size}")
 
     icons = FINAL / "Icons"
     icons.mkdir(parents=True, exist_ok=True)
