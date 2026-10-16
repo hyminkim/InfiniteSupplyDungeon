@@ -195,6 +195,25 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(cover, "art", artImage);
             SetFloat(cover, "anchorY", 0f);
 
+            // 레이어 일러스트(매대 탭 공식 아트). 레이어 스프라이트가 없으면 꺼 둔 채 단일 Art를 쓴다.
+            var layers = NewRect("Layers", illustration); // 부모 Illustration의 RectMask2D가 후경 cover의 넘침을 자른다
+            Stretch(layers);
+            var layered = layers.gameObject.AddComponent<LayeredIllustration>();
+            SetBool(layered, "fitInside", true);
+            SetFloat(layered, "topInset", 150f); // ShopOpsLayout의 상단 바 높이(topBarHeight)와 같다
+            var layerKeys = new[] { SkinKeys.IllustCounterBack, SkinKeys.IllustCounterMid, SkinKeys.IllustCounterFore };
+            var layerNames = new[] { "Back", "Mid", "Fore" };
+            var layerSkins = new Object[layerKeys.Length];
+            for (int i = 0; i < layerKeys.Length; i++)
+            {
+                var layerRect = NewRect(layerNames[i], layers);
+                var layerImage = AddImage(layerRect, layerKeys[i], false);
+                layerImage.preserveAspect = false;
+                layerSkins[i] = layerRect.GetComponent<SkinImage>();
+            }
+            SetObjectArray(layered, "layers", layerSkins);
+            layers.gameObject.SetActive(false);
+
             // 콘텐츠 열
             var column = NewRect("Column", root);
             Stretch(column);
@@ -219,11 +238,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(layout, "topBar", topBarRect);
             SetRef(layout, "panel", panel);
             SetRef(layout, "nav", (RectTransform)nav.transform);
-            SetFloat(layout, "panelMinHeight", 1020f); // 카드 4장 + 요약 줄이 9:16에서 스크롤 없이 들어가는 높이
+            SetFloat(layout, "panelMinHeight", 760f); // 카드는 ScrollRect 안에 있어 패널이 낮으면 스크롤된다
+            SetFloat(layout, "panelShare", 0.5f); // 일러스트 : 패널 = 1 : 1
 
             SetRef(screen, "topBar", topBar);
             SetRef(screen, "nav", nav);
             SetRef(screen, "illustration", art.GetComponent<SkinImage>());
+            SetRef(screen, "layered", layered);
             SetObjectArray(screen, "tabPanels", tabObjects);
 
             return SavePrefab(root.gameObject, "ShopOpsScreen");

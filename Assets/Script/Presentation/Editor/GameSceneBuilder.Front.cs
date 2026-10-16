@@ -76,6 +76,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(cover, "art", artImage);
             SetFloat(cover, "anchorY", 0.6f);
             SetFloat(cover, "anchorX", 0.5f);
+
             art.SetSiblingIndex(1); // Background 바로 뒤
 
             var catcher = NewRect("TapCatcher", canvasRect);
@@ -141,6 +142,25 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // loading_label 스프라이트의 배경이 불투명한 검정이라 바탕도 정확히 검정이어야 한다.
             var canvasRect = CreateCanvas(Color.black, out var safeArea, out var fitter);
 
+            // 레이어 배경. 노치까지 덮도록 SafeArea 밖(캔버스 루트)에 두고, Background 바로 뒤라 Stage보다 먼저 그려진다.
+            var layersRoot = NewRect("Layers", canvasRect);
+            Stretch(layersRoot);
+            layersRoot.gameObject.AddComponent<RectMask2D>();
+            var layered = layersRoot.gameObject.AddComponent<LayeredIllustration>();
+            var layerKeys = new[] { SkinKeys.LoadingBgBack, SkinKeys.LoadingBgMid, SkinKeys.LoadingBgFore };
+            var layerNames = new[] { "Back", "Mid", "Fore" };
+            var layerSkins = new Object[layerKeys.Length];
+            for (int i = 0; i < layerKeys.Length; i++)
+            {
+                var layerRect = NewRect(layerNames[i], layersRoot);
+                var layerImage = AddImage(layerRect, layerKeys[i], false);
+                layerImage.preserveAspect = false;
+                layerImage.raycastTarget = false;
+                layerSkins[i] = layerRect.GetComponent<SkinImage>();
+            }
+            SetObjectArray(layered, "layers", layerSkins);
+            layersRoot.SetSiblingIndex(1); // Background(0) 바로 뒤, SafeArea 앞
+
             var stage = NewRect("Stage", safeArea);
             stage.anchorMin = stage.anchorMax = new Vector2(0.5f, 0.5f);
             stage.pivot = new Vector2(0.5f, 0.5f);
@@ -176,6 +196,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "product", product.GetComponent<SkinImage>());
             SetRef(screen, "productRect", product);
             SetObjectArray(screen, "dots", dots);
+            SetRef(screen, "layered", layered);
 
             FinishFrontScene(scene, canvasRect, fitter, LoadingScenePath);
         }

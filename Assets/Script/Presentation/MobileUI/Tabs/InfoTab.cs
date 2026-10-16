@@ -56,6 +56,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
+        // 게시판 하위 탭에만 레이어 아트(뒤·앞 2장)가 있다. 시세는 단일 일러스트.
+        public override string[] IllustrationLayerKeys =>
+            current == InfoSubTab.Board ? new[] { SkinKeys.IllustRumourBack, SkinKeys.IllustRumourFore } : null;
+
+        public override float IllustrationFocusY => 0.5f;
+
         void Awake() => Wire();
 
         void Wire()

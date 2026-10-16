@@ -16,6 +16,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] BottomNav nav;
         [SerializeField] SkinImage illustration;
 
+        [Tooltip("뒤→앞 레이어를 겹쳐 쌓는 일러스트. 레이어 스프라이트가 없으면 꺼지고 단일 illustration을 쓴다.")]
+        [SerializeField] LayeredIllustration layered;
+
         [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab")]
         [SerializeField] GameObject[] tabPanels;
 
@@ -127,7 +130,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (illustration == null || views == null) return;
             int index = (int)current;
-            if (index < views.Length && views[index] != null) illustration.SetKey(views[index].IllustrationKey);
+            if (index >= views.Length || views[index] == null) return;
+
+            var view = views[index];
+            var keys = view.IllustrationLayerKeys;
+            if (layered != null) layered.SetAdjust(view.IllustrationLayerAdjust);
+            if (layered != null) layered.SetFocusY(view.IllustrationFocusY);
+            bool useLayers = layered != null && keys != null && layered.TrySetKeys(keys);
+            if (layered != null) layered.gameObject.SetActive(useLayers);
+            illustration.gameObject.SetActive(!useLayers);
+            if (!useLayers) illustration.SetKey(view.IllustrationKey);
         }
     }
 }

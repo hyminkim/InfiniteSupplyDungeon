@@ -11,3 +11,5 @@
   Sample 쪽 권장 보더는 `Tools/ArtCrop/slices.json` 에, Final 보더는 `Tools/ArtCrop/slices_final.json` 에 있습니다 (Unity 순서: left, bottom, right, top).
 - 각 하위 폴더의 `.gitkeep` 은 빈 폴더를 git 에 유지하기 위한 파일이며, Unity 는 점(.)으로 시작하는 파일을 무시합니다.
   파일을 넣은 뒤에는 지워도 됩니다.
+- 레이어 일러스트는 `<이름>_back` / `_mid` / `_fore` 로 짓습니다(예: `illust_trade_back.png`). 가로 폭이 같은 캔버스로 만들고, `_mid` 는 없어도 되며, 뒤에서 앞 순서로 쌓입니다.
+  아트를 추가한 뒤에는 `ISD/Art/Apply Import Settings` → `Rebuild Skins` 를 차례로 실행해야 게임에 반영됩니다.
