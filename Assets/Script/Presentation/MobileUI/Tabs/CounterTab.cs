@@ -33,12 +33,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override float IllustrationFocusY => 0f;
 
-        // 세 레이어를 비율 무시하고 영역 전체로 늘려 화면 폭에 꽉 채운다(뒤 레이어가 잘려 매대가 두 번 보이던 문제).
+        // 세 레이어를 비율을 유지한 채 같은 크기·위치로 영역에 꽉 채운다(찌그러짐 방지, 넘치는 세로 부분은 잘림).
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
-            new LayerAdjust { stretchToFill = true },
-            new LayerAdjust { stretchToFill = true },
-            new LayerAdjust { stretchToFill = true },
+            new LayerAdjust { coverStage = true },
+            new LayerAdjust { coverStage = true },
+            new LayerAdjust { coverStage = true },
         };
 
         void Awake() => Wire();

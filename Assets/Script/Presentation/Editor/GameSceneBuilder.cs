@@ -204,6 +204,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var layered = layers.gameObject.AddComponent<LayeredIllustration>();
             SetBool(layered, "fitInside", true);
             SetFloat(layered, "topInset", 150f); // ShopOpsLayout의 상단 바 높이(topBarHeight)와 같다
+            SetFloat(layered, "maxFitHeight", 550f); // 키 큰 폰에서 캐릭터가 같이 커지지 않게 하는 상한
             var layerKeys = new[] { SkinKeys.IllustCounterBack, SkinKeys.IllustCounterMid, SkinKeys.IllustCounterFore };
             var layerNames = new[] { "Back", "Mid", "Fore" };
             var layerSkins = new Object[layerKeys.Length];

@@ -21,6 +21,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("true면 비율을 무시하고 레이어를 영역 전체(가로·세로)로 늘려 맞춘다(fitInside 전용). 모든 레이어에 켜면 서로 정확히 겹친다.")]
         public bool stretchToFill;
 
+        [Tooltip("true면 비율을 유지한 채 영역(위쪽 topInset 제외) 가로·세로를 모두 덮도록 키우고(cover), 모든 레이어를 같은 크기·같은 위치에 둔다(fitInside 전용). 모든 레이어에 켜면 서로 정확히 겹치고 화면 비율이 바뀌어도 찌그러지지 않는다. 넘치는 세로 부분은 부모의 RectMask2D가 자른다.")]
+        public bool coverStage;
+
+        [Tooltip("coverStage용. 세로로 넘칠 때 아트의 어느 부분을 보일지. 0 = 아트 바닥이 영역 바닥에 맞는다, 1 = 윗부분을 맞춘다.")]
+        [Range(0f, 1f)] public float stageFocusY = 0.5f;
+
         [Tooltip("true면 레이어를 영역 오른쪽 아래에 붙인다(앞 2장, fitInside 전용). 레이어 스프라이트 자체의 오른쪽·아래 변이 기준이다.")]
         public bool pinRight;
 

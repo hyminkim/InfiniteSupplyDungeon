@@ -8,6 +8,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// (넘치는 부분은 잘림 — 부모에 RectMask2D를 둔다). <see cref="fitInside"/>가 켜지면 반대로 뒤 레이어(layers[0])만
     /// 위쪽 <see cref="topInset"/> 영역까지 포함한 부모 전체를 cover로 채우고(가운데 정렬, 넘침은 부모의 RectMask2D가 자른다),
     /// 중·앞 레이어는 아트 전체가 영역 안에 들어오도록 줄여 맞춘다(contain, 위쪽 <see cref="topInset"/>은 비움).
+    /// 중·앞 레이어의 크기 기준 높이는 <see cref="maxFitHeight"/>로 상한을 둬 키 큰 폰에서 캐릭터가 같이 커지지 않게 한다.
+    /// <see cref="LayerAdjust.coverStage"/>가 켜진 레이어는 비율을 유지한 채 영역(topInset 제외)을 덮는 같은 크기·같은 위치의 "무대"가 된다(상한 없음).
     /// 중·앞 레이어의 배율은 뒤 레이어 스프라이트 크기를 기준으로 정하고,
     /// 나머지 레이어는 가로 폭을 기준 레이어에 맞춘다(픽셀 크기가 달라도 같은 폭이 된다). 모든 레이어는 (anchorX, anchorY)에 피벗을 두므로
     /// 더 짧은 레이어는 anchorY=0일 때 바닥에 맞춰진다. 세로로 넘치는 부분 중 어디를 보일지는 <see cref="SetFocusY"/>가 정한다.
@@ -31,6 +33,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] bool fitInside = false;
         [Tooltip("fitInside일 때 영역 위쪽에서 비워 둘 높이(상단 바가 겹치는 만큼, 캔버스 단위).")]
         [SerializeField] float topInset = 0f;
+
+        [Tooltip("fitInside일 때 중·앞 레이어의 크기를 정하는 영역 높이의 상한(캔버스 단위). 키 큰 폰에서 일러스트 영역이 커져도 캐릭터가 같이 커지지 않게 한다. 기본 550 = 1080x1920 기준에서 영역(700) − topInset(150). 0이면 제한 없음.")]
+        [SerializeField] float maxFitHeight = 550f;
 
         [Tooltip("0보다 크면 세로 기준 크기를 min(부모 높이, 이 값)으로 제한한다(CoverImage.maxHeight와 같다).")]
         [SerializeField] float maxHeight = 0f;
@@ -74,6 +79,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var a = AdjustOf(i);
             return fitInside && i >= 1 && a != null && a.pinRight;
+        }
+
+        // 비율을 유지한 채 영역을 덮는 공유 무대 레이어인가(fitInside 전용).
+        bool IsStage(int i)
+        {
+            var a = AdjustOf(i);
+            return fitInside && a != null && a.coverStage;
         }
 
         // 영역 전체로 늘려 맞추는 레이어인가(fitInside 전용).
@@ -173,10 +185,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void ApplyFit(Vector2 parentSize, Vector2 refSize)
         {
             float availH = Mathf.Max(0f, parentSize.y - topInset);
-            float scale = Mathf.Min(parentSize.x / refSize.x, availH / refSize.y);
+            // 키 큰 폰에서 영역이 커져도 캐릭터가 같이 커지지 않도록 크기 기준 높이에 상한을 둔다.
+            float fitH = maxFitHeight > 0f ? Mathf.Min(availH, maxFitHeight) : availH;
+            float scale = Mathf.Min(parentSize.x / refSize.x, fitH / refSize.y);
             float width = refSize.x * scale;
-            baseY = (availH - refSize.y * scale) * 0.5f;
+            baseY = (fitH - refSize.y * scale) * 0.5f;
             float coverScale = Mathf.Max(parentSize.x / refSize.x, parentSize.y / refSize.y);
+            // coverStage 전용 배율: 상한 없이 영역(topInset 제외)을 비율 유지로 덮는다.
+            float stageScale = Mathf.Max(parentSize.x / refSize.x, availH / refSize.y);
 
             for (int i = 0; i < layers.Length; i++)
             {
@@ -184,6 +200,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var image = layers[i].GetComponent<Image>();
                 if (image == null) continue;
                 var rt = image.rectTransform;
+                if (IsStage(i))
+                {
+                    // 비율을 유지한 채 영역을 덮고, 모든 레이어가 같은 폭·같은 위치라 정확히 겹친다. 위치는 Move가 정한다.
+                    Vector2 stageSprite = image.sprite != null ? image.sprite.rect.size : refSize;
+                    float stageH = stageSprite.x > 0f ? stageSprite.y * (refSize.x / stageSprite.x) * stageScale : refSize.y * stageScale;
+                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
+                    rt.sizeDelta = Scaled(i, new Vector2(refSize.x * stageScale, stageH));
+                    continue;
+                }
                 if (IsStretched(i))
                 {
                     // 비율을 무시하고 부모 전체를 채운다. 모든 레이어가 같은 크기라 아트끼리 어긋나지 않는다.
@@ -247,8 +272,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (image == null) continue;
                 float depth = used > 1 ? Mathf.Lerp(0.25f, 1f, rank / (float)(used - 1)) : 1f;
                 // 높이가 다른 레이어도 기준 레이어와 바닥선이 맞도록 피벗 차이만큼 보정한다.
-                float y = fitInside ? (i == 0 || IsStretched(i) || IsPinnedRight(i) ? 0f : baseY) : anchorY * (image.rectTransform.sizeDelta.y - refHeight);
+                float y = fitInside ? (i == 0 || IsStage(i) || IsStretched(i) || IsPinnedRight(i) ? 0f : baseY) : anchorY * (image.rectTransform.sizeDelta.y - refHeight);
                 var a = AdjustOf(i);
+                if (IsStage(i))
+                {
+                    // 세로로 넘치는 만큼 아래로 내려 보일 부분을 고른다(0 = 바닥 맞춤, 1 = 윗부분 맞춤).
+                    float stageAvail = Mathf.Max(0f, parentSize.y - topInset);
+                    y = -Mathf.Max(0f, image.rectTransform.sizeDelta.y - stageAvail) * a.stageFocusY;
+                }
                 var pos = new Vector2(parallaxPixels * depth * wave, y);
                 if (IsPinned(i))
                 {
