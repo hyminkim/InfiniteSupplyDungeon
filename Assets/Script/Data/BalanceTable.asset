@@ -18,32 +18,32 @@ MonoBehaviour:
     ratio: 0.15
   - id: 1
     baseBuyPrice: 100
-    ratio: 0.15
+    ratio: 0.1
   - id: 2
     baseBuyPrice: 100
-    ratio: 0.25
+    ratio: 0.35
   - id: 6
     baseBuyPrice: 100
-    ratio: 0.3
+    ratio: 0.25
   - id: 8
     baseBuyPrice: 200
     ratio: 0.15
   products:
   - id: 3
     baseValue: 450
-    initialGuildStock: 20
+    initialGuildStock: 16
     buyWeight: 3
   - id: 4
     baseValue: 450
-    initialGuildStock: 20
+    initialGuildStock: 16
     buyWeight: 3
   - id: 5
     baseValue: 75
-    initialGuildStock: 20
+    initialGuildStock: 16
     buyWeight: 1
   - id: 7
     baseValue: 50
-    initialGuildStock: 20
+    initialGuildStock: 16
     buyWeight: 4
   eventCountWeights:
   - 0.3
@@ -51,34 +51,31 @@ MonoBehaviour:
   - 0.2
   - 0.1
   initialPopulation: 20
-  popGrowthPerSuccess: 0.5
+  popGrowthPerSuccess: 2
   initialDanger: 250
   baseRegen: 10
   regenAcceleration: 1
-  supplyValueAlpha: 20
-  multGreatSuccess: 1.5
-  multSuccess: 1
-  multFailure: 0.4
+  supplyValueAlpha: 30
   dangerDeltaGreat: -40
-  dangerDeltaFailure: 25
-  dangerDeltaSuccessCoef: 25
+  dangerDeltaBase: 10
+  dangerDeltaProgressCoef: 5
   breakRateWeapon: 0.08
   breakRateArmor: 0.05
   raidChanceOnFail: 1
   targetDepthCoef: 10
-  defenseCoefK: 150
+  defenseCoefPerPop: 3.75
   potionHeal: 40
   maxTurns: 20
   atkPerSword: 10
   defPerArmor: 15
   staminaPerAdventurer: 100
-  envFatigueRate: 0.05
+  envFatigueRate: 0.04
   guildWeightFloor: 0.1
   guildQuotaRatio: 0.5
   magicPegValue: 200
   mLife: 25
   initialPlayerGold: 2000
-  initialMarketCash: 10000
+  initialMarketCash: 30000
   initialGuildGold: 10000
   initialCapWarehouse: 50
   initialCapCraft: 20

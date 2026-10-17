@@ -87,9 +87,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Inversion_AfterAFailure_PMinExceedsPMax_AndTheSameFormulaHandlesIt()
         {
-            // 실패한 밤: Supply = 20 × 250 × 0.4 = 2,000 → Cost/Supply = 2.085 → 철광석 P_min = 312.75 > P_max 225
-            double supply = MiningModel.SupplyValue(250, OutcomeGrade.Fail, 0.0, P);
-            Assert.AreEqual(2000.0, supply, 1e-9);
+            // 공급이 모자란 밤: Supply = 2,000(결과 배율이 없어진 뒤로는 모델에 직접 넣는다) → Cost/Supply = 2.085 → 철광석 P_min = 312.75 > P_max 225
+            double supply = 2000.0;
 
             var atZero = RawPriceModel.Compute(P, Recipes, supply, 20, PrevProducts, Arr.Doubles(0.0));
             var atHalf = RawPriceModel.Compute(P, Recipes, supply, 20, PrevProducts, Arr.Doubles(0.5));
@@ -104,7 +103,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void GreatSuccess_LowersTheFloor()
         {
-            double supply = MiningModel.SupplyValue(250, OutcomeGrade.GreatSuccess, 1.0, P); // 7,500
+            double supply = MiningModel.SupplyValue(250, P); // 30 · 250 = 7,500
             var pmin = RawPriceModel.AdventurerFloors(P, supply, 20, PrevProducts);
 
             Assert.AreEqual(83.4, pmin[(int)ItemId.IronOre], 1e-9, "150 × 4170/7500");

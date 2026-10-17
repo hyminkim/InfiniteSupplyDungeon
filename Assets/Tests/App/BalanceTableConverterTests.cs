@@ -167,7 +167,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             Assert.AreEqual(33, result.BaseValue[(int)ItemId.Potion]);
             Assert.AreEqual(0, result.BaseValue[(int)ItemId.IronOre], "원재료 칸의 가치는 0이다.");
             Assert.AreEqual(9, result.InitialGuildProductStock[(int)ItemId.Rations]);
-            Assert.AreEqual(20, result.InitialGuildProductStock[(int)ItemId.IronSword]);
+            Assert.AreEqual(16, result.InitialGuildProductStock[(int)ItemId.IronSword]);
             Assert.AreEqual(0, result.InitialGuildProductStock[(int)ItemId.IronOre]);
             Assert.AreEqual(2.5, result.BuyWeight[(int)ItemId.IronSword]);
             Assert.AreEqual(4.0, result.BuyWeight[(int)ItemId.Rations]);

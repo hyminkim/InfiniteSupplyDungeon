@@ -3,26 +3,26 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
-    // 명세 v1.1 §5.3 길드 쿼터 매입·마석 납품·이월. 1일 차 쿼터: 마석 1 / 고기 7 / 약초 6 / 철광석 2 / 가죽 3 (MiningModelTests 참고).
+    // 명세 v1.1 §5.3 길드 쿼터 매입·마석 납품·이월. 1일 차 쿼터: 마석 2 / 고기 9 / 약초 13 / 철광석 3 / 가죽 3 (MiningModelTests 참고).
     [TestFixture]
     public class GuildPurchaseModelTests
     {
         static readonly SimulationParameters P = SimulationParameters.Default;
         static readonly RecipeBook Recipes = RecipeBook.Default;
 
-        static int[] Day1Quota() => MiningModel.Compute(5000, P, null, null).Quota;
+        static int[] Day1Quota() => MiningModel.Compute(7500, P, null, null).Quota;
 
         [Test]
         public void RichGuild_BuysTheWholeQuota_AndDeliversMagicToTheKingdom()
         {
             var r = GuildPurchaseModel.Purchase(P, Recipes, Day1Quota(), RawPriceModel.Day1Prices(P), 10000, Arr.Doubles(0.5));
 
-            Assert.AreEqual(7, r.QtyGuild[(int)ItemId.Foodstuff]);
-            Assert.AreEqual(1, r.QtyGuild[(int)ItemId.ManaStone]);
-            // 200 + 700 + 600 + 300 + 300 = 2,100
-            Assert.AreEqual(2100, r.Spend);
-            Assert.AreEqual(200, r.MagicDelivery, "마석 1개 × 200");
-            Assert.AreEqual(-1900, r.GuildGoldDelta);
+            Assert.AreEqual(9, r.QtyGuild[(int)ItemId.Foodstuff]);
+            Assert.AreEqual(2, r.QtyGuild[(int)ItemId.ManaStone]);
+            // 400 + 900 + 1,300 + 450 + 300 = 3,350
+            Assert.AreEqual(3350, r.Spend);
+            Assert.AreEqual(400, r.MagicDelivery, "마석 2개 × 200");
+            Assert.AreEqual(-2950, r.GuildGoldDelta);
             foreach (var raw in ItemIds.Materials) Assert.AreEqual(0, r.Backlog[(int)raw]);
         }
 
@@ -32,30 +32,30 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = GuildPurchaseModel.Purchase(P, Recipes, Day1Quota(), RawPriceModel.Day1Prices(P), 10000, Arr.Doubles(0.5));
 
             Assert.AreEqual(0, r.GuildRawIntake[(int)ItemId.ManaStone], "매입 직후 전량 납품");
-            Assert.AreEqual(7, r.GuildRawIntake[(int)ItemId.Foodstuff], "가공 대상 원재료는 길드 재고로");
+            Assert.AreEqual(9, r.GuildRawIntake[(int)ItemId.Foodstuff], "가공 대상 원재료는 길드 재고로");
         }
 
         [Test]
         public void PoorGuild_BuysFewerUnits_NotAtAnotherPrice_AndCarriesTheRestOver()
         {
-            // 예산 1,000: 마석 w = 1, 나머지 w = max(0.1, 0.5) = 0.5 → 1150λ = 1000, λ ≈ 0.8696
-            // f_other ≈ 0.4348 → 고기 ⌊3.04⌋ = 3, 약초 ⌊2.61⌋ = 2, 철광석 ⌊0.87⌋ = 0, 가죽 ⌊1.30⌋ = 1, 마석 ⌊0.87⌋ = 0
+            // 예산 1,000: 마석 w = 1, 나머지 w = max(0.1, 0.5) = 0.5 → (400 + 0.5 · 2,950)λ = 1875λ = 1000, λ ≈ 0.5333
+            // f_other ≈ 0.2667 → 고기 ⌊2.40⌋ = 2, 약초 ⌊3.47⌋ = 3, 철광석 ⌊0.80⌋ = 0, 가죽 ⌊0.80⌋ = 0, 마석 ⌊1.07⌋ = 1
             var r = GuildPurchaseModel.Purchase(P, Recipes, Day1Quota(), RawPriceModel.Day1Prices(P), 1000, Arr.Doubles(0.5));
 
-            Assert.AreEqual(3, r.QtyGuild[(int)ItemId.Foodstuff]);
-            Assert.AreEqual(2, r.QtyGuild[(int)ItemId.Herb]);
+            Assert.AreEqual(2, r.QtyGuild[(int)ItemId.Foodstuff]);
+            Assert.AreEqual(3, r.QtyGuild[(int)ItemId.Herb]);
             Assert.AreEqual(0, r.QtyGuild[(int)ItemId.IronOre]);
-            Assert.AreEqual(1, r.QtyGuild[(int)ItemId.Leather]);
-            Assert.AreEqual(0, r.QtyGuild[(int)ItemId.ManaStone]);
-            Assert.AreEqual(600, r.Spend, "300 + 200 + 0 + 100");
+            Assert.AreEqual(0, r.QtyGuild[(int)ItemId.Leather]);
+            Assert.AreEqual(1, r.QtyGuild[(int)ItemId.ManaStone]);
+            Assert.AreEqual(700, r.Spend, "200 + 300 + 0 + 0 + 200");
             Assert.LessOrEqual(r.Spend, 1000);
-            Assert.AreEqual(0, r.MagicDelivery);
+            Assert.AreEqual(200, r.MagicDelivery, "마석 1개 × 200");
 
             // 이월 = 쿼터 − 매입 (§5.3-2)
-            Assert.AreEqual(4, r.Backlog[(int)ItemId.Foodstuff]);
-            Assert.AreEqual(4, r.Backlog[(int)ItemId.Herb]);
-            Assert.AreEqual(2, r.Backlog[(int)ItemId.IronOre]);
-            Assert.AreEqual(2, r.Backlog[(int)ItemId.Leather]);
+            Assert.AreEqual(7, r.Backlog[(int)ItemId.Foodstuff]);
+            Assert.AreEqual(10, r.Backlog[(int)ItemId.Herb]);
+            Assert.AreEqual(3, r.Backlog[(int)ItemId.IronOre]);
+            Assert.AreEqual(3, r.Backlog[(int)ItemId.Leather]);
             Assert.AreEqual(1, r.Backlog[(int)ItemId.ManaStone]);
         }
 

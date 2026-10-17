@@ -39,21 +39,19 @@ namespace InfiniteSupplyDungeon.Domain
     public static class MiningModel
     {
         /// <summary>
-        /// ★ Formula §5.1-1: Supply_value = α × D × M_result. D는 원정을 수행한 당일 위험도(갱신 전 값)이며 §6에 따라 max(1, D).
-        /// M_result는 <see cref="SimulationParameters.MiningMultiplierOf"/>(대성공 1.5 / 성공 0.4+0.6p / 실패 0.4).
+        /// ★ Formula §5.1-1: Supply_value = α × D. D는 원정을 수행한 당일 위험도(갱신 전 값)이며 §6에 따라 max(1, D).
+        /// 원정 결과(대성공/성공/실패)에 따른 배율은 없다.
         /// </summary>
-        public static double SupplyValue(double danger, OutcomeGrade grade, double progress, SimulationParameters p)
-            => SupplyValue(p.SupplyValueAlpha, danger, p.MiningMultiplierOf(grade, progress));
+        public static double SupplyValue(double danger, SimulationParameters p)
+            => SupplyValue(p.SupplyValueAlpha, danger);
 
-        /// <summary>
-        /// 배율을 직접 받는 오버로드. 1일 차 특례(§2.3, §5.1-1)는 원정이 없으므로 배율을 1.0으로 둔다 — <see cref="Day1SupplyValue"/>.
-        /// </summary>
-        public static double SupplyValue(double alpha, double danger, double multiplier)
-            => alpha * Math.Max(1.0, danger) * EngineMath.NonNegative(multiplier);
+        /// <summary>α와 D를 직접 받는 오버로드. 1일 차 특례(§2.3)도 같은 식에 D0를 넣는다 — <see cref="Day1SupplyValue"/>.</summary>
+        public static double SupplyValue(double alpha, double danger)
+            => alpha * Math.Max(1.0, danger);
 
-        /// <summary>1일 차 특례(§2.3): α × D0 × 1.0 = 20.0 × 250.0 = 5,000 G.</summary>
+        /// <summary>1일 차 특례(§2.3): α × D0 = 30.0 × 250.0 = 7,500 G.</summary>
         public static double Day1SupplyValue(SimulationParameters p)
-            => SupplyValue(p.SupplyValueAlpha, p.InitialDanger, 1.0);
+            => SupplyValue(p.SupplyValueAlpha, p.InitialDanger);
 
         /// <summary>
         /// ★ Formula §5.1-2/3: 품목별 수량 산출과 길드 쿼터 분리.

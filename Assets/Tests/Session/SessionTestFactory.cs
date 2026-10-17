@@ -68,9 +68,14 @@ namespace InfiniteSupplyDungeon.Tests.Session
             return new Rig(session, sim);
         }
 
-        // 장비 없이 위험도만 큰 세계 — 매일 원정이 실패하고 습격이 난다(P_raid 기본 1.0).
-        public static SimulationParameters Hostile() =>
-            new SimulationParameters { InitialDanger = 100000 };
+        // 매일 원정이 실패하고 습격이 나는 세계(P_raid 기본 1.0). 위험도만 키우면 목표 심도만 멀어질 뿐 20턴을 버티면 성공이라
+        // (새 밸런스: 환경 피로도 0.04, 방어 흡수 3.75N/(3.75N+DEF)) 환경 피로도를 키워 기력이 바닥나게 한다.
+        public static SimulationParameters Hostile(long playerGold = 2000) =>
+            new SimulationParameters { InitialDanger = 100000, EnvFatigueRate = 0.2, InitialPlayerGold = playerGold };
+
+        // 위험도는 기본값 그대로 두고 환경 피로도만 키워 1일 차 원정이 기력 탈진으로 실패하고 습격이 나는 세계. 시세·물량은 기본 세계와 같은 규모다.
+        public static SimulationParameters Raided(long playerGold = 2000) =>
+            new SimulationParameters { EnvFatigueRate = 0.2, InitialPlayerGold = playerGold };
 
         // 창고 과적이 풀릴 때까지 아무 품목이나 버린다(정확히 필요한 만큼만).
         public static void ClearOverflow(GameSession session)

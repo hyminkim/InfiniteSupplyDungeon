@@ -15,19 +15,20 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             p.Validate();
 
             Assert.AreEqual(20, p.InitialPopulation);
-            Assert.AreEqual(0.5, p.PopGrowthPerSuccess);
+            Assert.AreEqual(2.0, p.PopGrowthPerSuccess);
             Assert.AreEqual(250.0, p.InitialDanger);
             Assert.AreEqual(10.0, p.BaseRegen);
             Assert.AreEqual(1.0, p.RegenAcceleration);
-            Assert.AreEqual(20.0, p.SupplyValueAlpha);
-            Assert.AreEqual(1.5, p.MultGreatSuccess);
-            Assert.AreEqual(1.0, p.MultSuccess);
-            Assert.AreEqual(0.4, p.MultFailure);
+            Assert.AreEqual(30.0, p.SupplyValueAlpha);
+            Assert.AreEqual(-40.0, p.DangerDeltaGreat);
+            Assert.AreEqual(10.0, p.DangerDeltaBase);
+            Assert.AreEqual(5.0, p.DangerDeltaProgressCoef);
             Assert.AreEqual(0.08, p.BreakRateWeapon);
             Assert.AreEqual(0.05, p.BreakRateArmor);
             Assert.AreEqual(1.0, p.RaidChanceOnFail);
             Assert.AreEqual(10.0, p.TargetDepthCoef);
-            Assert.AreEqual(150.0, p.DefenseCoefK);
+            Assert.AreEqual(3.75, p.DefenseCoefPerPop);
+            Assert.AreEqual(0.04, p.EnvFatigueRate);
             Assert.AreEqual(40, p.PotionHeal);
             Assert.AreEqual(20, p.MaxTurns);
             Assert.AreEqual(0.1, p.GuildWeightFloor);
@@ -35,7 +36,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(200, p.MagicPegValue);
             Assert.AreEqual(25, p.MLife);
             Assert.AreEqual(2000, p.InitialPlayerGold);
-            Assert.AreEqual(10000, p.InitialMarketCash);
+            Assert.AreEqual(30000, p.InitialMarketCash);
             Assert.AreEqual(10000, p.InitialGuildGold);
             Assert.AreEqual(50, p.InitialCapWarehouse);
             Assert.AreEqual(20, p.InitialCapCraft);
@@ -64,17 +65,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(50, p.BaseValueOf(ItemId.Rations));
 
             Assert.AreEqual(0.15, p.RatioOf(ItemId.ManaStone));
-            Assert.AreEqual(0.30, p.RatioOf(ItemId.Foodstuff));
-            Assert.AreEqual(0.25, p.RatioOf(ItemId.Herb));
+            Assert.AreEqual(0.25, p.RatioOf(ItemId.Foodstuff));
+            Assert.AreEqual(0.35, p.RatioOf(ItemId.Herb));
             Assert.AreEqual(0.15, p.RatioOf(ItemId.IronOre));
-            Assert.AreEqual(0.15, p.RatioOf(ItemId.Leather));
+            Assert.AreEqual(0.10, p.RatioOf(ItemId.Leather));
 
             Assert.AreEqual(4, p.BuyWeight[(int)ItemId.Rations]);
             Assert.AreEqual(3, p.BuyWeight[(int)ItemId.IronSword]);
             Assert.AreEqual(3, p.BuyWeight[(int)ItemId.LeatherArmor]);
             Assert.AreEqual(1, p.BuyWeight[(int)ItemId.Potion]);
             foreach (var product in ItemIds.Products)
-                Assert.AreEqual(20, p.InitialGuildProductStock[(int)product]);
+                Assert.AreEqual(16, p.InitialGuildProductStock[(int)product]);
         }
 
         [Test]
@@ -87,24 +88,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void MiningMultiplier_FollowsSpecSection51()
+        public void SupplyValue_IsAlphaTimesDanger_WithoutOutcomeMultiplier()
         {
             var p = SimulationParameters.Default;
 
-            Assert.AreEqual(1.5, p.MiningMultiplierOf(OutcomeGrade.GreatSuccess, 1.0), 1e-12);
-            Assert.AreEqual(0.4, p.MiningMultiplierOf(OutcomeGrade.Fail, 0.7), 1e-12, "실패는 p와 무관");
-            Assert.AreEqual(0.4, p.MiningMultiplierOf(OutcomeGrade.Success, 0.0), 1e-12, "심도 0이면 실패와 같은 0.4");
-            Assert.AreEqual(0.7, p.MiningMultiplierOf(OutcomeGrade.Success, 0.5), 1e-12, "0.4 + 0.6 · 0.5");
-            Assert.AreEqual(1.0, p.MiningMultiplierOf(OutcomeGrade.Success, 1.0), 1e-12);
-            Assert.AreEqual(1.0, p.MiningMultiplierOf(OutcomeGrade.Success, 5.0), 1e-12, "p는 1로 클램프");
-        }
-
-        [Test]
-        public void MiningMultiplier_GeneralizesToMultSuccess()
-        {
-            var p = new SimulationParameters { MultSuccess = 1.2, MultFailure = 0.4 };
-
-            Assert.AreEqual(0.8, p.MiningMultiplierOf(OutcomeGrade.Success, 0.5), 1e-12, "0.4 + (1.2 - 0.4) · 0.5");
+            Assert.AreEqual(7500.0, MiningModel.SupplyValue(250.0, p), 1e-9, "30 · 250 — 대성공/성공/실패 구분 없음(§5.1)");
+            Assert.AreEqual(7500.0, MiningModel.Day1SupplyValue(p), 1e-9);
+            Assert.AreEqual(30.0, MiningModel.SupplyValue(0.2, p), 1e-9, "D는 최소 1로 올려 쓴다(§6)");
         }
 
         [Test]
@@ -113,10 +103,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var p = SimulationParameters.Default;
 
             Assert.AreEqual(-40, p.DangerDeltaOf(OutcomeGrade.GreatSuccess, 1.0), 1e-12);
-            Assert.AreEqual(25, p.DangerDeltaOf(OutcomeGrade.Fail, 0.3), 1e-12);
-            Assert.AreEqual(12.5, p.DangerDeltaOf(OutcomeGrade.Success, 0.5), 1e-12, "25 · (1 - 0.5)");
-            Assert.AreEqual(0, p.DangerDeltaOf(OutcomeGrade.Success, 1.0), 1e-12, "목표 직전까지 밀면 +0");
-            Assert.AreEqual(25, p.DangerDeltaOf(OutcomeGrade.Success, 0.0), 1e-12);
+            Assert.AreEqual(13.5, p.DangerDeltaOf(OutcomeGrade.Fail, 0.3), 1e-12, "10 + 5 · (1 - 0.3)");
+            Assert.AreEqual(12.5, p.DangerDeltaOf(OutcomeGrade.Success, 0.5), 1e-12, "10 + 5 · (1 - 0.5)");
+            Assert.AreEqual(10, p.DangerDeltaOf(OutcomeGrade.Success, 1.0), 1e-12, "목표 직전까지 밀어도 기저 +10");
+            Assert.AreEqual(15, p.DangerDeltaOf(OutcomeGrade.Success, 0.0), 1e-12);
+            Assert.AreEqual(15, p.DangerDeltaOf(OutcomeGrade.Fail, 0.0), 1e-12);
+            Assert.AreEqual(10, p.DangerDeltaOf(OutcomeGrade.Success, 5.0), 1e-12, "p는 1로 클램프");
         }
 
         [Test]

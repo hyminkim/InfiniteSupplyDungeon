@@ -171,7 +171,7 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 1일 차 아침 (§2.3) ───────────────────────────────────
 
         /// <summary>
-        /// 1일 차 아침: 원정 결과 없이 Supply_value = α × D0 × 1.0, 길드 쿼터 분리(이월 0), 원재료·완제품 시세 = BasePrice,
+        /// 1일 차 아침: 원정 결과 없이 Supply_value = α × D0, 길드 쿼터 분리(이월 0), 원재료·완제품 시세 = BasePrice,
         /// ③ 길드 쿼터 매입(전일 ProductCR 대신 InitialConsumptionRate 가중)과 마석 납품. 사건 선정(⑤)은 생략하고 고정 사건 EVT-000·소문 RUM-000을 공시한다.
         /// 한 번만 부를 수 있다.
         /// </summary>
@@ -183,7 +183,7 @@ namespace InfiniteSupplyDungeon.Domain
             prevRawCR = FilledCR(p.InitialConsumptionRate);
             prevProductCR = FilledCR(p.InitialConsumptionRate);
 
-            // ① 채굴 입고 — 1일 차 특례: Supply_value = α × D0 × 1.0 (이월 0).
+            // ① 채굴 입고 — 1일 차 특례: Supply_value = α × D0 (이월 0).
             mining = MiningModel.Compute(MiningModel.Day1SupplyValue(p), p, Guild.BacklogArray, Effects);
 
             // ② 원재료 시세 — 1일 차 특례: BasePrice.
@@ -395,7 +395,7 @@ namespace InfiniteSupplyDungeon.Domain
                 post.NextPopulation - populationBefore, dangerBefore, post.NextDanger);
             LastNight = night;
 
-            StartNextMorning(MiningModel.SupplyValue(dangerBefore, expedition.Grade, expedition.Progress, p));
+            StartNextMorning(MiningModel.SupplyValue(dangerBefore, p));
             return night;
         }
 

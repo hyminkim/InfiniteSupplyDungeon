@@ -17,11 +17,11 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var sim = DomainTestFactory.Sim();
 
-            // Supply_value = 20 × 250 × 1.0 = 5,000 → 총량 마석 3 / 고기 15 / 약초 12 / 철광석 5 / 가죽 7, 쿼터 50% 내림 분리 (§5.1).
-            Assert.AreEqual(2, sim.RemainingMarketSupplyOf(ItemId.ManaStone));
-            Assert.AreEqual(8, sim.RemainingMarketSupplyOf(ItemId.Foodstuff));
-            Assert.AreEqual(6, sim.RemainingMarketSupplyOf(ItemId.Herb));
-            Assert.AreEqual(3, sim.RemainingMarketSupplyOf(ItemId.IronOre));
+            // Supply_value = 30 × 250 = 7,500 → 총량 마석 5 / 고기 18 / 약초 26 / 철광석 7 / 가죽 7(내림), 쿼터 50% 내림 분리 (§5.1).
+            Assert.AreEqual(3, sim.RemainingMarketSupplyOf(ItemId.ManaStone));
+            Assert.AreEqual(9, sim.RemainingMarketSupplyOf(ItemId.Foodstuff));
+            Assert.AreEqual(13, sim.RemainingMarketSupplyOf(ItemId.Herb));
+            Assert.AreEqual(4, sim.RemainingMarketSupplyOf(ItemId.IronOre));
             Assert.AreEqual(4, sim.RemainingMarketSupplyOf(ItemId.Leather));
             Assert.AreEqual(0, sim.RemainingMarketSupplyOf(ItemId.Potion), "완제품은 시장 매물이 없다");
         }
@@ -31,15 +31,15 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var sim = DomainTestFactory.Sim();
 
-            // 길드 쿼터 마석 1 / 고기 7 / 약초 6 / 철광석 2 / 가죽 3 을 BasePrice로 산다.
-            long spend = 1 * 200 + 7 * 100 + 6 * 100 + 2 * 150 + 3 * 100;
-            Assert.AreEqual(2100, spend);
-            Assert.AreEqual(10000 - spend + 200, sim.Guild.Gold, "마석 1개는 매입 직후 왕국에 200G로 납품된다");
-            Assert.AreEqual(10000 + spend, sim.Adventurers.Cash, "길드 매입 대금은 모험가 자금으로 들어간다");
-            Assert.AreEqual(200, sim.MagicIssuedTotal);
-            Assert.AreEqual(7, sim.Guild.RawStockOf(ItemId.Foodstuff));
-            Assert.AreEqual(6, sim.Guild.RawStockOf(ItemId.Herb));
-            Assert.AreEqual(2, sim.Guild.RawStockOf(ItemId.IronOre));
+            // 길드 쿼터 마석 2 / 고기 9 / 약초 13 / 철광석 3 / 가죽 3 을 BasePrice로 산다.
+            long spend = 2 * 200 + 9 * 100 + 13 * 100 + 3 * 150 + 3 * 100;
+            Assert.AreEqual(3350, spend);
+            Assert.AreEqual(10000 - spend + 400, sim.Guild.Gold, "마석 2개는 매입 직후 왕국에 200G씩 납품된다");
+            Assert.AreEqual(30000 + spend, sim.Adventurers.Cash, "길드 매입 대금은 모험가 자금(초기 30,000)으로 들어간다");
+            Assert.AreEqual(400, sim.MagicIssuedTotal);
+            Assert.AreEqual(9, sim.Guild.RawStockOf(ItemId.Foodstuff));
+            Assert.AreEqual(13, sim.Guild.RawStockOf(ItemId.Herb));
+            Assert.AreEqual(3, sim.Guild.RawStockOf(ItemId.IronOre));
             Assert.AreEqual(3, sim.Guild.RawStockOf(ItemId.Leather));
             Assert.AreEqual(0, sim.Guild.RawStockOf(ItemId.ManaStone), "마석은 길드 재고에 남지 않는다");
             foreach (var raw in ItemIds.Materials) Assert.AreEqual(0, sim.Guild.BacklogOf(raw), raw.ToString());
@@ -63,8 +63,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
                 Assert.AreEqual(0, q[product].Delta, product.ToString());
                 Assert.AreEqual(0, q[product].MarketStock, product.ToString());
             }
-            Assert.AreEqual(2, q[ItemId.ManaStone].MarketStock);
-            Assert.AreEqual(8, q[ItemId.Foodstuff].MarketStock);
+            Assert.AreEqual(3, q[ItemId.ManaStone].MarketStock);
+            Assert.AreEqual(9, q[ItemId.Foodstuff].MarketStock);
         }
 
         [Test]
@@ -175,10 +175,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var sim = DomainTestFactory.Sim();
 
-            Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.Herb, 7), "오늘 약초 시장 물량은 6");
-            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.Herb, 7));
+            Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.Herb, 14), "오늘 약초 시장 물량은 13");
+            Assert.Throws<InvalidOperationException>(() => sim.Buy(ItemId.Herb, 14));
 
-            sim.Buy(ItemId.Herb, 4);
+            sim.Buy(ItemId.Herb, 11);
             Assert.AreEqual(2, sim.RemainingMarketSupplyOf(ItemId.Herb));
             Assert.AreEqual(2, sim.CurrentQuote[ItemId.Herb].MarketStock, "시세표의 매물도 줄어든다");
             Assert.AreEqual(DomainError.QuotaExceeded, sim.CanBuy(ItemId.Herb, 3));
@@ -300,17 +300,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void OpenBusiness_Day1_WithAmpleAdventurerCash_GuildStockCoversEveryoneFully()
         {
-            // 길드 초기 재고는 20명 전원의 초기 수요 100% 충족 수량이다(§4.3.2). 예산이 넉넉하면 전부 팔린다.
+            // 길드 초기 재고가 20 → 16으로 줄어 20명 전원 수요(§4.3.2)에는 못 미친다. 예산이 넉넉하면 장비 재고 16(+당일 가공분은 아래에서 따로)이 전부 팔린다.
             var rich = new SimulationParameters { InitialMarketCash = 100000 };
             var sim = DomainTestFactory.Sim(1, rich);
 
             var result = sim.OpenBusiness();
 
-            Assert.AreEqual(20, sim.Adventurers.EquippedWeapons);
-            Assert.AreEqual(20, sim.Adventurers.EquippedArmors);
-            Assert.AreEqual(20, sim.Adventurers.HeldPotion);
+            Assert.AreEqual(16, sim.Adventurers.EquippedWeapons);
+            Assert.AreEqual(16, sim.Adventurers.EquippedArmors);
+            Assert.AreEqual(16, sim.Adventurers.HeldPotion);
             foreach (var product in ItemIds.Products)
-                Assert.AreEqual(20, result.Market.SoldGuild[(int)product], product.ToString());
+                Assert.AreEqual(16, result.Market.SoldGuild[(int)product], product.ToString());
             Assert.AreEqual(1.0, result.Market.ProductCR[(int)ItemId.IronSword], 1e-12, "공급이 전부 팔렸다");
         }
 
@@ -321,12 +321,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             var result = sim.OpenBusiness();
 
-            // 길드 원재료: 철광석 2 → 철검 1, 가죽 3 → 갑옷 1, 약초 6 → 포션 12, 고기 7 → 식량 21 (§5.7-1).
+            // 길드 원재료: 철광석 3 → 철검 1, 가죽 3 → 갑옷 1, 약초 13 → 포션 26, 고기 9 → 식량 27 (§5.7-1).
             Assert.AreEqual(1, result.GuildCrafted[ItemId.IronSword]);
             Assert.AreEqual(1, result.GuildCrafted[ItemId.LeatherArmor]);
-            Assert.AreEqual(12, result.GuildCrafted[ItemId.Potion]);
-            Assert.AreEqual(21, result.GuildCrafted[ItemId.Rations]);
-            foreach (var raw in ItemIds.Materials) Assert.AreEqual(0, sim.Guild.RawStockOf(raw), raw.ToString());
+            Assert.AreEqual(26, result.GuildCrafted[ItemId.Potion]);
+            Assert.AreEqual(27, result.GuildCrafted[ItemId.Rations]);
+            foreach (var raw in ItemIds.Materials)
+                Assert.AreEqual(raw == ItemId.IronOre ? 1 : 0, sim.Guild.RawStockOf(raw), raw + " (철광석 3개는 철검 1자루(2개)를 만들고 1개가 남는다)");
         }
 
         [Test]
@@ -441,8 +442,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var night = sim.EndDay();
 
             Assert.AreEqual(OutcomeGrade.Success, night.Grade);
-            Assert.AreEqual(0.5, night.PopulationDelta, "성공이면 인구 +0.5");
-            Assert.AreEqual(20.5, sim.Adventurers.Population);
+            Assert.AreEqual(2.0, night.PopulationDelta, "성공이면 인구 +2");
+            Assert.AreEqual(22.0, sim.Adventurers.Population);
             Assert.IsFalse(night.Raided);
             Assert.IsFalse(sim.Shop.WarehouseDamaged);
         }
@@ -463,13 +464,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.IsTrue(sim.Shop.WarehouseDamaged);
             Assert.AreEqual(20.0, sim.Adventurers.Population, "실패면 인구 정체");
             Assert.AreEqual(0.0, night.PopulationDelta);
-            Assert.AreEqual(250.0 + 10.0 + 25.0, night.DangerAfter, 1e-9, "250 + 회복 10 + 실패 25");
+            Assert.AreEqual(250.0 + 10.0 + 15.0, night.DangerAfter, 1e-9, "250 + 회복 10 + 실패 15(10 + 5 · (1 - 0))");
         }
 
         [Test]
         public void EndDay_Day2Supply_UsesTheDangerBeforeTheUpdate()
         {
-            // 판단(§5.1): Supply_value = α × D_t × M_result, D_t는 원정을 수행한 당일(갱신 전) 위험도.
+            // 판단(§5.1): Supply_value = α × D_t, D_t는 원정을 수행한 당일(갱신 전) 위험도.
             // α를 키우고 길드 금고를 넉넉히 줘서 이월(Backlog)이 끼지 않게 한 뒤, 2일 차 시장 물량을 식으로 재계산해 맞춘다.
             var p = new SimulationParameters { SupplyValueAlpha = 2000.0, InitialGuildGold = 2_000_000_000L };
             var sim = DomainTestFactory.Sim(1, p);
@@ -478,7 +479,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var night = sim.EndDay();
 
             Assert.AreNotEqual(night.DangerBefore, night.DangerAfter, "갱신 전후 값이 달라야 이 테스트가 의미가 있다");
-            double supply = p.SupplyValueAlpha * night.DangerBefore * p.MiningMultiplierOf(night.Grade, night.Progress);
+            double supply = p.SupplyValueAlpha * night.DangerBefore;
             foreach (var raw in ItemIds.Materials)
             {
                 int total = (int)Math.Floor(supply * p.MaterialRatio[(int)raw] / p.BaseBuyPrice[(int)raw] + 1e-9);

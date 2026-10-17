@@ -65,7 +65,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             Assert.AreEqual(20.0, a.Population);
             Assert.AreEqual(20, a.Count);
-            Assert.AreEqual(10000, a.Cash);
+            Assert.AreEqual(30000, a.Cash);
             Assert.AreEqual(0, a.EquippedWeapons);
             Assert.AreEqual(0, a.EquippedArmors);
             Assert.AreEqual(0, a.HeldPotion);
@@ -88,7 +88,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var a = new AdventurerMarket(P);
 
             a.Earn(500);
-            a.Spend(10500);
+            a.Spend(30500);
 
             Assert.AreEqual(0, a.Cash);
             Assert.Throws<InvalidOperationException>(() => a.Spend(1), "가진 자금보다 많이 쓸 수 없다");
@@ -139,7 +139,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             Assert.AreEqual(10000, g.Gold);
             Assert.AreEqual(0.5, g.QuotaRatio);
-            foreach (var product in ItemIds.Products) Assert.AreEqual(20, g.ProductStockOf(product), product.ToString());
+            foreach (var product in ItemIds.Products) Assert.AreEqual(16, g.ProductStockOf(product), product.ToString());
             foreach (var raw in ItemIds.Materials)
             {
                 Assert.AreEqual(0, g.RawStockOf(raw), raw.ToString());
@@ -165,10 +165,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var g = new GuildState(P);
 
-            g.SellProduct(ItemId.IronSword, 15);
+            g.SellProduct(ItemId.IronSword, 12);
 
-            Assert.AreEqual(5, g.ProductStockOf(ItemId.IronSword));
-            Assert.Throws<ArgumentOutOfRangeException>(() => g.SellProduct(ItemId.IronSword, 6));
+            Assert.AreEqual(4, g.ProductStockOf(ItemId.IronSword));
+            Assert.Throws<ArgumentOutOfRangeException>(() => g.SellProduct(ItemId.IronSword, 5));
             Assert.Throws<ArgumentException>(() => g.SellProduct(ItemId.Herb, 1), "원재료는 완제품 재고가 아니다");
         }
 
@@ -192,7 +192,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             g.ApplyCrafting(Arr.Ints((ItemId.IronSword, 2)), Arr.Ints((ItemId.IronOre, 1)));
 
-            Assert.AreEqual(22, g.ProductStockOf(ItemId.IronSword));
+            Assert.AreEqual(18, g.ProductStockOf(ItemId.IronSword));
             Assert.AreEqual(1, g.RawStockOf(ItemId.IronOre));
         }
 

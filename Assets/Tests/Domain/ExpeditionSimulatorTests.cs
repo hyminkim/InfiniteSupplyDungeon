@@ -4,8 +4,8 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
-    // 명세 v1.1 §5.8 야간 원정 진격. 1일 차 기준: D = 250 → D_target = 2,500, N = 20 → S_max = 2,000, C = 100,
-    // 철검 20자루 → v_max = 200, 갑옷 20벌 → DEF = 300 → K/(K+DEF) = 1/3.
+    // 명세 v1.1 §5.8 야간 원정 진격. 1일 차 기준: D = 250 → D_target = 2,500, N = 20 → S_max = 2,000, C = 80,
+    // 철검 20자루 → v_max = 200, 갑옷 20벌 → DEF = 300 → 3.75N/(3.75N+DEF) = 75/375 = 1/5.
     //
     // ★ 명세 대조: §5.8 설계 의도는 1일 차 기준선(장비 완비)을 "20턴을 버텼지만 목표에 살짝 못 미치는 성공"이라고 쓴다.
     //   명세 그대로(포션을 S ≤ S_max − Heal일 때 계속 복용, 이동 → 대성공 판정 → 기력 소모 → S ≤ 0이면 실패) 구현하면
@@ -56,12 +56,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void StrongParty_BreaksThroughToTheBoss_GreatSuccess()
         {
-            // ATK 400: 7턴째 x = 2,576.3 ≥ 2,500
+            // ATK 400: 7턴째 x = 2,768.0 ≥ 2,500
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 400, defTotal: 300, foodRatio: 1.0, heldPotion: 20);
 
             Assert.AreEqual(OutcomeGrade.GreatSuccess, r.Grade);
             Assert.AreEqual(7, r.Turns);
-            Assert.AreEqual(2576.3, r.Depth, 0.1);
+            Assert.AreEqual(2768.0, r.Depth, 0.1);
             Assert.AreEqual(1.0, r.Progress, "p는 1로 클램프");
             Assert.Greater(r.FinalStamina, 0);
         }
@@ -76,14 +76,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0.0, r.Depth);
             Assert.AreEqual(0.0, r.Progress);
             Assert.AreEqual(20, r.Turns);
-            Assert.AreEqual(800.0, r.FinalStamina, 1e-6);
-            Assert.AreEqual(0.4, P.MiningMultiplierOf(r.Grade, r.Progress), 1e-12);
+            Assert.AreEqual(1200.0, r.FinalStamina, 1e-6, "S_0 2,000 + 포션 800 − C 80 × 20턴");
         }
 
         [Test]
         public void NoWeaponsAndNoPotions_SurviveTwentyTurnsWithoutProgress()
         {
-            // C = 100 × 20턴 = 2,000 = S_0 → 마지막 턴 소모 직후 S = 0이지만, 마지막 턴 소모는 탈진 판정에서 제외 → 심도 0의 성공(M = 0.4)
+            // C = 80 × 20턴 = 1,600 < S_0 2,000 → 20턴째 소모 후에도 S = 400 > 0 → 심도 0의 성공
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 1.0, heldPotion: 0);
 
             Assert.AreEqual(OutcomeGrade.Success, r.Grade);
@@ -97,7 +96,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 0.5, heldPotion: 0);
 
             Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
-            Assert.AreEqual(10, r.Turns);
+            Assert.AreEqual(13, r.Turns, "S_0 1,000 / C 80 = 12.5 → 13턴째 탈진");
         }
 
         [Test]
@@ -106,8 +105,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 0.5, heldPotion: 20);
 
             Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
-            Assert.AreEqual(14, r.Turns);
-            Assert.AreEqual(1241.5, r.Depth, 0.1);
+            Assert.AreEqual(19, r.Turns);
+            Assert.AreEqual(1644.3, r.Depth, 0.1);
         }
 
         [Test]
@@ -117,8 +116,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var harsh = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 2.0);
             var gentle = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 0.5);
 
+            // 새 수치에서 calm은 20턴 성공(S = 5.6 남음), gentle은 19턴째 대성공이라 턴 수로는 비교할 수 없다 → 심도·등급으로 비교한다.
+            Assert.AreEqual(OutcomeGrade.Success, calm.Grade);
+            Assert.AreEqual(OutcomeGrade.Fail, harsh.Grade);
+            Assert.AreEqual(OutcomeGrade.GreatSuccess, gentle.Grade);
             Assert.Less(harsh.Turns, calm.Turns);
-            Assert.Greater(gentle.Turns, calm.Turns);
+            Assert.Less(harsh.Depth, calm.Depth);
+            Assert.Greater(gentle.Depth, calm.Depth);
         }
 
         [Test]
@@ -151,7 +155,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(viaTotals.Turns, viaCounts.Turns);
 
             var halfFood = ExpeditionSimulator.SimulateFromEquipment(P, 250, 20, 20, 20, 10, 20);
-            Assert.AreEqual(14, halfFood.Turns, "식량 10/20 = 0.5");
+            Assert.AreEqual(19, halfFood.Turns, "식량 10/20 = 0.5");
         }
 
         [Test]

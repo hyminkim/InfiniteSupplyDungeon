@@ -102,9 +102,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void NextDanger_FollowsSpecSection59()
         {
             Assert.AreEqual(220.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.GreatSuccess, 1.0), 1e-9, "250 + 10 − 40");
-            Assert.AreEqual(272.5, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 0.5), 1e-9, "250 + 10 + 25 × 0.5");
-            Assert.AreEqual(260.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0), 1e-9, "목표 직전까지 밀면 매일 +10");
-            Assert.AreEqual(285.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Fail, 0.4), 1e-9, "250 + 10 + 25");
+            Assert.AreEqual(272.5, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 0.5), 1e-9, "250 + 10 + (10 + 5 × 0.5)");
+            Assert.AreEqual(270.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0), 1e-9, "목표 직전까지 밀어도 회복 10 + 기저 10");
+            Assert.AreEqual(273.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Fail, 0.4), 1e-9, "250 + 10 + (10 + 5 × 0.6)");
         }
 
         [Test]
@@ -113,26 +113,31 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(1.0, PostExpedition.NextDanger(P, 5, OutcomeGrade.GreatSuccess, 1.0), 1e-12, "5 + 10 − 40 < 1");
 
             var p = new SimulationParameters { BaseRegen = 10, RegenAcceleration = 2.0 };
-            Assert.AreEqual(270.0, PostExpedition.NextDanger(p, 250, OutcomeGrade.Success, 1.0), 1e-9, "10 × 2");
-            Assert.AreEqual(280.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0, eRegen: 3.0), 1e-9, "10 × 3");
+            Assert.AreEqual(280.0, PostExpedition.NextDanger(p, 250, OutcomeGrade.Success, 1.0), 1e-9, "250 + 10 × 2 + 10");
+            Assert.AreEqual(290.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0, eRegen: 3.0), 1e-9, "250 + 10 × 3 + 10");
         }
 
         [Test]
         public void NextPopulation_GrowsOnlyOnVictory()
         {
-            Assert.AreEqual(20.5, PostExpedition.NextPopulation(P, 20, OutcomeGrade.Success), 1e-12);
-            Assert.AreEqual(20.5, PostExpedition.NextPopulation(P, 20, OutcomeGrade.GreatSuccess), 1e-12);
+            Assert.AreEqual(22.0, PostExpedition.NextPopulation(P, 20, OutcomeGrade.Success), 1e-12);
+            Assert.AreEqual(22.0, PostExpedition.NextPopulation(P, 20, OutcomeGrade.GreatSuccess), 1e-12);
             Assert.AreEqual(20.0, PostExpedition.NextPopulation(P, 20, OutcomeGrade.Fail), 1e-12, "정체, 이탈 없음");
-            Assert.AreEqual(21.0, PostExpedition.NextPopulation(P, 20, OutcomeGrade.Success, eGrowth: 2.0), 1e-12);
+            Assert.AreEqual(24.0, PostExpedition.NextPopulation(P, 20, OutcomeGrade.Success, eGrowth: 2.0), 1e-12);
         }
 
         [Test]
         public void Population_AfterTwoWins_FloorsToTheSameHeadcountForOneMoreDay()
         {
-            double n = PostExpedition.NextPopulation(P, 20, OutcomeGrade.Success);
+            // 기본값 c = 2에서는 승리마다 정수 2명이 늘어 내림이 드러나지 않는다 → c = 0.5로 내림 동작을 따로 고정한다.
+            var half = new SimulationParameters { PopGrowthPerSuccess = 0.5 };
+            double n = PostExpedition.NextPopulation(half, 20, OutcomeGrade.Success);
             Assert.AreEqual(20, (int)Math.Floor(n), "20.5 → 20명");
-            n = PostExpedition.NextPopulation(P, n, OutcomeGrade.Success);
-            Assert.AreEqual(21, (int)Math.Floor(n), "이틀에 1명 유입 (§5.9-4)");
+            n = PostExpedition.NextPopulation(half, n, OutcomeGrade.Success);
+            Assert.AreEqual(21, (int)Math.Floor(n), "이틀에 1명 유입 (c = 0.5)");
+
+            Assert.AreEqual(24, (int)Math.Floor(PostExpedition.NextPopulation(P, PostExpedition.NextPopulation(P, 20, OutcomeGrade.Success), OutcomeGrade.Success)),
+                "기본값 c = 2: 이틀 연승이면 +4명");
         }
 
         #endregion
@@ -151,7 +156,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(1, r.BrokenWeapons);
             Assert.AreEqual(0, r.BrokenArmors);
             Assert.IsTrue(r.Raid);
-            Assert.AreEqual(285.0, r.NextDanger, 1e-9);
+            Assert.AreEqual(273.0, r.NextDanger, 1e-9, "250 + 10 + (10 + 5 × 0.6)");
             Assert.AreEqual(20.0, r.NextPopulation, 1e-12);
         }
 
@@ -167,7 +172,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0, r.BrokenWeapons);
             Assert.AreEqual(4, r.BrokenArmors);
             Assert.IsFalse(r.Raid);
-            Assert.AreEqual(20.5, r.NextPopulation, 1e-12);
+            Assert.AreEqual(22.0, r.NextPopulation, 1e-12);
         }
 
         [Test]

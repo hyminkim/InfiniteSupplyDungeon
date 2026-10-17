@@ -10,7 +10,7 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly double Depth;
         /// <summary>D_target = k × D.</summary>
         public readonly double TargetDepth;
-        /// <summary>p = min(1, x / D_target). <see cref="SimulationParameters.MiningMultiplierOf"/>와 위험도 갱신이 읽는다.</summary>
+        /// <summary>p = min(1, x / D_target). 위험도 갱신이 읽는다.</summary>
         public readonly double Progress;
         /// <summary>종료 턴(1부터). 대성공은 돌파한 턴, 실패는 탈진한 턴, 성공은 T_max.</summary>
         public readonly int Turns;
@@ -39,7 +39,7 @@ namespace InfiniteSupplyDungeon.Domain
     /// ⑩ 야간 원정 진격(명세 v1.1 §5.8): 턴제 동역학 시뮬레이션. 난수가 없어 같은 입력이면 항상 같은 결과다.
     ///
     /// 정의: S_max = 100 × ⌊N⌋, S_0 = S_max × (식량 충족률), v_max = ATK_total, D_target = k × D,
-    /// C = S_max × 0.05 × E^fatigue (= 5.0 × N × E^fatigue), ΔS_t = v_t × K/(K + DEF_total) + C.
+    /// C = S_max × 0.04 × E^fatigue (= 4.0 × N × E^fatigue), ΔS_t = v_t × 3.75N/(3.75N + DEF_total) + C.
     ///
     /// 턴 순서(판단: 명세는 한 턴 안의 순서를 글로 정하지 않아 아래로 해석했다):
     ///  1) 포션: S ≤ S_max − Heal이고 포션이 남았으면 S += Heal을 반복 복용한다(§5.8-2 "오버힐 없이 즉시 자동 순차 복용",
@@ -71,7 +71,8 @@ namespace InfiniteSupplyDungeon.Domain
             double def = Math.Max(0, defTotal);
             double target = Math.Max(1e-9, p.TargetDepthCoef * Math.Max(1.0, danger));
             double c = sMax * p.EnvFatigueRate * EngineMath.NonNegative(eFatigue);
-            double drainRatio = p.DefenseCoefK / (p.DefenseCoefK + def);      // K / (K + DEF)
+            double defBase = p.DefenseCoefPerPop * n;                          // n ≥ 1(PopulationFloor), 계수 > 0(Validate)이라 분모 > 0
+            double drainRatio = defBase / (defBase + def);                      // 3.75N / (3.75N + DEF)
             int potions = Math.Max(0, heldPotion);
             int potionsUsed = 0;
             double x = 0;

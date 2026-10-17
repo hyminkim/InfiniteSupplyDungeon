@@ -241,8 +241,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Spending_gold_elsewhere_pulls_the_draft_back_within_budget()
         {
-            // 기본 세계는 1일 차 원정이 실패해 반드시 습격당한다(창고 손상) — 그 둘째 날 아침을 연다. 수리비 200G가 예산을 줄인다.
-            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialPlayerGold = 600 });
+            // 환경 피로도가 큰 세계(Raided)는 1일 차 원정이 실패해 반드시 습격당한다(창고 손상) — 그 둘째 날 아침을 연다. 수리비 200G가 예산을 줄인다.
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided(600));
             var s = rig.Session;
             SessionTestFactory.FinishDay(s);
             Assert.IsTrue(s.Shop.Warehouse.Damaged, "습격으로 창고가 손상됐다");

@@ -23,7 +23,7 @@ namespace InfiniteSupplyDungeon.Data
         public ItemId id;
         [Tooltip("완제품 기초가 BasePrice_j(1 이상, 명세 §4.2).")]
         public int baseValue;
-        [Tooltip("길드 매장의 시작 재고(§4.3.2: 4종 각 20).")]
+        [Tooltip("길드 매장의 시작 재고(§4.3.2: 4종 각 16).")]
         public int initialGuildStock;
         [Tooltip("buyWeight — 예산 부족 시 완제품 구매 가중치(§5.6, 0보다 커야 한다).")]
         public double buyWeight;
@@ -48,19 +48,19 @@ namespace InfiniteSupplyDungeon.Data
         [SerializeField] List<MaterialBalance> materials = new()
         {
             new MaterialBalance { id = ItemId.IronOre, baseBuyPrice = 150, ratio = 0.15 },
-            new MaterialBalance { id = ItemId.Leather, baseBuyPrice = 100, ratio = 0.15 },
-            new MaterialBalance { id = ItemId.Herb, baseBuyPrice = 100, ratio = 0.25 },
-            new MaterialBalance { id = ItemId.Foodstuff, baseBuyPrice = 100, ratio = 0.30 },
+            new MaterialBalance { id = ItemId.Leather, baseBuyPrice = 100, ratio = 0.10 },
+            new MaterialBalance { id = ItemId.Herb, baseBuyPrice = 100, ratio = 0.35 },
+            new MaterialBalance { id = ItemId.Foodstuff, baseBuyPrice = 100, ratio = 0.25 },
             new MaterialBalance { id = ItemId.ManaStone, baseBuyPrice = 200, ratio = 0.15 },
         };
 
         [Tooltip("완제품 4종의 기초가·길드 시작 재고·구매 가중치. 완제품마다 정확히 한 줄.")]
         [SerializeField] List<ProductBalance> products = new()
         {
-            new ProductBalance { id = ItemId.IronSword, baseValue = 450, initialGuildStock = 20, buyWeight = 3 },
-            new ProductBalance { id = ItemId.LeatherArmor, baseValue = 450, initialGuildStock = 20, buyWeight = 3 },
-            new ProductBalance { id = ItemId.Potion, baseValue = 75, initialGuildStock = 20, buyWeight = 1 },
-            new ProductBalance { id = ItemId.Rations, baseValue = 50, initialGuildStock = 20, buyWeight = 4 },
+            new ProductBalance { id = ItemId.IronSword, baseValue = 450, initialGuildStock = 16, buyWeight = 3 },
+            new ProductBalance { id = ItemId.LeatherArmor, baseValue = 450, initialGuildStock = 16, buyWeight = 3 },
+            new ProductBalance { id = ItemId.Potion, baseValue = 75, initialGuildStock = 16, buyWeight = 1 },
+            new ProductBalance { id = ItemId.Rations, baseValue = 50, initialGuildStock = 16, buyWeight = 4 },
         };
 
         [Header("사건")]
@@ -74,7 +74,7 @@ namespace InfiniteSupplyDungeon.Data
         [SerializeField] int initialPopulation = 20;
 
         [Tooltip("c — 성공·대성공 1회당 인구 유입량(§5.9-4).")]
-        [SerializeField] double popGrowthPerSuccess = 0.5;
+        [SerializeField] double popGrowthPerSuccess = 2;
 
         [Tooltip("D0 — 1일 차 던전 위험도(§4.3.4).")]
         [SerializeField] double initialDanger = 250.0;
@@ -87,26 +87,17 @@ namespace InfiniteSupplyDungeon.Data
 
 
         [Header("채굴·위험도 변동")]
-        [Tooltip("α — Supply_value = α × D × M_result (§5.1).")]
-        [SerializeField] double supplyValueAlpha = 20.0;
-
-        [Tooltip("대성공 채굴 배율 M_great(§5.1).")]
-        [SerializeField] double multGreatSuccess = 1.5;
-
-        [Tooltip("성공 시 최대 채굴 배율(p = 1). 성공 배율 = multFailure + (multSuccess - multFailure) × p.")]
-        [SerializeField] double multSuccess = 1.0;
-
-        [Tooltip("실패 채굴 배율 M_fail(§5.1). 성공 보간의 하단이기도 하다.")]
-        [SerializeField] double multFailure = 0.4;
+        [Tooltip("α — Supply_value = α × D (§5.1). 원정 결과 배율은 없다.")]
+        [SerializeField] double supplyValueAlpha = 30.0;
 
         [Tooltip("대성공의 위험도 변동 ΔD(§5.8-3).")]
         [SerializeField] double dangerDeltaGreat = -40;
 
-        [Tooltip("실패의 위험도 변동 ΔD(§5.8-3).")]
-        [SerializeField] double dangerDeltaFailure = 25;
+        [Tooltip("성공·실패 공통 위험도 변동의 기저값. ΔD = base + coef × (1 - p) (§5.8-3).")]
+        [SerializeField] double dangerDeltaBase = 10;
 
-        [Tooltip("성공의 위험도 변동 계수. ΔD_success = coef × (1 - p) (§5.8-3).")]
-        [SerializeField] double dangerDeltaSuccessCoef = 25;
+        [Tooltip("성공·실패 공통 위험도 변동의 진격률 계수. ΔD = base + coef × (1 - p) (§5.8-3).")]
+        [SerializeField] double dangerDeltaProgressCoef = 5;
 
 
         [Header("파손·습격·원정")]
@@ -122,8 +113,8 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("k — 목표 심도 계수. D_target = k × D (§5.8-1).")]
         [SerializeField] double targetDepthCoef = 10.0;
 
-        [Tooltip("K — 방어력 기준 계수(§5.8-1).")]
-        [SerializeField] double defenseCoefK = 150.0;
+        [Tooltip("인구 1명당 방어력 기준 계수. 흡수 비율 = (계수 × N) / (계수 × N + DEF_total) (§5.8-1).")]
+        [SerializeField] double defenseCoefPerPop = 3.75;
 
         [Tooltip("Heal — 포션 1개당 기력 회복량(§5.8-2).")]
         [SerializeField] int potionHeal = 40;
@@ -140,8 +131,8 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("인구 1명당 최대 기력. S_max = 100 × N (§5.8-2).")]
         [SerializeField] double staminaPerAdventurer = 100;
 
-        [Tooltip("환경 기초 피로도 비율. C = S_max × 0.05 × E_fatigue (§5.8-1).")]
-        [SerializeField] double envFatigueRate = 0.05;
+        [Tooltip("환경 기초 피로도 비율. C = S_max × 0.04 × E_fatigue (§5.8-1).")]
+        [SerializeField] double envFatigueRate = 0.04;
 
 
         [Header("길드·시장")]
@@ -163,7 +154,7 @@ namespace InfiniteSupplyDungeon.Data
         [SerializeField] long initialPlayerGold = 2000;
 
         [Tooltip("모험가 총 보유 자금 MarketCash 초기값.")]
-        [SerializeField] long initialMarketCash = 10000;
+        [SerializeField] long initialMarketCash = 30000;
 
         [Tooltip("길드 금고 초기값.")]
         [SerializeField] long initialGuildGold = 10000;
@@ -213,19 +204,16 @@ namespace InfiniteSupplyDungeon.Data
 
         // 채굴·위험도 변동
         public double SupplyValueAlpha => supplyValueAlpha;
-        public double MultGreatSuccess => multGreatSuccess;
-        public double MultSuccess => multSuccess;
-        public double MultFailure => multFailure;
         public double DangerDeltaGreat => dangerDeltaGreat;
-        public double DangerDeltaFailure => dangerDeltaFailure;
-        public double DangerDeltaSuccessCoef => dangerDeltaSuccessCoef;
+        public double DangerDeltaBase => dangerDeltaBase;
+        public double DangerDeltaProgressCoef => dangerDeltaProgressCoef;
 
         // 파손·습격·원정
         public double BreakRateWeapon => breakRateWeapon;
         public double BreakRateArmor => breakRateArmor;
         public double RaidChanceOnFail => raidChanceOnFail;
         public double TargetDepthCoef => targetDepthCoef;
-        public double DefenseCoefK => defenseCoefK;
+        public double DefenseCoefPerPop => defenseCoefPerPop;
         public int PotionHeal => potionHeal;
         public int MaxTurns => maxTurns;
         public double AtkPerSword => atkPerSword;

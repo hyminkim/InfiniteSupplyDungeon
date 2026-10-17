@@ -94,7 +94,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// 원재료 5종의 당일 시세를 구한다(ItemId 인덱스 int[], 원재료 칸만 값).
-        /// supplyValue는 <see cref="MiningModel"/>이 구한 오늘의 Supply_value(= α × D × M_result)다.
+        /// supplyValue는 <see cref="MiningModel"/>이 구한 오늘의 Supply_value(= α × D)다.
         /// prevRawCR은 ItemId 인덱스 double[](전날 소화율, 원재료 칸만 읽음), prevProductPrice는 전일 완제품 시세(완제품 칸만 읽음).
         /// </summary>
         public static int[] Compute(SimulationParameters p, RecipeBook recipes, double supplyValue, double population,

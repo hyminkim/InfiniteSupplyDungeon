@@ -23,8 +23,8 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 인구 & 위험도 (§7.1, §4.3) ───────────────────────────
         /// <summary>N0 — 1일 차 모험가 인구(§7.1: 20).</summary>
         public int InitialPopulation { get; init; } = 20;
-        /// <summary>c — 성공·대성공 1회당 인구 유입량(§5.9-4: 0.5).</summary>
-        public double PopGrowthPerSuccess { get; init; } = 0.5;
+        /// <summary>c — 성공·대성공 1회당 인구 유입량(§5.9-4: 2).</summary>
+        public double PopGrowthPerSuccess { get; init; } = 2;
         /// <summary>D0 — 1일 차 던전 위험도(§4.3.4: 250.0).</summary>
         public double InitialDanger { get; init; } = 250.0;
         /// <summary>BaseRegen — 일일 위험도 자연 회복량(§5.9-3: 10.0).</summary>
@@ -33,29 +33,20 @@ namespace InfiniteSupplyDungeon.Domain
         public double RegenAcceleration { get; init; } = 1.0;
 
         // ── 던전 보상 (§5.1, §5.8-3) ─────────────────────────────
-        /// <summary>α — Supply_value = α × D × M_result (§5.1: 20.0).</summary>
-        public double SupplyValueAlpha { get; init; } = 20.0;
-        /// <summary>대성공 채굴 배율 M_great(§5.1: 1.5).</summary>
-        public double MultGreatSuccess { get; init; } = 1.5;
-        /// <summary>
-        /// 성공 시 최대 채굴 배율(p = 1일 때). 성공 배율은 MultFailure + (MultSuccess - MultFailure) × p 로 일반화한다
-        /// (§7.1 설명: "진격률 p에 따라 multFailure ~ multSuccess 보간"). 기본값 0.4 / 1.0이면 명세 공식 0.4 + 0.6p와 같다.
-        /// </summary>
-        public double MultSuccess { get; init; } = 1.0;
-        /// <summary>실패 채굴 배율 M_fail(§5.1: 0.4). 성공 보간의 하단이기도 하다.</summary>
-        public double MultFailure { get; init; } = 0.4;
+        /// <summary>α — Supply_value = α × D (§5.1: 30.0). 원정 결과(대성공/성공/실패)에 따른 배율은 없다.</summary>
+        public double SupplyValueAlpha { get; init; } = 30.0;
 
         /// <summary>대성공의 위험도 변동 ΔD(§5.8-3: -40).</summary>
         public double DangerDeltaGreat { get; init; } = -40;
-        /// <summary>실패의 위험도 변동 ΔD(§5.8-3: +25).</summary>
-        public double DangerDeltaFailure { get; init; } = 25;
-        /// <summary>성공의 위험도 변동 계수. ΔD_success = coef × (1 - p) (§5.8-3: 25).</summary>
-        public double DangerDeltaSuccessCoef { get; init; } = 25;
+        /// <summary>성공·실패 공통 위험도 변동의 기저값. ΔD = Base + Coef × (1 - p) (§5.8-3: 10).</summary>
+        public double DangerDeltaBase { get; init; } = 10;
+        /// <summary>성공·실패 공통 위험도 변동의 진격률 계수. ΔD = Base + Coef × (1 - p) (§5.8-3: 5).</summary>
+        public double DangerDeltaProgressCoef { get; init; } = 5;
 
         // ── 품목 (§4.2 표, §5.1 배분율) ──────────────────────────
         /// <summary>
         /// Ratio_i — 원재료 가치 배분율(§5.1-2). ItemId 인덱스, 원재료 칸만 쓰고 합계는 1.0(고정). Validate가 1e-9 이내로 확인한다.
-        /// 마석 .15 / 고기(Foodstuff) .30 / 약초 .25 / 철광석 .15 / 가죽 .15.
+        /// 마석 .15 / 고기(Foodstuff) .25 / 약초 .35 / 철광석 .15 / 가죽 .10.
         /// </summary>
         public double[] MaterialRatio { get; init; } = MakeRatioArray();
 
@@ -80,8 +71,8 @@ namespace InfiniteSupplyDungeon.Domain
         public double RaidChanceOnFail { get; init; } = 1.0;
         /// <summary>k — 목표 심도 계수. D_target = k × D (§5.8-1: 10.0).</summary>
         public double TargetDepthCoef { get; init; } = 10.0;
-        /// <summary>K — 방어력 기준 계수(§5.8-1: 150.0).</summary>
-        public double DefenseCoefK { get; init; } = 150.0;
+        /// <summary>인구 1명당 방어력 기준 계수. 흡수 비율 = (계수 × N) / (계수 × N + DEF_total) (§5.8-1: 3.75).</summary>
+        public double DefenseCoefPerPop { get; init; } = 3.75;
         /// <summary>Heal — 포션 1개당 기력 회복량(§5.8-2: 40).</summary>
         public int PotionHeal { get; init; } = 40;
         /// <summary>T_max — 원정 제한 턴 수(§5.8: 20).</summary>
@@ -92,8 +83,8 @@ namespace InfiniteSupplyDungeon.Domain
         public double DefPerArmor { get; init; } = 15;
         /// <summary>인구 1명당 최대 기력. S_max = 100 × N (§5.8-2).</summary>
         public double StaminaPerAdventurer { get; init; } = 100;
-        /// <summary>환경 기초 피로도 비율. C = S_max × 0.05 × E_fatigue (§5.8-1).</summary>
-        public double EnvFatigueRate { get; init; } = 0.05;
+        /// <summary>환경 기초 피로도 비율. C = S_max × 0.04 × E_fatigue (§5.8-1).</summary>
+        public double EnvFatigueRate { get; init; } = 0.04;
 
         // ── 구매 가중치 · 길드 (§5.3, §5.6, §7.1) ────────────────
         /// <summary>buyWeight — 예산 부족 시 완제품 구매 가중치(§5.6). ItemId 인덱스, 완제품 칸만 쓴다. 식량 4 / 철검 3 / 갑옷 3 / 포션 1.</summary>
@@ -110,11 +101,11 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── 초기 자금 · 재고 (§4.3) ──────────────────────────────
         public long InitialPlayerGold { get; init; } = 2000;
-        public long InitialMarketCash { get; init; } = 10000;
+        public long InitialMarketCash { get; init; } = 30000;
         public long InitialGuildGold { get; init; } = 10000;
-        /// <summary>길드 완제품 시작 재고(§4.3.2: 4종 각 20). ItemId 인덱스, 완제품 칸만 쓴다.</summary>
+        /// <summary>길드 완제품 시작 재고(§4.3.2: 4종 각 16). ItemId 인덱스, 완제품 칸만 쓴다.</summary>
         public int[] InitialGuildProductStock { get; init; } = MakeItemArray(
-            (ItemId.IronSword, 20), (ItemId.LeatherArmor, 20), (ItemId.Potion, 20), (ItemId.Rations, 20));
+            (ItemId.IronSword, 16), (ItemId.LeatherArmor, 16), (ItemId.Potion, 16), (ItemId.Rations, 16));
 
         public int InitialCapWarehouse { get; init; } = 50;
         public int InitialCapCraft { get; init; } = 20;
@@ -146,30 +137,14 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── 등급별 조회 ──────────────────────────────────────────
 
-        /// <summary>
-        /// ★ Formula §5.1-1 M_result: 대성공 = MultGreatSuccess, 성공 = MultFailure + (MultSuccess - MultFailure) × p, 실패 = MultFailure.
-        /// p는 [0,1]로 클램프한다(§5.8: p = min(1, x/D_target), 음수 방지).
-        /// </summary>
-        public double MiningMultiplierOf(OutcomeGrade grade, double progress)
-        {
-            double p = Math.Min(1.0, Math.Max(0.0, progress));
-            switch (grade)
-            {
-                case OutcomeGrade.GreatSuccess: return MultGreatSuccess;
-                case OutcomeGrade.Success: return MultFailure + (MultSuccess - MultFailure) * p;
-                default: return MultFailure;
-            }
-        }
-
-        /// <summary>★ Formula §5.8-3 ΔD_result: 대성공 -40, 성공 +25 × (1 - p), 실패 +25.</summary>
+        /// <summary>★ Formula §5.8-3 ΔD_result: 대성공 -40, 성공·실패 = 10 + 5 × (1 - p). p는 [0,1]로 클램프한다.</summary>
         public double DangerDeltaOf(OutcomeGrade grade, double progress)
         {
             double p = Math.Min(1.0, Math.Max(0.0, progress));
             switch (grade)
             {
                 case OutcomeGrade.GreatSuccess: return DangerDeltaGreat;
-                case OutcomeGrade.Success: return DangerDeltaSuccessCoef * (1.0 - p);
-                default: return DangerDeltaFailure;
+                default: return DangerDeltaBase + DangerDeltaProgressCoef * (1.0 - p); // 성공·실패 공통
             }
         }
 
@@ -203,14 +178,13 @@ namespace InfiniteSupplyDungeon.Domain
             Require(IsFinite(BaseRegen) && IsFinite(RegenAcceleration), nameof(BaseRegen), "NaN·무한일 수 없다.");
 
             Require(IsFinite(SupplyValueAlpha) && SupplyValueAlpha >= 0, nameof(SupplyValueAlpha), "음수·NaN일 수 없다.");
-            Require(MultFailure >= 0 && MultSuccess >= 0 && MultGreatSuccess >= 0, nameof(MultFailure), "채굴 배율은 음수일 수 없다.");
-            Require(IsFinite(DangerDeltaGreat) && IsFinite(DangerDeltaFailure) && IsFinite(DangerDeltaSuccessCoef), nameof(DangerDeltaGreat), "NaN·무한일 수 없다.");
+            Require(IsFinite(DangerDeltaGreat) && IsFinite(DangerDeltaBase) && IsFinite(DangerDeltaProgressCoef), nameof(DangerDeltaGreat), "NaN·무한일 수 없다.");
 
             Require(BreakRateWeapon >= 0 && BreakRateWeapon <= 1, nameof(BreakRateWeapon), "0..1이어야 한다.");
             Require(BreakRateArmor >= 0 && BreakRateArmor <= 1, nameof(BreakRateArmor), "0..1이어야 한다.");
             Require(RaidChanceOnFail >= 0 && RaidChanceOnFail <= 1, nameof(RaidChanceOnFail), "0..1이어야 한다.");
             Require(TargetDepthCoef > 0, nameof(TargetDepthCoef), "0보다 커야 한다.");
-            Require(DefenseCoefK > 0, nameof(DefenseCoefK), "0보다 커야 한다(0 나누기 방지).");
+            Require(DefenseCoefPerPop > 0, nameof(DefenseCoefPerPop), "0보다 커야 한다(0 나누기 방지).");
             Require(PotionHeal >= 0, nameof(PotionHeal), "음수일 수 없다.");
             Require(MaxTurns >= 1, nameof(MaxTurns), "1 이상이어야 한다.");
             Require(AtkPerSword >= 0 && DefPerArmor >= 0, nameof(AtkPerSword), "음수일 수 없다.");
@@ -315,6 +289,6 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         static double[] MakeRatioArray() => MakeWeightArray(
-            (ItemId.ManaStone, 0.15), (ItemId.Foodstuff, 0.30), (ItemId.Herb, 0.25), (ItemId.IronOre, 0.15), (ItemId.Leather, 0.15));
+            (ItemId.ManaStone, 0.15), (ItemId.Foodstuff, 0.25), (ItemId.Herb, 0.35), (ItemId.IronOre, 0.15), (ItemId.Leather, 0.10));
     }
 }

@@ -65,7 +65,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// ★ Formula §5.9-3: D_{t+1} = max(1, D_t + BaseRegen × RegenAcceleration × E^regen + ΔD_result).
-        /// ΔD_result는 대성공 −40, 성공 +25(1−p), 실패 +25(<see cref="SimulationParameters.DangerDeltaOf"/>). D는 §6에 따라 최소 1.
+        /// ΔD_result는 대성공 −40, 성공·실패 10 + 5(1−p)(<see cref="SimulationParameters.DangerDeltaOf"/>). D는 §6에 따라 최소 1.
         /// eRegen은 위험도 회복량 효과 배율로 이번 빌드엔 1.0이다.
         /// </summary>
         public static double NextDanger(SimulationParameters p, double danger, OutcomeGrade grade, double progress, double eRegen = 1.0)

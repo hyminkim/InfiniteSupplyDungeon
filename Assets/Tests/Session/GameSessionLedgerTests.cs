@@ -173,7 +173,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         public void Repair_is_immediate_and_its_cost_shows_up_as_OtherCost_in_the_settlement()
         {
             // 첫날 밤에 반드시 습격당하는 세계에서 둘째 날 아침: 창고가 손상돼 있다.
-            var rig = SessionTestFactory.NewRig();
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
             var s = rig.Session;
             SessionTestFactory.FinishDay(s);
             Assert.IsTrue(s.Shop.Warehouse.Damaged);

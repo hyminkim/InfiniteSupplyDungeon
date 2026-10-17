@@ -188,7 +188,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Snapshots_show_the_state_from_before_the_night_until_the_morning_reveals_the_raid()
         {
-            var rig = SessionTestFactory.NewRig();
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
             var s = rig.Session;
             rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 30);
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 10);
@@ -246,7 +246,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 }
 
             }
-            Assert.IsTrue(raided, "기본 세계의 1일 차 원정은 실패하고 P_raid = 1이라 첫 밤에 습격이 있다");
+            Assert.IsTrue(raided, "환경 피로도가 큰 세계(Raided)의 1일 차 원정은 실패하고 P_raid = 1이라 첫 밤에 습격이 있다");
         }
 
         // ── 업그레이드 · 디버그 ──────────────────────────────────
@@ -254,7 +254,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Upgrade_board_reports_the_repair_row_and_RepairWarehouse_charges_exactly_that()
         {
-            var rig = SessionTestFactory.NewRig();
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
             var s = rig.Session;
             var board = s.Upgrades;
             Assert.IsFalse(board.Repair.Damaged, "1일 차에는 손상이 없다");
@@ -262,7 +262,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(board.Repair.CanAfford);
             Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
 
-            // 기본 세계의 1일 차 원정은 실패하고 반드시 습격당한다 → 둘째 날 아침 창고가 손상돼 있다.
+            // 환경 피로도가 큰 세계(Raided)의 1일 차 원정은 실패하고 반드시 습격당한다 → 둘째 날 아침 창고가 손상돼 있다.
             SessionTestFactory.FinishDay(s);
             Assert.IsTrue(s.Upgrades.Repair.Damaged);
             Assert.AreEqual(rig.Sim.Shop.RepairCost, s.Upgrades.Repair.Cost);
@@ -277,7 +277,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Repair_reports_NotEnoughGold_and_changes_nothing()
         {
-            var rig = SessionTestFactory.NewRig(p: new SimulationParameters { InitialPlayerGold = 100 });
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided(100));
             var s = rig.Session;
             SessionTestFactory.FinishDay(s);
             Assert.IsTrue(s.Shop.Warehouse.Damaged);
