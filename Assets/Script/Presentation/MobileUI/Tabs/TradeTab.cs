@@ -23,15 +23,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustTrade;
 
-        public override string[] IllustrationLayerKeys { get; } =
-            new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeMid, SkinKeys.IllustTradeFore };
-
-        public override float IllustrationFocusY => 0.85f;
-
-        // 전경만 가로로 1.5배 늘린다(세로는 그대로, 비율 값이라 화면 비율이 달라도 같은 모양).
-        protected override LayerAdjust[] DefaultLayerAdjust() =>
-            new[] { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { scale = 2.5f, scaleX = 0.8f, offset = new Vector2(0, -0.03f) } };
-
         void Awake() => Wire();
 
         void Wire()

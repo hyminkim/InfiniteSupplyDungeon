@@ -20,11 +20,16 @@ LAYERS = [
     ("shopphase/TradeTab_Home_Back.png", "Illustrations/illust_trade_back.png"),
     ("shopphase/TradeTab_Middle.png", "Illustrations/illust_trade_mid.png"),
     ("shopphase/TradeTab_Foreground.png", "Illustrations/illust_trade_fore.png"),
+    ("shopphase/Selling_Back.png", "Illustrations/illust_counter_back.png"),
+    ("shopphase/Selling_Middle.png", "Illustrations/illust_counter_mid.png"),
+    ("shopphase/Selling_Foreground.png", "Illustrations/illust_counter_fore.png"),
     ("shopphase/CraftTab_Back.png", "Illustrations/illust_workshop_back.png"),
     ("shopphase/CraftTab_Middle.png", "Illustrations/illust_workshop_mid.png"),
     ("shopphase/CraftTab_Foreground.png", "Illustrations/illust_workshop_fore.png"),
     ("shopphase/AdventurersGuild_Rumor_Back.png", "Illustrations/illust_rumour_back.png"),
-    ("shopphase/AdventurersGuild_Rumor_Foreground.png", "Illustrations/illust_rumour_fore.png"),
+    ("shopphase/AdventurersGuild_Rumor_Foreground.png", "Illustrations/illust_rumour_mid.png"),
+    # 게시판 탭 전경(길드장 초상): 가공 없이 그대로 복사한다. 화면 오른쪽에 붙이는 건 LayeredIllustration(pinRight).
+    ("shopphase/AdventurersGuild_Rumor_Character.png", "Illustrations/illust_rumour_fore.png"),
     # 로딩 화면 배경(산/마을/던전 문) 레이어.
     ("loadingscene/Loading_back.png", "Loading/loading_bg_back.png"),
     ("loadingscene/Loading_middle.png", "Loading/loading_bg_mid.png"),
@@ -93,6 +98,22 @@ def make_logo(path):
     return img.crop(img.getchannel("A").getbbox())
 
 
+def composite_counter_fore(dst):
+    """매대 탭 전경(원본 위에 마녀 캐릭터)을 합성한다. 마녀는 가운데 아래쪽, 카운터 윗선에 걸치게 둔다.
+
+    매대 탭은 세 레이어를 영역 전체로 늘려 맞추고 가로가 약 1.23배 더 늘어나므로(1402x1122 -> 약 1080x700),
+    그만큼 미리 가로를 줄여 둬 화면에서 비율이 맞게 한다.
+    """
+    fore = Image.open(dst).convert("RGBA")
+    witch = Image.open(SRC / "shopphase" / "Selling_character.png").convert("RGBA")
+    height = 640
+    width = round(witch.width * height / witch.height * 0.81)
+    witch = witch.resize((width, height), Image.NEAREST)
+    fore.alpha_composite(witch, ((fore.width - width) // 2, 700 - height))
+    fore.save(dst, optimize=True)
+    print(f"comp  Selling_character -> {dst.name} witch {witch.size}")
+
+
 def main():
     for rel_src, rel_dst in LAYERS:
         src, dst = SRC / rel_src, FINAL / rel_dst
@@ -102,6 +123,8 @@ def main():
         shutil.copyfile(src, dst)
         with Image.open(dst) as im:
             print(f"copy  {rel_src} -> {rel_dst} {im.size}")
+
+    composite_counter_fore(FINAL / "Illustrations" / "illust_counter_fore.png")
 
     rel_src, rel_dst = TITLE_LOGO
     src, dst = SRC / rel_src, FINAL / rel_dst

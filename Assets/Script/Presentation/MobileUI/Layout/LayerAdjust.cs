@@ -18,6 +18,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("부모(Layers 영역) 크기에 대한 비율 오프셋. x는 폭, y는 높이에 곱한다(+x = 오른쪽, +y = 위). 0.1 = 영역의 10%.")]
         public Vector2 offset;
 
+        [Tooltip("true면 비율을 무시하고 레이어를 영역 전체(가로·세로)로 늘려 맞춘다(fitInside 전용). 모든 레이어에 켜면 서로 정확히 겹친다.")]
+        public bool stretchToFill;
+
+        [Tooltip("true면 레이어를 영역 오른쪽 아래에 붙인다(앞 2장, fitInside 전용). 레이어 스프라이트 자체의 오른쪽·아래 변이 기준이다.")]
+        public bool pinRight;
+
         [Tooltip("true면 레이어를 좌하단에 붙이고 불투명 내용의 왼쪽·아래 가장자리가 영역의 왼쪽·아래 가장자리에 닿게 한다(앞 2장, fitInside 전용).")]
         public bool pinBottomLeft;
 

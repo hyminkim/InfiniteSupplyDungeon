@@ -69,6 +69,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             return fitInside && i >= 1 && a != null && a.pinBottomLeft;
         }
 
+        // 앞 레이어를 영역 오른쪽 아래에 붙이는 모드인가(fitInside 전용, 뒤 레이어 제외). 바닥선도 영역 바닥(0)이다.
+        bool IsPinnedRight(int i)
+        {
+            var a = AdjustOf(i);
+            return fitInside && i >= 1 && a != null && a.pinRight;
+        }
+
+        // 영역 전체로 늘려 맞추는 레이어인가(fitInside 전용).
+        bool IsStretched(int i)
+        {
+            var a = AdjustOf(i);
+            return fitInside && a != null && a.stretchToFill;
+        }
+
         /// <summary>
         /// 레이어 키를 적용한다. 키 수가 레이어 수 이하여야 하고(남는 레이어는 꺼진다), 스킨에 없는 키가 있으면 아무것도 바꾸지 않고 false.
         /// </summary>
@@ -170,6 +184,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var image = layers[i].GetComponent<Image>();
                 if (image == null) continue;
                 var rt = image.rectTransform;
+                if (IsStretched(i))
+                {
+                    // 비율을 무시하고 부모 전체를 채운다. 모든 레이어가 같은 크기라 아트끼리 어긋나지 않는다.
+                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = Scaled(i, parentSize);
+                    continue;
+                }
                 if (i == 0)
                 {
                     rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
@@ -179,7 +200,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 Vector2 spriteSize = image.sprite != null ? image.sprite.rect.size : refSize;
                 float height = spriteSize.x > 0f ? spriteSize.y * (refSize.x / spriteSize.x) * scale : refSize.y * scale;
                 // 좌하단 고정이면 앵커·피벗을 (0,0)에 둬 Move가 contentMin만큼 밀어 내용 가장자리를 영역 변에 붙인다.
-                var corner = IsPinned(i) ? Vector2.zero : new Vector2(0.5f, 0f);
+                var corner = IsPinned(i) ? Vector2.zero : IsPinnedRight(i) ? new Vector2(1f, 0f) : new Vector2(0.5f, 0f);
                 rt.anchorMin = corner;
                 rt.anchorMax = corner;
                 rt.pivot = corner;
@@ -226,7 +247,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (image == null) continue;
                 float depth = used > 1 ? Mathf.Lerp(0.25f, 1f, rank / (float)(used - 1)) : 1f;
                 // 높이가 다른 레이어도 기준 레이어와 바닥선이 맞도록 피벗 차이만큼 보정한다.
-                float y = fitInside ? (i == 0 ? 0f : baseY) : anchorY * (image.rectTransform.sizeDelta.y - refHeight);
+                float y = fitInside ? (i == 0 || IsStretched(i) || IsPinnedRight(i) ? 0f : baseY) : anchorY * (image.rectTransform.sizeDelta.y - refHeight);
                 var a = AdjustOf(i);
                 var pos = new Vector2(parallaxPixels * depth * wave, y);
                 if (IsPinned(i))

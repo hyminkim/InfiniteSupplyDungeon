@@ -56,11 +56,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        // 게시판 하위 탭에만 레이어 아트(뒤·앞 2장)가 있다. 시세는 단일 일러스트.
+        // 시세 = 거래 레이어 아트, 게시판 = 길드 레이어 아트(벽 / 게시판 / 길드장).
         public override string[] IllustrationLayerKeys =>
-            current == InfoSubTab.Board ? new[] { SkinKeys.IllustRumourBack, SkinKeys.IllustRumourFore } : null;
+            current == InfoSubTab.Board
+                ? new[] { SkinKeys.IllustRumourBack, SkinKeys.IllustRumourMid, SkinKeys.IllustRumourFore }
+                : new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeMid, SkinKeys.IllustTradeFore };
 
-        public override float IllustrationFocusY => 0.5f;
+        // 시세: 전경만 가로로 늘리고 살짝 내린다(비율 값이라 화면 비율이 달라도 같은 모양).
+        // 게시판: 전경(길드장)은 화면 오른쪽에 붙이고, 게시판 높이보다 조금 크게 키운다.
+        static readonly LayerAdjust[] QuoteAdjust =
+            { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { scale = 2.5f, scaleX = 0.8f, offset = new Vector2(0, -0.03f) } };
+
+        static readonly LayerAdjust[] BoardAdjust =
+            { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { pinRight = true, scale = 1.2f } };
+
+        public override LayerAdjust[] IllustrationLayerAdjust => current == InfoSubTab.Board ? BoardAdjust : QuoteAdjust;
+
+        public override float IllustrationFocusY => current == InfoSubTab.Board ? 0.5f : 0.85f;
 
         void Awake() => Wire();
 

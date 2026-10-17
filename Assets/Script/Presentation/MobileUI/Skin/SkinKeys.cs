@@ -76,6 +76,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustWorkshopMid = "illust_workshop_mid";
         public const string IllustWorkshopFore = "illust_workshop_fore";
         public const string IllustRumourBack = "illust_rumour_back";
+        public const string IllustRumourMid = "illust_rumour_mid";
         public const string IllustRumourFore = "illust_rumour_fore";
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";

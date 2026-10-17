@@ -27,7 +27,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         protected virtual LayerAdjust[] DefaultLayerAdjust() => new[] { new LayerAdjust(), new LayerAdjust(), new LayerAdjust() };
 
         /// <summary>레이어별 조정. 탭마다 따로라 탭을 바꾸면 LayeredIllustration이 이 값으로 갈아 끼운다.</summary>
-        public LayerAdjust[] IllustrationLayerAdjust
+        public virtual LayerAdjust[] IllustrationLayerAdjust
         {
             get
             {
