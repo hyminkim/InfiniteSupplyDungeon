@@ -170,7 +170,7 @@
     {
       "id": "s_upgrade",
       "type": "text",
-      "text": "**UpgradeBoard** (+`RepairRow`)\n`Snapshots/UpgradeBoard.cs`\n창고 수리 한 줄(손상 여부·비용·감당 가능)뿐. 확장·연구는 이번 빌드에 없다.",
+      "text": "**UpgradeBoard** (+`RepairRow`)\n`Snapshots/UpgradeBoard.cs`\n창고 수리 한 줄(손상 여부·비용·감당 가능)뿐. 연구는 `ResearchBoard`가 맡는다.",
       "x": 30,
       "y": 2136,
       "width": 440,
@@ -200,7 +200,7 @@
     {
       "id": "s_gs",
       "type": "text",
-      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(확정하지 않은 매입·제작·진열 초안은 버린다) `Discard` `RepairWarehouse`(확장·연구 명령은 없다). `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, recipes, effects, events, villageName, shopName)`로 시뮬레이션까지 만들고(`events`를 주면 효과 창구도 겸해 `effects`와 함께 줄 수 없다), 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
+      "text": "**GameSession** (`sealed partial`, 3파일 중 본체)\n`Session/GameSession.cs`\nUI의 유일한 창구: 스냅샷 읽기 · 명령 → `CommandResult` · 성공마다 `Changed` 1회. 명령은 `Continue` `OpenBusiness`(확정하지 않은 매입·제작·진열 초안은 버린다) `Discard` `RepairWarehouse` `CanResearch` / `Research`(창고 마석으로 연구, 즉시 적용). `sim.OpenBusiness()`와 `sim.EndDay()`의 **각각 단일 호출처**. `Create(parameters, seed, recipes, effects, events, villageName, shopName)`로 시뮬레이션까지 만들고(`events`를 주면 효과 창구도 겸해 `effects`와 함께 줄 수 없다), 연출 전용 `presentationRng`(시뮬레이션 rng와 분리)를 가진다.",
       "x": 30,
       "y": 2340,
       "width": 900,
@@ -220,7 +220,7 @@
     {
       "id": "s_snapcs",
       "type": "text",
-      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 13개: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다.",
+      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 14개: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `ResearchBoard` `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다.",
       "x": 1410,
       "y": 2340,
       "width": 440,
@@ -240,7 +240,7 @@
     {
       "id": "d_sim",
       "type": "text",
-      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs` · `DayResults.cs`\n**진입점이자 하루 순서의 유일한 소유자**(명세 §2.2 ①~⑪). `Initialize()`(1일 차 아침) → Trading(⑥ 매입 `Buy`·작업장 투입 `LoadWorkshop`·진열 `SetCounter`) → `OpenBusiness()`(⑦~⑨, 작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()`(⑩~⑪ → Day++ → 다음 날 아침 ①~⑤) → `NightResult`. 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 통화 원장(플레이어 + 길드 + 모험가 합계 = 초기 + 마석 발행 − 수리비 − 유지비)을 검증한다. `Random`은 `EndDay`에서만 뽑아 시드가 고정된다.",
+      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs` · `DayResults.cs`\n**진입점이자 하루 순서의 유일한 소유자**(명세 §2.2 ①~⑪). `Initialize()`(1일 차 아침) → Trading(⑥ 매입 `Buy`·작업장 투입 `LoadWorkshop`·진열 `SetCounter`) → `OpenBusiness()`(⑦~⑨, 작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()`(⑩~⑪ → Day++ → 다음 날 아침 ①~⑤) → `NightResult`. 연구(`CanResearch` / `PerformResearch`, 마석 소멸·용량 즉시 반영·품질은 익일 아침부터)도 이 클래스가 통과시킨다. 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 통화 원장(플레이어 + 길드 + 모험가 합계 = 초기 + 마석 발행 − 수리비 − 유지비)을 검증한다. `Random`은 `EndDay`에서만 뽑아 시드가 고정된다.",
       "x": 30,
       "y": 2972,
       "width": 1820,
@@ -270,7 +270,7 @@
     {
       "id": "d_shop",
       "type": "text",
-      "text": "**PlayerShop** (+`CraftResult`)\n`Domain/PlayerShop.cs`\n플레이어 상점. 골드와 창고·매대·작업장(배치 단위) 재고. 매입·작업장 투입·진열·폐기·가공품 입고·습격·수리(즉시)·유지비. 용량은 이번 빌드에서 고정.",
+      "text": "**PlayerShop** (+`CraftResult`)\n`Domain/PlayerShop.cs`\n플레이어 상점. 골드와 창고·매대·작업장(배치 단위) 재고. 매입·작업장 투입·진열·폐기·가공품 입고·습격·수리(즉시)·유지비. 용량은 R&D(`ApplyResearchCapacities`)만 바꾼다.",
       "x": 50,
       "y": 3462,
       "width": 420,
@@ -352,7 +352,7 @@
     {
       "id": "d_error",
       "type": "text",
-      "text": "**DomainError** · `DomainErrors`\n`Domain/DomainError.cs`\n명령 거절 사유. `CanXxx`가 돌려주고 `Xxx`는 같은 조건에서 예외를 던진다.",
+      "text": "**DomainError** · `DomainErrors`\n`Domain/DomainError.cs`\n명령 거절 사유(연구: `NotEnoughManaStone` `ResearchLocked` `ResearchCompleted` `ResearchMaxLevel` 포함). `CanXxx`가 돌려주고 `Xxx`는 같은 조건에서 예외를 던진다.",
       "x": 500,
       "y": 4548,
       "width": 430,
@@ -513,7 +513,7 @@
     {
       "id": "p_shopops",
       "type": "text",
-      "text": "**ShopOps 화면** · ✅ 완료(Step 6c, v1.1 단계 5 갱신)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바 + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(하위 탭 2개: 시장 가격 공시 — **마석 시세 포함, 마지막 줄** · 길드 게시판 — 소문 글만) · `TradeTab`(**마석 카드 숨김**, `ShopCatalog`) · `WorkshopTab` · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기). 지난 밤 결과는 새 날 팝업(`MorningNotice`). 내비 순서: 정보·거래·공방·매대·창고.",
+      "text": "**ShopOps 화면** · ✅ 완료(Step 6c, v1.1 단계 5 갱신)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바 + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(하위 탭 2개: 시장 가격 공시 — **마석 시세 포함, 마지막 줄** · 길드 게시판 — 소문 글만) · `TradeTab`(원재료 5장, **마석 카드가 마지막**, `ShopCatalog.TradeMaterials`) · `WorkshopTab` · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기) · **`LabTab`**(연구소: 하위 탭 확장·품질·계약 + 보유 마석 + `ResearchCard` 목록, [연구]는 확인 창 후 `Research`; 문구는 `LabText`, 순수 C#). 지난 밤 결과는 새 날 팝업(`MorningNotice`). 내비 순서(6칸): 정보·거래·공방·매대·창고·연구소.",
       "x": 490,
       "y": 446,
       "width": 440,
@@ -593,7 +593,7 @@
     {
       "id": "s_catalog",
       "type": "text",
-      "text": "**ShopCatalog** (static)\n`Session/ShopCatalog.cs`\n`TradeMaterials`: 거래·가공 카드에 보이는 원재료 4종(마석 제외). 매입 초안 줄과 결산 매입 표가 이 목록만 쓴다(가공 초안은 레시피를 따르므로 마석이 없다). 도메인은 마석 매입을 허용하고 UI만 막는다.",
+      "text": "**ShopCatalog** (static)\n`Session/ShopCatalog.cs`\n`TradeMaterials`: 거래 탭·매입 초안 줄·결산 매입 표의 원재료 5종(**마석이 맨 마지막**, R&D 연구비). `CraftMaterials`: 레시피가 있는 4종(마석 제외) — 공방 카드와 가공 초안이 쓴다.",
       "x": 490,
       "y": 2572,
       "width": 440,
@@ -778,6 +778,36 @@
       "width": 420,
       "height": 260,
       "color": "6"
+    },
+    {
+      "id": "s_research",
+      "type": "text",
+      "x": 1410,
+      "y": 2572,
+      "width": 440,
+      "height": 170,
+      "color": "5",
+      "text": "**ResearchBoard** (+`ResearchRow`)\n`Snapshots/ResearchBoard.cs`\n연구소 보드: 보유 마석 · 선물 해금 여부/최대 배율 · 연구 8종 한 줄씩(레벨·비용·현재→다음 값·잠김·`CanResearch`·사유). 명령은 `GameSession.Research`."
+    },
+    {
+      "id": "d_research_state",
+      "type": "text",
+      "x": 50,
+      "y": 3870,
+      "width": 420,
+      "height": 184,
+      "color": "4",
+      "text": "**ResearchState** · `Research.cs`\n`Domain/ResearchState.cs` · `Research.cs`\n연구별 완료 레벨만 든다(공식 없음). `ResearchId` 8종 · `ResearchTab` · `ResearchIds`. 선물 해금만 단발(0/1)."
+    },
+    {
+      "id": "d_research_model",
+      "type": "text",
+      "x": 490,
+      "y": 3870,
+      "width": 420,
+      "height": 184,
+      "color": "4",
+      "text": "**ResearchModel** (Engine, 정적 순수)\n`Domain/Engine/ResearchModel.cs`\n연구 비용 · 창고/매대/공방 용량 · ATK/DEF/Heal · 품질별 기초가 · 선물 최대 배율. (Engine 모델이지만 칸이 없어 이 묶음에 둔다.)"
     }
   ],
   "edges": [

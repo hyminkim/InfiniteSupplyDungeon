@@ -17,6 +17,10 @@ namespace InfiniteSupplyDungeon.Domain
     /// 상태 클래스(<see cref="PlayerShop"/>, <see cref="AdventurerMarket"/>, <see cref="GuildState"/>, <see cref="DungeonState"/>)는 공식을 모른다.
     /// 이 클래스가 모델을 정해진 순서로 부르고 결과를 상태에 적는다. 플레이어 명령(CanX/X)도 여기로 들어와 단계(Trading/Settlement)를 검사한다.
     ///
+    /// R&amp;D(R&amp;D 기획서 v1.0): 영업 준비(Trading) 중 마석으로 연구하면 즉시 적용된다(<see cref="PerformResearch"/>). 용량은 바로 늘고,
+    /// 원정의 ATK/DEF/Heal은 그날 밤 <see cref="EndDay"/>에 현재 레벨로 읽으며, 완제품 기초가(BasePrice)는 **익일 아침** 시세 고시(<see cref="StartNextMorning"/>)부터 반영된다
+    /// (오늘의 시세·상한은 아침에 굳힌 <see cref="BaseValueToday"/>를 쓴다). 연구는 난수를 쓰지 않는다.
+    ///
     /// 흐름: <see cref="Initialize"/>(1일 차 아침, §2.3) → [매입·가공·진열] → <see cref="OpenBusiness"/>(⑦~⑨) → [창고 정리] →
     /// <see cref="EndDay"/>(⑩~⑪, Day++, 다음 날 아침 ①~④⑤) → ...
     ///
@@ -58,6 +62,9 @@ namespace InfiniteSupplyDungeon.Domain
         int[] yesterdayRawPrice;        // 시세표 Delta 계산용(어제의 원재료 시세). 1일 차는 null.
         int[] yesterdayProductPrice;    // 시세표 Delta 계산용(어제의 완제품 시세). 1일 차는 null.
 
+        // 오늘 시세 산출에 쓰는 유효 완제품 기초가(R&D 품질 연구 반영). 아침 처리(①~⑤)에서 굳히므로 낮에 연구해도 오늘 시세는 그대로다.
+        int[] baseValueToday;
+
         // 오늘의 채굴·매입 상태.
         MiningResult mining;
         readonly int[] boughtByPlayer = new int[ItemIds.Count];
@@ -82,6 +89,8 @@ namespace InfiniteSupplyDungeon.Domain
         public AdventurerMarket Adventurers { get; }
         public DungeonState Dungeon { get; }
         public GuildState Guild { get; }
+        /// <summary>R&amp;D 연구 상태(연구별 완료 레벨).</summary>
+        public ResearchState Research { get; }
 
         /// <summary>마지막 영업의 결과. 첫 영업 전에는 null.</summary>
         public BusinessResult LastBusiness { get; private set; }
@@ -111,6 +120,8 @@ namespace InfiniteSupplyDungeon.Domain
         public long RepairSpentTotal { get; private set; }
         /// <summary>창고 유지비로 소멸한 누적 통화.</summary>
         public long MaintPaidTotal { get; private set; }
+        /// <summary>R&amp;D 연구로 영구 소멸한 누적 마석 수(통화가 아니라 물량이라 <see cref="ExpectedTotalGold"/>에는 들어가지 않는다).</summary>
+        public long ManaStoneResearchTotal { get; private set; }
 
         // ── 디버그 조회(시뮬레이션·개발용; 플레이어 스냅샷으로는 내보내지 않는다) ──
         /// <summary>전일 원재료 소화율 PrevRawCR(ItemId 인덱스). 개발·시뮬레이션 전용 읽기 창구.</summary>
@@ -140,6 +151,8 @@ namespace InfiniteSupplyDungeon.Domain
             Adventurers = new AdventurerMarket(parameters);
             Dungeon = new DungeonState(parameters);
             Guild = new GuildState(parameters);
+            Research = new ResearchState();
+            baseValueToday = ResearchModel.EffectiveBaseValues(Research, parameters);
 
             InitialTotalGold = TotalGold;
         }
@@ -160,6 +173,9 @@ namespace InfiniteSupplyDungeon.Domain
                 return quote;
             }
         }
+
+        /// <summary>오늘 시세 산출에 쓴 완제품 유효 기초가(R&amp;D 품질 연구 반영, 아침에 굳음). 완제품이 아니면 0.</summary>
+        public int BaseValueToday(ItemId product) => baseValueToday[(int)product];
 
         /// <summary>오늘 이 원재료를 시장에서 더 살 수 있는 수량(Qty_market − 오늘 이미 산 수량). 원재료가 아니면 0.</summary>
         public int RemainingMarketSupplyOf(ItemId raw)
@@ -193,7 +209,8 @@ namespace InfiniteSupplyDungeon.Domain
             RunGuildQuotaPurchase();
 
             // ④ 완제품 시세 — 1일 차 특례: BasePrice. 2일 차 계산의 PrevProductPrice도 이 값이다(§4.3.3).
-            currentProductPrice = ProductPriceModel.Day1Prices(p);
+            baseValueToday = ResearchModel.EffectiveBaseValues(Research, p);
+            currentProductPrice = ProductPriceModel.Day1Prices(p, baseValueToday);
             prevProductPrice = (int[])currentProductPrice.Clone();
 
             // ⑤ 사건·소문 선정 — 1일 차는 생략하고 EVT-000/RUM-000을 고정 공시한다(§2.3).
@@ -286,6 +303,47 @@ namespace InfiniteSupplyDungeon.Domain
             return cost;
         }
 
+        // ── 명령: R&D 연구 (Trading 전용) ─────────────────────────
+
+        /// <summary>
+        /// 연구 가능 여부. 검사 순서: 단계(WrongStage) → 선행 연구(ResearchLocked) → 단발 연구 완료(ResearchCompleted) →
+        /// 최대 레벨(ResearchMaxLevel) → 창고 마석 부족(NotEnoughManaStone).
+        /// </summary>
+        public DomainError CanResearch(ResearchId id)
+        {
+            if (!InTrading) return DomainError.WrongStage;
+            var prerequisite = ResearchModel.Prerequisite(id);
+            if (prerequisite.HasValue && Research.LevelOf(prerequisite.Value) < 1) return DomainError.ResearchLocked;
+            int level = Research.LevelOf(id);
+            if (!ResearchModel.IsRepeatable(id) && level >= 1) return DomainError.ResearchCompleted;
+            if (level >= ResearchState.MaxLevel) return DomainError.ResearchMaxLevel;
+            if (Shop.WarehouseOf(ItemId.ManaStone) < ResearchModel.Cost(id, level, Parameters)) return DomainError.NotEnoughManaStone;
+            return DomainError.None;
+        }
+
+        /// <summary>
+        /// 연구를 실행한다(기획서 §2): 마석을 소멸시키고 레벨을 올린 뒤 용량을 즉시 다시 적용한다. 쓴 마석 수를 돌려준다.
+        /// 이름이 <see cref="Research"/> 프로퍼티와 겹치지 않도록 PerformResearch다. 난수를 쓰지 않고 통화도 움직이지 않는다.
+        /// </summary>
+        public int PerformResearch(ResearchId id)
+        {
+            DomainErrors.ThrowIfError(CanResearch(id), nameof(PerformResearch));
+            var p = Parameters;
+
+            int cost = ResearchModel.Cost(id, Research.LevelOf(id), p);
+            Shop.SpendManaStone(cost);
+            ManaStoneResearchTotal += cost;
+            Research.Advance(id);
+
+            // 파생값(손상 중 유효 용량, 남은 작업장·매대 자리)은 Shop이 읽을 때 계산하므로 용량만 다시 적용하면 당일 바로 맞는다.
+            Shop.ApplyResearchCapacities(
+                ResearchModel.WarehouseCapacity(Research.LevelOf(ResearchId.Warehouse), p),
+                ResearchModel.CounterCapacity(Research.LevelOf(ResearchId.Counter), p),
+                ResearchModel.CraftCapacity(Research.LevelOf(ResearchId.Workshop), p),
+                Research.LevelOf(ResearchId.Warehouse) + 1);
+            return cost;
+        }
+
         // ── 영업 개시 (⑦~⑨) ─────────────────────────────────────
 
         public DomainError CanOpenBusiness()
@@ -372,7 +430,10 @@ namespace InfiniteSupplyDungeon.Domain
 
             // ⑩ 원정 진격: 장비·오늘 산 식량·보유 포션으로 시뮬레이션한다(난수 없음).
             var expedition = ExpeditionSimulator.SimulateFromEquipment(p, dangerBefore, populationBefore,
-                Adventurers.EquippedWeapons, Adventurers.EquippedArmors, foodBoughtToday, Adventurers.HeldPotion, Effects.Fatigue());
+                Adventurers.EquippedWeapons, Adventurers.EquippedArmors, foodBoughtToday, Adventurers.HeldPotion, Effects.Fatigue(),
+                ResearchModel.AtkPerSword(Research.LevelOf(ResearchId.Weapon), p),
+                ResearchModel.DefPerArmor(Research.LevelOf(ResearchId.Armor), p),
+                ResearchModel.PotionHeal(Research.LevelOf(ResearchId.Potion), p));
             Adventurers.UsePotions(expedition.PotionsUsed);
             foodBoughtToday = 0; // 식량은 출정 시 100% 소모된다(§5.9-1).
 
@@ -409,6 +470,9 @@ namespace InfiniteSupplyDungeon.Domain
             yesterdayRawPrice = currentRawPrice;
             yesterdayProductPrice = currentProductPrice;
 
+            // R&D 품질 연구의 기초가 반영은 익일 아침 고시부터다(기획서 §3.3-3): 새 날의 시세 산출 전에 굳힌다.
+            baseValueToday = ResearchModel.EffectiveBaseValues(Research, p);
+
             // 하루 단위 기록 초기화.
             Array.Clear(boughtByPlayer, 0, boughtByPlayer.Length);
 
@@ -423,7 +487,7 @@ namespace InfiniteSupplyDungeon.Domain
 
             // ④ 완제품 시세: 당일 원재료 시세 + 전일 완제품 소화율 + 갱신 후 D + ③ 이후의 MarketCash + N. (판단: 클래스 주석 참조)
             currentProductPrice = ProductPriceModel.Compute(p, Recipes, currentRawPrice, prevProductCR, Dungeon.Danger,
-                Adventurers.Cash, Adventurers.Population);
+                Adventurers.Cash, Adventurers.Population, baseValueToday);
 
             // ⑤ 사건·소문 선정.
             SelectEventsAndRumours();

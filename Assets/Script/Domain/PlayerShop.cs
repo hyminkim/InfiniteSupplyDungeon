@@ -23,8 +23,9 @@ namespace InfiniteSupplyDungeon.Domain
     /// 호출자(Session)의 몫이라 여기서 하지 않는다 — 이 클래스는 물건과 돈이 규칙에 맞게 오가는지만 지킨다.
     /// 시장 공급량(Qty_market)의 상한도 여기가 아니라 호출자가 지킨다(MaxBuy_i의 min 항 중 하나).
     ///
-    /// v1.1 변경: 구역 확장·긴급 확장·연구비 지출은 없다(용량 확장은 다음 빌드의 R&amp;D로만 가능, §5.7-2) —
-    /// 용량 프로퍼티는 읽기 전용이고, 수리는 예약이 아니라 즉시 반영이다(§5.9-2).
+    /// v1.1 변경: 구역 확장·긴급 확장은 없다 — 용량은 R&amp;D 연구(RND-001~003)로만 늘어난다(§5.7-2, R&amp;D 기획서 v1.0).
+    /// 용량 프로퍼티는 바깥에서 읽기 전용이고 <see cref="ApplyResearchCapacities"/>만 바꾼다. 수리는 예약이 아니라 즉시 반영이다(§5.9-2).
+    /// 연구비는 골드가 아니라 창고의 마석이다(<see cref="SpendManaStone"/>).
     ///
     /// 모든 명령은 <c>CanXxx</c>(사유를 <see cref="DomainError"/>로) / <c>Xxx</c>(같은 조건에서 예외) 쌍이다.
     /// 밸런스 상수는 생성 시 받은 <see cref="SimulationParameters"/>에서 읽는다(손상 시 창고 용량이 상수에 의존하므로).
@@ -51,7 +52,7 @@ namespace InfiniteSupplyDungeon.Domain
         public int CounterCapacity { get; private set; }
         /// <summary>손상 전 창고 용량(WarehouseCapacity).</summary>
         public int WarehouseBaseCapacity { get; private set; }
-        /// <summary>창고 확장 레벨(시작 1, §4.3.1). 수리비 산정 기준이다. R&amp;D 창고 확장(RND-001)이 오는 다음 빌드 전까지 1로 고정이다.</summary>
+        /// <summary>창고 확장 레벨(시작 1, §4.3.1). 수리비 산정 기준이다. R&amp;D 창고 확장(RND-001) 완료 레벨 + 1이다(R&amp;D 기획서 §5-3).</summary>
         public int WarehouseLevel { get; private set; } = 1;
         /// <summary>IsWarehouseDamaged(§4.3.1). 습격 시 참, <see cref="Repair"/>로 해제.</summary>
         public bool WarehouseDamaged { get; private set; }
@@ -115,7 +116,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>
         /// 원재료 매입 가능 여부(§5.5-1). 시장 공급량(Qty_market)과 단계(WrongStage)는 호출자가 이미 확인했다고 본다.
-        /// 마석(ManaStone)도 원재료이므로 살 수 있다(R&amp;D용, §4.3.1 RawStock 주석) — 마석 카드를 숨기는 건 UI의 몫이다.
+        /// 마석(ManaStone)도 원재료이므로 살 수 있다(R&amp;D 연구비로 쓴다, §4.3.1 RawStock 주석).
         /// 매입한 재료는 전부 창고로 들어오므로 창고 빈 자리를 넘겨서는 살 수 없다(WouldOverflow) — MaxBuy_i의 '남은 창고 여유 공간' 항.
         /// </summary>
         public DomainError CanBuy(ItemId material, int quantity, int unitPrice)
@@ -306,6 +307,36 @@ namespace InfiniteSupplyDungeon.Domain
             Gold -= cost;
             WarehouseDamaged = false;
             return cost;
+        }
+
+        // ── R&D (R&D 기획서 v1.0) ────────────────────────────────
+
+        /// <summary>
+        /// 연구비로 창고의 마석을 영구 소멸시킨다(통화는 움직이지 않는다). 가진 것보다 많이 쓰거나 0 이하면 예외 —
+        /// 부족 여부는 호출자(<see cref="EconomySimulation.CanResearch"/>)가 먼저 거른다.
+        /// </summary>
+        public void SpendManaStone(int count)
+        {
+            if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count > warehouse[(int)ItemId.ManaStone])
+                throw new InvalidOperationException($"창고 마석 {warehouse[(int)ItemId.ManaStone]}개보다 많이 쓸 수 없다({count}개).");
+            warehouse[(int)ItemId.ManaStone] -= count;
+        }
+
+        /// <summary>
+        /// R&amp;D 확장 결과를 용량에 반영한다. 파생값(유효 창고 용량·남은 매대/작업장 자리)은 읽을 때 계산하므로 손상 중에도 즉시 맞는다
+        /// (창고 손상 중 60% 재계산, 공방 잔여 횟수 즉시 증가 — R&amp;D 기획서 §5-3, §5-4).
+        /// </summary>
+        public void ApplyResearchCapacities(int warehouseCapacity, int counterCapacity, int craftCapacity, int warehouseLevel)
+        {
+            if (warehouseCapacity < 0) throw new ArgumentOutOfRangeException(nameof(warehouseCapacity));
+            if (counterCapacity < 0) throw new ArgumentOutOfRangeException(nameof(counterCapacity));
+            if (craftCapacity < 0) throw new ArgumentOutOfRangeException(nameof(craftCapacity));
+            if (warehouseLevel < 1) throw new ArgumentOutOfRangeException(nameof(warehouseLevel));
+            WarehouseBaseCapacity = warehouseCapacity;
+            CounterCapacity = counterCapacity;
+            CraftCapacity = craftCapacity;
+            WarehouseLevel = warehouseLevel;
         }
 
         // ── 유지비 / 골드 ────────────────────────────────────────

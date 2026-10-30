@@ -13,10 +13,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Workshop,
         Counter,
         Warehouse,
+        Lab,
     }
 
     /// <summary>
-    /// 하단 내비게이션(정보·거래·공방·매대·창고). 칸을 누르면 <see cref="TabSelected"/>를 올린다.
+    /// 하단 내비게이션(정보·거래·공방·매대·창고·연구소). 칸을 누르면 <see cref="TabSelected"/>를 올린다.
     /// 선택 상태는 이 컴포넌트가 정하지 않는다 — 소유자(ShopOpsScreen)가 <see cref="SetSelected"/>로 알려 준다.
     /// </summary>
     public sealed class BottomNav : MonoBehaviour

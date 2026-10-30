@@ -28,6 +28,14 @@ namespace InfiniteSupplyDungeon.Domain
         InvalidQuantity,
         /// <summary>작업장 빈 자리가 모자라 재료를 더 투입할 수 없다.</summary>
         WorkshopFull,
+        /// <summary>R&amp;D에 쓸 마석이 창고에 모자란다.</summary>
+        NotEnoughManaStone,
+        /// <summary>선행 연구가 끝나지 않았다(예: 선물 거래 해금 전의 배율 확장).</summary>
+        ResearchLocked,
+        /// <summary>이미 끝낸 단발 연구다.</summary>
+        ResearchCompleted,
+        /// <summary>반복 연구가 최대 레벨(오버플로우 방지 상한)에 닿았다.</summary>
+        ResearchMaxLevel,
     }
 
     /// <summary>CanXxx가 돌려준 <see cref="DomainError"/>를 Xxx의 예외로 바꾼다.</summary>

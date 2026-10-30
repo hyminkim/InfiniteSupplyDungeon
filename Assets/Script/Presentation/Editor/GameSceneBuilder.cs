@@ -382,8 +382,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var cells = NewRect("Cells", navRect);
             Stretch(cells, 26f, 26f, 26f, 26f);
 
-            string[] names = { "정보", "거래", "공방", "매대", "창고" }; // ShopTab 순서
-            string[] icons = { SkinKeys.IconNavInfo, SkinKeys.IconNavTrade, SkinKeys.IconNavWorkshop, SkinKeys.IconNavCounter, SkinKeys.IconNavWarehouse };
+            string[] names = { "정보", "거래", "공방", "매대", "창고", "연구소" }; // ShopTab 순서
+            string[] icons = { SkinKeys.IconNavInfo, SkinKeys.IconNavTrade, SkinKeys.IconNavWorkshop, SkinKeys.IconNavCounter, SkinKeys.IconNavWarehouse, SkinKeys.IconNavLab };
 
             var so = new SerializedObject(nav);
             var array = so.FindProperty("cells");
@@ -393,7 +393,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             for (int i = 0; i < names.Length; i++)
             {
                 var cell = NewRect("Cell_" + names[i], cells);
-                Anchor(cell, i / 5f, 0f, (i + 1) / 5f, 1f);
+                Anchor(cell, i / 6f, 0f, (i + 1) / 6f, 1f);
                 var bg = AddImage(cell, SkinKeys.NavCell, false);
                 bg.raycastTarget = true;
                 var button = cell.gameObject.AddComponent<Button>();
@@ -404,12 +404,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 1f);
                 icon.pivot = new Vector2(0.5f, 1f);
                 icon.anchoredPosition = new Vector2(0f, -8f);
-                icon.sizeDelta = new Vector2(76f, 76f);
+                icon.sizeDelta = new Vector2(68f, 68f);
                 AddImage(icon, icons[i], false).preserveAspect = true;
 
                 var label = NewRect("Label", cell);
                 Anchor(label, 0f, 0f, 1f, 0.34f);
-                var text = AddText(label, names[i], 30, Cream, TextAlignmentOptions.Midline, false);
+                var text = AddText(label, names[i], 26, Cream, TextAlignmentOptions.Midline, false);
 
                 SetInt(nav, $"cells.Array.data[{i}].tab", i);
                 SetRef(nav, $"cells.Array.data[{i}].button", button);

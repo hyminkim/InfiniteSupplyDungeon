@@ -59,7 +59,7 @@ namespace Sim.Runner.Bots
         {
             var quote = session.Quote;
             var candidates = new List<(ItemId material, double margin)>();
-            foreach (var material in ShopCatalog.TradeMaterials)
+            foreach (var material in ShopCatalog.CraftMaterials)
             {
                 var recipe = recipes.OfMaterial(material);
                 double cost = (double)recipe.InputCount * quote.RowOf(material).Price / recipe.OutputCount; // 완제품 1개당 재료비

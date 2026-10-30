@@ -7,7 +7,7 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 거래 탭: 재료 4종 매입 카드 + 총 매입 비용/창고 사용량 요약. <c>BuyDraft</c>의 줄을 그대로 그리고,
+    /// 거래 탭: 재료 5종(마석 포함) 매입 카드 + 총 매입 비용/창고 사용량 요약. <c>BuyDraft</c>의 줄을 그대로 그리고,
     /// 슬라이더 범위는 (오늘 이미 산 수량 + 더 살 수 있는 물량), 값은 (확정한 수량 + 세션이 골드·창고로 붙잡은 초안)이다.
     /// 확정한 매입은 되돌릴 수 없어 슬라이더가 그 아래로 내려가지 않고, 더 사는 것만 가능하다.
     /// </summary>

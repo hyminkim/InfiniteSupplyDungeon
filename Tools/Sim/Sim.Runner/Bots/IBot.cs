@@ -63,7 +63,7 @@ namespace Sim.Runner.Bots
         /// </summary>
         public static bool CraftAll(GameSession session)
         {
-            foreach (var material in ShopCatalog.TradeMaterials)
+            foreach (var material in ShopCatalog.CraftMaterials)
                 Require(session.SetCraftMax(material), "SetCraftMax");
 
             var draft = session.CraftDraft;

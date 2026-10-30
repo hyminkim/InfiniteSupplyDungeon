@@ -123,6 +123,57 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>창고 파손 시 유효 용량 비율(§5.7-2: 60%).</summary>
         public double DamagedWarehouseRate { get; init; } = 0.60;
 
+        // ── R&D 연구소 (R&D 기획서 v1.0 §4.2) ───────────────────
+        // TODO(기획) R&D 기획서 v1.0 §4.2 임시값 — 시뮬레이션·플레이 테스트로 조율한다.
+        /// <summary>창고 확장 Lv.1 마석 비용(기본 2, 유효 1 ~ 50).</summary>
+        public int RndWarehouseBaseCost { get; init; } = 2;
+        /// <summary>창고 확장 레벨당 추가 마석 비용(기본 2, 유효 0 ~ 50).</summary>
+        public int RndWarehouseCostStep { get; init; } = 2;
+        /// <summary>창고 확장 레벨당 용량 증가량(칸)(기본 20, 유효 5 ~ 100).</summary>
+        public int RndWarehouseCapStep { get; init; } = 20;
+        /// <summary>매장(매대) 확장 Lv.1 마석 비용(기본 2, 유효 1 ~ 50).</summary>
+        public int RndCounterBaseCost { get; init; } = 2;
+        /// <summary>매장(매대) 확장 레벨당 추가 마석 비용(기본 2, 유효 0 ~ 50).</summary>
+        public int RndCounterCostStep { get; init; } = 2;
+        /// <summary>매장(매대) 확장 레벨당 용량 증가량(칸)(기본 10, 유효 2 ~ 50).</summary>
+        public int RndCounterCapStep { get; init; } = 10;
+        /// <summary>공방 확장 Lv.1 마석 비용(기본 2, 유효 1 ~ 50).</summary>
+        public int RndCraftBaseCost { get; init; } = 2;
+        /// <summary>공방 확장 레벨당 추가 마석 비용(기본 2, 유효 0 ~ 50).</summary>
+        public int RndCraftCostStep { get; init; } = 2;
+        /// <summary>공방 확장 레벨당 일일 가공 횟수 증가량(회)(기본 10, 유효 2 ~ 50).</summary>
+        public int RndCraftCapStep { get; init; } = 10;
+        /// <summary>무기 품질 개선 Lv.1 마석 비용(기본 3, 유효 1 ~ 50).</summary>
+        public int RndWeaponBaseCost { get; init; } = 3;
+        /// <summary>무기 품질 개선 레벨당 추가 마석 비용(기본 3, 유효 0 ~ 50).</summary>
+        public int RndWeaponCostStep { get; init; } = 3;
+        /// <summary>무기 품질 개선 레벨당 ATK 증가량(기본 10, 유효 1 ~ 50).</summary>
+        public int RndWeaponAtkStep { get; init; } = 10;
+        /// <summary>방어구 품질 개선 Lv.1 마석 비용(기본 3, 유효 1 ~ 50).</summary>
+        public int RndArmorBaseCost { get; init; } = 3;
+        /// <summary>방어구 품질 개선 레벨당 추가 마석 비용(기본 3, 유효 0 ~ 50).</summary>
+        public int RndArmorCostStep { get; init; } = 3;
+        /// <summary>방어구 품질 개선 레벨당 DEF 증가량(기본 15, 유효 1 ~ 50).</summary>
+        public int RndArmorDefStep { get; init; } = 15;
+        /// <summary>포션 품질 개선 Lv.1 마석 비용(기본 2, 유효 1 ~ 50).</summary>
+        public int RndPotionBaseCost { get; init; } = 2;
+        /// <summary>포션 품질 개선 레벨당 추가 마석 비용(기본 2, 유효 0 ~ 50).</summary>
+        public int RndPotionCostStep { get; init; } = 2;
+        /// <summary>포션 품질 개선 레벨당 회복량(Heal) 증가량(기본 15, 유효 5 ~ 100).</summary>
+        public int RndPotionHealStep { get; init; } = 15;
+        /// <summary>품질 1레벨당 해당 품목 기초가(BasePrice) 상승 비율(기본 0.25, 유효 0.0 ~ 1.0).</summary>
+        public double RndQualityPriceScale { get; init; } = 0.25;
+        /// <summary>선물 거래 해금(단발) 마석 비용(기본 5, 유효 1 ~ 100).</summary>
+        public int RndFuturesUnlockCost { get; init; } = 5;
+        /// <summary>선물 거래 해금 시 기본 제공 배율(기본 2.0, 유효 1.5 ~ 5.0).</summary>
+        public double RndFuturesBaseMultiplier { get; init; } = 2.0;
+        /// <summary>선물 거래 배율 확장 Lv.1 마석 비용(기본 4, 유효 1 ~ 50).</summary>
+        public int RndFuturesMultBaseCost { get; init; } = 4;
+        /// <summary>선물 거래 배율 확장 레벨당 추가 마석 비용(기본 3, 유효 0 ~ 50).</summary>
+        public int RndFuturesMultCostStep { get; init; } = 3;
+        /// <summary>선물 거래 배율 확장 레벨당 최대 배율 증가량(기본 1.0, 유효 0.5 ~ 5.0).</summary>
+        public double RndFuturesMultStep { get; init; } = 1.0;
+
         // ── 사건 (§7.1) ──────────────────────────────────────────
         /// <summary>하루 사건 발생 수 0/1/2/3의 확률(§7.1: 0.3/0.4/0.2/0.1, 합계 1). 단계 3에서 쓴다.</summary>
         public double[] EventCountWeights { get; init; } = new[] { 0.3, 0.4, 0.2, 0.1 };
@@ -203,6 +254,31 @@ namespace InfiniteSupplyDungeon.Domain
             Require(RaidLossRate >= 0 && RaidLossRate <= 1, nameof(RaidLossRate), "0..1이어야 한다.");
             Require(DamagedWarehouseRate >= 0 && DamagedWarehouseRate <= 1, nameof(DamagedWarehouseRate), "0..1이어야 한다.");
             Require(InitialConsumptionRate >= 0 && InitialConsumptionRate <= 1, nameof(InitialConsumptionRate), "0..1이어야 한다.");
+
+            Require(RndWarehouseBaseCost >= 1 && RndWarehouseBaseCost <= 50, nameof(RndWarehouseBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndWarehouseCostStep >= 0 && RndWarehouseCostStep <= 50, nameof(RndWarehouseCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndWarehouseCapStep >= 5 && RndWarehouseCapStep <= 100, nameof(RndWarehouseCapStep), "5..100이어야 한다(R&D 기획서 §4.2).");
+            Require(RndCounterBaseCost >= 1 && RndCounterBaseCost <= 50, nameof(RndCounterBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndCounterCostStep >= 0 && RndCounterCostStep <= 50, nameof(RndCounterCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndCounterCapStep >= 2 && RndCounterCapStep <= 50, nameof(RndCounterCapStep), "2..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndCraftBaseCost >= 1 && RndCraftBaseCost <= 50, nameof(RndCraftBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndCraftCostStep >= 0 && RndCraftCostStep <= 50, nameof(RndCraftCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndCraftCapStep >= 2 && RndCraftCapStep <= 50, nameof(RndCraftCapStep), "2..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndWeaponBaseCost >= 1 && RndWeaponBaseCost <= 50, nameof(RndWeaponBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndWeaponCostStep >= 0 && RndWeaponCostStep <= 50, nameof(RndWeaponCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndWeaponAtkStep >= 1 && RndWeaponAtkStep <= 50, nameof(RndWeaponAtkStep), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndArmorBaseCost >= 1 && RndArmorBaseCost <= 50, nameof(RndArmorBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndArmorCostStep >= 0 && RndArmorCostStep <= 50, nameof(RndArmorCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndArmorDefStep >= 1 && RndArmorDefStep <= 50, nameof(RndArmorDefStep), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndPotionBaseCost >= 1 && RndPotionBaseCost <= 50, nameof(RndPotionBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndPotionCostStep >= 0 && RndPotionCostStep <= 50, nameof(RndPotionCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndPotionHealStep >= 5 && RndPotionHealStep <= 100, nameof(RndPotionHealStep), "5..100이어야 한다(R&D 기획서 §4.2).");
+            Require(IsFinite(RndQualityPriceScale) && RndQualityPriceScale >= 0.0 && RndQualityPriceScale <= 1.0, nameof(RndQualityPriceScale), "0.0..1.0이어야 한다(R&D 기획서 §4.2).");
+            Require(RndFuturesUnlockCost >= 1 && RndFuturesUnlockCost <= 100, nameof(RndFuturesUnlockCost), "1..100이어야 한다(R&D 기획서 §4.2).");
+            Require(IsFinite(RndFuturesBaseMultiplier) && RndFuturesBaseMultiplier >= 1.5 && RndFuturesBaseMultiplier <= 5.0, nameof(RndFuturesBaseMultiplier), "1.5..5.0이어야 한다(R&D 기획서 §4.2).");
+            Require(RndFuturesMultBaseCost >= 1 && RndFuturesMultBaseCost <= 50, nameof(RndFuturesMultBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
+            Require(RndFuturesMultCostStep >= 0 && RndFuturesMultCostStep <= 50, nameof(RndFuturesMultCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
+            Require(IsFinite(RndFuturesMultStep) && RndFuturesMultStep >= 0.5 && RndFuturesMultStep <= 5.0, nameof(RndFuturesMultStep), "0.5..5.0이어야 한다(R&D 기획서 §4.2).");
         }
 
         static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);

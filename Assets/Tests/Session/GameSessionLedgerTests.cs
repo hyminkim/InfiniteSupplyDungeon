@@ -146,7 +146,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Continue().Ok);
             var report = s.Settlement;
 
-            Assert.AreEqual(4, report.Purchases.Count, "거래 탭의 재료 4종(마석 제외)");
+            Assert.AreEqual(5, report.Purchases.Count, "거래 탭의 원재료 5종(마석이 맨 뒤)");
             foreach (var row in report.Purchases)
             {
                 if (row.Item == ItemId.Herb) { Assert.AreEqual(3, row.Quantity); Assert.AreEqual(3L * herbPrice, row.Cost); }

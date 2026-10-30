@@ -57,12 +57,14 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>
         /// 원정을 시뮬레이션한다.
         /// population: N(내부에서 ⌊N⌋), atkTotal/defTotal: 총 공격력·방어력, foodRatio: 식량 충족률 = 구매한 식량 / N (0..1로 자름),
-        /// heldPotion: 출발 시 보유 포션, eFatigue: 원정 피로도 효과 배율(<see cref="IEffectModifiers.Fatigue"/>).
+        /// heldPotion: 출발 시 보유 포션, eFatigue: 원정 피로도 효과 배율(<see cref="IEffectModifiers.Fatigue"/>),
+        /// potionHeal: 포션 1병당 회복량(R&amp;D 포션 품질 연구 반영값; 생략하면 <c>p.PotionHeal</c>).
         /// </summary>
         public static ExpeditionResult Simulate(SimulationParameters p, double danger, double population, double atkTotal, double defTotal,
-            double foodRatio, int heldPotion, double eFatigue = 1.0)
+            double foodRatio, int heldPotion, double eFatigue = 1.0, int? potionHeal = null)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
+            int heal = potionHeal ?? p.PotionHeal;
 
             int n = EngineMath.PopulationFloor(population);
             double sMax = Math.Max(1e-9, p.StaminaPerAdventurer * n);
@@ -80,12 +82,12 @@ namespace InfiniteSupplyDungeon.Domain
             for (int turn = 1; turn <= p.MaxTurns; turn++)
             {
                 // 1) 포션: 오버힐이 생기지 않는 동안 남은 포션을 즉시 순차 복용.
-                while (potions > 0 && s <= sMax - p.PotionHeal)
+                while (potions > 0 && s <= sMax - heal)
                 {
-                    s += p.PotionHeal;
+                    s += heal;
                     potions--;
                     potionsUsed++;
-                    if (p.PotionHeal <= 0) break; // 회복량 0이면 무한 루프 방지
+                    if (heal <= 0) break; // 회복량 0이면 무한 루프 방지
                 }
 
                 // 2) 이동.
@@ -112,13 +114,15 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>
         /// 장비 수와 구매 결과로 호출하는 편의 오버로드. ATK_total = 철검 수 × AtkPerSword, DEF_total = 갑옷 수 × DefPerArmor,
         /// 식량 충족률 = min(1, 식량 구매량 / ⌊N⌋). 장비 수는 ⌊N⌋을 넘지 않는다고 호출자가 보장한다(수요가 N − 보유이므로 자연스럽다).
+        /// atkPerSword / defPerArmor / potionHeal은 R&amp;D 품질 연구가 반영된 값이다(생략하면 <c>p</c>의 기본값).
         /// </summary>
         public static ExpeditionResult SimulateFromEquipment(SimulationParameters p, double danger, double population, int equippedWeapon,
-            int equippedArmor, int foodBought, int heldPotion, double eFatigue = 1.0)
+            int equippedArmor, int foodBought, int heldPotion, double eFatigue = 1.0,
+            double? atkPerSword = null, double? defPerArmor = null, int? potionHeal = null)
         {
             int n = EngineMath.PopulationFloor(population);
-            return Simulate(p, danger, population, equippedWeapon * p.AtkPerSword, equippedArmor * p.DefPerArmor,
-                Math.Min(1.0, (double)Math.Max(0, foodBought) / n), heldPotion, eFatigue);
+            return Simulate(p, danger, population, equippedWeapon * (atkPerSword ?? p.AtkPerSword), equippedArmor * (defPerArmor ?? p.DefPerArmor),
+                Math.Min(1.0, (double)Math.Max(0, foodBought) / n), heldPotion, eFatigue, potionHeal);
         }
     }
 }

@@ -190,6 +190,80 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("PrevRawCR / PrevProductCR의 초기값(판단: 수급 균형 0.5).")]
         [SerializeField] double initialConsumptionRate = 0.5;
 
+
+        [Header("R&D")]
+        [Tooltip("창고 확장 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndWarehouseBaseCost = 2;
+
+        [Tooltip("창고 확장 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndWarehouseCostStep = 2;
+
+        [Tooltip("창고 확장 레벨당 용량 증가량(칸)(R&D 기획서 v1.0 §4.2, 유효 5~100).")]
+        [SerializeField] int rndWarehouseCapStep = 20;
+
+        [Tooltip("매장(매대) 확장 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndCounterBaseCost = 2;
+
+        [Tooltip("매장(매대) 확장 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndCounterCostStep = 2;
+
+        [Tooltip("매장(매대) 확장 레벨당 용량 증가량(칸)(R&D 기획서 v1.0 §4.2, 유효 2~50).")]
+        [SerializeField] int rndCounterCapStep = 10;
+
+        [Tooltip("공방 확장 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndCraftBaseCost = 2;
+
+        [Tooltip("공방 확장 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndCraftCostStep = 2;
+
+        [Tooltip("공방 확장 레벨당 일일 가공 횟수 증가량(회)(R&D 기획서 v1.0 §4.2, 유효 2~50).")]
+        [SerializeField] int rndCraftCapStep = 10;
+
+        [Tooltip("무기 품질 개선 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndWeaponBaseCost = 3;
+
+        [Tooltip("무기 품질 개선 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndWeaponCostStep = 3;
+
+        [Tooltip("무기 품질 개선 레벨당 ATK 증가량(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndWeaponAtkStep = 10;
+
+        [Tooltip("방어구 품질 개선 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndArmorBaseCost = 3;
+
+        [Tooltip("방어구 품질 개선 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndArmorCostStep = 3;
+
+        [Tooltip("방어구 품질 개선 레벨당 DEF 증가량(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndArmorDefStep = 15;
+
+        [Tooltip("포션 품질 개선 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndPotionBaseCost = 2;
+
+        [Tooltip("포션 품질 개선 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndPotionCostStep = 2;
+
+        [Tooltip("포션 품질 개선 레벨당 회복량(Heal) 증가량(R&D 기획서 v1.0 §4.2, 유효 5~100).")]
+        [SerializeField] int rndPotionHealStep = 15;
+
+        [Tooltip("품질 1레벨당 해당 품목 기초가(BasePrice) 상승 비율(R&D 기획서 v1.0 §4.2, 유효 0.0~1.0).")]
+        [SerializeField] double rndQualityPriceScale = 0.25;
+
+        [Tooltip("선물 거래 해금(단발) 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~100).")]
+        [SerializeField] int rndFuturesUnlockCost = 5;
+
+        [Tooltip("선물 거래 해금 시 기본 제공 배율(R&D 기획서 v1.0 §4.2, 유효 1.5~5.0).")]
+        [SerializeField] double rndFuturesBaseMultiplier = 2.0;
+
+        [Tooltip("선물 거래 배율 확장 Lv.1 마석 비용(R&D 기획서 v1.0 §4.2, 유효 1~50).")]
+        [SerializeField] int rndFuturesMultBaseCost = 4;
+
+        [Tooltip("선물 거래 배율 확장 레벨당 추가 마석 비용(R&D 기획서 v1.0 §4.2, 유효 0~50).")]
+        [SerializeField] int rndFuturesMultCostStep = 3;
+
+        [Tooltip("선물 거래 배율 확장 레벨당 최대 배율 증가량(R&D 기획서 v1.0 §4.2, 유효 0.5~5.0).")]
+        [SerializeField] double rndFuturesMultStep = 1.0;
+
         // ── 읽기 전용 접근자 ─────────────────────────────────────
         public IReadOnlyList<MaterialBalance> Materials => materials;
         public IReadOnlyList<ProductBalance> Products => products;
@@ -244,6 +318,32 @@ namespace InfiniteSupplyDungeon.Data
 
         // 기타
         public double InitialConsumptionRate => initialConsumptionRate;
+
+        // R&D 연구소
+        public int RndWarehouseBaseCost => rndWarehouseBaseCost;
+        public int RndWarehouseCostStep => rndWarehouseCostStep;
+        public int RndWarehouseCapStep => rndWarehouseCapStep;
+        public int RndCounterBaseCost => rndCounterBaseCost;
+        public int RndCounterCostStep => rndCounterCostStep;
+        public int RndCounterCapStep => rndCounterCapStep;
+        public int RndCraftBaseCost => rndCraftBaseCost;
+        public int RndCraftCostStep => rndCraftCostStep;
+        public int RndCraftCapStep => rndCraftCapStep;
+        public int RndWeaponBaseCost => rndWeaponBaseCost;
+        public int RndWeaponCostStep => rndWeaponCostStep;
+        public int RndWeaponAtkStep => rndWeaponAtkStep;
+        public int RndArmorBaseCost => rndArmorBaseCost;
+        public int RndArmorCostStep => rndArmorCostStep;
+        public int RndArmorDefStep => rndArmorDefStep;
+        public int RndPotionBaseCost => rndPotionBaseCost;
+        public int RndPotionCostStep => rndPotionCostStep;
+        public int RndPotionHealStep => rndPotionHealStep;
+        public double RndQualityPriceScale => rndQualityPriceScale;
+        public int RndFuturesUnlockCost => rndFuturesUnlockCost;
+        public double RndFuturesBaseMultiplier => rndFuturesBaseMultiplier;
+        public int RndFuturesMultBaseCost => rndFuturesMultBaseCost;
+        public int RndFuturesMultCostStep => rndFuturesMultCostStep;
+        public double RndFuturesMultStep => rndFuturesMultStep;
 
 #if UNITY_EDITOR
         void OnValidate()

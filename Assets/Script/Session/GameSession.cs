@@ -275,7 +275,28 @@ namespace InfiniteSupplyDungeon.Session
             return Succeed();
         }
 
+        /// <summary>연구 가능 여부(ShopOps 단계에서만; 그 밖에는 WrongStage). 사유는 도메인의 거절 사유 그대로다.</summary>
+        public CommandResult CanResearch(ResearchId id)
+        {
+            if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
+            if (!IsKnownResearch(id)) return CommandResult.Fail(DomainError.InvalidQuantity);
+            return FromError(sim.CanResearch(id));
+        }
+
+        /// <summary>R&amp;D 연구(ShopOps). 창고 마석을 소멸시키고 효과는 즉시 적용된다(기획서 §2). 성공하면 <see cref="Changed"/>가 한 번 터진다.</summary>
+        public CommandResult Research(ResearchId id)
+        {
+            var check = CanResearch(id);
+            if (!check.Ok) return check;
+
+            sim.PerformResearch(id);
+            ClampDrafts(); // 창고 용량이 늘었으니 초안 상한이 바뀐다.
+            return Succeed();
+        }
+
         // ── 내부 ─────────────────────────────────────────────────
+
+        static bool IsKnownResearch(ResearchId id) => (int)id >= 0 && (int)id < ResearchIds.Count;
 
         // 성공한 명령의 마무리: Changed를 정확히 한 번 알리고 성공을 돌려준다.
         CommandResult Succeed()

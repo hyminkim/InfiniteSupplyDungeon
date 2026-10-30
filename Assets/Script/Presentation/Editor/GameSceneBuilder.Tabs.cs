@@ -21,29 +21,33 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         static readonly Color LineColor = new Color(1f, 0.85f, 0.55f, 0.18f);
 
         const float CardHeight = 195f;
+        const float CompactCardHeight = 152f; // 거래 탭 전용: 카드 5장이 스크롤 없이 들어가도록
         const float SummaryHeight = 140f;
 
         // ── 탭 호스트 ───────────────────────────────────────────
 
-        /// <summary>ShopTab 순서(정보, 거래, 공방, 매대, 창고)대로 탭 오브젝트를 만든다.</summary>
+        /// <summary>ShopTab 순서(정보, 거래, 공방, 매대, 창고, 연구소)대로 탭 오브젝트를 만든다.</summary>
         static GameObject[] BuildTabs(RectTransform tabHost)
         {
-            var cardPrefab = BuildQuantityCardPrefab();
+            var cardPrefab = BuildQuantityCardPrefab("QuantityCard", false);
+            var compactCardPrefab = BuildQuantityCardPrefab("QuantityCardCompact", true);
             var summaryPrefab = BuildSummaryBarPrefab();
             var dayBannerPrefab = BuildDayBannerPrefab();
             var rumourCardPrefab = BuildRumourCardPrefab();
 
             var info = BuildInfoTab(tabHost, dayBannerPrefab, rumourCardPrefab);
-            var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, cardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _);
-            var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, cardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _);
+            var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, compactCardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _, 8f);
+            var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, cardPrefab, summaryPrefab, ShopCatalog.CraftMaterials.Count, out _);
             var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
             var warehouse = BuildWarehouseTab(tabHost, summaryPrefab);
 
-            return new[] { info, trade, workshop, counter, warehouse };
+            var lab = BuildLabTab(tabHost, BuildResearchCardPrefab());
+
+            return new[] { info, trade, workshop, counter, warehouse, lab };
         }
 
         /// <summary>카드 N장이 든 스크롤 + 아래에 붙는 요약 줄. 탭 컴포넌트의 cards/summary 필드를 배선한다.</summary>
-        static GameObject BuildCardTab<T>(string name, RectTransform tabHost, GameObject cardPrefab, GameObject summaryPrefab, int cardCount, out QuantityCard[] cards)
+        static GameObject BuildCardTab<T>(string name, RectTransform tabHost, GameObject cardPrefab, GameObject summaryPrefab, int cardCount, out QuantityCard[] cards, float spacing = 8f)
             where T : ShopTabView
         {
             var tab = NewRect(name, tabHost);
@@ -52,7 +56,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var content = BuildScroll(tab, "Scroll", 0f, SummaryHeight + 10f, 0f, 0f, out _);
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 8f;
+            vlg.spacing = spacing;
             vlg.padding = new RectOffset(16, 16, 6, 6);
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -119,42 +123,43 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         // ── 수량 카드 프리팹 ────────────────────────────────────
 
-        static GameObject BuildQuantityCardPrefab()
+        static GameObject BuildQuantityCardPrefab(string prefabName, bool compact)
         {
-            var root = NewRect("QuantityCard", null);
-            root.sizeDelta = new Vector2(980f, CardHeight);
+            float h = compact ? CompactCardHeight : CardHeight;
+            var root = NewRect(prefabName, null);
+            root.sizeDelta = new Vector2(980f, h);
             AddImage(root, SkinKeys.CardBg, true);
             var layoutElement = root.gameObject.AddComponent<LayoutElement>();
-            layoutElement.minHeight = CardHeight;
-            layoutElement.preferredHeight = CardHeight;
+            layoutElement.minHeight = h;
+            layoutElement.preferredHeight = h;
             var card = root.gameObject.AddComponent<QuantityCard>();
 
             // 왼쪽: 아이콘 칸 + 제목
             var slot = NewRect("IconSlot", root);
-            TL(slot, 14f, 24f, 140f, 148f);
+            if (compact) TL(slot, 22f, 16f, 120f, 120f); else TL(slot, 14f, 24f, 140f, 148f);
             AddImage(slot, SkinKeys.IconSlot, true);
             var tileRect = NewRect("Tile", slot);
             Stretch(tileRect, 8f, 8f, 8f, 8f);
             var tile = AddImage(tileRect, SkinKeys.Tile(ItemId.IronOre), false);
             tile.preserveAspect = true;
 
-            var title = Label(root, "Title", 172f, 14f, 360f, 46f, "", 34, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var title = Label(root, "Title", 172f, compact ? 8f : 14f, 360f, compact ? 42f : 46f, "", compact ? 32 : 34, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
 
             // 정보 줄 모드(거래)
             var infoGroup = NewRect("InfoGroup", root);
             Stretch(infoGroup);
-            var info1Label = Label(infoGroup, "Info1Label", 172f, 74f, 130f, 36f, "시장가", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var info1Value = Label(infoGroup, "Info1Value", 288f, 74f, 104f, 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var info1Label = Label(infoGroup, "Info1Label", 172f, compact ? 56f : 74f, 130f, compact ? 34f : 36f, "시장가", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var info1Value = Label(infoGroup, "Info1Value", 288f, compact ? 56f : 74f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
             var arrowRect = NewRect("DeltaArrow", infoGroup);
-            TL(arrowRect, 404f, 79f, 28f, 26f);
+            if (compact) TL(arrowRect, 404f, 61f, 28f, 24f); else TL(arrowRect, 404f, 79f, 28f, 26f);
             AddImage(arrowRect, SkinKeys.ArrowUp, false).preserveAspect = true;
-            var deltaText = Label(infoGroup, "DeltaText", 438f, 74f, 100f, 36f, "", 28, UiColors.Rise, TextAlignmentOptions.MidlineLeft, true);
-            var info2Label = Label(infoGroup, "Info2Label", 172f, 116f, 130f, 36f, "남은 물량", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var info2Value = Label(infoGroup, "Info2Value", 288f, 116f, 104f, 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var deltaText = Label(infoGroup, "DeltaText", 438f, compact ? 56f : 74f, 100f, compact ? 34f : 36f, "", 28, UiColors.Rise, TextAlignmentOptions.MidlineLeft, true);
+            var info2Label = Label(infoGroup, "Info2Label", 172f, compact ? 96f : 116f, 130f, compact ? 34f : 36f, "남은 물량", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var info2Value = Label(infoGroup, "Info2Value", 288f, compact ? 96f : 116f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
 
             // 설명 모드(가공·진열): 두 줄 말줄임
             var descRect = NewRect("Description", root);
-            TL(descRect, 172f, 66f, 232f, 100f);
+            if (compact) TL(descRect, 172f, 54f, 232f, 90f); else TL(descRect, 172f, 66f, 232f, 100f);
             var description = AddText(descRect, "", 22, InkSoft, TextAlignmentOptions.TopLeft, false);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Ellipsis;
@@ -168,35 +173,36 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var middle = NewRect("MiddleGroup", root);
             Stretch(middle);
             var middleIconRect = NewRect("Icon", middle);
-            TL(middleIconRect, 404f, 26f, 56f, 60f);
+            if (compact) TL(middleIconRect, 404f, 20f, 50f, 52f); else TL(middleIconRect, 404f, 26f, 56f, 60f);
             AddImage(middleIconRect, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
-            var middleLine1 = Label(middle, "Line1", 466f, 38f, 116f, 40f, "", 22, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-            var middleLine2 = Label(middle, "Line2", 400f, 104f, 172f, 40f, "", 20, UiColors.Ink, TextAlignmentOptions.Midline, false);
+            var middleLine1 = Label(middle, "Line1", compact ? 460f : 466f, compact ? 28f : 38f, 116f, compact ? 36f : 40f, "", 22, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var middleLine2 = Label(middle, "Line2", 400f, compact ? 84f : 104f, 172f, compact ? 36f : 40f, "", 20, UiColors.Ink, TextAlignmentOptions.Midline, false);
             middle.gameObject.SetActive(false);
 
             // 오른쪽: 수량 조작
             var controls = NewRect("Controls", root);
-            TR(controls, 18f, 8f, 380f, 180f);
+            if (compact) TR(controls, 18f, 6f, 380f, 142f); else TR(controls, 18f, 8f, 380f, 180f);
+            float by = compact ? 26f : 32f, bh = compact ? 46f : 54f;
 
-            var caption = Label(controls, "Caption", 0f, 0f, 380f, 30f, "", 24, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
+            var caption = Label(controls, "Caption", 0f, 0f, 380f, compact ? 26f : 30f, "", compact ? 22 : 24, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
 
-            var zero = BuildBlankButton(controls, "Zero", 0f, 32f, 50f, 54f, "0");
-            var minus = BuildRepeatButton(controls, "Minus", SkinKeys.BtnMinus, 56f, 32f, 56f, 54f);
+            var zero = BuildBlankButton(controls, "Zero", 0f, by, 50f, bh, "0");
+            var minus = BuildRepeatButton(controls, "Minus", SkinKeys.BtnMinus, 56f, by, 56f, bh);
 
             var valueBox = NewRect("ValueBox", controls);
-            TL(valueBox, 118f, 32f, 110f, 54f);
+            TL(valueBox, 118f, by, 110f, bh);
             var valueBoxImage = AddImage(valueBox, SkinKeys.ValueBox, true);
             var valueInput = BuildValueInput(valueBox, valueBoxImage);
 
-            var plus = BuildRepeatButton(controls, "Plus", SkinKeys.BtnPlus, 234f, 32f, 56f, 54f);
+            var plus = BuildRepeatButton(controls, "Plus", SkinKeys.BtnPlus, 234f, by, 56f, bh);
 
             // MAX 글자가 박힌 버튼 그림은 가로로 긴 9-슬라이스라, 84×54 칸에 늘리면 글자가 찌그러진다 → 빈 버튼 + 글자로 만든다.
-            var maxButton = BuildBlankButton(controls, "Max", 296f, 32f, 84f, 54f, "MAX");
+            var maxButton = BuildBlankButton(controls, "Max", 296f, by, 84f, bh, "MAX");
 
-            var slider = BuildSlider(controls, 0f, 92f, 380f, 36f);
+            var slider = compact ? BuildSlider(controls, 0f, 76f, 380f, 30f) : BuildSlider(controls, 0f, 92f, 380f, 36f);
 
-            var footerCaption = Label(controls, "FooterCaption", 0f, 134f, 190f, 38f, "", 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var footerValue = Label(controls, "FooterValue", 180f, 130f, 200f, 44f, "", 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var footerCaption = Label(controls, "FooterCaption", 0f, compact ? 108f : 134f, 190f, compact ? 32f : 38f, "", compact ? 20 : 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var footerValue = Label(controls, "FooterValue", 180f, compact ? 106f : 130f, 200f, compact ? 36f : 44f, "", compact ? 26 : 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
 
             Refs(card,
                 ("tile", tileRect.GetComponent<SkinImage>()),
@@ -214,7 +220,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("plusButton", plus), ("maxButton", maxButton), ("slider", slider),
                 ("footerCaption", footerCaption), ("footerValue", footerValue));
 
-            return SaveWidgetPrefab(root.gameObject, "QuantityCard");
+            return SaveWidgetPrefab(root.gameObject, prefabName);
         }
 
         /// <summary>
@@ -550,7 +556,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 표
             var table = NewRect("Table", stack);
-            table.gameObject.AddComponent<LayoutElement>().preferredHeight = 650f;
+            table.gameObject.AddComponent<LayoutElement>().preferredHeight = 720f;
             AddImage(table, SkinKeys.TableFrame, true);
 
             // 열: 아이템 | 전체 | 창고 | 매대 | 공방 | 평단가 | 비고  (안쪽 폭 920 = 1012 − 46×2)
@@ -569,12 +575,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             }
             AddLine(inner, "HeaderLine", 0f, 64f, 920f, 2f);
 
-            var rows = new WarehouseTab.Row[8];
+            int materialRows = ShopCatalog.TradeMaterials.Count;
+            int totalRows = materialRows + ItemIds.Products.Length;
+            var rows = new WarehouseTab.Row[totalRows];
             string[] noteLabels = { "원재료", "제품" };
             float y = 70f;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < totalRows; i++)
             {
-                if (i == 4)
+                if (i == materialRows)
                 {
                     AddLine(inner, "GroupSeparator", 0f, y + 2f, 920f, 3f).color = new Color(1f, 0.78f, 0.4f, 0.55f);
                     y += 8f;
@@ -606,8 +614,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("overflowText", overflow), ("damagedText", damaged), ("cleanupButton", cleanupButton));
             var summaryObject = AddSummaryBar(tab, summaryPrefab);
             SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
-            SetArraySize(component, "rows", 8);
-            for (int i = 0; i < 8; i++)
+            SetArraySize(component, "rows", totalRows);
+            for (int i = 0; i < totalRows; i++)
             {
                 var r = rowRefs[i];
                 string p = $"rows.Array.data[{i}].";
@@ -633,7 +641,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         }
 
         static readonly (SkinImage icon, TMP_Text name, TMP_Text total, TMP_Text warehouse, TMP_Text counter, TMP_Text workshop, TMP_Text average, TMP_Text note)[] rowRefs =
-            new (SkinImage, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text)[8];
+            new (SkinImage, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text)[16];
 
         static TMP_Text RowCell(RectTransform row, string name, float x0, float x1, float size, Color color, TextAlignmentOptions align, float leftInset)
         {

@@ -42,7 +42,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("요약 줄")]
         [SerializeField] SummaryBar summary;
 
-        [Header("표(재료 4 → 완제품 4)")]
+        [Header("표(재료 5 → 완제품 4)")]
         [SerializeField] Row[] rows;
 
         GameSession session;

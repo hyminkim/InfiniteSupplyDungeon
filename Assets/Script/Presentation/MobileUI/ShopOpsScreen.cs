@@ -19,7 +19,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("뒤→앞 레이어를 겹쳐 쌓는 일러스트. 레이어 스프라이트가 없으면 꺼지고 단일 illustration을 쓴다.")]
         [SerializeField] LayeredIllustration layered;
 
-        [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab")]
+        [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab, LabTab")]
         [SerializeField] GameObject[] tabPanels;
 
         ShopTab current = ShopTab.Info;

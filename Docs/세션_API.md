@@ -30,7 +30,8 @@ Any command called in the wrong phase returns `WrongStage`, changes nothing and 
 | `SetDisplay(product, target)` / `SetDisplayMax(product)` / `ClearDisplay()` | ShopOps, Settlement | Draft only. Clamped to `MaxTarget`. `ClearDisplay` resets targets to the current counter. |
 | `ConfirmDisplay()` | ShopOps, Settlement | Decreases first, then increases (a swap at a full counter works). All-or-nothing. No change -> `InvalidQuantity`. Returning goods needs warehouse room (`WouldOverflow`). |
 | `Discard(item, qty)` | ShopOps, Settlement | Warehouse only. |
-| `RepairWarehouse()` | ShopOps, Settlement | v1.1: takes effect immediately (pay the repair cost and the damage is gone; spec §5.9-2). Nothing to repair -> `NothingToRepair`, not enough gold -> `NotEnoughGold`. The cost lands in `OtherCost`. There are no expansion or research commands in this build. |
+| `RepairWarehouse()` | ShopOps, Settlement | v1.1: takes effect immediately (pay the repair cost and the damage is gone; spec §5.9-2). Nothing to repair -> `NothingToRepair`, not enough gold -> `NotEnoughGold`. The cost lands in `OtherCost`. |
+| `CanResearch(id)` / `Research(id)` | ShopOps | R&D (R&D 기획서 v1.0): spends mana stones from the **warehouse** and applies the effect immediately (capacity research raises the gauge at once). `id` is a Domain `ResearchId` (8 researches). Errors, in check order: `WrongStage`, `ResearchLocked` (prerequisite not done; leverage needs 선물 거래 해금), `ResearchCompleted` (one-shot already done), `ResearchMaxLevel`, `NotEnoughManaStone`. No gold moves and no RNG is used. |
 
 Crafted products go to the warehouse only (never straight to the counter). Settlement clearance is therefore: move goods to the
 counter with the display commands first, then `Discard` what is left.
@@ -54,11 +55,12 @@ Drafts start each ShopOps at buy = 0, craft = 0 and display = current counter. A
 | `Settlement` | Settlement only | Revenue, PurchaseCost, Upkeep, `OtherCost` (repair today), NetProfit (= Revenue - PurchaseCost - UpkeepPaid - OtherCost), GoldNow, `Sales` and `Purchases` (per-item quantity / cost), `Crafted` (`CraftedRow` = {Product, Quantity}), `Overflow` |
 | `Night` | Night only | Grade only (the v1.1 expedition has no per-round log, so `Rounds` is empty). The raid is **not** revealed here; the next day's `Morning` report does |
 | `Upgrades` | always | Repair only: `Damaged`, `Cost`, `CanAfford` |
+| `ResearchBoard` | always | `ManaStone` (warehouse count), `IsFuturesUnlocked`, `FuturesMaxLeverage` (0 until unlocked), `Rows` (8 `ResearchRow`s in RND-001..008 order; `RowOf(id)`): `Id`, `Code`, `Tab` (Expansion / Quality / Contract), `Level` (completed), `IsRepeatable`, `IsCompleted`, `Cost` (next step, 0 when done), `Current` / `Next` (value in that research's own unit), `IsLocked`, `CanResearch`, `Reason` (a `DomainError`). Player-visible values only. |
 | `Debug` | always | **Dev/balancing only** (see below) |
 
 During Night, `Shop`, `Quote`, `QuoteHistory` and `Upgrades` show the state from before the night, so the raid cannot leak early.
 
-**Mana stone (v1.1).** `Quote` and `QuoteHistory` list all 5 raw materials, mana stone included (the price board is the one place the player sees it). `BuyDraft` and the settlement purchase table list only `ShopCatalog.TradeMaterials` (the other 4), and `CraftDraft` lists only recipes (mana stone has none); the session does not reject a mana-stone `SetBuy`/`ConfirmBuy` by itself, only the UI never offers it.
+**Mana stone (v1.1).** `Quote` and `QuoteHistory` list all 5 raw materials, mana stone included (the price board is the one place the player sees it). `BuyDraft` and the settlement purchase table list `ShopCatalog.TradeMaterials` (5, **mana stone last** - it is the R&D currency, so the trade tab offers it), and `CraftDraft` lists only recipes (mana stone has none; `ShopCatalog.CraftMaterials` is the 4-item subset).
 
 ## Rumours
 

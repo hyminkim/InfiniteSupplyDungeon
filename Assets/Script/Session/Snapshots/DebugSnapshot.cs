@@ -48,12 +48,18 @@ namespace InfiniteSupplyDungeon.Session
         public long TotalGold { get; }
         public long ExpectedTotalGold { get; }
 
+        /// <summary>연구별 완료 레벨(RND-001..008 순서).</summary>
+        public IReadOnlyList<int> ResearchLevels { get; }
+        /// <summary>R&amp;D로 영구 소멸한 누적 마석 수.</summary>
+        public long ManaStoneResearchTotal { get; }
+
         public DebugSnapshot(double danger, double population, long marketCash, int equippedWeapons, int equippedArmors, int heldPotions,
             long guildGold, IReadOnlyList<int> guildProductStock, IReadOnlyList<int> guildRawStock, IReadOnlyList<int> guildBacklog,
             IReadOnlyList<double> prevRawCR, IReadOnlyList<double> prevProductCR,
             bool hasLastNight, OutcomeGrade lastGrade, double lastProgress, double lastDepth, int lastTurns, int lastPotionsUsed,
             int lastWeaponsBroken, int lastArmorsBroken, bool lastRaided, double lastPopulationDelta, double lastDangerBefore, double lastDangerAfter,
-            long initialTotalGold, long magicIssuedTotal, long repairSpentTotal, long maintPaidTotal, long totalGold, long expectedTotalGold)
+            long initialTotalGold, long magicIssuedTotal, long repairSpentTotal, long maintPaidTotal, long totalGold, long expectedTotalGold,
+            IReadOnlyList<int> researchLevels, long manaStoneResearchTotal)
         {
             Danger = danger;
             Population = population;
@@ -85,6 +91,8 @@ namespace InfiniteSupplyDungeon.Session
             MaintPaidTotal = maintPaidTotal;
             TotalGold = totalGold;
             ExpectedTotalGold = expectedTotalGold;
+            ResearchLevels = researchLevels;
+            ManaStoneResearchTotal = manaStoneResearchTotal;
         }
     }
 }

@@ -59,6 +59,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IconNavWarehouse = "icon_nav_warehouse";
         public const string IconNavWorkshop = "icon_nav_workshop";
         public const string IconNavCounter = "icon_nav_counter";
+        public const string IconNavLab = "icon_nav_lab";
+        public const string IconRndWarehouse = "icon_rnd_warehouse";
+        public const string IconRndCounter = "icon_rnd_counter";
+        public const string IconRndWorkshop = "icon_rnd_workshop";
+        public const string IconRndWeapon = "icon_rnd_weapon";
+        public const string IconRndArmor = "icon_rnd_armor";
+        public const string IconRndPotion = "icon_rnd_potion";
+        public const string IconRndFutures = "icon_rnd_futures";
+        public const string IconRndLeverage = "icon_rnd_leverage";
 
         // 일러스트
         public const string IllustInfo = "illust_info";
@@ -78,6 +87,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustRumourBack = "illust_rumour_back";
         public const string IllustRumourMid = "illust_rumour_mid";
         public const string IllustRumourFore = "illust_rumour_fore";
+        public const string IllustLab = "illust_lab";
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
 

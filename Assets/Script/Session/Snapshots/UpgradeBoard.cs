@@ -19,7 +19,7 @@ namespace InfiniteSupplyDungeon.Session
     }
 
     /// <summary>
-    /// 업그레이드 보드. v1.1 빌드에는 골드 확장·골드 연구가 없고(용량 확장·R&amp;D는 다음 빌드) 창고 수리만 남는다.
+    /// 업그레이드 보드. v1.1 빌드에는 골드 확장·골드 연구가 없고(용량 확장은 마석 R&amp;D — <see cref="ResearchBoard"/>) 창고 수리만 남는다.
     /// 수리는 즉시 반영이다(§5.9-2).
     /// </summary>
     public sealed class UpgradeBoard

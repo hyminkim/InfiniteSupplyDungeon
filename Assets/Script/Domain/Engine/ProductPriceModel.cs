@@ -12,11 +12,15 @@ namespace InfiniteSupplyDungeon.Domain
     /// </summary>
     public static class ProductPriceModel
     {
-        /// <summary>1일 차 특례(§2.3): 완제품 시세는 전부 BasePrice다. 2일 차 계산의 PrevProductPrice도 이 값이다.</summary>
-        public static int[] Day1Prices(SimulationParameters p)
+        /// <summary>
+        /// 1일 차 특례(§2.3): 완제품 시세는 전부 BasePrice다. 2일 차 계산의 PrevProductPrice도 이 값이다.
+        /// baseValue는 R&amp;D 품질 연구가 반영된 유효 기초가(ItemId 인덱스; 생략하면 <c>p.BaseValue</c>).
+        /// </summary>
+        public static int[] Day1Prices(SimulationParameters p, int[] baseValue = null)
         {
+            baseValue ??= p.BaseValue;
             var prices = new int[ItemIds.Count];
-            foreach (var product in ItemIds.Products) prices[(int)product] = p.BaseValue[(int)product];
+            foreach (var product in ItemIds.Products) prices[(int)product] = baseValue[(int)product];
             return prices;
         }
 
@@ -39,8 +43,9 @@ namespace InfiniteSupplyDungeon.Domain
         /// ★ Formula §5.4-2 P_max,j = min(BasePrice_j × (1.0 + (D − 100)/200) × 2.0, MarketCash / N).
         /// 앞 항은 위험도에 따른 최고 수용가, 뒤 항은 1인당 가용 전 재산이다.
         /// </summary>
-        public static double[] AdventurerCeilings(SimulationParameters p, double danger, long marketCash, double population)
+        public static double[] AdventurerCeilings(SimulationParameters p, double danger, long marketCash, double population, int[] baseValue = null)
         {
+            baseValue ??= p.BaseValue; // R&D 품질 연구가 반영된 유효 기초가(생략하면 파라미터 기본값)
             double d = Math.Max(1.0, danger);
             int n = EngineMath.PopulationFloor(population);
             double perCapita = Math.Max(0, marketCash) / (double)n;
@@ -48,7 +53,7 @@ namespace InfiniteSupplyDungeon.Domain
             var pmax = new double[ItemIds.Count];
             foreach (var product in ItemIds.Products)
             {
-                double dangerCap = p.BaseValue[(int)product] * (1.0 + (d - 100.0) / 200.0) * 2.0;
+                double dangerCap = baseValue[(int)product] * (1.0 + (d - 100.0) / 200.0) * 2.0;
                 pmax[(int)product] = Math.Min(dangerCap, perCapita);
             }
             return pmax;
@@ -76,13 +81,13 @@ namespace InfiniteSupplyDungeon.Domain
         /// marketCash는 ③ 길드 매입 대금이 반영된 값이다.
         /// </summary>
         public static int[] Compute(SimulationParameters p, RecipeBook recipes, int[] rawPrice, double[] prevProductCR,
-            double danger, long marketCash, double population)
+            double danger, long marketCash, double population, int[] baseValue = null)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
             if (recipes == null) throw new ArgumentNullException(nameof(recipes));
 
             var pmin = GuildFloors(recipes, rawPrice);
-            var pmax = AdventurerCeilings(p, danger, marketCash, population);
+            var pmax = AdventurerCeilings(p, danger, marketCash, population, baseValue);
 
             var prices = new int[ItemIds.Count];
             foreach (var product in ItemIds.Products)

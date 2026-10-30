@@ -47,6 +47,9 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>업그레이드 보드. 밤 동안은 밤이 오기 전 모습이다.</summary>
         public UpgradeBoard Upgrades => phase == GamePhase.Night ? frozenUpgrades : BuildUpgrades();
 
+        /// <summary>연구소 보드(R&amp;D 기획서 §3.2): 보유 마석, 연구 8종의 현재→다음 값과 비용·가능 여부. ShopOps 밖에서는 모든 행이 WrongStage다.</summary>
+        public ResearchBoard ResearchBoard => BuildResearchBoard();
+
         /// <summary>★ 개발·밸런싱 전용(<see cref="DebugSnapshot"/>). 출시 UI는 읽지 않는다.</summary>
         public DebugSnapshot Debug => BuildDebug();
 
@@ -247,6 +250,29 @@ namespace InfiniteSupplyDungeon.Session
             return new UpgradeBoard(new RepairRow(shop.WarehouseDamaged, shop.RepairCost, shop.RepairCost <= shop.Gold));
         }
 
+        ResearchBoard BuildResearchBoard()
+        {
+            var p = sim.Parameters;
+            var research = sim.Research;
+            var rows = new ResearchRow[ResearchIds.Count];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var id = ResearchIds.All[i];
+                int level = research.LevelOf(id);
+                bool repeatable = ResearchModel.IsRepeatable(id);
+                bool completed = !repeatable && level >= 1;
+                var prerequisite = ResearchModel.Prerequisite(id);
+                bool locked = prerequisite.HasValue && research.LevelOf(prerequisite.Value) < 1;
+                var reason = CanResearch(id);
+                rows[i] = new ResearchRow(id, ResearchIds.Code(id), ResearchModel.TabOf(id), level, repeatable, completed,
+                    completed ? 0 : ResearchModel.Cost(id, level, p),
+                    ResearchModel.Value(id, level, p), ResearchModel.Value(id, level + 1, p),
+                    locked, reason.Ok, reason.Error);
+            }
+            return new ResearchBoard(sim.Shop.WarehouseOf(ItemId.ManaStone), research.IsFuturesUnlocked,
+                ResearchModel.FuturesMaxLeverage(research, p), Array.AsReadOnly(rows));
+        }
+
         DebugSnapshot BuildDebug()
         {
             var last = sim.LastNight;
@@ -261,7 +287,15 @@ namespace InfiniteSupplyDungeon.Session
                 hasNight, last.Grade, last.Progress, last.Depth, last.Turns, last.PotionsUsed,
                 last.WeaponsBroken, last.ArmorsBroken, last.Raided, last.PopulationDelta, last.DangerBefore, last.DangerAfter,
                 sim.InitialTotalGold, sim.MagicIssuedTotal, sim.RepairSpentTotal, sim.MaintPaidTotal,
-                sim.TotalGold, sim.ExpectedTotalGold);
+                sim.TotalGold, sim.ExpectedTotalGold,
+                ResearchLevels(), sim.ManaStoneResearchTotal);
+        }
+
+        int[] ResearchLevels()
+        {
+            var levels = new int[ResearchIds.Count];
+            for (int i = 0; i < levels.Length; i++) levels[i] = sim.Research.LevelOf(ResearchIds.All[i]);
+            return levels;
         }
 
         static T[] ToArray<T>(IReadOnlyList<T> source)

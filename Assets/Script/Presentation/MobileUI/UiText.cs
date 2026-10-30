@@ -36,6 +36,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case DomainError.AlreadyScheduled: return "이미 수리가 예약되어 있습니다";
                 case DomainError.InvalidQuantity: return "수량이 올바르지 않습니다";
                 case DomainError.WorkshopFull: return "공방 자리가 부족합니다";
+                case DomainError.NotEnoughManaStone: return "마석이 부족합니다";
+                case DomainError.ResearchLocked: return "선행 연구가 필요합니다";
+                case DomainError.ResearchCompleted: return "이미 완료된 연구입니다";
+                case DomainError.ResearchMaxLevel: return "최대 레벨입니다";
                 default: return error.ToString();
             }
         }

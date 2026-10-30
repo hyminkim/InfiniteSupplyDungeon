@@ -15,8 +15,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         {
             var rig = SessionTestFactory.NewRig();
             var draft = rig.Session.BuyDraft;
-            Assert.AreEqual(ShopCatalog.TradeMaterials.Count, draft.Lines.Count, "마석은 거래 탭 줄에서 빠진다");
-            Assert.AreEqual(4, draft.Lines.Count);
+            Assert.AreEqual(ShopCatalog.TradeMaterials.Count, draft.Lines.Count, "마석도 R&D 연구비로 사므로 매입 줄에 들어간다");
+            Assert.AreEqual(5, draft.Lines.Count);
+            Assert.AreEqual(ItemId.ManaStone, draft.Lines[4].Material, "마석은 맨 마지막 줄");
             foreach (var line in draft.Lines)
             {
                 Assert.AreEqual(0, line.Quantity);
@@ -84,10 +85,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var s = rig.Session;
             int free = s.Shop.Warehouse.EffectiveCapacity - s.Shop.Warehouse.Used;
             int quotaSum = 0;
-            foreach (var material in ShopCatalog.TradeMaterials) quotaSum += s.Quote.RowOf(material).AvailableToBuy;
+            foreach (var material in ShopCatalog.CraftMaterials) quotaSum += s.Quote.RowOf(material).AvailableToBuy;
             Assert.Greater(quotaSum, free, "1일 차 시장 매물은 창고 빈 자리보다 많다");
 
-            foreach (var material in ShopCatalog.TradeMaterials) Assert.IsTrue(s.SetBuyMax(material).Ok);
+            foreach (var material in ShopCatalog.CraftMaterials) Assert.IsTrue(s.SetBuyMax(material).Ok);
             var draft = s.BuyDraft;
             Assert.AreEqual(free, draft.TotalUnits, "총 수량은 창고 빈 자리에서 멈춘다");
             Assert.AreEqual(draft.WarehouseCapacity, draft.WarehouseUsedAfter);
@@ -96,10 +97,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.ConfirmBuy().Ok);
             Assert.AreEqual(0, s.Shop.Warehouse.Overflow, "매입으로는 과적이 생기지 않는다");
             Assert.AreEqual(0, s.Shop.Workshop.Used, "작업장은 건드리지 않는다");
-            foreach (var material in ShopCatalog.TradeMaterials) Assert.AreEqual(0, s.Shop.ItemOf(material).InWorkshop);
+            foreach (var material in ShopCatalog.CraftMaterials) Assert.AreEqual(0, s.Shop.ItemOf(material).InWorkshop);
 
             // 창고가 찼으면 더 담을 수 없다.
-            foreach (var material in ShopCatalog.TradeMaterials) Assert.IsTrue(s.SetBuyMax(material).Ok);
+            foreach (var material in ShopCatalog.CraftMaterials) Assert.IsTrue(s.SetBuyMax(material).Ok);
             Assert.AreEqual(0, s.BuyDraft.TotalUnits);
         }
 
@@ -149,7 +150,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual((int)Math.Min(ironQuota, (500 - otherCost) / ironPrice), ironMax);
 
             // 어떤 순서로 [Max]를 눌러도 총비용은 골드를 넘지 않는다.
-            foreach (var material in ShopCatalog.TradeMaterials) s.SetBuyMax(material);
+            foreach (var material in ShopCatalog.CraftMaterials) s.SetBuyMax(material);
             Assert.LessOrEqual(s.BuyDraft.TotalCost, 500);
             Assert.IsTrue(s.BuyDraft.CanConfirm.Ok);
         }
@@ -248,7 +249,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Shop.Warehouse.Damaged, "습격으로 창고가 손상됐다");
             Assert.AreEqual(600, s.Shop.Gold);
 
-            foreach (var material in ShopCatalog.TradeMaterials) s.SetBuyMax(material);
+            foreach (var material in ShopCatalog.CraftMaterials) s.SetBuyMax(material);
             Assert.Greater(s.BuyDraft.TotalCost, 400, "예산이 매물보다 먼저 걸린다");
             Assert.LessOrEqual(s.BuyDraft.TotalCost, 600);
 
@@ -280,7 +281,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         [Test]
-        public void ManaStone_is_not_a_buy_line_but_the_session_still_buys_it_when_asked()
+        public void ManaStone_is_the_last_buy_line_and_the_session_buys_it_like_any_material()
         {
             var rig = SessionTestFactory.NewRig();
             var s = rig.Session;
@@ -289,13 +290,13 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(200, mana.Price);
             Assert.Greater(mana.AvailableToBuy, 1);
 
-            // 거래 탭 줄에는 없다(UI가 마석 카드를 만들지 않는다).
-            foreach (var line in s.BuyDraft.Lines) Assert.AreNotEqual(ItemId.ManaStone, line.Material);
-            Assert.Throws<ArgumentException>(() => s.BuyDraft.LineOf(ItemId.ManaStone));
+            // 마석은 R&D 연구비라 매입 줄의 맨 마지막에 있다.
+            Assert.AreEqual(ItemId.ManaStone, s.BuyDraft.Lines[s.BuyDraft.Lines.Count - 1].Material);
+            Assert.AreEqual(0, s.BuyDraft.LineOf(ItemId.ManaStone).Quantity, "LineOf로도 찾는다");
 
             long gold = s.Shop.Gold;
             Assert.IsTrue(s.SetBuy(ItemId.ManaStone, 2).Ok, "도메인이 지원하므로 세션도 막지 않는다");
-            Assert.AreEqual(2, s.BuyDraft.TotalUnits, "줄에는 없어도 합계는 초안 전체를 센다");
+            Assert.AreEqual(2, s.BuyDraft.TotalUnits);
             Assert.AreEqual(2L * mana.Price, s.BuyDraft.TotalCost);
             Assert.AreEqual(s.Shop.Warehouse.Used + 2, s.BuyDraft.WarehouseUsedAfter);
             Assert.IsTrue(s.BuyDraft.CanConfirm.Ok);

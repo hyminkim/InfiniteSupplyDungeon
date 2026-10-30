@@ -92,6 +92,31 @@ namespace InfiniteSupplyDungeon.App
                 DamagedWarehouseRate = t.DamagedWarehouseRate,
                 // 기타
                 InitialConsumptionRate = t.InitialConsumptionRate,
+                // R&D 연구소
+                RndWarehouseBaseCost = t.RndWarehouseBaseCost,
+                RndWarehouseCostStep = t.RndWarehouseCostStep,
+                RndWarehouseCapStep = t.RndWarehouseCapStep,
+                RndCounterBaseCost = t.RndCounterBaseCost,
+                RndCounterCostStep = t.RndCounterCostStep,
+                RndCounterCapStep = t.RndCounterCapStep,
+                RndCraftBaseCost = t.RndCraftBaseCost,
+                RndCraftCostStep = t.RndCraftCostStep,
+                RndCraftCapStep = t.RndCraftCapStep,
+                RndWeaponBaseCost = t.RndWeaponBaseCost,
+                RndWeaponCostStep = t.RndWeaponCostStep,
+                RndWeaponAtkStep = t.RndWeaponAtkStep,
+                RndArmorBaseCost = t.RndArmorBaseCost,
+                RndArmorCostStep = t.RndArmorCostStep,
+                RndArmorDefStep = t.RndArmorDefStep,
+                RndPotionBaseCost = t.RndPotionBaseCost,
+                RndPotionCostStep = t.RndPotionCostStep,
+                RndPotionHealStep = t.RndPotionHealStep,
+                RndQualityPriceScale = t.RndQualityPriceScale,
+                RndFuturesUnlockCost = t.RndFuturesUnlockCost,
+                RndFuturesBaseMultiplier = t.RndFuturesBaseMultiplier,
+                RndFuturesMultBaseCost = t.RndFuturesMultBaseCost,
+                RndFuturesMultCostStep = t.RndFuturesMultCostStep,
+                RndFuturesMultStep = t.RndFuturesMultStep,
             };
         }
 
