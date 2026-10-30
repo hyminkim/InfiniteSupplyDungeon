@@ -47,6 +47,13 @@ When asked a planning/design question, read `@Docs/프로젝트_개요.md` first
 When creating a new script or deciding which layer it belongs in, read `@Docs/스크립트_구조.md` first.
 The source of truth is `Docs/스크립트 관계도 v4 (레이어 구조).canvas`; update the md whenever the canvas changes.
 
+## UI Verification (Play Mode)
+
+- Judge UI layout in the **Simulator view** with **iPhone 12** (1170x2532) or **iPad 6th gen** (1536x2048). The Game view's aspect is unreliable, so never conclude layout (clipping, scrolling, sizes) from it.
+- Measure real values with `execute_code` while the simulator device is active: ScrollRect viewport vs content height, card/button RectTransform sizes. `Screen.width/height` follow the selected simulator device (iPhone 12 seen as 1170x2532). Use screenshots only as a supplement.
+- If the Simulator window can't be switched or captured through MCP, say so and ask the user to select the device. Do not silently fall back to the Game view.
+- Check both devices when a layout change affects panel/card sizes: the 4:3 iPad gives a much shorter canvas (~1440 units tall) than the phone (~2337).
+
 ## Commits
 
 - Right before committing, ask the user what scope (which files/how much) to include in this commit. Never stage everything blindly with `git add -A` etc.

@@ -199,7 +199,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // MAX 글자가 박힌 버튼 그림은 가로로 긴 9-슬라이스라, 84×54 칸에 늘리면 글자가 찌그러진다 → 빈 버튼 + 글자로 만든다.
             var maxButton = BuildBlankButton(controls, "Max", 296f, by, 84f, bh, "MAX");
 
-            var slider = compact ? BuildSlider(controls, 0f, 98f, 380f, 58f) : BuildSlider(controls, 0f, 126f, 380f, 80f);
+            var slider = compact ? BuildSlider(controls, 0f, 98f, 380f, 58f, 34f) : BuildSlider(controls, 0f, 126f, 380f, 80f, 34f);
 
             var footerCaption = Label(controls, "FooterCaption", 0f, compact ? 158f : 208f, 190f, compact ? 16f : 0f, "", compact ? 20 : 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
             var footerValue = Label(controls, "FooterValue", 180f, compact ? 156f : 204f, 200f, compact ? 8f : 8f, "", compact ? 26 : 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
@@ -288,11 +288,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             return rect.gameObject.AddComponent<RepeatButton>();
         }
 
-        static Slider BuildSlider(RectTransform parent, float x, float y, float w, float h)
+        /// <param name="hitExtraBottom">슬라이더 모양은 그대로 두고, 아래쪽(푸터 글자 자리)까지 투명한 터치 영역을 늘린다.</param>
+        static Slider BuildSlider(RectTransform parent, float x, float y, float w, float h, float hitExtraBottom = 0f)
         {
             var rect = NewRect("Slider", parent);
             TL(rect, x, y, w, h);
             var slider = rect.gameObject.AddComponent<Slider>();
+
+            if (hitExtraBottom > 0f)
+            {
+                var hitRect = NewRect("HitArea", rect);
+                hitRect.anchorMin = Vector2.zero;
+                hitRect.anchorMax = Vector2.one;
+                hitRect.offsetMin = new Vector2(0f, -hitExtraBottom);
+                hitRect.offsetMax = Vector2.zero;
+                var hit = hitRect.gameObject.AddComponent<Image>();
+                hit.color = new Color(1f, 1f, 1f, 0f);
+                hit.raycastTarget = true;
+            }
 
             var background = NewRect("Background", rect);
             background.anchorMin = new Vector2(0f, 0.5f);
