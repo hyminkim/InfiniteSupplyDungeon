@@ -243,7 +243,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(layout, "panel", panel);
             SetRef(layout, "nav", (RectTransform)nav.transform);
             SetFloat(layout, "panelMinHeight", 760f); // 카드는 ScrollRect 안에 있어 패널이 낮으면 스크롤된다
-            SetFloat(layout, "panelShare", 0.5f); // 일러스트 : 패널 = 1 : 1
+            SetFloat(layout, "panelShare", 0.6f); // 일러스트 : 패널 = 2 : 3
 
             SetRef(screen, "topBar", topBar);
             SetRef(screen, "nav", nav);

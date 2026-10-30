@@ -22,7 +22,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("내비 위쪽 공간 중 패널이 차지하는 비율. 0.5면 일러스트 : 패널 = 1 : 1.")]
         [Range(0.3f, 0.7f)] [SerializeField] float panelShare = 0.5f;
         [Tooltip("카드 4장 + 요약 줄이 스크롤 없이 들어가는 패널 높이. 화면이 낮으면 일러스트 최소 높이를 지키는 선까지만 늘린다.")]
-        [SerializeField] float panelFitHeight = 1030f;
+        [SerializeField] float panelFitHeight = 1200f;
         [SerializeField] float illustrationMinHeight = 380f;
         [SerializeField] float topBarHeight = 150f;
 

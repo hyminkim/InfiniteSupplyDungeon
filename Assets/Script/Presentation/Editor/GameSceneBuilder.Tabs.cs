@@ -20,8 +20,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         static readonly Color Warn = new Color32(0xE0, 0x5A, 0x4A, 0xFF);
         static readonly Color LineColor = new Color(1f, 0.85f, 0.55f, 0.18f);
 
-        const float CardHeight = 195f;
-        const float CompactCardHeight = 152f; // 거래 탭 전용: 카드 5장이 스크롤 없이 들어가도록
+        const float CardHeight = 240f;
+        const float CompactCardHeight = 190f; // 거래 탭 전용: 카드 5장이 스크롤 없이 들어가도록 (패널 1200 기준 뷰포트 1049)
         const float SummaryHeight = 140f;
 
         // ── 탭 호스트 ───────────────────────────────────────────
@@ -181,8 +181,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 오른쪽: 수량 조작
             var controls = NewRect("Controls", root);
-            if (compact) TR(controls, 18f, 6f, 380f, 142f); else TR(controls, 18f, 8f, 380f, 180f);
-            float by = compact ? 26f : 32f, bh = compact ? 46f : 54f;
+            if (compact) TR(controls, 18f, 6f, 380f, 190f); else TR(controls, 18f, 8f, 380f, 240f);
+            float by = compact ? 26f : 34f, bh = compact ? 68f : 84f;
 
             var caption = Label(controls, "Caption", 0f, 0f, 380f, compact ? 26f : 30f, "", compact ? 22 : 24, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
 
@@ -199,10 +199,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // MAX 글자가 박힌 버튼 그림은 가로로 긴 9-슬라이스라, 84×54 칸에 늘리면 글자가 찌그러진다 → 빈 버튼 + 글자로 만든다.
             var maxButton = BuildBlankButton(controls, "Max", 296f, by, 84f, bh, "MAX");
 
-            var slider = compact ? BuildSlider(controls, 0f, 76f, 380f, 30f) : BuildSlider(controls, 0f, 92f, 380f, 36f);
+            var slider = compact ? BuildSlider(controls, 0f, 98f, 380f, 58f) : BuildSlider(controls, 0f, 126f, 380f, 80f);
 
-            var footerCaption = Label(controls, "FooterCaption", 0f, compact ? 108f : 134f, 190f, compact ? 32f : 38f, "", compact ? 20 : 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var footerValue = Label(controls, "FooterValue", 180f, compact ? 106f : 130f, 200f, compact ? 36f : 44f, "", compact ? 26 : 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var footerCaption = Label(controls, "FooterCaption", 0f, compact ? 158f : 208f, 190f, compact ? 16f : 0f, "", compact ? 20 : 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var footerValue = Label(controls, "FooterValue", 180f, compact ? 156f : 204f, 200f, compact ? 8f : 8f, "", compact ? 26 : 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
 
             Refs(card,
                 ("tile", tileRect.GetComponent<SkinImage>()),
@@ -318,12 +318,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(fill, SkinKeys.SliderFill, true);
 
             var handleArea = NewRect("Handle Slide Area", rect);
-            Stretch(handleArea, 14f, 0f, 14f, 0f);
+            Stretch(handleArea, 26f, 0f, 26f, 0f);
             var handle = NewRect("Handle", handleArea);
             handle.anchorMin = new Vector2(0f, 0f);
             handle.anchorMax = new Vector2(0f, 1f);
             handle.pivot = new Vector2(0.5f, 0.5f);
-            handle.sizeDelta = new Vector2(30f, 0f);
+            handle.sizeDelta = new Vector2(52f, 0f);
             var handleImage = AddImage(handle, SkinKeys.SliderKnob, false);
             handleImage.preserveAspect = true;
             handleImage.raycastTarget = true;
