@@ -6,7 +6,7 @@
 ### 목차
 1. 수집 서버 만들기
 2. 로그 헤더 종류
-3. 프로필 봇(모방 봇) 사용 방법
+3. 프로필 봇(모방 봇), 리플레이 봇 사용 방법
 
 ## 1. 수집 서버 만들기 (최초 1회)
 
@@ -61,7 +61,7 @@ curl -L -H "Content-Type: text/plain" -d '{"token":"<TOKEN>","installId":"test",
 
 초안(슬라이더) 조작은 기록하지 않고, 거절된 명령도 기록하지 않는다. 앱이 강제로 꺼져 마지막 줄이 잘려도 분석기는 그 줄만 건너뛴다.
 
-## 3. 기록 회수 → 프로필 봇
+## 3. 기록 회수 → 프로필 봇(4번은 리플레이 봇)
 
 1. Drive 폴더의 `*.jsonl`을 모두 내려받아 `Tools/Sim/logs/`에 넣는다(이 폴더는 `.gitignore`라 커밋되지 않는다 — 플레이어 데이터이므로 올리지 말 것).
 2. 분석해서 프로필을 만든다(요약이 콘솔에 나온다).
@@ -84,8 +84,12 @@ curl -L -H "Content-Type: text/plain" -d '{"token":"<TOKEN>","installId":"test",
    dotnet run --project Tools/Sim/Sim.Runner -- --bot replay --log Tools/Sim/logs/<파일>.jsonl --summary-only
    ```
 
-   기록의 시드·확정 명령을 그대로 다시 실행해 아침·정산 값을 대조하고 마지막에 한 줄을 낸다: `replay: days=21/21 result=MATCH`(종료 코드 0) 또는
-   `replay: result=DIVERGED day=5 phase=ShopOps field=... expected=... actual=...`(처음 어긋난 지점, 종료 코드 1). 같은 빌드·같은 밸런스·같은 사건 설정이면 MATCH여야 하고,
-   어긋나면 밸런스 변경(`paramsHash differs` 경고)이나 결정성 깨짐을 의심한다. `--set`으로 밸런스를 바꿔 같은 행동을 재생하면 어디서부터 달라지는지 볼 수 있다.
+   기록의 시드·확정 명령을 그대로 다시 실행해 아침·정산 값을 대조하고 마지막에 한 줄을 낸다: 
+   `replay: days=21/21 result=MATCH`(종료 코드 0) 또는
+   `replay: result=DIVERGED day=5 phase=ShopOps field=... expected=... actual=...`(처음 어긋난 지점, 종료 코드 1). 
+   같은 빌드·같은 밸런스·같은 사건 설정이면 MATCH여야 하고, 
+   어긋나면 밸런스 변경(`paramsHash differs` 경고)이나 결정성 깨짐을 의심한다. 
+   (즉, result=MATCH가 안 뜨면 현재 시험중인 빌드와 로그가 수행된 빌드가 다를 가능성이 높음)
+   `--set`으로 밸런스를 바꿔 같은 행동을 재생하면 어디서부터 달라지는지 볼 수 있다.
 
-실제 로그 없이 파이프라인만 시험하려면 `--record-log Tools/Sim/out/smart.jsonl`을 아무 봇 실행에 붙이면 같은 형식의 기록이 만들어진다.
+실제 로그 없이 파이프라인만 시험하려면 `Tools/Sim/out/smart.jsonl`을 아무 봇 실행에 붙이면 같은 형식의 기록이 만들어진다.
