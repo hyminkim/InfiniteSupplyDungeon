@@ -135,6 +135,29 @@ Rumour text is in the snapshot (`RumourView.Text`), so a view needs no table for
 re-reads the snapshots, so the data (and the number of controls drawn) can change between IMGUI's Layout and Repaint passes, which throws.
 Queue the click and run it in `Update` instead, and draw from cached snapshots. `Presentation/DebugSessionView.cs` does exactly this.
 
+## Play log (`ActionApplied`, `PlayLogRecorder`)
+
+`session.ActionApplied` (`event Action<PlayAction>`) fires once per **successful confirmed command**, just before `Changed`:
+`ConfirmBuy`, `ConfirmCraft`, `ConfirmDisplay`, `SetCounterNow`, `Discard`, `RepairWarehouse`, `Research`, `OpenBusiness`, `Continue`.
+Draft edits (`SetBuy`, `SetCraft`, `SetDisplay`, ...) and rejected commands never fire it. `PlayAction` is immutable:
+`Kind`, `Day` and `Phase` (both **before** the command), `Items` (Buy = bought materials, Craft = material units loaded, Display = final counter amount of all 4 products,
+CounterNow = that product's final counter amount, Discard = item and quantity), `Research` (`ResearchId?`), `Cost` (Buy = total spent, Repair = repair cost).
+
+`Session/PlayLog/PlayLogRecorder(session, header, IPlayLogSink sink, Func<long> clockMs)` listens to `ActionApplied` and `Changed` (phase transitions) and
+writes one JSON object per line (`PlayLogJson`, no System.Text.Json in Unity). Only snapshot-visible values are logged, never hidden ones (danger, population, guild, ...). Line types (`PlayLogKeys.FormatVersion` = 1):
+
+| `t` | When | Fields |
+|---|---|---|
+| `header` | construction | `v, installId, sessionId, build, platform, seed, paramsHash, startedUtc` |
+| `morning` | entering ShopOps (also at construction) | `day, gold, wh{used,cap,base,damaged,repairCost}, counter{used,cap}, workshop{used,cap}, items{Item:[warehouse,counter,workshop]}, quote{Item:[price,availableToBuy]}, mana` |
+| `act` | each `ActionApplied` | `day, phase, k (PlayActionKind), items{Item:qty}, cost, research (only Research), ms` (ms = since entering the current phase) |
+| `result` | entering Settlement | `day, revenue, purchaseCost, upkeepPaid, upkeepUnpaid, otherCost, gold, sold{}, crafted{}` |
+| `night` | entering Night (then `sink.Flush()`) | `day, grade` |
+| `end` | `WriteEnd(reason)` | `day, phase, reason` (then flush) |
+
+`PlayLogHeader.ComputeParamsHash(SimulationParameters)` fingerprints all public parameters (FNV-1a 64-bit hex) so logs from different balance builds can be told apart.
+`Sim.Runner --record-log file.jsonl` attaches a recorder to any bot run; `--analyze` / `--bot profile` consume these files (see `Tools/PlayLog/README.md`).
+
 ## Headless use
 
 `Tools/Sim/Sim.Runner` drives the game purely through `GameSession` (bots use the same drafts and confirms a UI would).

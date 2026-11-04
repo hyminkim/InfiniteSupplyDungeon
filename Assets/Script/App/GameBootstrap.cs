@@ -27,6 +27,9 @@ namespace InfiniteSupplyDungeon.App
         [Tooltip("켜면 시작할 때마다 무작위 시드를 쓴다(시드는 로그에 남는다).")]
         [SerializeField] bool randomizeSeed = false;
 
+        [Tooltip("플레이 기록 수집(선택). 비어 있으면 기록하지 않는다. 동의한 경우에만 동작한다.")]
+        [SerializeField] PlayLogService playLog;
+
         readonly List<ISessionView> boundViews = new List<ISessionView>();
 
         /// <summary>지금 돌고 있는 세션. 개발 도구·검증용 읽기 전용 접근이다. Start 전이거나 꺼졌으면 null.</summary>
@@ -60,6 +63,8 @@ namespace InfiniteSupplyDungeon.App
 
             var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, null, events);
             Session = new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
+
+            if (playLog != null) playLog.Attach(Session, useSeed, parameters);
 
             foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (behaviour is ISessionView view) boundViews.Add(view);

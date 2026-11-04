@@ -64,6 +64,12 @@ namespace InfiniteSupplyDungeon.Session
         public event Action Changed;
 
         /// <summary>
+        /// 성공한 "확정" 명령마다 한 번, <see cref="Changed"/>보다 먼저 터진다(플레이 기록용). 초안(SetBuy 등)과 거절된 명령에서는 터지지 않는다.
+        /// <see cref="PlayAction.Day"/>·<see cref="PlayAction.Phase"/>는 명령을 받기 전 값이다.
+        /// </summary>
+        public event Action<PlayAction> ActionApplied;
+
+        /// <summary>
         /// 새 시뮬레이션을 받아 1일차 <see cref="GamePhase.ShopOps"/>에서 시작한다. 아직 <c>Initialize</c>하지 않았으면 여기서 한다.
         /// <paramref name="presentationSeed"/>는 연출용 난수(손님 수)의 시드다 — 시뮬레이션 난수와는 별개다.
         /// <paramref name="villageName"/>·<paramref name="shopName"/>은 소문 글의 자리표시자를 채울 이름이다(비면 기본값).
@@ -128,6 +134,8 @@ namespace InfiniteSupplyDungeon.Session
             var check = CanContinue();
             if (!check.Ok) return check;
 
+            int dayBefore = Day;
+            var phaseBefore = phase;
             switch (phase)
             {
                 case GamePhase.Business:
@@ -140,6 +148,7 @@ namespace InfiniteSupplyDungeon.Session
                     EndNight();
                     break;
             }
+            Emit(PlayActionKind.Continue, day: dayBefore, from: phaseBefore);
             return Succeed();
         }
 
@@ -158,6 +167,8 @@ namespace InfiniteSupplyDungeon.Session
             var check = CanOpenBusiness();
             if (!check.Ok) return check;
 
+            int dayBefore = Day;
+
             // ★ 연출용 손님 수. 시뮬레이션 rng가 아니라 presentationRng로 뽑는다.
             // 사용자 승인 하에 일부러 거칠게 노출한다: N = uniform[pop/2, pop]이고 밖으로 나가는 것은 1 + N/100뿐이다(N도 인구도 아니다).
             int pop = sim.Adventurers.Count;
@@ -170,6 +181,7 @@ namespace InfiniteSupplyDungeon.Session
             business = BuildBusinessReport(result, quoteToday, customers);
             ResetDrafts(); // 제작이 끝난 뒤라야 진열 초안이 정산 시작 시점의 매대를 본다.
             phase = GamePhase.Business;
+            Emit(PlayActionKind.OpenBusiness, day: dayBefore, from: GamePhase.ShopOps);
             return Succeed();
         }
 
@@ -256,6 +268,7 @@ namespace InfiniteSupplyDungeon.Session
 
             sim.Discard(item, quantity);
             ClampDrafts();
+            Emit(PlayActionKind.Discard, Lines(new ItemAmount(item, quantity)));
             return Succeed();
         }
 
@@ -270,8 +283,10 @@ namespace InfiniteSupplyDungeon.Session
             var error = sim.CanRepair();
             if (error != DomainError.None) return CommandResult.Fail(error);
 
-            otherCostToday += sim.Repair();
+            long repairCost = sim.Repair();
+            otherCostToday += repairCost;
             ClampDrafts();
+            Emit(PlayActionKind.Repair, cost: repairCost);
             return Succeed();
         }
 
@@ -291,12 +306,23 @@ namespace InfiniteSupplyDungeon.Session
 
             sim.PerformResearch(id);
             ClampDrafts(); // 창고 용량이 늘었으니 초안 상한이 바뀐다.
+            Emit(PlayActionKind.Research, research: id);
             return Succeed();
         }
 
         // ── 내부 ─────────────────────────────────────────────────
 
         static bool IsKnownResearch(ResearchId id) => (int)id >= 0 && (int)id < ResearchIds.Count;
+
+        // 확정 명령을 기록용으로 알린다. day/from을 안 주면 지금 값(전이가 없는 명령은 전후가 같다).
+        void Emit(PlayActionKind kind, IReadOnlyList<ItemAmount> items = null, ResearchId? research = null, long cost = 0,
+            int? day = null, GamePhase? from = null)
+        {
+            if (ActionApplied == null) return;
+            ActionApplied(new PlayAction(kind, day ?? Day, from ?? phase, items, research, cost));
+        }
+
+        static IReadOnlyList<ItemAmount> Lines(params ItemAmount[] lines) => Array.AsReadOnly(lines);
 
         // 성공한 명령의 마무리: Changed를 정확히 한 번 알리고 성공을 돌려준다.
         CommandResult Succeed()

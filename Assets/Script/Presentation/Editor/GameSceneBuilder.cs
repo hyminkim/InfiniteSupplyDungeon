@@ -75,6 +75,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetInt(bootstrap, "seed", 20260911);
             SetBool(bootstrap, "randomizeSeed", false);
 
+            // 플레이 기록 수집(동의한 경우에만 동작). 설정 에셋이 없어도 기록은 되고 업로드만 건너뛴다.
+            var playLogConfig = AssetDatabase.LoadAssetAtPath<PlayLogConfig>("Assets/Script/Data/PlayLogConfig.asset");
+            if (playLogConfig == null) Debug.LogWarning("[GameSceneBuilder] PlayLogConfig.asset 이 없어 업로드 설정 없이 만든다.");
+            var playLogService = bootstrapObject.AddComponent<PlayLogService>();
+            SetRef(playLogService, "config", playLogConfig);
+            SetRef(bootstrap, "playLog", playLogService);
+
             CreateSkinProvider();
             CreateEventSystem();
 

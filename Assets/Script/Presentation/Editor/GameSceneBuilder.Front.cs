@@ -154,6 +154,55 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(creditsLabel, 16f, 6f, 16f, 6f);
             AddText(creditsLabel, "크레딧", 34, Bright, TextAlignmentOptions.Midline, true);
 
+            // 플레이 기록 동의 팝업(첫 실행에만 켜진다). 버튼 위, 페이드 아래에 둔다. 처음에는 꺼 둔다.
+            var consent = NewRect("ConsentPanel", canvasRect);
+            Stretch(consent);
+            var consentDim = consent.gameObject.AddComponent<Image>();
+            consentDim.color = new Color(0f, 0f, 0f, 0.7f);
+            consentDim.raycastTarget = true; // 뒤의 버튼·터치를 막는다.
+
+            var consentBox = NewRect("Box", consent);
+            PlaceCentered(consentBox, Vector2.zero, new Vector2(900f, 1000f), new Vector2(0.5f, 0.5f));
+            AddImage(consentBox, SkinKeys.PanelFrame, true).raycastTarget = true;
+
+            var consentTitle = NewRect("Title", consentBox);
+            Anchor(consentTitle, 0f, 1f, 1f, 1f);
+            consentTitle.pivot = new Vector2(0.5f, 1f);
+            consentTitle.offsetMin = new Vector2(50f, -170f);
+            consentTitle.offsetMax = new Vector2(-50f, -60f);
+            AddText(consentTitle, "플레이 기록 수집 안내", 46, Bright, TextAlignmentOptions.Midline, true);
+
+            var consentBody = NewRect("Body", consentBox);
+            Stretch(consentBody, 70f, 230f, 70f, 180f);
+            var consentBodyText = AddText(consentBody,
+                "이 데모는 밸런스 조정을 위해 익명 플레이 기록을 수집합니다.\n\n" +
+                "수집 항목: 매일의 거래·제작·진열 선택, 골드와 재고, 결과\n" +
+                "수집하지 않음: 이름, 연락처, 기기 정보, 위치\n\n" +
+                "거부해도 게임은 똑같이 즐길 수 있습니다.",
+                34, Cream, TextAlignmentOptions.TopLeft, false);
+            consentBodyText.textWrappingMode = TextWrappingModes.Normal;
+            consentBodyText.lineSpacing = 10f;
+
+            Button MakeConsentButton(string name, string label, float x)
+            {
+                var rect = NewRect(name, consentBox);
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.anchoredPosition = new Vector2(x, 70f);
+                rect.sizeDelta = new Vector2(360f, 100f);
+                var image = AddImage(rect, SkinKeys.BtnBlank, true);
+                image.raycastTarget = true;
+                var button = rect.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                var labelRect = NewRect("Label", rect);
+                Stretch(labelRect, 16f, 6f, 16f, 6f);
+                AddText(labelRect, label, 40, Bright, TextAlignmentOptions.Midline, true);
+                return button;
+            }
+            var consentAgree = MakeConsentButton("AgreeButton", "동의", -200f);
+            var consentDecline = MakeConsentButton("DeclineButton", "거부", 200f);
+            consent.gameObject.SetActive(false);
+
             var fadeRect = NewRect("Fade", canvasRect);
             Stretch(fadeRect);
             var fadeImage = fadeRect.gameObject.AddComponent<Image>();
@@ -167,6 +216,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "creditsButton", creditsButton);
             SetRef(screen, "fade", fadeImage);
             SetRef(screen, "layered", layered);
+            SetRef(screen, "consentPanel", consent.gameObject);
+            SetRef(screen, "consentAgree", consentAgree);
+            SetRef(screen, "consentDecline", consentDecline);
 
             FinishFrontScene(scene, canvasRect, fitter, TitleScenePath);
         }

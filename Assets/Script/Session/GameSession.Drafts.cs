@@ -56,6 +56,8 @@ namespace InfiniteSupplyDungeon.Session
             var check = ValidateBuyDraft();
             if (!check.Ok) return check;
 
+            var boughtLines = new List<ItemAmount>();
+            long spent = 0;
             foreach (var material in ItemIds.Materials)
             {
                 int quantity = buyDraft[(int)material];
@@ -67,6 +69,8 @@ namespace InfiniteSupplyDungeon.Session
                 long cost = sim.Buy(material, quantity);
                 purchaseCostByMaterial[(int)material] += cost;
                 purchaseQuantityByMaterial[(int)material] += quantity;
+                boughtLines.Add(new ItemAmount(material, quantity));
+                spent += cost;
                 averageCost[(int)material] = held + quantity > 0
                     ? (averageCost[(int)material] * held + (double)price * quantity) / (held + quantity)
                     : 0;
@@ -74,6 +78,7 @@ namespace InfiniteSupplyDungeon.Session
 
             Array.Clear(buyDraft, 0, buyDraft.Length);
             ClampDrafts();
+            Emit(PlayActionKind.Buy, boughtLines.AsReadOnly(), cost: spent);
             return Succeed();
         }
 
@@ -168,14 +173,18 @@ namespace InfiniteSupplyDungeon.Session
             var check = ValidateCraftDraft();
             if (!check.Ok) return check;
 
+            var craftLines = new List<ItemAmount>();
             foreach (var material in ItemIds.Materials)
             {
                 int quantity = craftDraft[(int)material];
-                if (quantity > 0) sim.LoadWorkshop(material, quantity / InputCountOf(material)); // 초안은 재료 개수, 작업장은 가공 횟수
+                if (quantity <= 0) continue;
+                sim.LoadWorkshop(material, quantity / InputCountOf(material)); // 초안은 재료 개수, 작업장은 가공 횟수
+                craftLines.Add(new ItemAmount(material, quantity)); // 기록은 재료 개수 단위
             }
 
             Array.Clear(craftDraft, 0, craftDraft.Length);
             ClampDrafts();
+            Emit(PlayActionKind.Craft, craftLines.AsReadOnly());
             return Succeed();
         }
 
@@ -258,6 +267,7 @@ namespace InfiniteSupplyDungeon.Session
             }
             ResetDisplayDraft();
             ClampDrafts();
+            Emit(PlayActionKind.CounterNow, Lines(new ItemAmount(product, sim.Shop.CounterOf(product))));
             return Succeed();
         }
 
@@ -296,8 +306,12 @@ namespace InfiniteSupplyDungeon.Session
             var error = ApplyDisplayDraft();
             if (error != DomainError.None) return CommandResult.Fail(error);
 
+            var targets = new List<ItemAmount>();
+            foreach (var product in ItemIds.Products) targets.Add(new ItemAmount(product, sim.Shop.CounterOf(product)));
+
             ResetDisplayDraft();
             ClampDrafts();
+            Emit(PlayActionKind.Display, targets.AsReadOnly());
             return Succeed();
         }
 

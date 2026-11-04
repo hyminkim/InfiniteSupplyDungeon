@@ -19,6 +19,10 @@ namespace Sim.Runner
     /// --set Name=Value(반복 가능, 배열은 Name[ItemId]=Value)로 SimulationParameters를 덮어쓰고,
     /// 사건은 기본으로 켜진다: --events <path>는 content.json 경로(기본 Docs/콘텐츠테이블/content.json), --events off는 사건 없이 돌린다(옛 동작).
     /// 사건이 켜져 있으면 CSV 끝에 eventsStarted/eventsActive 열이 붙고 요약에 `events:` 줄이 더해진다.
+    ///
+    /// 플레이 기록(Tools/PlayLog): --record-log <file.jsonl>은 어떤 봇 실행에도 PlayLogRecorder를 붙여 실제 앱과 같은 형식으로 기록한다.
+    ///   dotnet run --project Tools/Sim/Sim.Runner -- --analyze <log dir|file> --profile-out Tools/Sim/out/profile.json [--platform Android] [--player <installId>]
+    /// 로 기록을 일 템플릿(profile.json)으로 바꾸고(시뮬레이션은 돌리지 않는다), --bot profile --profile profile.json 이 그 습관을 흉내 낸다.
     /// --summary-only는 CSV를 쓰지 않는다. 요약 끝의 `metrics:` 줄은 key=value 목록이라 스크립트가 바로 읽는다.
     /// </summary>
     public static class Program
@@ -39,6 +43,12 @@ namespace Sim.Runner
             public readonly List<string> Sets = new List<string>();
             public string Preset;
             public string EventsPath; // null = 기본 content.json, "off" = 사건 끄기
+            public string RecordLogPath;
+            public string AnalyzePath;
+            public string ProfileOutPath;
+            public string ProfilePath;
+            public string Platform;
+            public string Player;
         }
 
         /// <summary>
@@ -59,14 +69,51 @@ namespace Sim.Runner
             if (options == null)
             {
                 Console.Error.WriteLine(error);
-                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader] [--out file.csv] [--summary-only] [--preset spec] [--events <content.json>|off] [--set Name=Value]...");
+                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader|profile] [--profile profile.json] [--record-log file.jsonl] [--out file.csv] [--summary-only] [--preset spec] [--events <content.json>|off] [--set Name=Value]...");
+                Console.Error.WriteLine("       Sim.Runner --analyze <log dir|file> --profile-out profile.json [--platform X] [--player <installId>]");
                 return ExitBadArgs;
             }
 
-            IBot bot = CreateBot(options.BotName);
+            if (options.AnalyzePath != null)
+            {
+                if (options.ProfileOutPath == null)
+                {
+                    Console.Error.WriteLine("--analyze requires --profile-out <profile.json>");
+                    return ExitBadArgs;
+                }
+                try { return ProfileBuilder.Analyze(options.AnalyzePath, options.ProfileOutPath, options.Platform, options.Player); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    Console.Error.WriteLine($"error: {e.Message}");
+                    return ExitBadArgs;
+                }
+            }
+
+            Profile profile = null;
+            if (options.BotName == "profile")
+            {
+                if (options.ProfilePath == null || !File.Exists(options.ProfilePath))
+                {
+                    Console.Error.WriteLine($"error: --bot profile needs --profile <profile.json> (got '{options.ProfilePath ?? "none"}')");
+                    return ExitBadArgs;
+                }
+                try { profile = Profile.Load(options.ProfilePath); }
+                catch (Exception e) when (e is System.Text.Json.JsonException || e is KeyNotFoundException || e is InvalidOperationException || e is IOException)
+                {
+                    Console.Error.WriteLine($"error: cannot load profile {options.ProfilePath}: {e.Message}");
+                    return ExitBadArgs;
+                }
+                if (profile.Templates.Count == 0)
+                {
+                    Console.Error.WriteLine($"error: profile {options.ProfilePath} has no templates");
+                    return ExitBadArgs;
+                }
+            }
+
+            IBot bot = CreateBot(options.BotName, profile, options.Seed);
             if (bot == null)
             {
-                Console.Error.WriteLine($"unknown bot '{options.BotName}' (idle|buyall|greedy|smart|trader)");
+                Console.Error.WriteLine($"unknown bot '{options.BotName}' (idle|buyall|greedy|smart|trader|profile)");
                 return ExitBadArgs;
             }
 
@@ -172,6 +219,24 @@ namespace Sim.Runner
                     case "--events":
                         options.EventsPath = value;
                         break;
+                    case "--record-log":
+                        options.RecordLogPath = value;
+                        break;
+                    case "--analyze":
+                        options.AnalyzePath = value;
+                        break;
+                    case "--profile-out":
+                        options.ProfileOutPath = value;
+                        break;
+                    case "--profile":
+                        options.ProfilePath = value;
+                        break;
+                    case "--platform":
+                        options.Platform = value;
+                        break;
+                    case "--player":
+                        options.Player = value;
+                        break;
                     default:
                         error = $"unknown option '{key}'";
                         return null;
@@ -180,7 +245,7 @@ namespace Sim.Runner
             return options;
         }
 
-        static IBot CreateBot(string name)
+        static IBot CreateBot(string name, Profile profile, int seed)
         {
             switch (name)
             {
@@ -189,6 +254,7 @@ namespace Sim.Runner
                 case "greedy": return new GreedyBot();
                 case "smart": return new SmartBot();
                 case "trader": return new TraderBot();
+                case "profile": return new ProfileBot(profile, seed);
                 default: return null;
             }
         }
@@ -198,6 +264,24 @@ namespace Sim.Runner
             EventDirector director = content?.CreateDirector(parameters);
             var sim = new EconomySimulation(parameters, new Random(options.Seed), null, null, director);
             var session = new GameSession(sim); // Initialize도 여기서 한다.
+
+            FilePlayLogSink logSink = null;
+            PlayLogRecorder recorder = null;
+            if (options.RecordLogPath != null)
+            {
+                logSink = new FilePlayLogSink(options.RecordLogPath);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                recorder = new PlayLogRecorder(session, new PlayLogHeader
+                {
+                    InstallId = "sim-" + bot.Name,
+                    SessionId = "sim-" + bot.Name + "-" + options.Seed.ToString(CultureInfo.InvariantCulture),
+                    Build = "sim",
+                    Platform = "Sim",
+                    Seed = options.Seed,
+                    ParamsHash = PlayLogHeader.ComputeParamsHash(parameters),
+                    StartedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                }, logSink, () => clock.ElapsedMilliseconds);
+            }
 
             StreamWriter csv = null;
             if (options.OutPath != null && !options.SummaryOnly)
@@ -255,6 +339,7 @@ namespace Sim.Runner
                         csv?.Flush();
                         Console.WriteLine($"INVARIANT VIOLATION on day {night.Day}: {violation}");
                         Console.WriteLine($"days={night.Day} bot={bot.Name} seed={options.Seed} ledger={(ledgerOk ? "OK" : "FAIL")}");
+                        recorder?.WriteEnd("violation");
                         return ExitViolation;
                     }
 
@@ -272,10 +357,13 @@ namespace Sim.Runner
                     }
                     csv?.WriteLine(Row(sim, night, business, quoteToday) + (director != null ? "," + eventsStarted + "," + eventsActive : ""));
                 }
+                recorder?.WriteEnd("completed");
             }
             finally
             {
                 csv?.Dispose();
+                recorder?.Dispose();
+                logSink?.Dispose();
             }
 
             var inv = CultureInfo.InvariantCulture;
