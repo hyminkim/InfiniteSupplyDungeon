@@ -28,16 +28,17 @@
 ```
 curl -L -H "Content-Type: text/plain" -d '{"token":"<TOKEN>","installId":"test","sessionId":"test-1","body":"{\"t\":\"header\"}\n"}' "<웹 앱 URL>"
 ```
+(테스트는 제가 해봐서 안 하셔도되는데 하실거면 git bash에서 하셔야됩니다!)
 
 `ok`가 돌아오고 Drive 폴더에 `test-1.jsonl`이 생기면 성공이다(`bad`면 토큰/ID 형식 문제). 브라우저로 URL을 열면 `alive`가 보인다.
 테스트 파일은 확인 후 폴더에서 지운다.
 
-## 2. 동아리 공지 문구 (예시)
+## 2. 동아리 공지 추천 문구
 
 > 이번 데모는 밸런스 조정을 위해 **익명 플레이 기록**을 수집합니다.
 > - 수집 항목: 하루마다의 상점 상태(골드·재고·시세)와 내가 한 행동(매입·제작·진열·수리·연구 등), 각 행동에 걸린 시간, 하루 결과. 무작위로 만든 설치 ID가 붙지만 이름·기기 정보·연락처 등 **개인정보는 전혀 수집하지 않습니다.**
 > - 첫 실행 때 뜨는 팝업에서 **[거부]** 를 누르면 기록도 전송도 하지 않습니다.
-> - 이후 마음이 바뀌면 앱을 지우고 다시 설치하면 팝업이 다시 뜹니다.
+> - 이후 마음이 바뀌면 앱을 지우고 다시 설치하면 팝업이 다시 뜹니다. (PC 판은 설정이 레지스트리에 남으므로, 지운 뒤 `HKCU\Software\<회사명>\<제품명>` 키를 삭제해야 다시 뜹니다.)
 > - 기록은 게임 밸런스를 보는 데에만 쓰고 외부에 공개하지 않습니다.
 
 ## 3. 기록 회수 → 프로필 봇
@@ -49,7 +50,8 @@ curl -L -H "Content-Type: text/plain" -d '{"token":"<TOKEN>","installId":"test",
    dotnet run --project Tools/Sim/Sim.Runner -- --analyze Tools/Sim/logs --profile-out Tools/Sim/out/profile.json
    ```
 
-   옵션: `--platform Android`(PC 테스트 판 제외), `--player <installId>`(한 사람만).
+   옵션: `--platform Android`(모바일만; PC 판은 `WindowsPlayer` 등으로 기록됨), `--player <installId>`(한 사람만).
+   PC와 모바일은 화면·조작이 달라 행동 습관이 다를 수 있으니, 프로필을 만들 때 플랫폼을 섞을지 나눌지 정하고 `--platform`으로 걸러 쓸 수 있도록 변경
 3. 프로필 봇으로 200일 시뮬레이션:
 
    ```
