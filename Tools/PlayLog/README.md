@@ -78,4 +78,14 @@ curl -L -H "Content-Type: text/plain" -d '{"token":"<TOKEN>","installId":"test",
    dotnet run --project Tools/Sim/Sim.Runner -- --bot profile --profile Tools/Sim/out/profile.json --days 200
    ```
 
+4. 로그 재생으로 결정성 확인 / 같은 행동을 다른 밸런스에 재생:
+
+   ```
+   dotnet run --project Tools/Sim/Sim.Runner -- --bot replay --log Tools/Sim/logs/<파일>.jsonl --summary-only
+   ```
+
+   기록의 시드·확정 명령을 그대로 다시 실행해 아침·정산 값을 대조하고 마지막에 한 줄을 낸다: `replay: days=21/21 result=MATCH`(종료 코드 0) 또는
+   `replay: result=DIVERGED day=5 phase=ShopOps field=... expected=... actual=...`(처음 어긋난 지점, 종료 코드 1). 같은 빌드·같은 밸런스·같은 사건 설정이면 MATCH여야 하고,
+   어긋나면 밸런스 변경(`paramsHash differs` 경고)이나 결정성 깨짐을 의심한다. `--set`으로 밸런스를 바꿔 같은 행동을 재생하면 어디서부터 달라지는지 볼 수 있다.
+
 실제 로그 없이 파이프라인만 시험하려면 `--record-log Tools/Sim/out/smart.jsonl`을 아무 봇 실행에 붙이면 같은 형식의 기록이 만들어진다.

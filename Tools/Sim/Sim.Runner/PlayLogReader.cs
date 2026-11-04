@@ -38,6 +38,9 @@ namespace Sim.Runner
     public sealed class ResultLine
     {
         public long Revenue, PurchaseCost, UpkeepPaid, UpkeepUnpaid, OtherCost, Gold;
+        /// <summary>완제품별 판매·제작 수량(옛 기록에는 없을 수 있다).</summary>
+        public readonly Dictionary<ItemId, int> Sold = new Dictionary<ItemId, int>();
+        public readonly Dictionary<ItemId, int> Crafted = new Dictionary<ItemId, int>();
     }
 
     /// <summary>한 플레이어의 하루: 아침 상태 + 그날의 확정 명령 + 결과.</summary>
@@ -142,11 +145,16 @@ namespace Sim.Runner
                                 break;
                             case "result":
                                 if (days.TryGetValue((int)Int(root, "day"), out var resDay))
-                                    resDay.Result = new ResultLine
+                                {
+                                    var res = new ResultLine
                                     {
                                         Revenue = Int(root, "revenue"), PurchaseCost = Int(root, "purchaseCost"), UpkeepPaid = Int(root, "upkeepPaid"),
                                         UpkeepUnpaid = Int(root, "upkeepUnpaid"), OtherCost = Int(root, "otherCost"), Gold = Int(root, "gold"),
                                     };
+                                    ReadCounts(root, "sold", res.Sold);
+                                    ReadCounts(root, "crafted", res.Crafted);
+                                    resDay.Result = res;
+                                }
                                 else result.Warnings++;
                                 break;
                             case "night":
@@ -207,6 +215,13 @@ namespace Sim.Runner
                 foreach (var p in items.EnumerateObject())
                     if (Enum.TryParse(p.Name, out ItemId item)) a.Items[item] = p.Value.GetInt32();
             return a;
+        }
+
+        static void ReadCounts(JsonElement root, string name, Dictionary<ItemId, int> into)
+        {
+            if (!root.TryGetProperty(name, out var obj) || obj.ValueKind != JsonValueKind.Object) return;
+            foreach (var p in obj.EnumerateObject())
+                if (Enum.TryParse(p.Name, out ItemId item)) into[item] = p.Value.GetInt32();
         }
 
         static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

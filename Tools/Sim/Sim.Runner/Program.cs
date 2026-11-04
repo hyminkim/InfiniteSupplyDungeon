@@ -23,6 +23,8 @@ namespace Sim.Runner
     /// 플레이 기록(Tools/PlayLog): --record-log <file.jsonl>은 어떤 봇 실행에도 PlayLogRecorder를 붙여 실제 앱과 같은 형식으로 기록한다.
     ///   dotnet run --project Tools/Sim/Sim.Runner -- --analyze <log dir|file> --profile-out Tools/Sim/out/profile.json [--platform Android] [--player <installId>]
     /// 로 기록을 일 템플릿(profile.json)으로 바꾸고(시뮬레이션은 돌리지 않는다), --bot profile --profile profile.json 이 그 습관을 흉내 낸다.
+    /// 재생: --bot replay --log <file.jsonl>은 기록된 한 판을 같은 시드·같은 명령으로 다시 실행해 아침·정산 값을 기록과 대조하고,
+    /// 처음 어긋난 날을 `replay: result=DIVERGED day=..` 한 줄로 보고한다(일치하면 `result=MATCH`, 종료 코드 0/1). --set으로 밸런스를 바꿔 같은 행동을 재생할 수도 있다.
     /// --summary-only는 CSV를 쓰지 않는다. 요약 끝의 `metrics:` 줄은 key=value 목록이라 스크립트가 바로 읽는다.
     /// </summary>
     public static class Program
@@ -49,6 +51,8 @@ namespace Sim.Runner
             public string ProfilePath;
             public string Platform;
             public string Player;
+            public string LogPath;
+            public int PresentationSeed; // GameSession 연출 시드. 재생에서만 0이 아닐 수 있다.
         }
 
         /// <summary>
@@ -69,7 +73,7 @@ namespace Sim.Runner
             if (options == null)
             {
                 Console.Error.WriteLine(error);
-                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader|profile] [--profile profile.json] [--record-log file.jsonl] [--out file.csv] [--summary-only] [--preset spec] [--events <content.json>|off] [--set Name=Value]...");
+                Console.Error.WriteLine("usage: Sim.Runner [--days N] [--seed S] [--bot idle|buyall|greedy|smart|trader|profile|replay] [--profile profile.json] [--record-log file.jsonl] [--log file.jsonl (--bot replay)] [--out file.csv] [--summary-only] [--preset spec] [--events <content.json>|off] [--set Name=Value]...");
                 Console.Error.WriteLine("       Sim.Runner --analyze <log dir|file> --profile-out profile.json [--platform X] [--player <installId>]");
                 return ExitBadArgs;
             }
@@ -110,10 +114,21 @@ namespace Sim.Runner
                 }
             }
 
-            IBot bot = CreateBot(options.BotName, profile, options.Seed);
+            PlaySessionLog replayLog = null;
+            if (options.BotName == "replay")
+            {
+                string loadError = LoadReplayLog(options, out replayLog);
+                if (loadError != null)
+                {
+                    Console.Error.WriteLine("error: " + loadError);
+                    return ExitBadArgs;
+                }
+            }
+
+            IBot bot = replayLog != null ? new ReplayBot(replayLog) : CreateBot(options.BotName, profile, options.Seed);
             if (bot == null)
             {
-                Console.Error.WriteLine($"unknown bot '{options.BotName}' (idle|buyall|greedy|smart|trader|profile)");
+                Console.Error.WriteLine($"unknown bot '{options.BotName}' (idle|buyall|greedy|smart|trader|profile|replay)");
                 return ExitBadArgs;
             }
 
@@ -153,6 +168,13 @@ namespace Sim.Runner
             {
                 Console.Error.WriteLine($"error: invalid parameter combination: {e.Message}");
                 return ExitBadArgs;
+            }
+
+            if (replayLog != null)
+            {
+                string hash = PlayLogHeader.ComputeParamsHash(parameters);
+                if (hash != replayLog.ParamsHash)
+                    Console.WriteLine($"WARNING: paramsHash differs (log={replayLog.ParamsHash} sim={hash}); divergence may come from balance changes");
             }
 
             ContentJsonLoader content = null;
@@ -237,12 +259,42 @@ namespace Sim.Runner
                     case "--player":
                         options.Player = value;
                         break;
+                    case "--log":
+                        options.LogPath = value;
+                        break;
                     default:
                         error = $"unknown option '{key}'";
                         return null;
                 }
             }
             return options;
+        }
+
+        // 재생 로그를 읽어 시드·일수를 옵션에 반영한다. 실패하면 사유 문자열, 성공하면 null.
+        static string LoadReplayLog(Options options, out PlaySessionLog log)
+        {
+            log = null;
+            if (options.LogPath == null) return "--bot replay needs --log <file.jsonl>";
+            PlayLogReader.Result read;
+            try { read = PlayLogReader.Read(options.LogPath); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return $"cannot read log {options.LogPath}: {e.Message}";
+            }
+            if (read.Sessions.Count == 0) return $"log {options.LogPath} has no session";
+            if (read.Sessions.Count > 1)
+                Console.WriteLine($"note: log has {read.Sessions.Count} sessions; replaying the first ({read.Sessions[0].SessionId})");
+
+            log = read.Sessions[0];
+            int completed = 0;
+            foreach (var d in log.Days) if (d.Result != null) completed++;
+            if (completed == 0) return $"log {options.LogPath} has no completed day";
+
+            options.Seed = log.Seed;
+            options.Days = completed;
+            // 시뮬레이터 기록(--record-log)은 연출 시드 0으로 만들어지고, 실제 앱(GameBootstrap)은 시드를 연출 시드로도 쓴다.
+            options.PresentationSeed = log.Platform == "Sim" ? 0 : log.Seed;
+            return null;
         }
 
         static IBot CreateBot(string name, Profile profile, int seed)
@@ -263,7 +315,7 @@ namespace Sim.Runner
         {
             EventDirector director = content?.CreateDirector(parameters);
             var sim = new EconomySimulation(parameters, new Random(options.Seed), null, null, director);
-            var session = new GameSession(sim); // Initialize도 여기서 한다.
+            var session = new GameSession(sim, options.PresentationSeed); // Initialize도 여기서 한다.
 
             FilePlayLogSink logSink = null;
             PlayLogRecorder recorder = null;
@@ -292,6 +344,7 @@ namespace Sim.Runner
                 csv.WriteLine(Header(director != null));
             }
 
+            var replay = bot as ReplayBot;
             var gradeCounts = new int[3];
             int raids = 0;
             double maxDanger = 0;
@@ -315,10 +368,12 @@ namespace Sim.Runner
                     var quoteToday = sim.CurrentQuote; // 밤이 지나면 시세표가 바뀌므로 오늘 것을 잡아 둔다.
                     int adventurersBeforeBusiness = sim.Adventurers.Count;
                     bot.Trade(session);
+                    if (replay?.First != null) return ReportReplay(replay, i, options.Days);
                     BotUtil.Require(session.OpenBusiness(), "OpenBusiness");
                     var business = sim.LastBusiness;
                     BotUtil.Require(session.Continue(), "Continue");   // Business → Settlement
                     bot.Settle(session);
+                    if (replay?.First != null) return ReportReplay(replay, i, options.Days);
                     BotUtil.Require(session.Continue(), "Continue");   // Settlement → Night (EndDay)
                     var night = sim.LastNight;
 
@@ -358,6 +413,7 @@ namespace Sim.Runner
                     csv?.WriteLine(Row(sim, night, business, quoteToday) + (director != null ? "," + eventsStarted + "," + eventsActive : ""));
                 }
                 recorder?.WriteEnd("completed");
+                if (replay != null) return ReportReplay(replay, options.Days, options.Days);
             }
             finally
             {
@@ -385,6 +441,19 @@ namespace Sim.Runner
                     (double)eventsStartedTotal / options.Days, daysWithNewEvent, (double)daysWithActiveEvent / options.Days, maxActiveEvents,
                     content.Events.Length, content.Rumours.Length));
             return ExitOk;
+        }
+
+        // 재생 결과 한 줄. checked = 끝까지 맞은 날 수.
+        static int ReportReplay(ReplayBot replay, int checkedDays, int totalDays)
+        {
+            var d = replay.First;
+            if (d == null)
+            {
+                Console.WriteLine($"replay: days={checkedDays}/{totalDays} result=MATCH");
+                return ExitOk;
+            }
+            Console.WriteLine($"replay: result=DIVERGED day={d.Day} phase={d.Phase} field={d.Field} expected={d.Expected} actual={d.Actual}");
+            return ExitViolation;
         }
 
         // 하루가 끝난 뒤의 불변식. 위반이면 사유 문자열, 정상이면 null.
