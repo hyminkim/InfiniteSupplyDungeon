@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using InfiniteSupplyDungeon.Presentation.Audio;
 using InfiniteSupplyDungeon.Session;
 using TMPro;
@@ -10,13 +11,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 타이틀 화면. 레이어 배경(<c>title_bg_back/fore</c>) 위에 로고가 놓이고, 안내 글자가 깜빡이며, 화면을 터치하면 검게 페이드한 뒤 로딩 씬으로 넘어간다.
-    /// "저장된 게임 불러오기" 버튼은 여기서 다루지 않는다(저장 기능은 보류). "크레딧" 버튼은 크레딧 씬을 연다.
+    /// 철인 모드 단일 슬롯 저장: 저장 파일이 있을 때만 "저장된 게임 불러오기" 버튼이 켜지고(누르면 이어하기를 요청하고 로딩으로 간다),
+    /// 저장이 있는 채로 화면을 터치하면 "새로 시작하면 저장이 지워진다"는 확인 팝업이 먼저 뜬다. 저장이 없으면 바로 새 게임이다.
+    /// 이어하기 여부는 <see cref="SaveSlot.ContinueRequested"/>로 게임 씬에 넘긴다. "크레딧" 버튼은 크레딧 씬을 연다.
     /// </summary>
     public sealed class TitleScreen : MonoBehaviour
     {
         [SerializeField] TMP_Text promptText;
         [SerializeField] Button tapButton;
         [SerializeField] Button creditsButton;
+        [SerializeField] Button loadButton;
         [SerializeField] Image fade;
         [Tooltip("레이어 배경(뒤·앞). 스킨에 레이어 스프라이트가 없으면 검은 바탕만 보인다.")]
         [SerializeField] LayeredIllustration layered;
@@ -26,6 +30,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] Button consentAgree;
         [SerializeField] Button consentDecline;
 
+        [Header("새 게임 확인(저장이 있을 때 터치하면 뜬다)")]
+        [SerializeField] GameObject newGamePanel;
+        [SerializeField] Button newGameConfirm;
+        [SerializeField] Button newGameCancel;
+
         bool tapped;
 
         void Start()
@@ -34,6 +43,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             tapButton.onClick.AddListener(OnTap);
             if (creditsButton != null) creditsButton.onClick.AddListener(OnCredits);
             SetupConsent();
+            SetupSave();
             AudioManager.Bgm(SoundKeys.BgmTitle); // 로딩 씬까지 끊기지 않고 이어진다(같은 곡이면 아무 일도 하지 않는다).
             StartCoroutine(Blink());
         }
@@ -66,18 +76,66 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (consentPanel != null) consentPanel.SetActive(false);
         }
 
+        static bool SaveExists() => File.Exists(Path.Combine(Application.persistentDataPath, SaveSlot.FileName));
+
+        // 저장이 없으면 불러오기 버튼을 끈다(버튼의 기본 비활성 색조로 흐려진다).
+        void SetupSave()
+        {
+            if (loadButton != null)
+            {
+                loadButton.interactable = SaveExists();
+                loadButton.onClick.AddListener(OnLoad);
+            }
+            if (newGameConfirm != null) newGameConfirm.onClick.AddListener(OnNewGameConfirm);
+            if (newGameCancel != null) newGameCancel.onClick.AddListener(OnNewGameCancel);
+            if (newGamePanel != null) newGamePanel.SetActive(false);
+        }
+
+        bool Blocked => (consentPanel != null && consentPanel.activeSelf) || (newGamePanel != null && newGamePanel.activeSelf);
+
         void OnTap()
         {
-            if (consentPanel != null && consentPanel.activeSelf) return;
+            if (Blocked) return;
             if (tapped) return;
+            if (newGamePanel != null && SaveExists())
+            {
+                newGamePanel.SetActive(true);
+                return;
+            }
+            Go(false);
+        }
+
+        void OnLoad()
+        {
+            if (Blocked) return;
+            if (tapped) return;
+            Go(true);
+        }
+
+        void OnNewGameConfirm()
+        {
+            if (newGamePanel != null) newGamePanel.SetActive(false);
+            if (tapped) return;
+            Go(false);
+        }
+
+        void OnNewGameCancel()
+        {
+            if (newGamePanel != null) newGamePanel.SetActive(false);
+        }
+
+        void Go(bool continueGame)
+        {
             tapped = true;
+            SaveSlot.ContinueRequested = continueGame;
             tapButton.interactable = false;
+            if (loadButton != null) loadButton.interactable = false;
             StartCoroutine(GoToLoading());
         }
 
         void OnCredits()
         {
-            if (consentPanel != null && consentPanel.activeSelf) return;
+            if (Blocked) return;
             if (tapped) return;
             SceneManager.LoadScene(SceneNames.Credits);
         }

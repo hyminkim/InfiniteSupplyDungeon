@@ -158,6 +158,16 @@ writes one JSON object per line (`PlayLogJson`, no System.Text.Json in Unity). O
 `PlayLogHeader.ComputeParamsHash(SimulationParameters)` fingerprints all public parameters (FNV-1a 64-bit hex) so logs from different balance builds can be told apart.
 `Sim.Runner --record-log file.jsonl` attaches a recorder to any bot run; `--analyze` / `--bot profile` consume these files (see `Tools/PlayLog/README.md`).
 
+## Save (`SaveRecorder`, `SaveReplayer`)
+
+Iron-man, single slot. A save (`SaveGame`) is the seed, the params hash and **every confirmed `PlayAction` so far** (the same stream as `ActionApplied`); no state is serialized, because the simulation is deterministic.
+
+- **Saving:** `new SaveRecorder(session, seed, paramsHash, prior = null)` collects the actions and raises `Committed(SaveGame)` on each Settlement→Night `Continue` — the moment `EndDay` fixes the night and the next morning (events included) with the seeded RNG, so quitting during the night cannot undo it. The Session does no IO; App's `SaveStore` writes the file (`SaveSlot.FileName` = `save.json`).
+- **Loading:** build a new session with the saved seed and call `SaveReplayer.Replay(session, save)`. It re-applies the actions in order (same mapping as `ReplayBot`), stops at the first rejected command and returns that `CommandResult` (no exceptions: tampered or unknown actions just fail), then does one `Continue` so the session lands on the next morning's `ShopOps`.
+- **Order:** `Replay` requires a fresh day-1 `ShopOps` session (otherwise `WrongStage`) and must run **before** views, `SaveRecorder` and `PlayLogRecorder` attach, so replayed commands are neither re-recorded nor play-logged. Pass the replayed actions as `prior` to the new `SaveRecorder` so later commits keep stacking on them.
+- **Mid-day loss:** progress after the last commit is not saved; quitting mid-day replays that day from its morning.
+- `SaveSlot.ContinueRequested` (static, default false) carries Title's "continue" choice to the game scene; `ConsumeContinueRequest()` reads and clears it.
+
 ## Headless use
 
 `Tools/Sim/Sim.Runner` drives the game purely through `GameSession` (bots use the same drafts and confirms a UI would).

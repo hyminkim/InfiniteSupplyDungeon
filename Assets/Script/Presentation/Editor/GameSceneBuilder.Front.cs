@@ -127,7 +127,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", 40, Bright, TextAlignmentOptions.Midline, true);
             promptText.raycastTarget = false;
 
-            // 저장 기능은 보류라 일부러 리스너를 달지 않는다(버튼 모양만 있다). 오른쪽에 크레딧 버튼이 나란히 선다.
+            // 저장이 없으면 TitleScreen이 이 버튼을 비활성(흐리게)으로 둔다. 오른쪽에 크레딧 버튼이 나란히 선다.
             var load = NewRect("LoadButton", safeArea);
             load.anchorMin = load.anchorMax = new Vector2(0.5f, 0f);
             load.pivot = new Vector2(0.5f, 0f);
@@ -203,6 +203,52 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var consentDecline = MakeConsentButton("DeclineButton", "거부", 200f);
             consent.gameObject.SetActive(false);
 
+            // 새 게임 확인 팝업. 저장이 있는 채로 화면을 터치하면 뜬다(새로 시작하면 저장이 지워진다). 동의 팝업과 같은 모양, 처음에는 꺼 둔다.
+            var newGame = NewRect("NewGamePanel", canvasRect);
+            Stretch(newGame);
+            var newGameDim = newGame.gameObject.AddComponent<Image>();
+            newGameDim.color = new Color(0f, 0f, 0f, 0.7f);
+            newGameDim.raycastTarget = true;
+
+            var newGameBox = NewRect("Box", newGame);
+            PlaceCentered(newGameBox, Vector2.zero, new Vector2(900f, 700f), new Vector2(0.5f, 0.5f));
+            AddImage(newGameBox, SkinKeys.PanelFrame, true).raycastTarget = true;
+
+            var newGameTitle = NewRect("Title", newGameBox);
+            Anchor(newGameTitle, 0f, 1f, 1f, 1f);
+            newGameTitle.pivot = new Vector2(0.5f, 1f);
+            newGameTitle.offsetMin = new Vector2(50f, -170f);
+            newGameTitle.offsetMax = new Vector2(-50f, -60f);
+            AddText(newGameTitle, "새 게임 시작", 46, Bright, TextAlignmentOptions.Midline, true);
+
+            var newGameBody = NewRect("Body", newGameBox);
+            Stretch(newGameBody, 70f, 230f, 70f, 180f);
+            var newGameBodyText = AddText(newGameBody,
+                "저장된 게임이 있습니다.\n새로 시작하면 저장된 게임이 지워집니다.",
+                34, Cream, TextAlignmentOptions.TopLeft, false);
+            newGameBodyText.textWrappingMode = TextWrappingModes.Normal;
+            newGameBodyText.lineSpacing = 10f;
+
+            Button MakeNewGameButton(string name, string label, float x)
+            {
+                var rect = NewRect(name, newGameBox);
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.anchoredPosition = new Vector2(x, 70f);
+                rect.sizeDelta = new Vector2(360f, 100f);
+                var image = AddImage(rect, SkinKeys.BtnBlank, true);
+                image.raycastTarget = true;
+                var button = rect.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                var labelRect = NewRect("Label", rect);
+                Stretch(labelRect, 16f, 6f, 16f, 6f);
+                AddText(labelRect, label, 40, Bright, TextAlignmentOptions.Midline, true);
+                return button;
+            }
+            var newGameConfirm = MakeNewGameButton("ConfirmButton", "새로 시작", -200f);
+            var newGameCancel = MakeNewGameButton("CancelButton", "취소", 200f);
+            newGame.gameObject.SetActive(false);
+
             var fadeRect = NewRect("Fade", canvasRect);
             Stretch(fadeRect);
             var fadeImage = fadeRect.gameObject.AddComponent<Image>();
@@ -214,8 +260,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "promptText", promptText);
             SetRef(screen, "tapButton", tapButton);
             SetRef(screen, "creditsButton", creditsButton);
+            SetRef(screen, "loadButton", loadButton);
             SetRef(screen, "fade", fadeImage);
             SetRef(screen, "layered", layered);
+            SetRef(screen, "newGamePanel", newGame.gameObject);
+            SetRef(screen, "newGameConfirm", newGameConfirm);
+            SetRef(screen, "newGameCancel", newGameCancel);
             SetRef(screen, "consentPanel", consent.gameObject);
             SetRef(screen, "consentAgree", consentAgree);
             SetRef(screen, "consentDecline", consentDecline);

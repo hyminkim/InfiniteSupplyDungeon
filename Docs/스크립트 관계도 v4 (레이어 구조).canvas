@@ -3,7 +3,7 @@
     {
       "id": "title",
       "type": "text",
-      "text": "# 스크립트 관계도 v4 — v1.1 엔진 반영 (2026-10-16)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 시스템 명세서 v1.1 기준으로 다시 지은 Domain(엔진·사건 레이어)과 Session·App·Data·모바일 UI를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 수식은 Docs/무한공급던전 시스템 명세서(v1 1), 구현 설명은 Docs/도메인_모델.md.\n이력: 2026-10-09 Step 6a 규칙 변경(페이즈 4개, 제작 명령) · 2026-10-10 모바일 UI(Step 6) 완료 · 2026-10-15 v1.1 빌드 단계 1~5(콘텐츠 파이프라인·엔진 교체·사건 레이어·소문 텍스트·시세/게시판 UI) · 2026-11-04 플레이 기록 수집(Session/PlayLog · App/PlayLogService · Tools/PlayLog) + 프로필 봇 반영. 2026-10-16 오디오 계층(BGM·효과음)과 크레딧 씬 추가. 확장·수리·연구 UI와 저장은 보류.",
+      "text": "# 스크립트 관계도 v4 — v1.1 엔진 반영 (2026-11-07)\nv3(덱 시절 46개 .cs)는 폐기되었다. **이 v4는 시스템 명세서 v1.1 기준으로 다시 지은 Domain(엔진·사건 레이어)과 Session·App·Data·모바일 UI를 그대로 옮긴 지도**다.\n박스 = 파일(또는 한 파일 안의 타입 묶음), 화살표 = 참조·호출·데이터 방향. 수식은 Docs/무한공급던전 시스템 명세서(v1 1), 구현 설명은 Docs/도메인_모델.md.\n이력: 2026-10-09 Step 6a 규칙 변경(페이즈 4개, 제작 명령) · 2026-10-10 모바일 UI(Step 6) 완료 · 2026-10-15 v1.1 빌드 단계 1~5(콘텐츠 파이프라인·엔진 교체·사건 레이어·소문 텍스트·시세/게시판 UI) · 2026-11-04 플레이 기록 수집(Session/PlayLog · App/PlayLogService · Tools/PlayLog) + 프로필 봇 반영. 2026-10-16 오디오 계층(BGM·효과음)과 크레딧 씬 추가. 2026-11-07 철인 모드 저장(Session/Save · App/SaveStore · 타이틀 불러오기/새 게임 확인). 확장·수리 UI는 보류.",
       "x": 0,
       "y": 0,
       "width": 1000,
@@ -234,7 +234,7 @@
       "x": 0,
       "y": 1426,
       "width": 1880,
-      "height": 1546,
+      "height": 1606,
       "color": "5"
     },
     {
@@ -393,11 +393,11 @@
     {
       "id": "a_boot",
       "type": "text",
-      "text": "**GameBootstrap** · MonoBehaviour · ✅ Step 5 / v1.1 단계 3 갱신\n`App/GameBootstrap.cs`\n`Start`: 변환 → `ContentTable`이 있으면 `new EventDirector(events, effects, rumours, parameters)` → `new EconomySimulation(parameters, Random(seed), recipeBook, null, events)` → `GameSession` → `PlayLogService.Attach`(있으면) → 씬의 `ISessionView`를 전부 찾아 `Bind`. `OnDestroy`에서 `Unbind`. 시드 20260911 / `randomizeSeed`, 읽기 전용 `Session`.",
+      "text": "**GameBootstrap** · MonoBehaviour · ✅ Step 5 / v1.1 단계 3 · 저장 흐름 2026-11-07\n`App/GameBootstrap.cs`\n`Start`: 변환 → `SaveSlot.ConsumeContinueRequest()`가 참이고 `SaveStore.TryLoad`가 되면 저장 시드로 세션 생성(`ContentTable`이 있으면 `EventDirector`) → `SaveReplayer.Replay`(실패 시 에러 로그·`save.broken.json`으로 치우고 새 게임; 지문 불일치는 경고만). 새 게임이면 이전 저장 삭제. 붙이는 순서: 재생 → `SaveRecorder`(`Committed`→`SaveStore.Write`) → `PlayLogService.Attach` → 씬의 `ISessionView` 전부 `Bind`. `OnDestroy`에서 `Unbind`. 시드 20260911 / `randomizeSeed`, 읽기 전용 `Session`.",
       "x": 1990,
       "y": 446,
       "width": 460,
-      "height": 230,
+      "height": 300,
       "color": "2"
     },
     {
@@ -405,7 +405,7 @@
       "type": "text",
       "text": "**Data → Domain 변환기 3종**\n`App/BalanceTableConverter.cs` · `RecipeTableConverter.cs` · `ContentTableConverter.cs`\n`BalanceTable`→`SimulationParameters`, `RecipeTable`→`RecipeBook`, `ContentTable`→`EventSpec[]`·`EffectSpec[]`·`RumourSpec[]`(한글 이름 switch 변환, **우선순위 `높음`·기간형 5종만 통과** — 빌드 범위는 여기서 결정). **SO를 읽는 유일한 곳**.",
       "x": 1990,
-      "y": 690,
+      "y": 760,
       "width": 460,
       "height": 220,
       "color": "2"
@@ -417,7 +417,7 @@
       "x": 1960,
       "y": 376,
       "width": 520,
-      "height": 794,
+      "height": 1134,
       "color": "2",
       "text": "⑤ App 부트스트랩 — asmdef: InfiniteSupplyDungeon.App (Session·Domain·Data 참조) · v1.1에서 ContentTableConverter 추가"
     },
@@ -543,11 +543,11 @@
     {
       "id": "p_front",
       "type": "text",
-      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16)\n`MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 자리만(저장 보류). 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
+      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16, 저장 UI 2026-11-07)\n`MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 저장 파일이 있을 때만 켜져 이어하기를 요청(`SaveSlot.ContinueRequested`). 저장이 있는 채로 화면을 터치하면 '새 게임 시작' 확인 팝업([새로 시작]/[취소], 저장이 지워짐)이 먼저 뜨고, 저장이 없으면 바로 새 게임. 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
       "x": 30,
       "y": 726,
       "width": 440,
-      "height": 260,
+      "height": 276,
       "color": "6"
     },
     {
@@ -815,8 +815,8 @@
       "text": "**플레이 기록** · ✅ 2026-11-04\n`Session/PlayLog/*`: `PlayAction`(+`PlayActionKind`) · `PlayLogRecorder` · `IPlayLogSink` · `PlayLogJson` · `PlayLogHeader` · `PlayLogKeys`\n`GameSession.ActionApplied`는 **확정 명령만**(매입·제작·진열 확정, SetCounterNow, 폐기, 수리, 연구, 영업 개시, Continue) 성공 시 `Changed` 직전에 1회 알린다. `PlayLogRecorder`가 이를 JSONL 줄(header · morning · act · result · night · end)로 바꿔 싱크에 쓴다. 플레이어에게 보이는 값만 기록(숨은 수치 없음 — 시드로 재계산). Unity·dotnet 양쪽에서 컴파일되도록 JSON은 손으로 쓴다.",
       "x": 30,
       "y": 2772,
-      "width": 1820,
-      "height": 170,
+      "width": 900,
+      "height": 230,
       "color": "5"
     },
     {
@@ -824,7 +824,7 @@
       "type": "text",
       "text": "**PlayLogService** · MonoBehaviour · ✅ 2026-11-04\n`App/PlayLogService.cs` · `FilePlayLogSink.cs` · `PlayLogUploader.cs`\n`GameBootstrap`이 세션 생성 직후 `Attach`. 타이틀 동의가 있을 때만 `persistentDataPath/playlogs/<판ID>.jsonl`에 기록, 새 날·일시정지·시작 때 Apps Script URL로 판 파일 통째 POST(응답 \"ok\"만 성공, `uploaded.txt`로 재전송 관리). 에디터·PC는 기본 업로드 끔.",
       "x": 1990,
-      "y": 930,
+      "y": 1000,
       "width": 460,
       "height": 230,
       "color": "2"
@@ -847,6 +847,26 @@
       "y": 5456,
       "width": 460,
       "height": 210
+    },
+    {
+      "id": "s_save",
+      "type": "text",
+      "text": "**저장(철인 모드)** · ✅ 2026-11-07\n`Session/Save/*`: `SaveGame` · `SaveRecorder` · `SaveReplayer` · `SaveSlot`\n저장 = 시드 + 매개변수 지문(`ComputeParamsHash`) + 지금까지 확정한 `PlayAction` 전부. `SaveRecorder.Committed`가 정산→밤 `Continue`(밤 결과와 다음 날 아침이 정해지는 순간)마다 저장을 낸다. 불러오기 = 같은 시드의 새 세션에 `SaveReplayer.Replay`로 명령을 다시 적용한 뒤 `Continue` 한 번 → 다음 날 아침 ShopOps. 낮 진행(마지막 확정 이후)은 잃는다. `SaveSlot.ContinueRequested`(정적, 기본 false=새 게임)가 타이틀→게임 요청을 나른다. IO 없음(순수 C#).",
+      "x": 950,
+      "y": 2772,
+      "width": 900,
+      "height": 230,
+      "color": "5"
+    },
+    {
+      "id": "a_save",
+      "type": "text",
+      "text": "**SaveStore** · static · ✅ 2026-11-07\n`App/SaveStore.cs`\n`persistentDataPath/save.json` 한 칸 입출력, `SaveGame` ↔ `JsonUtility` DTO. `.tmp`에 쓴 뒤 옮겨 원자적으로 저장(`TryLoad`는 남은 `.tmp`로 복구). 깨진 파일·버전 불일치는 false. `Delete`, `MoveAsideBroken`(→ `save.broken.json`). IO 오류는 경고만.",
+      "x": 1990,
+      "y": 1260,
+      "width": 460,
+      "height": 230,
+      "color": "2"
     }
   ],
   "edges": [
@@ -1108,6 +1128,46 @@
       "toNode": "x_playlog",
       "toSide": "right",
       "label": "config"
+    },
+    {
+      "id": "e_boot_save",
+      "fromNode": "a_boot",
+      "fromSide": "right",
+      "toNode": "a_save",
+      "toSide": "right",
+      "label": "Committed → Write / TryLoad"
+    },
+    {
+      "id": "e_boot_ssave",
+      "fromNode": "a_boot",
+      "fromSide": "left",
+      "toNode": "s_save",
+      "toSide": "right",
+      "label": "Replay + SaveRecorder"
+    },
+    {
+      "id": "e_save_ssave",
+      "fromNode": "a_save",
+      "fromSide": "left",
+      "toNode": "s_save",
+      "toSide": "right",
+      "label": "SaveGame ↔ JSON"
+    },
+    {
+      "id": "e_front_ssave",
+      "fromNode": "p_front",
+      "fromSide": "left",
+      "toNode": "s_save",
+      "toSide": "left",
+      "label": "SaveSlot.ContinueRequested"
+    },
+    {
+      "id": "e_ssave_splaylog",
+      "fromNode": "s_save",
+      "fromSide": "left",
+      "toNode": "s_playlog",
+      "toSide": "right",
+      "label": "PlayAction 재사용"
     }
   ]
 }

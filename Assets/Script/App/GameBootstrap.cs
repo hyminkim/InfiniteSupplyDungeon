@@ -30,6 +30,7 @@ namespace InfiniteSupplyDungeon.App
         [Tooltip("플레이 기록 수집(선택). 비어 있으면 기록하지 않는다. 동의한 경우에만 동작한다.")]
         [SerializeField] PlayLogService playLog;
 
+        SaveRecorder saveRecorder;
         readonly List<ISessionView> boundViews = new List<ISessionView>();
 
         /// <summary>지금 돌고 있는 세션. 개발 도구·검증용 읽기 전용 접근이다. Start 전이거나 꺼졌으면 null.</summary>
@@ -44,12 +45,56 @@ namespace InfiniteSupplyDungeon.App
                 return;
             }
 
-            int useSeed = randomizeSeed ? System.Environment.TickCount : seed;
-
             var parameters = BalanceTableConverter.ToParameters(balance);
             var recipeBook = RecipeTableConverter.ToRecipeBook(recipes);
+            string paramsHash = PlayLogHeader.ComputeParamsHash(parameters);
 
-            // ContentTable → ContentTableConverter → EventDirector(⑤ 사건·소문 선정 + 효과 배율). 표가 비어 있으면 사건 없이 시작한다.
+            // 이어하기: 타이틀이 요청했고 저장이 읽히면 그 시드로 세션을 만들어 명령을 다시 적용한다. 실패하면 깨진 파일을 치우고 새 게임으로 간다.
+            bool cont = SaveSlot.ConsumeContinueRequest();
+            SaveGame loaded = null;
+            int useSeed = randomizeSeed ? System.Environment.TickCount : seed;
+            if (cont && SaveStore.TryLoad(out var save))
+            {
+                if (save.ParamsHash != paramsHash)
+                    Debug.LogWarning($"[GameBootstrap] 저장의 밸런스 지문({save.ParamsHash})이 지금({paramsHash})과 달라 복원이 어긋날 수 있다.", this);
+                var restored = CreateSession(parameters, recipeBook, save.Seed);
+                var result = SaveReplayer.Replay(restored, save);
+                if (result.Ok)
+                {
+                    Session = restored;
+                    useSeed = save.Seed;
+                    loaded = save;
+                }
+                else
+                {
+                    Debug.LogError($"[GameBootstrap] 저장을 복원하지 못했다({result}). 파일을 따로 치우고 새 게임으로 시작한다.", this);
+                    SaveStore.MoveAsideBroken();
+                }
+            }
+
+            if (loaded == null)
+            {
+                SaveStore.Delete(); // 철인 모드: 새 게임은 이전 저장을 지운다.
+                Session = CreateSession(parameters, recipeBook, useSeed);
+            }
+
+            // 저장 기록기는 재생이 끝난 뒤에 붙인다(재생 명령이 다시 쌓이지 않게). 플레이 기록기·뷰 바인딩보다 먼저.
+            saveRecorder = new SaveRecorder(Session, useSeed, paramsHash, loaded?.Actions);
+            saveRecorder.Committed += SaveStore.Write;
+
+            if (playLog != null) playLog.Attach(Session, useSeed, parameters);
+
+            foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (behaviour is ISessionView view) boundViews.Add(view);
+
+            foreach (var view in boundViews) view.Bind(Session);
+
+            Debug.Log($"[GameBootstrap] seed {useSeed}, {boundViews.Count} view(s) bound");
+        }
+
+        // ContentTable → ContentTableConverter → EventDirector(⑤ 사건·소문 선정 + 효과 배율). 표가 비어 있으면 사건 없이 시작한다.
+        GameSession CreateSession(SimulationParameters parameters, RecipeBook recipeBook, int useSeed)
+        {
             EventDirector events = null;
             if (content != null)
             {
@@ -62,20 +107,17 @@ namespace InfiniteSupplyDungeon.App
             }
 
             var simulation = new EconomySimulation(parameters, new System.Random(useSeed), recipeBook, null, events);
-            Session = new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
-
-            if (playLog != null) playLog.Attach(Session, useSeed, parameters);
-
-            foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (behaviour is ISessionView view) boundViews.Add(view);
-
-            foreach (var view in boundViews) view.Bind(Session);
-
-            Debug.Log($"[GameBootstrap] seed {useSeed}, {boundViews.Count} view(s) bound");
+            return new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
         }
 
         void OnDestroy()
         {
+            if (saveRecorder != null)
+            {
+                saveRecorder.Committed -= SaveStore.Write;
+                saveRecorder.Dispose();
+                saveRecorder = null;
+            }
             foreach (var view in boundViews) view.Unbind();
             boundViews.Clear();
             Session = null;
