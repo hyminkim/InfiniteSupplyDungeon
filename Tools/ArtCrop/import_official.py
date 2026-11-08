@@ -117,7 +117,7 @@ V2_COPIES = [
 ]
 
 # 손님(뒷모습) 3장. 디자이너 안내: #B5B5B5 곱하기 60%, 위 흰색 -> 아래 회색 그라데이션. 비교하려면 False 로 두면 그대로 복사한다.
-CUSTOMER_SHADE = True
+CUSTOMER_SHADE = False
 SHADE_COLOR = 0xB5 / 255
 SHADE_STRENGTH = 0.6
 V2_CUSTOMERS = [

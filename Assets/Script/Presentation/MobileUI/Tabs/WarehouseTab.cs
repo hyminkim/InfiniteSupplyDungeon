@@ -73,7 +73,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
             new LayerAdjust { coverStage = true, stageFocusY = 0.2f, scale = 1.4f }, // 0.2: 아이패드처럼 일러스트가 낮아도(보이는 높이 ~230) 고양이가 화면 안에 남는다
-            new LayerAdjust { onStage = true, stagePos = new Vector2(0.5f, 0.2f), stagePivot = new Vector2(0.5f, 9f / 96f), stagePixelScale = 1.04f },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.67f, 0.43f), stagePivot = new Vector2(0.5f, 9f / 96f), stagePixelScale = 1.04f },
         };
 
         void Awake() => Wire();
