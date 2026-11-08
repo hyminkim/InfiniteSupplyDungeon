@@ -51,6 +51,31 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustWarehouse;
 
+        // 창고 배경 + 바닥을 그루밍하는 고양이(8프레임 루프, 프레임 시간은 ANIMATION.json).
+        public override string[] IllustrationLayerKeys { get; } =
+            new[] { SkinKeys.IllustWarehouseBack, SkinKeys.IllustWarehouseCat[0] };
+
+        static readonly LayerActor[] CatActors =
+        {
+            new LayerActor
+            {
+                layer = 1,
+                mode = LayerActorMode.Loop,
+                poses = new[] { SkinKeys.IllustWarehouseCat },
+                frameSeconds = new[] { 0.25f, 0.2f, 0.16f, 0.16f, 0.18f, 0.16f, 0.18f, 0.25f },
+            },
+        };
+
+        public override LayerActor[] IllustrationActors => CatActors;
+
+        // 고양이 프레임은 96x96(3배 도트)이고 발밑이 위에서 87px(아래에서 9/96)다. 픽셀 배율 1.04 = 배경 3.125px / 논리 도트 3.
+        // 배경은 정보·거래 탭과 같은 도트 밀도가 되게 화면 폭의 1.4배로 키우고, 고양이가 햇빛 든 바닥에 앉도록 아래쪽을 보인다.
+        protected override LayerAdjust[] DefaultLayerAdjust() => new[]
+        {
+            new LayerAdjust { coverStage = true, stageFocusY = 0.2f, scale = 1.4f }, // 0.2: 아이패드처럼 일러스트가 낮아도(보이는 높이 ~230) 고양이가 화면 안에 남는다
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.5f, 0.2f), stagePivot = new Vector2(0.5f, 9f / 96f), stagePixelScale = 1.04f },
+        };
+
         void Awake() => Wire();
 
         void Wire()

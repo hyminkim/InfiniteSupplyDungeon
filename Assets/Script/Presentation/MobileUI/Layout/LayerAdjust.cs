@@ -35,5 +35,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         [Tooltip("pinBottomLeft용. 레이어 스프라이트 자체를 좌하단 기준 0..1로 본, 불투명 내용의 왼쪽(x)·아래(y) 가장자리 위치(알파 바운딩 박스에서 구한 값).")]
         public Vector2 contentMin;
+
+        [Tooltip("true면 레이어를 뒤 레이어(coverStage) 아트 위의 한 점에 원래 픽셀 비율로 올려 둔다(fitInside 전용, 0번 레이어가 coverStage일 때만). 크기 = 스프라이트 px x (뒤 레이어 표시 폭 / 뒤 스프라이트 폭) x stagePixelScale x scale.")]
+        public bool onStage;
+
+        [Tooltip("onStage용. 뒤 레이어 아트 안의 위치(0..1, 원점 = 좌하단). 레이어의 stagePivot 점이 여기에 놓인다.")]
+        public Vector2 stagePos;
+
+        [Tooltip("onStage용. 레이어 스프라이트 자체의 기준점(0..1, 원점 = 좌하단). 기본 (0.5, 0) = 발밑 가운데.")]
+        public Vector2 stagePivot = new Vector2(0.5f, 0f);
+
+        [Tooltip("onStage용. 배경 대비 픽셀 배율에 곱하는 값(1 = 스프라이트 픽셀이 배경 픽셀과 같은 크기).")]
+        public float stagePixelScale = 1f;
+
+        [Tooltip("true면 이 레이어를 스크린(Screen) 혼합으로 그린다. LayeredIllustration의 screenMaterial이 있어야 한다.")]
+        public bool screenBlend;
     }
 }

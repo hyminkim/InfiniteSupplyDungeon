@@ -21,7 +21,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
     /// <summary>
     /// 정보 탭: 위쪽 하위 탭 바(시장 가격 공시 | 길드 게시판)와 하위 패널 2개.
-    /// 일러스트 키는 하위 탭을 따라간다(시세 = illust_quote, 게시판 = illust_rumour).
+    /// 일러스트 키는 하위 탭을 따라간다(시세 = 정보 v2 레이어, 게시판 = 길드 레이어).
     /// 하루가 시작되면 ShopOpsScreen이 <see cref="SelectSubTab"/>으로 시장 가격 공시를 골라 준다.
     /// </summary>
     public sealed class InfoTab : ShopTabView
@@ -36,6 +36,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] InfoPanel[] panels;
 
         InfoSubTab current = InfoSubTab.Quote;
+        int customerIndex; // 오늘 나올 손님 (day-1) % 3
         GameSession session;
         ItemTable items;
         bool wired;
@@ -56,16 +57,33 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        // 시세 = 거래 레이어 아트, 게시판 = 길드 레이어 아트(벽 / 게시판 / 길드장).
+        // 시세 = 정보 v2 레이어 아트(배경 / 점원 / 카운터 전경 / 손님), 게시판 = 길드 레이어 아트(벽 / 게시판 / 길드장).
+        // 점원 키는 기본(시작) 포즈의 0번 프레임이고, 이후는 LayerAnimator가 바꾼다. 손님은 (day-1) % 3으로 정해 날마다 돌아가며 나온다(결정적).
         public override string[] IllustrationLayerKeys =>
             current == InfoSubTab.Board
                 ? new[] { SkinKeys.IllustRumourBack, SkinKeys.IllustRumourMid, SkinKeys.IllustRumourFore }
-                : new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeMid, SkinKeys.IllustTradeFore };
+                : new[] { SkinKeys.IllustInfoBack, QuoteClerkPoses[0][0], SkinKeys.IllustInfoFore, SkinKeys.IllustInfoCustomer[customerIndex] };
 
-        // 시세: 전경만 가로로 늘리고 살짝 내린다(비율 값이라 화면 비율이 달라도 같은 모양).
+        // 점원 포즈: 앞이 기본(B = 턱 괴기, 3프레임), 탭하면 A(2프레임)로 넘어간다.
+        static readonly string[][] QuoteClerkPoses = { SkinKeys.IllustInfoClerkB, SkinKeys.IllustInfoClerkA };
+
+        static readonly LayerActor[] QuoteActors =
+        {
+            new LayerActor { layer = 1, poses = QuoteClerkPoses, mode = LayerActorMode.Blink, startPose = 0 },
+        };
+
+        public override LayerActor[] IllustrationActors => current == InfoSubTab.Quote ? QuoteActors : null;
+
+        // 시세: 자리값은 디자이너 예시(information_예시.png)에서 스프라이트를 찾아 잰 값이다(배경 1500x1042 기준, 아래-왼쪽 원점).
+        // 0 = 배경(화면 폭의 1.4배로 확대, 예시와 같은 틀), 1 = 점원(발밑 가운데), 2 = 카운터 전경(오른쪽 아래 모서리), 3 = 손님(발밑 가운데, 아래는 잘린다).
         // 게시판: 전경(길드장)은 화면 오른쪽에 붙이고, 게시판 높이보다 조금 크게 키운다.
         static readonly LayerAdjust[] QuoteAdjust =
-            { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { scale = 2.5f, scaleX = 0.8f, offset = new Vector2(0, -0.03f) } };
+        {
+            new LayerAdjust { coverStage = true, stageFocusY = 0.70f, scale = 1.4f },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.649f, 0.238f), stagePivot = new Vector2(0.5f, 0f) },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(1f, 0.26f), stagePivot = new Vector2(1f, 0f) },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.279f, 0.034f), stagePivot = new Vector2(0.5f, 0f) },
+        };
 
         static readonly LayerAdjust[] BoardAdjust =
             { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { pinRight = true, scale = 1.2f } };
@@ -116,6 +134,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Wire();
             session = s;
             items = itemTable;
+            if (s != null)
+            {
+                int index = Mathf.Max(0, s.Day - 1) % SkinKeys.IllustInfoCustomer.Length;
+                if (index != customerIndex)
+                {
+                    customerIndex = index;
+                    RaiseIllustrationChanged(); // 날이 바뀌면 손님 키가 달라지므로 화면이 키를 다시 적용한다
+                }
+            }
             if (panels[(int)current] != null) panels[(int)current].Refresh(session, items);
         }
     }

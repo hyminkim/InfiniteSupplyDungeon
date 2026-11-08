@@ -18,6 +18,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 레이어마다 별도 GameObject(Back/Mid/Fore)라 나중에 Animator나 스프라이트 교체 애니메이션을 붙일 수 있다(<see cref="SetLayerKey"/>).
     /// <see cref="SetAdjust"/>로 레이어별 조정(<see cref="LayerAdjust"/>)을 얹을 수 있다: scale은 맞춰진 크기에 곱하는 균등 배율, scaleX는 가로 추가 배율,
     /// offset은 부모 크기에 대한 비율(화면 비율이 바뀌어도 같은 모양), pinBottomLeft는 앞 2장의 불투명 내용을 영역 왼쪽·아래 변에 붙인다.
+    /// <see cref="LayerAdjust.onStage"/>가 켜진 레이어(0번이 coverStage일 때만)는 뒤 레이어 아트 위의 한 점(stagePos)에 원래 픽셀 비율로 올라간다:
+    /// 크기 = 스프라이트 px x (뒤 레이어 표시 폭 / 뒤 스프라이트 폭) x stagePixelScale x scale, 기준점은 stagePivot. 배경을 확대하면 같이 따라가고 도트 비율이 유지된다.
+    /// <see cref="LayerAdjust.screenBlend"/>가 켜진 레이어는 screenMaterial(스크린 혼합)로 그린다. 프레임 애니메이션은 <see cref="LayerAnimator"/>가 <see cref="SetLayerKey"/>로 돌린다.
     /// 인스펙터에서 플레이 중에 만지는 값이라 설정돼 있으면 LateUpdate가 매 프레임 다시 배치한다.
     /// 레이어 스프라이트가 없으면 <see cref="TrySetKeys"/>가 false를 돌려주고, 호출한 쪽이 단일 일러스트로 폴백한다.
     /// </summary>
@@ -28,6 +31,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] SkinImage[] layers;
         [Range(0f, 1f)] [SerializeField] float anchorX = 0.5f;
         [Range(0f, 1f)] [SerializeField] float anchorY = 0f;
+
+        [Tooltip("LayerAdjust.screenBlend 레이어에 쓰는 스크린 혼합 머티리얼(ISD/UI/Screen). 없으면 일반 혼합.")]
+        [SerializeField] Material screenMaterial;
 
         [Tooltip("true면 아트 전체가 보이도록 영역 안에 맞춘다(contain). false면 영역을 꽉 채운다(cover, 넘치는 부분은 잘림).")]
         [SerializeField] bool fitInside = false;
@@ -86,6 +92,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var a = AdjustOf(i);
             return fitInside && a != null && a.coverStage;
+        }
+
+        // 뒤 레이어(coverStage) 아트 위의 한 점에 올려 두는 레이어인가(fitInside 전용, 0번이 coverStage일 때만).
+        bool IsOnStage(int i)
+        {
+            var a = AdjustOf(i);
+            return fitInside && i >= 1 && a != null && a.onStage && IsStage(0);
         }
 
         // 영역 전체로 늘려 맞추는 레이어인가(fitInside 전용).
@@ -168,6 +181,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public void Apply()
         {
+            ApplyMaterials();
             var back = BackSprite;
             Vector2 size = ((RectTransform)transform).rect.size;
             parentSize = size;
@@ -179,6 +193,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (fitInside) ApplyFit(size, refSize);
             else ApplyCover(size, refSize);
             Move();
+        }
+
+        // screenBlend 레이어에는 스크린 머티리얼을, 나머지는 기본 머티리얼(null)을 쓴다.
+        void ApplyMaterials()
+        {
+            if (layers == null) return;
+            for (int i = 0; i < layers.Length; i++)
+            {
+                if (!IsUsed(i)) continue;
+                var image = layers[i].GetComponent<Image>();
+                if (image == null) continue;
+                var a = AdjustOf(i);
+                bool screen = a != null && a.screenBlend && screenMaterial != null;
+                // Image.material은 비어 있으면 기본 머티리얼을 돌려주므로, 바뀔 때만 대입한다(매 프레임 Apply가 불려도 더럽히지 않게).
+                if (screen) { if (image.material != screenMaterial) image.material = screenMaterial; }
+                else if (screenMaterial != null && image.material == screenMaterial) image.material = null;
+            }
         }
 
         // 뒤 레이어는 부모 전체를 cover로 채우고, 나머지는 (위쪽 topInset을 뺀) 영역 안에 들어오도록 줄여 세로 중앙에 둔다.
@@ -200,6 +231,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var image = layers[i].GetComponent<Image>();
                 if (image == null) continue;
                 var rt = image.rectTransform;
+                if (IsOnStage(i))
+                {
+                    // 원래 픽셀 비율: 뒤 레이어가 화면에 그려진 배율(표시 폭 / 스프라이트 폭)을 스프라이트 px에 그대로 곱한다.
+                    var backRt = layers[0].GetComponent<Image>().rectTransform;
+                    float pixel = backRt.sizeDelta.x / refSize.x;
+                    var a = AdjustOf(i);
+                    Vector2 px = image.sprite != null ? image.sprite.rect.size : Vector2.one;
+                    rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+                    rt.pivot = a.stagePivot;
+                    rt.sizeDelta = new Vector2(px.x * pixel * a.stagePixelScale * a.scale * a.scaleX, px.y * pixel * a.stagePixelScale * a.scale);
+                    continue;
+                }
                 if (IsStage(i))
                 {
                     // 비율을 유지한 채 영역을 덮고, 모든 레이어가 같은 폭·같은 위치라 정확히 겹친다. 위치는 Move가 정한다.
@@ -281,6 +324,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     y = -Mathf.Max(0f, image.rectTransform.sizeDelta.y - stageAvail) * a.stageFocusY;
                 }
                 var pos = new Vector2(parallaxPixels * depth * wave, y);
+                if (IsOnStage(i))
+                {
+                    // 0번(coverStage) 레이어의 피벗은 (0.5, 0)이라 anchoredPosition이 곧 아트 바닥 가운데다. 거기서 stagePos만큼 올린다.
+                    var backRt = layers[0].GetComponent<Image>().rectTransform;
+                    Vector2 backSize = backRt.sizeDelta;
+                    pos = backRt.anchoredPosition + new Vector2((a.stagePos.x - 0.5f) * backSize.x, a.stagePos.y * backSize.y);
+                }
                 if (IsPinned(i))
                 {
                     // 피벗이 좌하단이라 내용 가장자리(contentMin)만큼 왼쪽·아래로 당기면 불투명 부분이 영역 변에 닿는다.

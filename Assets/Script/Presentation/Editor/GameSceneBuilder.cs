@@ -202,6 +202,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var art = NewRect("Art", illustration);
             var artImage = AddImage(art, SkinKeys.IllustInfo, false);
             artImage.preserveAspect = false;
+            artImage.raycastTarget = true; // 레이어가 꺼진 탭에서도 탭(포즈 넘기기)이 닿도록
+            var illustrationTap = illustration.gameObject.AddComponent<IllustrationTap>();
             SetRef(cover, "art", artImage);
             SetFloat(cover, "anchorY", 0f);
 
@@ -212,17 +214,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetBool(layered, "fitInside", true);
             SetFloat(layered, "topInset", 150f); // ShopOpsLayout의 상단 바 높이(topBarHeight)와 같다
             SetFloat(layered, "maxFitHeight", 550f); // 키 큰 폰에서 캐릭터가 같이 커지지 않게 하는 상한
-            var layerKeys = new[] { SkinKeys.IllustCounterBack, SkinKeys.IllustCounterMid, SkinKeys.IllustCounterFore };
-            var layerNames = new[] { "Back", "Mid", "Fore" };
+            var layerKeys = new[] { SkinKeys.IllustCounterBack, SkinKeys.IllustInfoFore, SkinKeys.IllustInfoFore, SkinKeys.IllustInfoFore }; // 초기 키일 뿐, 탭이 바뀔 때 ShopOpsScreen이 실제 키를 넣는다
+            var layerNames = new[] { "Back", "Mid", "Fore", "Front" };
             var layerSkins = new Object[layerKeys.Length];
             for (int i = 0; i < layerKeys.Length; i++)
             {
                 var layerRect = NewRect(layerNames[i], layers);
                 var layerImage = AddImage(layerRect, layerKeys[i], false);
                 layerImage.preserveAspect = false;
+                layerImage.raycastTarget = true; // IllustrationTap(부모 Illustration)이 클릭을 받도록
                 layerSkins[i] = layerRect.GetComponent<SkinImage>();
             }
             SetObjectArray(layered, "layers", layerSkins);
+            SetRef(layered, "screenMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Shared/Materials/UI_Screen.mat"));
+            layers.gameObject.AddComponent<LayerAnimator>();
             layers.gameObject.SetActive(false);
 
             // 콘텐츠 열
@@ -256,6 +261,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "nav", nav);
             SetRef(screen, "illustration", art.GetComponent<SkinImage>());
             SetRef(screen, "layered", layered);
+            SetRef(screen, "illustrationTap", illustrationTap);
             SetObjectArray(screen, "tabPanels", tabObjects);
 
             return SavePrefab(root.gameObject, "ShopOpsScreen");

@@ -563,7 +563,7 @@
     {
       "id": "p_widgets",
       "type": "text",
-      "text": "**위젯·레이아웃·공용** · ✅ 완료(Step 6c)\n`Widgets/*`: `QuantityCard`(슬라이더+[0][-][값][+][MAX], 값 칸은 숫자 직접 입력 `TMP_InputField`) · `RepeatButton` · `SummaryBar` · `ConfirmPopup`\n`Layout/*`: `SafeAreaFitter` · `ContentColumn`(최대 1080) · `CoverImage` · `ShopOpsLayout`\n`Toast` · `UiTween` · `UiColors` · `UiText`. 캔버스 1080×1920 Expand, 9:16·9:21·4:5. 개발용 `Dev/`: `UiSnapshot` · `DebugViewToggle`.",
+      "text": "**위젯·레이아웃·공용** · ✅ 완료(Step 6c)\n`Widgets/*`: `QuantityCard`(슬라이더+[0][-][값][+][MAX], 값 칸은 숫자 직접 입력 `TMP_InputField`) · `RepeatButton` · `SummaryBar` · `ConfirmPopup`\n`Layout/*`: `SafeAreaFitter` · `ContentColumn`(최대 1080) · `CoverImage` · `LayeredIllustration` · `LayerAnimator` · `IllustrationTap` · `ShopOpsLayout`\n`Toast` · `UiTween` · `UiColors` · `UiText`. 캔버스 1080×1920 Expand, 9:16·9:21·4:5. 개발용 `Dev/`: `UiSnapshot` · `DebugViewToggle`.",
       "x": 950,
       "y": 726,
       "width": 440,
@@ -867,6 +867,16 @@
       "width": 460,
       "height": 230,
       "color": "2"
+    },
+    {
+      "id": "p_layeranim",
+      "type": "text",
+      "text": "**일러스트 애니메이션** · 공식 아트 v2\n`Layout/LayerAnimator`(`LayeredIllustration`과 같은 오브젝트): 탭이 `ShopTabView.IllustrationActors`로 넘긴 `LayerActor`(Blink=눈 깜빡임 / Loop=프레임 루프, 포즈 여러 개)를 `SetLayerKey`로 구동, `NextPose()`로 포즈 전환. `Layout/IllustrationTap`: 일러스트 영역 탭 → `Tapped` → `ShopOpsScreen`이 `NextPose()` 호출. `LayerAdjust.onStage`/`screenBlend`는 `LayeredIllustration`이 처리.",
+      "x": 490,
+      "y": 1276,
+      "width": 920,
+      "height": 140,
+      "color": "6"
     }
   ],
   "edges": [

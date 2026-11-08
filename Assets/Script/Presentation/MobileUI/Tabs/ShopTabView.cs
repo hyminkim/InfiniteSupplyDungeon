@@ -17,6 +17,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>겹쳐 쌓는 일러스트 레이어 키(뒤→앞 순서). null이면 <see cref="IllustrationKey"/> 단일 일러스트를 쓴다.</summary>
         public virtual string[] IllustrationLayerKeys => null;
 
+        /// <summary>프레임 애니메이션을 돌릴 레이어 배우(눈 깜빡임·루프·포즈 전환). null이면 정지 일러스트. <see cref="LayerAnimator"/>가 쓴다.</summary>
+        public virtual LayerActor[] IllustrationActors => null;
+
         /// <summary>키가 큰 레이어 일러스트를 낮은 일러스트 창에 넣을 때 남겨 둘 부분. 0 = 아래쪽, 1 = 위쪽.</summary>
         public virtual float IllustrationFocusY => 0f;
 

@@ -19,6 +19,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("뒤→앞 레이어를 겹쳐 쌓는 일러스트. 레이어 스프라이트가 없으면 꺼지고 단일 illustration을 쓴다.")]
         [SerializeField] LayeredIllustration layered;
 
+        [Tooltip("일러스트 영역을 눌렀다는 신호. 누르면 레이어 배우가 다음 포즈로 넘어간다. 없으면 layered 아래에서 찾는다.")]
+        [SerializeField] IllustrationTap illustrationTap;
+
         [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab, LabTab")]
         [SerializeField] GameObject[] tabPanels;
 
@@ -29,6 +32,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         ItemTable lastItems;
         bool pendingDayStart;
         bool wired;
+        LayerAnimator animator;
 
         public ShopTab CurrentTab => current;
         public BottomNav Nav => nav;
@@ -51,6 +55,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
 
             if (nav != null) nav.TabSelected += SetTab;
+
+            // 프레임 애니메이터는 layered와 같은 오브젝트에 있고, 탭 신호는 Illustration 오브젝트에 있다(둘 다 없어도 동작한다).
+            if (layered != null) animator = layered.GetComponent<LayerAnimator>();
+            if (illustrationTap == null && layered != null) illustrationTap = layered.GetComponentInParent<IllustrationTap>(true);
+            if (illustrationTap != null) illustrationTap.Tapped += OnIllustrationTapped;
+
             SetTab(current);
         }
 
@@ -68,7 +78,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             router = null;
         }
 
-        void OnDestroy() => Detach();
+        void OnDestroy()
+        {
+            Detach();
+            if (illustrationTap != null) illustrationTap.Tapped -= OnIllustrationTapped;
+        }
+
+        void OnIllustrationTapped()
+        {
+            if (animator != null) animator.NextPose();
+        }
 
         void OnDayStarted()
         {
@@ -138,6 +157,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (layered != null) layered.SetFocusY(view.IllustrationFocusY);
             bool useLayers = layered != null && keys != null && layered.TrySetKeys(keys);
             if (layered != null) layered.gameObject.SetActive(useLayers);
+            if (animator != null) animator.SetActors(useLayers ? view.IllustrationActors : null);
             illustration.gameObject.SetActive(!useLayers);
             if (!useLayers) illustration.SetKey(view.IllustrationKey);
         }

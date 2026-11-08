@@ -76,11 +76,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustWorkshop = "illust_workshop";
         public const string IllustCounter = "illust_counter";
         public const string IllustCounterBack = "illust_counter_back";
-        public const string IllustCounterMid = "illust_counter_mid";
-        public const string IllustCounterFore = "illust_counter_fore";
         public const string IllustTradeBack = "illust_trade_back";
-        public const string IllustTradeMid = "illust_trade_mid";
-        public const string IllustTradeFore = "illust_trade_fore";
         public const string IllustWorkshopBack = "illust_workshop_back";
         public const string IllustWorkshopMid = "illust_workshop_mid";
         public const string IllustWorkshopFore = "illust_workshop_fore";
@@ -90,6 +86,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustLab = "illust_lab";
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
+
+        // 공식 아트 v2 (정보 / 거래 / 매대 / 창고). 포즈는 _a_1, 프레임은 _1.._n (Assets/Art/Final/README.md).
+        public const string IllustInfoBack = "illust_info_back";
+        public const string IllustInfoFore = "illust_info_fore";
+        public static readonly string[] IllustInfoClerkA = { "illust_info_clerk_a_1", "illust_info_clerk_a_2" };
+        public static readonly string[] IllustInfoClerkB = { "illust_info_clerk_b_1", "illust_info_clerk_b_2", "illust_info_clerk_b_3" };
+        public static readonly string[] IllustInfoCustomer = { "illust_info_customer_1", "illust_info_customer_2", "illust_info_customer_3" };
+        public const string IllustTradeLight = "illust_trade_light";
+        public static readonly string[] IllustTradeNpc = { "illust_trade_npc_1", "illust_trade_npc_2", "illust_trade_npc_3" };
+        public const string IllustWarehouseBack = "illust_warehouse_back";
+        public static readonly string[] IllustWarehouseCat =
+        {
+            "illust_warehouse_cat_1", "illust_warehouse_cat_2", "illust_warehouse_cat_3", "illust_warehouse_cat_4",
+            "illust_warehouse_cat_5", "illust_warehouse_cat_6", "illust_warehouse_cat_7", "illust_warehouse_cat_8",
+        };
 
         // 밤 전투
         public const string CombatStandoff = "combat_standoff";

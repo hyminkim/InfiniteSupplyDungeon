@@ -1,7 +1,7 @@
 """공식 아트(Docs/아트원본/official-art)를 Assets/Art/Final 로 옮긴다. 여러 번 돌려도 같은 결과(멱등).
 
 실행: python -I Tools/ArtCrop/import_official.py
- - 레이어 일러스트/타이틀 배경은 리샘플링 없이 복사한다.
+ - 레이어 일러스트/타이틀 배경은 리샘플링 없이 복사한다. 정보/거래/매대/창고 일러스트는 official-art-v2 에서 가져온다(손님은 CUSTOMER_SHADE 로 그라데이션을 굽는다).
  - 타이틀 로고는 흰 카드 배경과 테두리를 투명하게 따내 Title/title_logo.png 로 저장한다(numpy, scipy 필요).
  - 아이템 아이콘은 알파 경계로 자르고 6% 여백을 둔 정사각형으로 256px 축소해 icon_/tile_ 로 저장한다.
 """
@@ -17,12 +17,6 @@ SRC = ROOT / "Docs" / "아트원본" / "official-art"
 FINAL = ROOT / "Assets" / "Art" / "Final"
 
 LAYERS = [
-    ("shopphase/TradeTab_Home_Back.png", "Illustrations/illust_trade_back.png"),
-    ("shopphase/TradeTab_Middle.png", "Illustrations/illust_trade_mid.png"),
-    ("shopphase/TradeTab_Foreground.png", "Illustrations/illust_trade_fore.png"),
-    ("shopphase/Selling_Back.png", "Illustrations/illust_counter_back.png"),
-    ("shopphase/Selling_Middle.png", "Illustrations/illust_counter_mid.png"),
-    ("shopphase/Selling_Foreground.png", "Illustrations/illust_counter_fore.png"),
     ("shopphase/CraftTab_Back.png", "Illustrations/illust_workshop_back.png"),
     ("shopphase/CraftTab_Middle.png", "Illustrations/illust_workshop_mid.png"),
     ("shopphase/CraftTab_Foreground.png", "Illustrations/illust_workshop_fore.png"),
@@ -98,20 +92,73 @@ def make_logo(path):
     return img.crop(img.getchannel("A").getbbox())
 
 
-def composite_counter_fore(dst):
-    """매대 탭 전경(원본 위에 마녀 캐릭터)을 합성한다. 마녀는 가운데 아래쪽, 카운터 윗선에 걸치게 둔다.
+SRC_V2 = ROOT / "Docs" / "아트원본" / "official-art-v2"
+ILLUST = FINAL / "Illustrations"
 
-    매대 탭은 세 레이어를 영역 전체로 늘려 맞추고 가로가 약 1.23배 더 늘어나므로(1402x1122 -> 약 1080x700),
-    그만큼 미리 가로를 줄여 둬 화면에서 비율이 맞게 한다.
-    """
-    fore = Image.open(dst).convert("RGBA")
-    witch = Image.open(SRC / "shopphase" / "Selling_character.png").convert("RGBA")
-    height = 640
-    width = round(witch.width * height / witch.height * 0.81)
-    witch = witch.resize((width, height), Image.NEAREST)
-    fore.alpha_composite(witch, ((fore.width - width) // 2, 700 - height))
-    fore.save(dst, optimize=True)
-    print(f"comp  Selling_character -> {dst.name} witch {witch.size}")
+# v2(11/1 데모 납품): 리샘플링 없이 복사한다. 원본 상대 경로 -> Illustrations 아래 파일 이름.
+V2_COPIES = [
+    ("Information/Information_Middle_1500.png", "illust_info_back.png"),
+    ("Information/Information_Foreground_800.png", "illust_info_fore.png"),
+    ("Information/Information_Character_Ver01_1_600.png", "illust_info_clerk_a_1.png"),
+    ("Information/Information_Character_Ver01_2_600.png", "illust_info_clerk_a_2.png"),
+    ("Information/Information_Character_Ver02_1_600.png", "illust_info_clerk_b_1.png"),
+    ("Information/Information_Character_Ver02_2_600.png", "illust_info_clerk_b_2.png"),
+    ("Information/Information_Character_Ver02_3_600.png", "illust_info_clerk_b_3.png"),
+    ("MerchantGuild/MerchantGuild_Background_1500.png", "illust_trade_back.png"),
+    ("MerchantGuild/MerchantGuild_Middle_1500.png", "illust_trade_light.png"),
+    ("MerchantGuild/MerchantGuild_Charater_Ver01_01_810.png", "illust_trade_npc_1.png"),
+    ("MerchantGuild/MerchantGuild_Charater_Ver02_01_810.png", "illust_trade_npc_2.png"),
+    ("MerchantGuild/MerchantGuild_Charater_Ver03_01_810.png", "illust_trade_npc_3.png"),
+    ("Shelf/Shelf.png", "illust_counter_back.png"),
+    ("Warehouse/Warehouse_main_1500.png", "illust_warehouse_back.png"),
+] + [
+    (f"Warehouse/Tuxedo_Cat_Grooming/Tuxedo_Cat_Grooming_{i:02d}_v001.png", f"illust_warehouse_cat_{i}.png")
+    for i in range(1, 9)
+]
+
+# 손님(뒷모습) 3장. 디자이너 안내: #B5B5B5 곱하기 60%, 위 흰색 -> 아래 회색 그라데이션. 비교하려면 False 로 두면 그대로 복사한다.
+CUSTOMER_SHADE = True
+SHADE_COLOR = 0xB5 / 255
+SHADE_STRENGTH = 0.6
+V2_CUSTOMERS = [
+    ("Information/Customer/S01_Customer_02_750.png", "illust_info_customer_1.png"),
+    ("Information/Customer/S01_Customer_03_750.png", "illust_info_customer_2.png"),
+    ("Information/Customer/S01_Customer_04_750.png", "illust_info_customer_3.png"),
+]
+
+
+def shade_customer(src, dst):
+    """행마다 곱하기: factor(y) = 1 - 0.6 * (1 - 0xB5/255) * t (t=0 위, 1 아래). RGB에만 적용, 알파 유지."""
+    img = Image.open(src).convert("RGBA")
+    arr = np.array(img).astype(np.float32)
+    h = arr.shape[0]
+    t = np.arange(h, dtype=np.float32) / max(1, h - 1)
+    factor = 1.0 - SHADE_STRENGTH * (1.0 - SHADE_COLOR) * t
+    arr[:, :, :3] *= factor[:, None, None]
+    out = Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8), "RGBA")
+    out.save(dst, optimize=True)
+    return out.size
+
+
+def import_v2():
+    ILLUST.mkdir(parents=True, exist_ok=True)
+    for rel_src, name in V2_COPIES:
+        src = SRC_V2 / rel_src
+        if not src.exists():
+            raise SystemExit(f"원본 없음: {src}")
+        shutil.copyfile(src, ILLUST / name)
+        with Image.open(ILLUST / name) as im:
+            print(f"copy  v2/{rel_src} -> {name} {im.size}")
+    for rel_src, name in V2_CUSTOMERS:
+        src = SRC_V2 / rel_src
+        if not src.exists():
+            raise SystemExit(f"원본 없음: {src}")
+        if CUSTOMER_SHADE:
+            size = shade_customer(src, ILLUST / name)
+            print(f"shade v2/{rel_src} -> {name} {size}")
+        else:
+            shutil.copyfile(src, ILLUST / name)
+            print(f"copy  v2/{rel_src} -> {name}")
 
 
 def main():
@@ -124,7 +171,7 @@ def main():
         with Image.open(dst) as im:
             print(f"copy  {rel_src} -> {rel_dst} {im.size}")
 
-    composite_counter_fore(FINAL / "Illustrations" / "illust_counter_fore.png")
+    import_v2()
 
     rel_src, rel_dst = TITLE_LOGO
     src, dst = SRC / rel_src, FINAL / rel_dst

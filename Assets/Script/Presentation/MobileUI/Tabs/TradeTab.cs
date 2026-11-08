@@ -23,6 +23,32 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustTrade;
 
+        // 길드 배경 / 위쪽 조명 띠(스크린 혼합) / NPC. NPC는 무대 아래 가운데에 서고, 탭하면 3가지 포즈를 돈다(1프레임 포즈라 깜빡이지 않는다).
+        public override string[] IllustrationLayerKeys { get; } =
+            new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeLight, SkinKeys.IllustTradeNpc[0] };
+
+        static readonly LayerActor[] NpcActors =
+        {
+            new LayerActor
+            {
+                layer = 2,
+                mode = LayerActorMode.Blink,
+                startPose = 0,
+                poses = new[] { new[] { SkinKeys.IllustTradeNpc[0] }, new[] { SkinKeys.IllustTradeNpc[1] }, new[] { SkinKeys.IllustTradeNpc[2] } },
+            },
+        };
+
+        public override LayerActor[] IllustrationActors => NpcActors;
+
+        // 자리값은 디자이너 예시(MerchantGuild_예시.png)에서 잰 값이다. 배경은 화면 폭의 1.4배(예시와 같은 틀)이고 거의 맨 위를 보인다.
+        // 1 = 천장 불빛(배경 맨 위에 붙임, 스크린 혼합), 2 = NPC(발밑 가운데).
+        protected override LayerAdjust[] DefaultLayerAdjust() => new[]
+        {
+            new LayerAdjust { coverStage = true, stageFocusY = 0.99f, scale = 1.4f },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.5f, 1f), stagePivot = new Vector2(0.5f, 1f), screenBlend = true },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.508f, 0.438f), stagePivot = new Vector2(0.5f, 0f) },
+        };
+
         void Awake() => Wire();
 
         void Wire()
