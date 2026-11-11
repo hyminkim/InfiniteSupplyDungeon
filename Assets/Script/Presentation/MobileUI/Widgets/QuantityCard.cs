@@ -235,7 +235,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 suppress = true;
                 slider.wholeNumbers = true;
                 slider.minValue = 0;
-                slider.maxValue = Mathf.Max(sliderMax, 1);
+                slider.maxValue = sliderMax; // 남은 게 없으면 0~0 (버튼·슬라이더는 ApplyInteractable이 끈다)
                 suppress = false;
             }
             ApplyInteractable();

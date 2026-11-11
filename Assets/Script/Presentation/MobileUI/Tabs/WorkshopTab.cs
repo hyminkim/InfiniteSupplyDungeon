@@ -9,8 +9,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// 공방 탭: 레시피가 있는 재료마다 가공 카드. ★ 카드의 값·슬라이더는 완제품 개수 단위다(+1 = 완제품 1개).
     /// 세션의 가공 초안은 재료(투입) 개수 단위이므로 여기서 변환한다: 요청은 값 × 투입 수(InputCount), 표시는 ExpectedProducts.
-    /// 카드 값은 (이미 확정해 공방 대기열에 든 완제품 수 + 초안)이고, 대기열은 되돌릴 수 없어 슬라이더가 그 아래로 내려가지 않는다(추가 가공만 가능).
-    /// 슬라이더 범위는 (대기열 + 창고 재료로 더 만들 수 있는 완제품 수)이고, 세션이 공방 빈 자리로 붙잡는다. 아래 줄은 소모 원자재량이다.
+    /// 카드 값은 추가 가공 초안이고, 이미 확정해 공방 대기열에 든 분량은 범위에서 빠진다(캡션에 "(확정 n)"으로 보인다).
+    /// 슬라이더 범위는 0 ~ (창고 재료로 더 만들 수 있는 가공 횟수)라 확정 뒤 다시 맨 왼쪽에서 시작하고, 세션이 공방 빈 자리로 붙잡는다.
+    /// 아래 줄은 소모 원자재량(확정분 포함)이다.
     /// 카드 가운데 줄은 아이콘 없이 "제품 보유 n개"(창고+매대) / "재료 보유 n개"(창고)를 보여 준다.
     /// </summary>
     public sealed class WorkshopTab : ShopTabView
@@ -67,8 +68,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var material = MaterialAt(index);
             if (material == null) return;
             var line = session.CraftDraft.Lines[index];
-            // 카드 값 = (이미 작업장에 든 것 + 초안) 완제품 수. 든 것은 되돌릴 수 없으므로 그 아래 요청은 "더 넣지 않음"이다.
-            int additional = System.Math.Max(0, value * line.InputCount - line.InWorkshop); // 완제품 개수 → 더 넣을 재료 개수
+            // 카드 값 = 더 넣는 초안의 가공 횟수(확정분은 범위에서 이미 빠졌다).
+            int additional = System.Math.Max(0, value * line.InputCount); // 가공 횟수 → 더 넣을 재료 개수
             var result = session.SetCraft(material.Value, additional);
             if (!result.Ok) Fail(result);
         }
@@ -117,8 +118,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     NameOf(items, line.Material) + " 보유 " + line.InWarehouse + "개");
                 int queued = line.InWorkshop / line.InputCount; // 이미 확정해 대기열에 든 가공 횟수
                 card.SetCaption(queued > 0 ? "가공 수량 (확정 " + queued + ")" : "가공 수량");
-                card.SetRange((line.InWorkshop + line.InWarehouse) / line.InputCount, 1);
-                card.SetValue(queued + line.Quantity / line.InputCount); // 카드 단위 = 가공 횟수
+                card.SetRange(line.InWarehouse / line.InputCount, 1);
+                card.SetValue(line.Quantity / line.InputCount); // 카드 단위 = 가공 횟수(추가분만)
                 card.SetFooter("소모 원자재", NameOf(items, line.Material) + " " + (line.InWorkshop + line.Quantity) + "개");
             }
 

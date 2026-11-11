@@ -8,8 +8,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 거래 탭: 재료 5종(마석 포함) 매입 카드 + 총 매입 비용/창고 사용량 요약. <c>BuyDraft</c>의 줄을 그대로 그리고,
-    /// 슬라이더 범위는 (오늘 이미 산 수량 + 더 살 수 있는 물량), 값은 (확정한 수량 + 세션이 골드·창고로 붙잡은 초안)이다.
-    /// 확정한 매입은 되돌릴 수 없어 슬라이더가 그 아래로 내려가지 않고, 더 사는 것만 가능하다.
+    /// 슬라이더 범위는 0 ~ (더 살 수 있는 남은 물량), 값은 세션이 골드·창고로 붙잡은 추가 매입 초안이다.
+    /// 확정한 매입은 범위에서 빠지므로 확정 뒤 슬라이더는 다시 맨 왼쪽(0)에서 시작한다. 확정분은 캡션에 "(확정 n)"으로 보인다.
     /// </summary>
     public sealed class TradeTab : ShopTabView
     {
@@ -67,10 +67,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void OnValue(ItemId material, int value)
         {
             if (session == null) return;
-            // 카드 값 = 오늘 확정해 산 수량 + 더 사는 초안. 확정분은 되돌릴 수 없으므로 그 아래 요청은 "더 사지 않음"이다.
-            var draft = session.BuyDraft;
-            int confirmed = draft != null ? draft.LineOf(material).Confirmed : 0;
-            var result = session.SetBuy(material, System.Math.Max(0, value - confirmed));
+            // 카드 값 = 더 사는 초안(확정분은 범위에서 이미 빠졌다).
+            var result = session.SetBuy(material, System.Math.Max(0, value));
             if (!result.Ok) Fail(result);
         }
 
@@ -114,8 +112,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 card.SetDelta(row.Delta);
                 card.HideMiddle();
                 card.SetCaption(line.Confirmed > 0 ? "매입 수량 (확정 " + line.Confirmed + ")" : "매입 수량");
-                card.SetRange(line.Confirmed + line.AvailableToBuy, 1);
-                card.SetValue(line.Confirmed + line.Quantity);
+                card.SetRange(line.AvailableToBuy, 1);
+                card.SetValue(line.Quantity);
                 card.SetFooter("매입 비용", UiText.Gold(line.Cost));
             }
 
