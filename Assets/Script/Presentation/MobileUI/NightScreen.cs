@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
 using TMPro;
@@ -8,7 +9,7 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 밤 전투 화면(Night 단계). 해 질 녘 대치 → 라운드별 줄다리기(게이지·흔들림) → 등급별 엔딩 → "터치하여 계속" 순으로 연출한다.
+    /// 밤 전투 화면(Night 단계). 해 질 녘 대치 → 턴별 줄다리기(게이지·흔들림) → 등급별 엔딩 → "터치하여 계속" 순으로 연출한다.
     /// 전투는 시각으로만 보여 준다: 게이지에 숫자·퍼센트를 두지 않는다. 습격 여부도 여기서 밝히지 않는다(다음 날 아침 결과).
     /// 연출은 Night에 들어올 때 한 번 시작하고(<see cref="Begin"/>), 마지막의 터치가 <c>session.Continue()</c>를 부른다.
     /// 그림은 앞(artFront)·뒤(artBack) 두 장으로 크로스페이드한다.
@@ -51,6 +52,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] float shakeSeconds = 0.15f;
         [SerializeField] float dawnSeconds = 1.5f;
 
+        [Header("아이템 드롭(연출 전용, 임시값)")]
+        [SerializeField] RectTransform dropLayer;
+        [SerializeField] Image dropTemplate;
+        [SerializeField] Vector2 dropOrigin = new Vector2(0,0);
+        [SerializeField] float dropRise = 180f;
+        [SerializeField] float dropRiseSeconds = 0.25f;
+        [SerializeField] float dropFallSeconds = 0.35f;
+        [SerializeField] float dropSpread = 220f;
+        [SerializeField] float dropFloorY = -260f;
+        [SerializeField] float dropHoldSeconds = 0.4f;
+        [SerializeField] float dropFadeSeconds = 0.3f;
+
         static readonly Color DuskTint = new Color32(0xFF, 0xB0, 0x70, 0xFF);
         static readonly Color DawnTint = new Color32(0xFF, 0xC9, 0xA0, 0xFF);
         static readonly Color PotionTint = new Color(0.45f, 1f, 0.55f, 1f);
@@ -63,6 +76,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         string frontKey = SkinKeys.CombatStandoff;
         float finalBlue = 1f;
         float finalRed = 1f;
+        readonly List<GameObject> drops = new List<GameObject>();
+        int dropsSpawnedTotal;
 
         /// <summary>연출이 돌고 있는지(엔딩 포함, 안내가 뜨기 전까지). 검증 코드가 읽는다.</summary>
         public bool IsPlaying => main != null;
@@ -74,6 +89,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public float RedFill => redFill != null ? redFill.fillAmount : 0f;
         public string BannerLabel => banner != null && banner.gameObject.activeSelf ? bannerText.text : "";
         public string FrontKey => frontKey;
+        /// <summary>화면에 남아 있는 드롭 수(검증용).</summary>
+        public int ActiveDropCount => drops.Count;
+        /// <summary>이번 밤 연출에서 만든 드롭 누적 수(검증용).</summary>
+        public int DropsSpawnedTotal => dropsSpawnedTotal;
 
         void Awake() => Wire();
 
@@ -95,6 +114,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Wire();
             StopAnimation();
             session = s;
+            dropsSpawnedTotal = 0;
             night = s.Night;
             if (dayText != null) dayText.text = "DAY " + (night != null ? night.Day : s.Day);
             ComputeFinals();
@@ -108,6 +128,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetFront(SkinKeys.CombatStandoff, DuskTint);
             HideBack();
             SetFills(0f, 0f);
+            ClearDrops();
             if (blueFill != null) blueFill.color = Color.white;
             if (banner != null) banner.gameObject.SetActive(false);
             if (promptRoot != null) promptRoot.SetActive(false);
@@ -116,50 +137,45 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetShake(Vector2.zero);
         }
 
-        // 라운드 로그 마지막 값으로 게이지의 최종 높이를 구한다(건너뛰기용).
+        // 턴 기록 마지막 값으로 게이지의 최종 높이를 구한다(건너뛰기용). 턴이 없으면 파랑은 시작값, 빨강은 가득.
         void ComputeFinals()
         {
-            finalBlue = finalRed = 1f;
-            if (night == null || night.Rounds.Count == 0) return;
-            GetMaxes(out float maxA, out float maxM);
-            var last = night.Rounds[night.Rounds.Count - 1];
-            finalBlue = Ratio(last.AdventurerHp, maxA);
-            finalRed = Ratio(last.MonsterHp, maxM);
+            finalBlue = night != null ? night.StartBlue : 1f;
+            finalRed = 1f;
+            if (night == null || night.Turns.Count == 0) return;
+            var last = night.Turns[night.Turns.Count - 1];
+            finalBlue = last.Blue;
+            finalRed = last.Red;
         }
-
-        // 최대 HP = 1라운드 전의 값 = 첫 라운드 후 HP + 그 라운드에 입은 피해. 0이면 1로 막는다.
-        void GetMaxes(out float maxAdventurer, out float maxMonster)
-        {
-            var first = night.Rounds[0];
-            maxAdventurer = Mathf.Max(1, first.AdventurerHp + first.MonsterDamage);
-            maxMonster = Mathf.Max(1, first.MonsterHp + first.AdventurerDamage);
-        }
-
-        static float Ratio(int hp, float max) => Mathf.Clamp01(hp / max);
 
         // ── 연출 ────────────────────────────────────────────────
 
         IEnumerator Run()
         {
-            // 1) 해 질 녘 → 밤: 대치 그림의 색이 따뜻한 노을빛에서 흰색으로, 게이지는 0에서 가득.
+            // 1) 해 질 녘 → 밤: 대치 그림의 색이 따뜻한 노을빛에서 흰색으로, 파랑은 0에서 시작 기력까지, 빨강은 0에서 가득.
+            float startBlue = night != null ? night.StartBlue : 1f;
             yield return UiTween.Run(duskSeconds, t =>
             {
                 artFront.color = Color.Lerp(DuskTint, Color.white, t);
-                SetFills(t, t);
+                SetFills(t * startBlue, t);
             }, UiTween.EaseOutCubic);
 
-            // 2) 격돌: 라운드마다 두 게이지가 줄다리기.
-            if (night != null && night.Rounds.Count > 0)
+            // 2) 격돌: 턴마다 두 게이지가 줄다리기(파랑 = 기력, 빨강 = 남은 던전). 진행도 10%마다 산출물이 드롭된다.
+            if (night != null && night.Turns.Count > 0)
             {
                 yield return Crossfade(SkinKeys.CombatFight, Color.white);
-                GetMaxes(out float maxA, out float maxM);
-                float seconds = Mathf.Clamp(roundsTotalSeconds / night.Rounds.Count, roundMin, roundMax);
-                foreach (var round in night.Rounds)
+                float seconds = Mathf.Clamp(roundsTotalSeconds / night.Turns.Count, roundMin, roundMax);
+                int dropsDone = 0;
+                foreach (var turn in night.Turns)
                 {
                     StartCoroutine(Shake());
-                    if (round.PotionUsed) StartCoroutine(PotionFlash());
+                    if (turn.PotionUsed) StartCoroutine(PotionFlash());
+                    int reached = Mathf.Min(10, Mathf.FloorToInt(turn.Advance * 10f + 1e-4f));
+                    int count = Mathf.Min(3, reached - dropsDone);
+                    for (int i = 0; i < count; i++) SpawnDrop();
+                    dropsDone = Mathf.Max(dropsDone, reached);
                     float fromBlue = blueFill.fillAmount, fromRed = redFill.fillAmount;
-                    float toBlue = Ratio(round.AdventurerHp, maxA), toRed = Ratio(round.MonsterHp, maxM);
+                    float toBlue = turn.Blue, toRed = turn.Red;
                     yield return UiTween.Run(seconds, t => SetFills(Mathf.Lerp(fromBlue, toBlue, t), Mathf.Lerp(fromRed, toRed, t)),
                         UiTween.EaseOutCubic);
                 }
@@ -303,6 +319,50 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (shaker != null) shaker.anchoredPosition = offset;
         }
 
+        // ── 아이템 드롭(연출 전용) ──────────────────────────────
+
+        void SpawnDrop()
+        {
+            if (dropLayer == null || dropTemplate == null) return;
+            var go = Instantiate(dropTemplate.gameObject, dropLayer);
+            go.SetActive(true);
+            var image = go.GetComponent<Image>();
+            var skin = go.GetComponent<SkinImage>();
+            var pool = ShopCatalog.TradeMaterials;
+            if (skin != null) skin.SetKey(SkinKeys.Icon(pool[Random.Range(0, pool.Count)]));
+            var rect = (RectTransform)go.transform;
+            rect.anchoredPosition = dropOrigin;
+            drops.Add(go);
+            dropsSpawnedTotal++;
+            StartCoroutine(DropRoutine(go, rect, image));
+        }
+
+        // 발생 위치(dropOrigin)에서 위로 튀었다가(가로로 퍼짐) 바닥으로 떨어지고, 잠깐 머문 뒤 사라진다.
+        // 튀는 높이·퍼짐·바닥 높이는 모두 dropOrigin 기준 오프셋이다.
+        IEnumerator DropRoutine(GameObject go, RectTransform rect, Image image)
+        {
+            float targetX = Random.Range(-dropSpread, dropSpread);
+            yield return UiTween.Run(dropRiseSeconds, t =>
+                rect.anchoredPosition = dropOrigin + new Vector2(Mathf.Lerp(0f, targetX * 0.5f, t), Mathf.Lerp(0f, dropRise, t)), UiTween.EaseOutCubic);
+            yield return UiTween.Run(dropFallSeconds, t =>
+                rect.anchoredPosition = dropOrigin + new Vector2(Mathf.Lerp(targetX * 0.5f, targetX, t), Mathf.Lerp(dropRise, dropFloorY, t * t)));
+            yield return new WaitForSecondsRealtime(dropHoldSeconds);
+            Color c = image != null ? image.color : Color.white;
+            yield return UiTween.Run(dropFadeSeconds, t =>
+            {
+                if (image != null) image.color = new Color(c.r, c.g, c.b, 1f - t);
+            });
+            drops.Remove(go);
+            Destroy(go);
+        }
+
+        void ClearDrops()
+        {
+            foreach (var go in drops)
+                if (go != null) Destroy(go);
+            drops.Clear();
+        }
+
         // ── 끝내기 ──────────────────────────────────────────────
 
         /// <summary>[건너뛰기]: 연출을 멈추고 엔딩의 마지막 모습과 안내로 점프한다.</summary>
@@ -356,7 +416,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void StopAnimation()
         {
             main = null;
-            StopAllCoroutines(); // 걸어 둔 트윈(흔들림·번쩍임·깜빡임)도 함께 멈춘다.
+            StopAllCoroutines(); // 걸어 둔 트윈(흔들림·번쩍임·깜빡임·드롭)도 함께 멈춘다.
+            ClearDrops();
             if (tapButton != null) tapButton.interactable = true;
         }
 

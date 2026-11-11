@@ -68,14 +68,14 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
             s.Continue(); // → Night
             var night = s.Night;
-            int rounds = night.Rounds.Count;
+            int turns = night.Turns.Count;
             s.Continue(); // → ShopOps (아침 보고 공개)
             var morning = s.Morning;
             int rumours = morning.Rumours.Count;
 
             SessionTestFactory.FinishDayAndOpenShop(s);
             Assert.AreEqual(gold, settlement.GoldNow);
-            Assert.AreEqual(rounds, night.Rounds.Count);
+            Assert.AreEqual(turns, night.Turns.Count);
             Assert.AreEqual(rumours, morning.Rumours.Count);
             Assert.AreEqual(2, morning.Day);
         }
@@ -98,7 +98,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
             AssertReadOnly(s.Settlement.Sales, default(SoldRow));
             AssertReadOnly(s.Settlement.Purchases, default(CostRow));
             s.Continue();
-            AssertReadOnly(s.Night.Rounds, default(CombatRoundView));
+            AssertReadOnly(s.Night.Turns, default(CombatTurnView));
             s.Continue();
             AssertReadOnly(s.RumourBoard.Days, (RumourDay)null);
             AssertReadOnly(s.RumourBoard.Days[0].Rumours, (RumourView)null);

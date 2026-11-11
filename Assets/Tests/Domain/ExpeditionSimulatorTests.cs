@@ -202,5 +202,66 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(OutcomeGrade.Success, r.Grade, "3턴만 버티면 된다");
             Assert.AreEqual(3, r.Turns);
         }
+
+        // ── 턴 기록(연출용 부산물) ───────────────────────────────
+
+        [Test]
+        public void TurnLog_MatchesResult_OverRandomInputs()
+        {
+            var rng = new Random(91);
+            for (int trial = 0; trial < 500; trial++)
+            {
+                double d = rng.Next(1, 800);
+                double n = rng.Next(1, 100);
+                var r = ExpeditionSimulator.Simulate(P, d, n, rng.Next(0, 1500), rng.Next(0, 1500), rng.NextDouble(), rng.Next(0, 100));
+
+                Assert.AreEqual(r.Turns, r.TurnLog.Count);
+                for (int i = 0; i < r.TurnLog.Count; i++)
+                {
+                    Assert.AreEqual(i + 1, r.TurnLog[i].Turn);
+                    Assert.GreaterOrEqual(r.TurnLog[i].Stamina, 0.0);
+                    Assert.LessOrEqual(r.TurnLog[i].Depth, r.TargetDepth + 1e-9);
+                }
+                var last = r.TurnLog[r.TurnLog.Count - 1];
+                Assert.AreEqual(r.FinalStamina, last.Stamina, 1e-9);
+                Assert.AreEqual(r.Progress, last.Depth / r.TargetDepth, 1e-9);
+            }
+        }
+
+        [Test]
+        public void StartStamina_IsMaxStaminaTimesFoodRatio()
+        {
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 0.5, 0);
+
+            Assert.AreEqual(r.MaxStamina * 0.5, r.StartStamina, 1e-9);
+        }
+
+        [Test]
+        public void TurnLog_PotionUsedFlags_FollowPotionsUsed()
+        {
+            var none = Baseline(0);
+            foreach (var t in none.TurnLog) Assert.IsFalse(t.PotionUsed);
+
+            var some = Baseline(20);
+            Assert.Greater(some.PotionsUsed, 0);
+            Assert.IsTrue(System.Linq.Enumerable.Any(some.TurnLog, t => t.PotionUsed));
+        }
+
+        [Test]
+        public void TurnLog_NoFood_DrinksPotionOnFirstTurn()
+        {
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 0.0, 20);
+
+            Assert.IsTrue(r.TurnLog[0].PotionUsed);
+        }
+
+        [Test]
+        public void TurnLog_GreatSuccess_EndsAtTargetDepth()
+        {
+            var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 400, defTotal: 300, foodRatio: 1.0, heldPotion: 20);
+
+            Assert.AreEqual(OutcomeGrade.GreatSuccess, r.Grade);
+            Assert.AreEqual(r.TargetDepth, r.TurnLog[r.TurnLog.Count - 1].Depth, 1e-9);
+        }
     }
 }

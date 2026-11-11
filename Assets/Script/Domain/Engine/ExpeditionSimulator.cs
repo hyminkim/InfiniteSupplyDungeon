@@ -1,7 +1,29 @@
 using System;
+using System.Collections.Generic;
 
 namespace InfiniteSupplyDungeon.Domain
 {
+    /// <summary>원정 한 턴의 기록(연출용 읽기 전용 부산물). 결과 판정에는 쓰이지 않는다.</summary>
+    public readonly struct ExpeditionTurn
+    {
+        /// <summary>턴 번호(1부터).</summary>
+        public readonly int Turn;
+        /// <summary>턴 종료 기력. 0으로 자른다. 대성공 턴은 몬스터 턴 없이 이동 직후 기력이다.</summary>
+        public readonly double Stamina;
+        /// <summary>턴 종료 심도. 목표 초과분은 D_target으로 자른다.</summary>
+        public readonly double Depth;
+        /// <summary>이번 턴에 포션을 1병 이상 복용했는가.</summary>
+        public readonly bool PotionUsed;
+
+        public ExpeditionTurn(int turn, double stamina, double depth, bool potionUsed)
+        {
+            Turn = turn;
+            Stamina = stamina;
+            Depth = depth;
+            PotionUsed = potionUsed;
+        }
+    }
+
     /// <summary>원정 시뮬레이션 결과(§5.8 출력).</summary>
     public readonly struct ExpeditionResult
     {
@@ -20,9 +42,13 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly double FinalStamina;
         /// <summary>S_max = 100 × ⌊N⌋.</summary>
         public readonly double MaxStamina;
+        /// <summary>S_0 — 포션 복용 전 시작 기력.</summary>
+        public readonly double StartStamina;
+        /// <summary>턴별 기록(연출용 읽기 전용). 어떤 결과 값에도 영향을 주지 않는다.</summary>
+        public readonly IReadOnlyList<ExpeditionTurn> TurnLog;
 
         public ExpeditionResult(OutcomeGrade grade, double depth, double targetDepth, double progress, int turns,
-            int potionsUsed, double finalStamina, double maxStamina)
+            int potionsUsed, double finalStamina, double maxStamina, double startStamina, IReadOnlyList<ExpeditionTurn> turnLog)
         {
             Grade = grade;
             Depth = depth;
@@ -32,6 +58,8 @@ namespace InfiniteSupplyDungeon.Domain
             PotionsUsed = potionsUsed;
             FinalStamina = finalStamina;
             MaxStamina = maxStamina;
+            StartStamina = startStamina;
+            TurnLog = turnLog;
         }
     }
 
@@ -78,15 +106,19 @@ namespace InfiniteSupplyDungeon.Domain
             int potions = Math.Max(0, heldPotion);
             int potionsUsed = 0;
             double x = 0;
+            double s0 = s;
+            var log = new List<ExpeditionTurn>(p.MaxTurns);
 
             for (int turn = 1; turn <= p.MaxTurns; turn++)
             {
+                bool potionThisTurn = false;
                 // 1) 포션: 오버힐이 생기지 않는 동안 남은 포션을 즉시 순차 복용.
                 while (potions > 0 && s <= sMax - heal)
                 {
                     s += heal;
                     potions--;
                     potionsUsed++;
+                    potionThisTurn = true;
                     if (heal <= 0) break; // 회복량 0이면 무한 루프 방지
                 }
 
@@ -96,19 +128,23 @@ namespace InfiniteSupplyDungeon.Domain
 
                 // 3) 대성공: 심도 돌파.
                 if (x >= target)
-                    return new ExpeditionResult(OutcomeGrade.GreatSuccess, x, target, 1.0, turn, potionsUsed, s, sMax);
+                {
+                    log.Add(new ExpeditionTurn(turn, s, Math.Min(x, target), potionThisTurn));
+                    return new ExpeditionResult(OutcomeGrade.GreatSuccess, x, target, 1.0, turn, potionsUsed, s, sMax, s0, log.AsReadOnly());
+                }
 
                 // 4) 기력 소모 → 탈진이면 실패.
                 s -= v * drainRatio + c;
+                log.Add(new ExpeditionTurn(turn, Math.Max(0, s), Math.Min(x, target), potionThisTurn));
                 // 판단: 마지막 턴(T_max)의 소모는 탈진 판정에 쓰지 않는다. 이 해석이어야 명세 §5.8의
                 // "1일 차 기준선(장비·포션 완비) = 목표 직전 성공"이 성립한다(엄격히 보면 S = -11.8로 실패).
                 // 되돌리려면 이 조건에서 `turn < p.MaxTurns`만 지운다.
                 if (s <= 0 && turn < p.MaxTurns)
-                    return new ExpeditionResult(OutcomeGrade.Fail, x, target, Math.Min(1.0, x / target), turn, potionsUsed, 0, sMax);
+                    return new ExpeditionResult(OutcomeGrade.Fail, x, target, Math.Min(1.0, x / target), turn, potionsUsed, 0, sMax, s0, log.AsReadOnly());
             }
 
             // 5) T_max 턴을 S > 0으로 버텼다.
-            return new ExpeditionResult(OutcomeGrade.Success, x, target, Math.Min(1.0, x / target), p.MaxTurns, potionsUsed, Math.Max(0, s), sMax);
+            return new ExpeditionResult(OutcomeGrade.Success, x, target, Math.Min(1.0, x / target), p.MaxTurns, potionsUsed, Math.Max(0, s), sMax, s0, log.AsReadOnly());
         }
 
         /// <summary>

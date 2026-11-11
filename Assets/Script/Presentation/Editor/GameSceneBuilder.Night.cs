@@ -1,3 +1,4 @@
+using InfiniteSupplyDungeon.Domain;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,6 +55,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             imageB.color = new Color(1f, 1f, 1f, 0f);
             SetRef(coverB, "art", imageB);
             SetFloat(coverB, "anchorY", 0f);
+
+            // 아이템 드롭 층(연출 전용): 두 그림 위, 격전 중심 기준으로 퍼진다. 템플릿은 꺼 두고 NightScreen이 복제한다.
+            var drops = NewRect("Drops", shaker);
+            Stretch(drops);
+            var dropT = NewRect("DropTemplate", drops);
+            dropT.anchorMin = dropT.anchorMax = new Vector2(0.5f, 0.5f);
+            dropT.pivot = new Vector2(0.5f, 0.5f);
+            dropT.sizeDelta = new Vector2(96f, 96f);
+            var dropImage = AddImage(dropT, SkinKeys.Icon(ItemId.IronOre), false);
+            dropImage.preserveAspect = true;
+            dropImage.raycastTarget = false;
 
             // 콘텐츠 열
             var column = NewRect("Column", root);
@@ -152,10 +164,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("blueFill", blueFill), ("redFill", redFill),
                 ("banner", banner), ("bannerGroup", bannerGroup), ("bannerText", bannerText),
                 ("promptRoot", promptRect.gameObject), ("promptText", promptText), ("flash", flashImage),
-                ("skipButton", skipButton), ("tapButton", tapButton));
+                ("skipButton", skipButton), ("tapButton", tapButton),
+                ("dropLayer", drops), ("dropTemplate", dropImage));
 
             // 평소엔 꺼 두는 것들(NightScreen이 켠다)
             layerB.gameObject.SetActive(false);
+            dropT.gameObject.SetActive(false);
             banner.gameObject.SetActive(false);
             promptRect.gameObject.SetActive(false);
             tap.gameObject.SetActive(false);

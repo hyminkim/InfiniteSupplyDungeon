@@ -205,11 +205,24 @@ namespace InfiniteSupplyDungeon.Session
                 sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday);
         }
 
-        // v1.1 원정은 라운드별 전투 로그가 없다(§5.8은 턴 시뮬레이션의 요약만 남긴다) — 연출용 라운드는 비어 있다.
-        // TODO(step 5): 밤 화면을 새 원정 요약(진격률·턴 수)에 맞춰 다시 짠다.
+        // 턴 기록(ExpeditionResult.TurnLog)을 연출용 0..1 게이지 값으로 바꾼다. 연출 전용이라 float로 충분하다.
         NightReport BuildNightReport(NightResult result)
         {
-            return new NightReport(result.Day, result.Grade, Array.AsReadOnly(new CombatRoundView[0]));
+            var views = new List<CombatTurnView>();
+            if (result.TurnLog != null)
+            {
+                foreach (var t in result.TurnLog)
+                    views.Add(new CombatTurnView(t.Turn, Ratio01(t.Stamina, result.MaxStamina), Ratio01(t.Depth, result.TargetDepth), t.PotionUsed));
+            }
+            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), views.AsReadOnly());
+        }
+
+        // value / max를 0..1로 자른다. max ≤ 0이면 0.
+        static float Ratio01(double value, double max)
+        {
+            if (max <= 0) return 0f;
+            double r = value / max;
+            return (float)(r < 0 ? 0 : r > 1 ? 1 : r);
         }
 
         // 밤이 끝난 직후(sim이 이미 다음 날 아침이다)에 만든다. 어제 소문은 지금 공개돼 있는 게시판의 가장 최근 날에서 가져온다.

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
@@ -64,9 +66,18 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly double DangerBefore;
         /// <summary>D_{t+1} — 갱신 후 위험도.</summary>
         public readonly double DangerAfter;
+        /// <summary>S_0 — 포션 복용 전 시작 기력(연출용).</summary>
+        public readonly double StartStamina;
+        /// <summary>S_max — 기력 상한(연출용).</summary>
+        public readonly double MaxStamina;
+        /// <summary>D_target — 목표 심도(연출용).</summary>
+        public readonly double TargetDepth;
+        /// <summary>턴별 기록(연출용). default NightResult에서는 null.</summary>
+        public readonly IReadOnlyList<ExpeditionTurn> TurnLog;
 
         public NightResult(int day, OutcomeGrade grade, double depth, double progress, int turns, int potionsUsed,
-            int weaponsBroken, int armorsBroken, bool raided, RaidLoss raid, double populationDelta, double dangerBefore, double dangerAfter)
+            int weaponsBroken, int armorsBroken, bool raided, RaidLoss raid, double populationDelta, double dangerBefore, double dangerAfter,
+            double startStamina, double maxStamina, double targetDepth, IReadOnlyList<ExpeditionTurn> turnLog)
         {
             Day = day;
             Grade = grade;
@@ -81,6 +92,10 @@ namespace InfiniteSupplyDungeon.Domain
             PopulationDelta = populationDelta;
             DangerBefore = dangerBefore;
             DangerAfter = dangerAfter;
+            StartStamina = startStamina;
+            MaxStamina = maxStamina;
+            TargetDepth = targetDepth;
+            TurnLog = turnLog;
         }
     }
 }

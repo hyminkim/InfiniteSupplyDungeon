@@ -453,7 +453,8 @@ namespace InfiniteSupplyDungeon.Domain
 
             var night = new NightResult(dayDone, expedition.Grade, expedition.Depth, expedition.Progress, expedition.Turns,
                 expedition.PotionsUsed, post.BrokenWeapons, post.BrokenArmors, post.Raid, raidLoss,
-                post.NextPopulation - populationBefore, dangerBefore, post.NextDanger);
+                post.NextPopulation - populationBefore, dangerBefore, post.NextDanger,
+                expedition.StartStamina, expedition.MaxStamina, expedition.TargetDepth, expedition.TurnLog);
             LastNight = night;
 
             StartNextMorning(MiningModel.SupplyValue(dangerBefore, p));

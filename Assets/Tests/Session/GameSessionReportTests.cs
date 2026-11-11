@@ -131,7 +131,10 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(1, night.Day);
             Assert.AreEqual(domain.Day, night.Day);
             Assert.AreEqual(domain.Grade, night.Grade);
-            Assert.AreEqual(0, night.Rounds.Count, "v1.1 원정은 라운드 로그가 없다(밤 화면은 등급만 쓴다)");
+            Assert.Greater(night.Turns.Count, 0, "턴 기록이 밤 연출로 넘어온다");
+            Assert.AreEqual(domain.TurnLog.Count, night.Turns.Count);
+            Assert.AreEqual(domain.Turns, night.Turns.Count);
+            Assert.AreEqual((float)domain.Progress, night.Turns[night.Turns.Count - 1].Advance, 1e-4f, "마지막 턴 진격률 = 원정 진격률");
 
             s.Continue(); // → ShopOps
             Assert.IsNull(s.Night);
