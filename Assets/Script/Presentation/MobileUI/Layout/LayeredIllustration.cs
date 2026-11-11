@@ -10,6 +10,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 중·앞 레이어는 아트 전체가 영역 안에 들어오도록 줄여 맞춘다(contain, 위쪽 <see cref="topInset"/>은 비움).
     /// 중·앞 레이어의 크기 기준 높이는 <see cref="maxFitHeight"/>로 상한을 둬 키 큰 폰에서 캐릭터가 같이 커지지 않게 한다.
     /// <see cref="LayerAdjust.coverStage"/>가 켜진 레이어는 비율을 유지한 채 영역(topInset 제외)을 덮는 같은 크기·같은 위치의 "무대"가 된다(상한 없음).
+    /// 이때 scale·stageFocusY는 <see cref="referenceStageSize"/>에서의 프레임(보이는 아트 범위)을 뜻하며, 다른 화면 비율에서는 그 프레임이 통째로 보이도록 배율을 고르되(영역은 항상 덮는다) stageFocusY 지점(0.99면 윗변)을 같은 자리에 둔다. 기준보다 세로로 긴 영역에서는 <see cref="tallZoomBlend"/>만큼 더 확대해 남는 높이를 일부 채운다. 기준 무대에서 아래 끝이 가려져 있던 onStage 레이어의 아래 끝은 어느 화면에서도 드러나지 않도록 창 바닥을 그 위로 막는다(필요하면 더 확대).
     /// 중·앞 레이어의 배율은 뒤 레이어 스프라이트 크기를 기준으로 정하고,
     /// 나머지 레이어는 가로 폭을 기준 레이어에 맞춘다(픽셀 크기가 달라도 같은 폭이 된다). 모든 레이어는 (anchorX, anchorY)에 피벗을 두므로
     /// 더 짧은 레이어는 anchorY=0일 때 바닥에 맞춰진다. 세로로 넘치는 부분 중 어디를 보일지는 <see cref="SetFocusY"/>가 정한다.
@@ -43,6 +44,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("fitInside일 때 중·앞 레이어의 크기를 정하는 영역 높이의 상한(캔버스 단위). 키 큰 폰에서 일러스트 영역이 커져도 캐릭터가 같이 커지지 않게 한다. 기본 550 = 1080x1920 기준에서 영역(700) − topInset(150). 0이면 제한 없음.")]
         [SerializeField] float maxFitHeight = 550f;
 
+        [Tooltip("coverStage 레이어의 scale·stageFocusY를 맞춘 기준 무대 크기(캔버스 단위, topInset 제외). 기본 = iPhone 12(1080 x 573). 다른 화면 비율에서는 이 크기에서 보이던 아트 범위(프레임)가 통째로 보이도록 배율을 고른다(영역은 항상 덮는다).")]
+        [SerializeField] Vector2 referenceStageSize = new Vector2(1080f, 573f);
+
+        [Tooltip("coverStage용. 영역이 기준 무대보다 세로로 길 때(Z 플립·폴드 커버 등) 얼마나 확대할지. 0 = 확대 안 함(프레임 전체 + 위아래 배경이 더 보임), 1 = 프레임 높이가 영역을 꽉 채움(좌우가 많이 잘림). 배율 비의 거듭제곱이라 0.5 = 중간(기하평균).")]
+        [Range(0f, 1f)] [SerializeField] float tallZoomBlend = 0.5f;
+
         [Tooltip("0보다 크면 세로 기준 크기를 min(부모 높이, 이 값)으로 제한한다(CoverImage.maxHeight와 같다).")]
         [SerializeField] float maxHeight = 0f;
 
@@ -56,6 +63,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         float baseY; // fitInside 모드에서 모든 레이어의 바닥선 y
         Vector2 parentSize; // 비율 오프셋을 픽셀로 바꿀 때 쓰는 현재 부모(Layers 영역) 크기
         LayerAdjust[] adjust; // null = 조정 없음
+        float[] stageY; // coverStage 레이어별 세로 위치(ApplyFit이 계산, Move가 읽는다)
 
         /// <summary>레이어별 조정값(인덱스 = layers 인덱스)을 참조로 받는다. 인스펙터에서 고치는 값을 매 프레임 읽으려고 복사하지 않는다.</summary>
         public void SetAdjust(LayerAdjust[] value)
@@ -222,8 +230,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             float width = refSize.x * scale;
             baseY = (fitH - refSize.y * scale) * 0.5f;
             float coverScale = Mathf.Max(parentSize.x / refSize.x, parentSize.y / refSize.y);
-            // coverStage 전용 배율: 상한 없이 영역(topInset 제외)을 비율 유지로 덮는다.
-            float stageScale = Mathf.Max(parentSize.x / refSize.x, availH / refSize.y);
+            if (stageY == null || stageY.Length < layers.Length) stageY = new float[layers.Length];
 
             for (int i = 0; i < layers.Length; i++)
             {
@@ -245,11 +252,33 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 }
                 if (IsStage(i))
                 {
-                    // 비율을 유지한 채 영역을 덮고, 모든 레이어가 같은 폭·같은 위치라 정확히 겹친다. 위치는 Move가 정한다.
+                    // 기준 무대에서 보이던 아트 범위(프레임, 아트 대비 비율)를 구하고, 지금 영역에서는 그 프레임이 다 들어오는 배율과 영역을 덮는 배율 중 큰 쪽을 쓴다.
+                    var a = AdjustOf(i);
                     Vector2 stageSprite = image.sprite != null ? image.sprite.rect.size : refSize;
-                    float stageH = stageSprite.x > 0f ? stageSprite.y * (refSize.x / stageSprite.x) * stageScale : refSize.y * stageScale;
+                    float aspect = stageSprite.x > 0f ? stageSprite.y / stageSprite.x : refSize.y / refSize.x; // 높이/폭
+                    float artW = refSize.x, artH = refSize.x * aspect; // 폭을 기준 레이어에 맞춘 아트 크기(px)
+                    Vector2 refArea = referenceStageSize;
+                    float refScale = Mathf.Max(refArea.x / artW, refArea.y / artH) * a.scale;
+                    float fw = Mathf.Min(1f, refArea.x / (artW * refScale));
+                    float fh = Mathf.Min(1f, refArea.y / (artH * refScale));
+                    float fillH = availH / (fh * artH); // 프레임 높이가 영역 높이를 꽉 채우는 배율
+                    float fitScale = Mathf.Min(parentSize.x / (fw * artW), fillH);
+                    float coverAll = Mathf.Max(parentSize.x / artW, availH / artH);
+                    float k = Mathf.Max(coverAll, fitScale);
+                    // 기준보다 세로로 긴 영역(Z 플립 등)이면 남는 높이의 일부만큼 확대한다(좌우는 그만큼 더 잘린다).
+                    if (fillH > k) k *= Mathf.Pow(fillH / k, tallZoomBlend);
+                    // 기준 무대에서 아래 끝이 가려져 있던 onStage 레이어(잘린 몸통 등)는 어느 화면에서도 아래 끝이 보이면 안 된다.
+                    // 그런 레이어 중 가장 높은 아래 끝(아트 비율 B)보다 창 바닥이 낮아지지 않도록, 필요하면 더 확대하고 창을 올린다.
+                    float guard = i == 0 ? HiddenBottomGuard(a.stageFocusY * (1f - fh), artH, a.scaleX) : 0f;
+                    if (guard > 0f && availH / (artH * k) > 1f - guard) k = availH / ((1f - guard) * artH);
+                    rt.sizeDelta = new Vector2(artW * k * a.scaleX, artH * k); // scale은 프레임에 이미 반영돼 있다
+                    float visH = artH * k;
+                    float visFrac = Mathf.Min(1f, availH / visH);
+                    // 아트의 stageFocusY 지점이 보이는 창의 같은 비율 위치에 오게 한다(0.99 = 윗변 고정, 0.5 = 가운데). 보이는 높이가 달라져도 기준 프레임과 같은 쪽이 남는다.
+                    float bottom = a.stageFocusY * (1f - visFrac);
+                    bottom = Mathf.Min(Mathf.Max(bottom, guard), 1f - visFrac);
+                    stageY[i] = -bottom * visH;
                     rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
-                    rt.sizeDelta = Scaled(i, new Vector2(refSize.x * stageScale, stageH));
                     continue;
                 }
                 if (IsStretched(i))
@@ -274,6 +303,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 rt.pivot = corner;
                 rt.sizeDelta = Scaled(i, new Vector2(width, height));
             }
+        }
+
+        // 기준 창 바닥(refBottom, 아트 비율)보다 아래 끝이 낮은 onStage 레이어들 중 가장 높은 아래 끝을 아트 비율로 돌려준다(없으면 0).
+        // onStage 크기 = 스프라이트 px x (뒤 표시 폭 / 뒤 스프라이트 폭) x stagePixelScale x scale 이므로, 뒤 아트 높이(artH, 뒤 px) 대비 비율은 px.y x scaleX(뒤) x stagePixelScale x scale / artH.
+        float HiddenBottomGuard(float refBottom, float artH, float backScaleX)
+        {
+            float guard = 0f;
+            for (int j = 1; j < layers.Length; j++)
+            {
+                if (!IsUsed(j) || !IsOnStage(j)) continue;
+                var image = layers[j].GetComponent<Image>();
+                if (image == null || image.sprite == null || artH <= 0f) continue;
+                var b = AdjustOf(j);
+                float h = image.sprite.rect.height * backScaleX * b.stagePixelScale * b.scale / artH;
+                float layerBottom = b.stagePos.y - b.stagePivot.y * h;
+                if (layerBottom < refBottom - 0.001f) guard = Mathf.Max(guard, layerBottom);
+            }
+            return Mathf.Clamp(guard, 0f, 0.95f);
         }
 
         void ApplyCover(Vector2 parentSize, Vector2 refSize)
@@ -319,9 +366,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var a = AdjustOf(i);
                 if (IsStage(i))
                 {
-                    // 세로로 넘치는 만큼 아래로 내려 보일 부분을 고른다(0 = 바닥 맞춤, 1 = 윗부분 맞춤).
-                    float stageAvail = Mathf.Max(0f, parentSize.y - topInset);
-                    y = -Mathf.Max(0f, image.rectTransform.sizeDelta.y - stageAvail) * a.stageFocusY;
+                    // 세로 위치는 ApplyFit이 프레임 중심을 기준으로 정해 둔다.
+                    y = stageY != null && i < stageY.Length ? stageY[i] : 0f;
                 }
                 var pos = new Vector2(parallaxPixels * depth * wave, y);
                 if (IsOnStage(i))
