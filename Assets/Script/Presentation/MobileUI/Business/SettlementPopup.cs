@@ -40,6 +40,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("재료 4줄 → 유지비 → 기타")]
         [SerializeField] Row[] costRows;
         [SerializeField] TMP_Text profitValue;
+        [Tooltip("선물 거래 구역 머리줄(오늘 선물 거래가 없으면 통째로 숨긴다)과 오른쪽 합계")]
+        [SerializeField] GameObject futuresHeader;
+        [SerializeField] TMP_Text futuresNet;
+        [Tooltip("선매도 대금 → 증거금 반환 → 증거금 몰수 → 선매입 인수 원가 → 수수료. 값이 0인 줄은 숨긴다")]
+        [SerializeField] Row[] futuresRows;
 
         [Header("2쪽")]
         [SerializeField] GameObject page2;
@@ -194,11 +199,46 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 Set(other.value, "−" + UiText.Gold(report.OtherCost));
             }
 
+            DrawFutures(report.Futures);
+
             if (profitValue != null)
             {
                 bool gain = report.NetProfit >= 0;
                 profitValue.text = (gain ? "+" : "−") + UiText.Gold(Math.Abs(report.NetProfit));
                 profitValue.color = gain ? UiColors.Fall : UiColors.Warning;
+            }
+        }
+
+        // 선물 거래 줄: 값이 0인 줄은 숨기고, 아무 줄도 없으면 머리줄도 숨긴다. 순수익(NetProfit)에는 이미 NetEffect가 들어 있다.
+        // 증거금 반환은 맡겼던 돈이 돌아온 것이라 순수익에 들어가지 않는 참고 줄이다.
+        void DrawFutures(FuturesReceipt receipt)
+        {
+            receipt = receipt ?? FuturesReceipt.Empty;
+            long[] values = { receipt.Received, receipt.MarginReturned, receipt.MarginForfeited, receipt.GoodsCost, receipt.Fee };
+            string[] labels =
+            {
+                FuturesText.ReceivedLabel, FuturesText.MarginReturnedLabel, FuturesText.MarginForfeitedLabel,
+                FuturesText.GoodsCostLabel, FuturesText.FeeLabel,
+            };
+            bool[] income = { true, true, false, false, false };
+
+            bool any = false;
+            for (int i = 0; futuresRows != null && i < futuresRows.Length; i++)
+            {
+                var row = futuresRows[i];
+                bool show = i < values.Length && values[i] > 0;
+                Show(row, show);
+                if (!show) continue;
+                any = true;
+                Set(row.label, labels[i]);
+                Set(row.value, (income[i] ? "+" : "−") + UiText.Gold(values[i]));
+                if (i == 1 && row.value != null) row.value.color = UiColors.Muted; // 참고 줄
+            }
+            if (futuresHeader != null) futuresHeader.SetActive(any);
+            if (futuresNet != null)
+            {
+                futuresNet.text = FuturesText.SignedGold(receipt.NetEffect);
+                futuresNet.color = receipt.NetEffect >= 0 ? UiColors.Bright : UiColors.Warning;
             }
         }
 

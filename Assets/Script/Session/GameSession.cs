@@ -59,6 +59,8 @@ namespace InfiniteSupplyDungeon.Session
         ShopSnapshot frozenShop;
         QuoteBoard frozenQuote;
         UpgradeBoard frozenUpgrades;
+        FuturesBoard frozenFuturesBoard;
+        FuturesContractsBoard frozenFuturesContracts;
 
         /// <summary>성공한 명령·전이마다 정확히 한 번. 거절된 명령에서는 터지지 않는다.</summary>
         public event Action Changed;
@@ -228,6 +230,8 @@ namespace InfiniteSupplyDungeon.Session
             frozenShop = BuildShop();
             frozenQuote = BuildQuote();
             frozenUpgrades = BuildUpgrades();
+            frozenFuturesBoard = BuildFuturesBoard();
+            frozenFuturesContracts = BuildFuturesContractsBoard();
 
             var result = sim.EndDay();
             night = BuildNightReport(result);
@@ -245,6 +249,8 @@ namespace InfiniteSupplyDungeon.Session
             frozenShop = null;
             frozenQuote = null;
             frozenUpgrades = null;
+            frozenFuturesBoard = null;
+            frozenFuturesContracts = null;
 
             // 새 아침의 기록: 소문은 하루치를 (비어 있어도) 덧붙이고, 시세표는 오늘 것을 맨 앞에 넣는다(최대 3일).
             rumourDays.Add(pendingRumourDay);
@@ -316,10 +322,10 @@ namespace InfiniteSupplyDungeon.Session
 
         // 확정 명령을 기록용으로 알린다. day/from을 안 주면 지금 값(전이가 없는 명령은 전후가 같다).
         void Emit(PlayActionKind kind, IReadOnlyList<ItemAmount> items = null, ResearchId? research = null, long cost = 0,
-            int? day = null, GamePhase? from = null)
+            int? day = null, GamePhase? from = null, int leverage10 = 0, int term = 0, int contractId = 0, FuturesShortfallChoice? choice = null)
         {
             if (ActionApplied == null) return;
-            ActionApplied(new PlayAction(kind, day ?? Day, from ?? phase, items, research, cost));
+            ActionApplied(new PlayAction(kind, day ?? Day, from ?? phase, items, research, cost, leverage10, term, contractId, choice));
         }
 
         static IReadOnlyList<ItemAmount> Lines(params ItemAmount[] lines) => Array.AsReadOnly(lines);

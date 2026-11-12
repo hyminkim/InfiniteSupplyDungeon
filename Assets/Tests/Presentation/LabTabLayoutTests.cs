@@ -46,9 +46,9 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual("창고 최대 용량 +20칸 (50 → 70)", LabText.Description(ResearchId.Warehouse, 50, 70));
             Assert.AreEqual("매대 진열 용량 +2칸 (10 → 12)", LabText.Description(ResearchId.Counter, 10, 12));
             Assert.AreEqual("일일 가공 횟수 +1회 (3 → 4)", LabText.Description(ResearchId.Workshop, 3, 4));
-            Assert.AreEqual("선물 거래 최대 배율 +1배율 (2 → 3배율) (기능 준비 중)", LabText.Description(ResearchId.FuturesLeverage, 2.0, 3.0));
-            Assert.AreEqual("선물 거래 최대 배율 +0.5배율 (2 → 2.5배율) (기능 준비 중)", LabText.Description(ResearchId.FuturesLeverage, 2.0, 2.5));
-            Assert.AreEqual("선물 거래 기능 해금 (기본 2배율) (기능 준비 중)", LabText.Description(ResearchId.FuturesUnlock, 0, 2));
+            Assert.AreEqual("선물 거래 최대 배율 +1배율 (2 → 3배율)", LabText.Description(ResearchId.FuturesLeverage, 2.0, 3.0));
+            Assert.AreEqual("선물 거래 최대 배율 +0.5배율 (2 → 2.5배율)", LabText.Description(ResearchId.FuturesLeverage, 2.0, 2.5));
+            Assert.AreEqual("선물 거래 기능 해금 (기본 2배율)", LabText.Description(ResearchId.FuturesUnlock, 0, 2));
             Assert.AreEqual("철검 공격력 +3 (10 → 13)", LabText.Description(ResearchId.Weapon, 10, 13));
         }
 

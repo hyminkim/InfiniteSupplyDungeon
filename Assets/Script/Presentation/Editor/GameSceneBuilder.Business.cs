@@ -235,7 +235,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(pages, 48f, 200f, 48f, 160f);
 
             // ── 1쪽 ──
-            var page1 = NewPageStack("Page1", pages);
+            // 1쪽은 선물 거래 줄까지 다 보이면 높이를 넘을 수 있어 스크롤로 감싼다(page1 = 스크롤 루트, 줄들은 Content 아래).
+            var page1Content = BuildScroll(pages, "Page1", 0f, 0f, 0f, 0f, out var page1Scroll);
+            var page1Stack = page1Content.gameObject.AddComponent<VerticalLayoutGroup>();
+            page1Stack.spacing = 8f;
+            page1Stack.childAlignment = TextAnchor.UpperCenter;
+            page1Stack.childControlWidth = true;
+            page1Stack.childControlHeight = true;
+            page1Stack.childForceExpandWidth = true;
+            page1Stack.childForceExpandHeight = false;
+            page1Content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var page1 = page1Content;
             BuildSectionHeader(page1, "SalesHeader", "매출", SkinKeys.IconGold, UiColors.Bright, out var revenueValue);
             var salesRows = new RowRefs[ItemIds.Products.Length];
             for (int i = 0; i < salesRows.Length; i++)
@@ -245,6 +255,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var costRows = new RowRefs[ShopCatalog.TradeMaterials.Count + 2];
             for (int i = 0; i < costRows.Length; i++)
                 costRows[i] = BuildAmountRow(page1, "Cost_" + i, UiColors.Cream, UiColors.Warning, i == ShopCatalog.TradeMaterials.Count);
+
+            var futuresHeader = BuildSectionHeader(page1, "FuturesHeader", FuturesText.ReceiptHeader, SkinKeys.IconGold, UiColors.Bright, out var futuresNet);
+            var futuresRows = new RowRefs[5];
+            for (int i = 0; i < futuresRows.Length; i++)
+                futuresRows[i] = BuildAmountRow(page1, "Futures_" + i, UiColors.Cream, i == 0 ? UiColors.Bright : UiColors.Warning, false);
+            futuresHeader.gameObject.SetActive(false);
+            foreach (var r in futuresRows) r.root.SetActive(false);
 
             var profit = NewRect("ProfitBox", page1);
             profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 230f;
@@ -344,7 +361,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var next = BuildLayoutButton(bar, "NextButton", SkinKeys.CtaGreen, "다음 ▶", 42, 400f, 110f, out _);
 
             Refs(popup,
-                ("dayText", dayText), ("page1", page1.gameObject), ("revenueValue", revenueValue), ("costValue", costValue),
+                ("dayText", dayText), ("page1", page1Scroll.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
                 ("profitValue", profitValue), ("page2", page2.gameObject), ("craftedEmpty", emptyRect.gameObject),
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
                 ("warningBox", warning.gameObject),
@@ -352,6 +369,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("confirmGroup", confirmGroup), ("errorText", errorText));
             SetRows(popup, "salesRows", salesRows);
             SetRows(popup, "costRows", costRows);
+            SetRows(popup, "futuresRows", futuresRows);
             SetRows(popup, "craftedRows", craftedRows);
             SetRows(popup, "tableRows", tableRows);
 

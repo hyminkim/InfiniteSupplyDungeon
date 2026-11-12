@@ -174,6 +174,21 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>선물 거래 배율 확장 레벨당 최대 배율 증가량(기본 1.0, 유효 0.5 ~ 5.0).</summary>
         public double RndFuturesMultStep { get; init; } = 1.0;
 
+        // ── 선물 거래 (선물 거래 시스템 §7.3) ────────────────────
+        // TODO(기획) 선물 거래 시스템 v1.0 §7.3 — "(확정)" 외 수치는 임시값이며 플레이 테스트 로그로 조정한다.
+        /// <summary>최소 만기 일수(기본 2 확정, 유효 1 ~ 3).</summary>
+        public int FuturesMinTerm { get; init; } = 2;
+        /// <summary>최대 만기 일수(기본 5 확정, 유효 2 ~ 10, 최소 만기 이상).</summary>
+        public int FuturesMaxTerm { get; init; } = 5;
+        /// <summary>계약 금액 대비 수수료율(소멸, 기본 0.0 확정 = 비활성, 유효 0.0 ~ 0.1).</summary>
+        public double FuturesFeeRate { get; init; } = 0.0;
+        /// <summary>레버리지 상한 산출용 평균 원정 결과 배율 M_expected(기본 0.85, 유효 0.4 ~ 1.5).</summary>
+        public double FuturesExpectedM { get; init; } = 0.85;
+        /// <summary>기대 쿼터 누적량 중 계약 가능 비율(기본 0.8, 유효 0.1 ~ 1.0).</summary>
+        public double FuturesLevCapRatio { get; init; } = 0.8;
+        /// <summary>리버스 1건이 묶을 수 있는 상단 가용 금고 비율(기본 0.3, 유효 0.05 ~ 1.0).</summary>
+        public double FuturesRevVaultRatio { get; init; } = 0.3;
+
         // ── 사건 (§7.1) ──────────────────────────────────────────
         /// <summary>하루 사건 발생 수 0/1/2/3의 확률(§7.1: 0.3/0.4/0.2/0.1, 합계 1). 단계 3에서 쓴다.</summary>
         public double[] EventCountWeights { get; init; } = new[] { 0.3, 0.4, 0.2, 0.1 };
@@ -279,6 +294,14 @@ namespace InfiniteSupplyDungeon.Domain
             Require(RndFuturesMultBaseCost >= 1 && RndFuturesMultBaseCost <= 50, nameof(RndFuturesMultBaseCost), "1..50이어야 한다(R&D 기획서 §4.2).");
             Require(RndFuturesMultCostStep >= 0 && RndFuturesMultCostStep <= 50, nameof(RndFuturesMultCostStep), "0..50이어야 한다(R&D 기획서 §4.2).");
             Require(IsFinite(RndFuturesMultStep) && RndFuturesMultStep >= 0.5 && RndFuturesMultStep <= 5.0, nameof(RndFuturesMultStep), "0.5..5.0이어야 한다(R&D 기획서 §4.2).");
+
+            Require(FuturesMinTerm >= 1 && FuturesMinTerm <= 3, nameof(FuturesMinTerm), "1..3이어야 한다(선물 거래 §7.3).");
+            Require(FuturesMaxTerm >= 2 && FuturesMaxTerm <= 10, nameof(FuturesMaxTerm), "2..10이어야 한다(선물 거래 §7.3).");
+            Require(FuturesMinTerm <= FuturesMaxTerm, nameof(FuturesMinTerm), "최소 만기는 최대 만기 이하여야 한다.");
+            Require(IsFinite(FuturesFeeRate) && FuturesFeeRate >= 0.0 && FuturesFeeRate <= 0.1, nameof(FuturesFeeRate), "0.0..0.1이어야 한다(선물 거래 §7.3).");
+            Require(IsFinite(FuturesExpectedM) && FuturesExpectedM >= 0.4 && FuturesExpectedM <= 1.5, nameof(FuturesExpectedM), "0.4..1.5여야 한다(선물 거래 §7.3).");
+            Require(IsFinite(FuturesLevCapRatio) && FuturesLevCapRatio >= 0.1 && FuturesLevCapRatio <= 1.0, nameof(FuturesLevCapRatio), "0.1..1.0이어야 한다(선물 거래 §7.3).");
+            Require(IsFinite(FuturesRevVaultRatio) && FuturesRevVaultRatio >= 0.05 && FuturesRevVaultRatio <= 1.0, nameof(FuturesRevVaultRatio), "0.05..1.0이어야 한다(선물 거래 §7.3).");
         }
 
         static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);

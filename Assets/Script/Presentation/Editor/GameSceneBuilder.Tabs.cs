@@ -21,7 +21,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         static readonly Color LineColor = new Color(1f, 0.85f, 0.55f, 0.18f);
 
         const float CardHeight = 240f;
-        const float CompactCardHeight = 190f; // 거래 탭 전용: 카드 5장이 스크롤 없이 들어가도록 (패널 1200 기준 뷰포트 1049)
+        const float CompactCardHeight = 190f; // 거래 탭 전용: 카드 5장이 스크롤 없이 들어가도록 (폰 패널 1200 기준 뷰포트 990; 넘치면 FitContentToViewport가 축소)
         const float SummaryHeight = 140f;
 
         // ── 탭 호스트 ───────────────────────────────────────────
@@ -33,10 +33,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var compactCardPrefab = BuildQuantityCardPrefab("QuantityCardCompact", true);
             var summaryPrefab = BuildSummaryBarPrefab();
             var dayBannerPrefab = BuildDayBannerPrefab();
+            var contractCardPrefab = BuildContractCardPrefab();
             var rumourCardPrefab = BuildRumourCardPrefab();
 
-            var info = BuildInfoTab(tabHost, dayBannerPrefab, rumourCardPrefab);
+            var info = BuildInfoTab(tabHost, dayBannerPrefab, rumourCardPrefab, contractCardPrefab);
             var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, compactCardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _, 8f);
+            AddFuturesToTradeTab(trade, BuildFuturesCardPrefab());
             var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, cardPrefab, summaryPrefab, ShopCatalog.CraftMaterials.Count, out _);
             var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
             var warehouse = BuildWarehouseTab(tabHost, summaryPrefab);
@@ -54,7 +56,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(tab);
             var component = tab.gameObject.AddComponent<T>();
 
-            var content = BuildScroll(tab, "Scroll", 0f, SummaryHeight + 10f, 0f, 0f, out _);
+            var content = BuildScroll(tab, "Scroll", 0f, SummaryHeight + 10f, 0f, 0f, out var cardScroll);
+            cardScroll.gameObject.AddComponent<FitContentToViewport>(); // 카드 목록이 뷰포트보다 높으면 균등 축소해 스크롤 없이 맞춘다
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = spacing;
             vlg.padding = new RectOffset(16, 16, 6, 6);
@@ -485,7 +488,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             cancelButton.targetGraphic = cancelImage;
             var cancelLabelRect = NewRect("Label", cancelRect);
             Stretch(cancelLabelRect, 10f, 6f, 10f, 6f);
-            AddText(cancelLabelRect, "취소", 38, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var cancelLabel = AddText(cancelLabelRect, "취소", 38, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            cancelLabel.enableAutoSizing = true; // "모인 만큼 받는다" 같은 긴 선택지도 버튼에 들어가게
+            cancelLabel.fontSizeMin = 24f;
+            cancelLabel.fontSizeMax = 38f;
 
             var confirmRect = NewRect("ConfirmButton", frame);
             confirmRect.anchorMin = confirmRect.anchorMax = new Vector2(0.5f, 0f);
@@ -500,10 +506,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var confirmLabelRect = NewRect("Label", confirmRect);
             Stretch(confirmLabelRect, 30f, 8f, 30f, 8f);
             var confirmLabel = AddText(confirmLabelRect, "확인", 40, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            confirmLabel.enableAutoSizing = true;
+            confirmLabel.fontSizeMin = 24f;
+            confirmLabel.fontSizeMax = 40f;
 
             Refs(popup,
                 ("modal", modal.gameObject), ("titleText", titleText), ("bodyText", bodyText), ("bodyScroll", scroll),
-                ("confirmButton", confirmButton), ("confirmLabel", confirmLabel), ("cancelButton", cancelButton));
+                ("confirmButton", confirmButton), ("confirmLabel", confirmLabel), ("cancelButton", cancelButton), ("cancelLabel", cancelLabel));
 
             SaveWidgetPrefab(root.gameObject, "ConfirmPopup", keepInScene: true);
             modal.gameObject.SetActive(false);
@@ -676,22 +685,35 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         // ── 정보 탭 ─────────────────────────────────────────────
 
-        static GameObject BuildInfoTab(RectTransform tabHost, GameObject dayBannerPrefab, GameObject rumourCardPrefab)
+        static GameObject BuildInfoTab(RectTransform tabHost, GameObject dayBannerPrefab, GameObject rumourCardPrefab, GameObject contractCardPrefab)
         {
             var tab = NewRect("InfoTab", tabHost);
             Stretch(tab);
             var component = tab.gameObject.AddComponent<InfoTab>();
 
-            // 하위 탭 바
-            string[] labels = { "시장 가격 공시", "길드 게시판" };
-            var buttons = new Button[2];
-            var images = new SkinImage[2];
-            var texts = new TMP_Text[2];
-            float tabWidth = (1012f - 8f) / 2f;
-            for (int i = 0; i < 2; i++)
+            // 하위 탭 바(시세 | 게시판 | 계약). 계약 버튼을 해금 전에 끄면 나머지 둘이 폭을 채운다.
+            string[] labels = { "시장 가격 공시", "길드 게시판", "계약" };
+            var buttons = new Button[3];
+            var images = new SkinImage[3];
+            var texts = new TMP_Text[3];
+            var bar = NewRect("SubTabBar", tab);
+            bar.anchorMin = new Vector2(0f, 1f);
+            bar.anchorMax = new Vector2(1f, 1f);
+            bar.pivot = new Vector2(0.5f, 1f);
+            bar.anchoredPosition = Vector2.zero;
+            bar.sizeDelta = new Vector2(0f, 62f);
+            var barLayout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            barLayout.spacing = 8f;
+            barLayout.childControlWidth = true;
+            barLayout.childControlHeight = true;
+            barLayout.childForceExpandWidth = true;
+            barLayout.childForceExpandHeight = true;
+            for (int i = 0; i < 3; i++)
             {
-                var rect = NewRect("SubTab_" + i, tab);
-                TL(rect, i * (tabWidth + 8f), 0f, tabWidth, 62f);
+                var rect = NewRect("SubTab_" + i, bar);
+                var flex = rect.gameObject.AddComponent<LayoutElement>();
+                flex.flexibleWidth = 1f;
+                flex.preferredWidth = 0f;
                 var image = AddImage(rect, SkinKeys.Subtab, true);
                 image.raycastTarget = true;
                 var button = rect.gameObject.AddComponent<Button>();
@@ -704,17 +726,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 images[i] = rect.GetComponent<SkinImage>();
                 texts[i] = text;
             }
+            buttons[2].gameObject.SetActive(false); // 선물 거래 해금 전에는 숨긴다(InfoTab.Refresh가 켠다).
 
             var area = NewRect("Panels", tab);
             Stretch(area, 0f, 0f, 0f, 72f);
 
             var quote = BuildQuotePanel(area);
             var board = BuildBoardPanel(area, dayBannerPrefab, rumourCardPrefab);
+            var contract = BuildContractPanel(area, contractCardPrefab);
 
             SetObjectArray(component, "subTabButtons", buttons);
             SetObjectArray(component, "subTabImages", images);
             SetObjectArray(component, "subTabLabels", texts);
-            SetObjectArray(component, "panels", new UnityEngine.Object[] { quote, board });
+            SetObjectArray(component, "panels", new UnityEngine.Object[] { quote, board, contract });
             return tab.gameObject;
         }
 

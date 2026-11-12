@@ -51,6 +51,20 @@ namespace InfiniteSupplyDungeon.Session
                     if (a.Research.HasValue && System.Array.IndexOf(ResearchIds.All, a.Research.Value) >= 0)
                         return s.Research(a.Research.Value);
                     return CommandResult.Fail(DomainError.InvalidQuantity);
+                case PlayActionKind.FuturesOpen:
+                    foreach (var it in a.Items)
+                    {
+                        // 초안은 배율 → 만기 → 수량 순으로 정한다(배율·만기가 바뀌면 수량 상한이 바뀐다).
+                        var r = s.SetFuturesLeverage(it.Item, a.Leverage10); if (!r.Ok) return r;
+                        r = s.SetFuturesTerm(it.Item, a.Term); if (!r.Ok) return r;
+                        r = s.SetFuturesQuantity(it.Item, it.Quantity); if (!r.Ok) return r;
+                        return s.ConfirmFutures(it.Item);
+                    }
+                    return CommandResult.Fail(DomainError.InvalidQuantity);
+                case PlayActionKind.FuturesChoice:
+                    if (a.Choice.HasValue && System.Enum.IsDefined(typeof(FuturesShortfallChoice), a.Choice.Value))
+                        return s.ChooseFuturesShortfall(a.ContractId, a.Choice.Value);
+                    return CommandResult.Fail(DomainError.InvalidQuantity);
                 case PlayActionKind.OpenBusiness:
                     return s.OpenBusiness();
                 case PlayActionKind.Continue:

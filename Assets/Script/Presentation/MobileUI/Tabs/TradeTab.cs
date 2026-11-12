@@ -1,8 +1,11 @@
 using System.Text;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
+using InfiniteSupplyDungeon.Presentation.Audio;
 using InfiniteSupplyDungeon.Session;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
@@ -16,6 +19,42 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("ShopCatalog.TradeMaterials 순서")]
         [SerializeField] QuantityCard[] cards;
         [SerializeField] SummaryBar summary;
+
+        [Header("현물 | 선물 (선물 거래 해금 전에는 탭 바 자체를 숨긴다)")]
+        [SerializeField] GameObject tabBar;
+        [Tooltip("0 = 현물, 1 = 선물")]
+        [SerializeField] Button[] modeButtons;
+        [SerializeField] SkinImage[] modeImages;
+        [SerializeField] TMP_Text[] modeLabels;
+        [SerializeField] RectTransform spotRoot;
+        [SerializeField] RectTransform futuresRoot;
+        [Tooltip("선택한 품목 한 장만 보여 주는 선물 카드")]
+        [SerializeField] FuturesCard futuresCard;
+        [Header("선물 품목 칩 (FuturesBoard.Rows 순서: 선매입 4 → 선매도 4)")]
+        [SerializeField] Button[] chipButtons;
+        [SerializeField] SkinImage[] chipImages;
+        [SerializeField] SkinImage[] chipIcons;
+        [SerializeField] TMP_Text[] chipLabels;
+        [Tooltip("진행 중인 계약이 있는 품목에 켜지는 점")]
+        [SerializeField] GameObject[] chipMarkers;
+
+        /// <summary>현물|선물 바 높이(캔버스 단위). 씬 빌더와 ShopOpsScreen(패널 높이 보정)이 같이 쓴다.</summary>
+        public const float ModeBarHeight = 84f;
+        static readonly Color SelectedLabel = new Color32(0xFF, 0xE2, 0x9A, 0xFF);
+        static readonly Color NormalLabel = new Color32(0xB8, 0xA6, 0x84, 0xFF);
+
+        bool futuresMode;
+        bool barVisible;
+        ItemId selectedItem = ItemId.IronOre; // 보기 상태일 뿐, 세션에 저장하지 않는다
+
+        public bool IsFuturesMode => futuresMode;
+        public bool IsTabBarVisible => barVisible;
+        public Button[] ModeButtons => modeButtons;
+        /// <summary>현물|선물 바가 보이면 그만큼 패널을 키워야 한다(ShopOpsScreen이 읽는다).</summary>
+        public float ExtraPanelHeight => barVisible ? ModeBarHeight : 0f;
+        public FuturesCard FuturesCard => futuresCard;
+        public Button[] ChipButtons => chipButtons;
+        public ItemId SelectedItem => selectedItem;
 
         GameSession session;
         ItemTable items;
@@ -62,6 +101,119 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 cards[i].MaxRequested += () => OnMax(material);
             }
             if (summary != null) summary.CtaButton.onClick.AddListener(OnCta);
+
+            if (modeButtons != null)
+                for (int i = 0; i < modeButtons.Length; i++)
+                {
+                    bool futures = i == 1;
+                    modeButtons[i].onClick.AddListener(() => SetFuturesMode(futures));
+                }
+            if (futuresCard != null)
+            {
+                futuresCard.LeverageRequested += OnFuturesLeverage;
+                futuresCard.TermRequested += OnFuturesTerm;
+                futuresCard.QuantityRequested += OnFuturesQuantity;
+                futuresCard.ContractRequested += OnFuturesContract;
+            }
+            if (chipButtons != null)
+                for (int i = 0; i < chipButtons.Length; i++)
+                {
+                    int index = i;
+                    chipButtons[i].onClick.AddListener(() => SelectChip(index));
+                }
+        }
+
+        void SelectChip(int index)
+        {
+            var board = session != null ? session.FuturesBoard : null;
+            if (board == null || index < 0 || index >= board.Rows.Count) return;
+            selectedItem = board.Rows[index].Item;
+            Redraw();
+        }
+
+        /// <summary>현물(false) / 선물(true) 보기를 고른다. 선물 거래가 해금되지 않았으면 현물로 둔다.</summary>
+        public void SetFuturesMode(bool on)
+        {
+            Wire();
+            futuresMode = on && barVisible;
+            ApplyMode();
+            Redraw();
+        }
+
+        void ApplyMode()
+        {
+            if (tabBar != null) tabBar.SetActive(barVisible);
+            float inset = barVisible ? ModeBarHeight : 0f;
+            if (spotRoot != null)
+            {
+                spotRoot.gameObject.SetActive(!futuresMode);
+                spotRoot.offsetMax = new Vector2(0f, -inset);
+            }
+            if (futuresRoot != null)
+            {
+                futuresRoot.gameObject.SetActive(futuresMode);
+                futuresRoot.offsetMax = new Vector2(0f, -inset);
+            }
+            if (modeImages != null)
+                for (int i = 0; i < modeImages.Length; i++)
+                    if (modeImages[i] != null) modeImages[i].SetKey((i == 1) == futuresMode ? SkinKeys.SubtabSelected : SkinKeys.Subtab);
+            if (modeLabels != null)
+                for (int i = 0; i < modeLabels.Length; i++)
+                    if (modeLabels[i] != null) modeLabels[i].color = (i == 1) == futuresMode ? SelectedLabel : NormalLabel;
+        }
+
+        // ── 선물 카드 요청 ──────────────────────────────────────
+
+        FuturesRow SelectedRow() => session.FuturesBoard.RowOf(selectedItem);
+
+        void OnFuturesLeverage(int value)
+        {
+            if (session == null) return;
+            var result = session.SetFuturesLeverage(selectedItem, value);
+            if (!result.Ok) Toast.Show(UiText.ErrorText(result.Error));
+            Redraw();
+        }
+
+        void OnFuturesTerm(int value)
+        {
+            if (session == null) return;
+            var result = session.SetFuturesTerm(selectedItem, value);
+            if (!result.Ok) Toast.Show(UiText.ErrorText(result.Error));
+            Redraw();
+        }
+
+        void OnFuturesQuantity(int value)
+        {
+            if (session == null) return;
+            var result = session.SetFuturesQuantity(selectedItem, value);
+            if (!result.Ok) Toast.Show(UiText.ErrorText(result.Error));
+            Redraw();
+        }
+
+        void OnFuturesContract()
+        {
+            if (session == null) return;
+            var row = SelectedRow();
+            if (!row.CanConfirm) return;
+            var popup = ConfirmPopup.Instance;
+            if (popup == null) return;
+
+            string name = NameOf(items, row.Item);
+            string body = FuturesText.ConfirmBody(name, row.Type, row.Quantity, row.ContractPrice, row.Term, row.Margin, row.Fee,
+                row.ContractAmount, row.Leverage10, session.Day);
+            var item = row.Item;
+            var type = row.Type;
+            popup.Show(FuturesText.ConfirmTitle, body, () => ConfirmFutures(item, type, name), FuturesText.SignText, true,
+                SoundKeys.SfxClick, FuturesText.DeclineText);
+        }
+
+        void ConfirmFutures(Domain.ItemId item, Domain.FuturesType type, string name)
+        {
+            if (session == null) return;
+            var result = session.ConfirmFutures(item);
+            if (result.Ok) Toast.Show(FuturesText.Name(name, type) + " 계약을 맺었습니다");
+            else Toast.Show(UiText.ErrorText(result.Error));
+            Redraw();
         }
 
         void OnValue(ItemId material, int value)
@@ -96,6 +248,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void Redraw()
         {
             if (session == null) return;
+            RedrawFutures();
             var draft = session.BuyDraft;
             var quote = session.Quote;
             if (draft == null || quote == null) return;
@@ -125,6 +278,39 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     draft.WarehouseUsedAfter + " / " + draft.WarehouseCapacity, fill, fill >= 0.9f);
                 summary.SetCta("매입 확정 →");
                 summary.SetCtaInteractable(draft.CanConfirm.Ok);
+            }
+        }
+
+        void RedrawFutures()
+        {
+            var board = session.FuturesBoard;
+            bool unlocked = board != null && board.IsUnlocked;
+            if (unlocked != barVisible || (!unlocked && futuresMode))
+            {
+                barVisible = unlocked;
+                if (!unlocked) futuresMode = false;
+                ApplyMode();
+            }
+            if (!unlocked || !futuresMode) return;
+
+            for (int i = 0; i < board.Rows.Count; i++)
+            {
+                var row = board.Rows[i];
+                bool selected = row.Item == selectedItem;
+                if (chipImages != null && i < chipImages.Length && chipImages[i] != null)
+                    chipImages[i].SetKey(selected ? SkinKeys.SubtabSelected : SkinKeys.Subtab);
+                if (chipIcons != null && i < chipIcons.Length && chipIcons[i] != null) chipIcons[i].SetKey(SkinKeys.Tile(row.Item));
+                if (chipLabels != null && i < chipLabels.Length && chipLabels[i] != null)
+                {
+                    chipLabels[i].text = NameOf(items, row.Item);
+                    chipLabels[i].color = selected ? SelectedLabel : NormalLabel;
+                }
+                if (chipMarkers != null && i < chipMarkers.Length && chipMarkers[i] != null) chipMarkers[i].SetActive(row.HasActiveContract);
+            }
+            if (futuresCard != null)
+            {
+                var current = board.RowOf(selectedItem);
+                futuresCard.Configure(NameOf(items, current.Item), board, current, SkinKeys.Tile(current.Item));
             }
         }
 

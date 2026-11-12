@@ -45,7 +45,7 @@ namespace InfiniteSupplyDungeon.Session
         public long UpkeepPaid { get; }
         /// <summary>골드가 모자라 못 낸 유지비(아직 빚으로 쌓지 않는다).</summary>
         public long UpkeepUnpaid { get; }
-        /// <summary>★ Revenue − PurchaseCost − UpkeepPaid − OtherCost.</summary>
+        /// <summary>★ Revenue − PurchaseCost − UpkeepPaid − OtherCost + Futures.NetEffect(리버스 대금 − 레버리지 인도 원재료 값 − 몰수 증거금 − 수수료).</summary>
         public long NetProfit { get; }
         public long GoldNow { get; }
         /// <summary>제작된 완제품(0개인 품목은 뺀다).</summary>
@@ -58,14 +58,17 @@ namespace InfiniteSupplyDungeon.Session
         public IReadOnlyList<CostRow> Purchases { get; }
         /// <summary>오늘 쓴 수리비 합계.</summary>
         public long OtherCost { get; }
+        /// <summary>오늘의 선물 거래 줄(없으면 <see cref="FuturesReceipt.Empty"/>). 순수익에는 <see cref="FuturesReceipt.NetEffect"/>가 이미 들어 있다.</summary>
+        public FuturesReceipt Futures { get; }
 
         public SettlementReport(int day, long revenue, long purchaseCost, long upkeepPaid, long upkeepUnpaid, long netProfit,
             long goldNow, IReadOnlyList<CraftedRow> crafted, int overflow,
-            IReadOnlyList<SoldRow> sales, IReadOnlyList<CostRow> purchases, long otherCost)
+            IReadOnlyList<SoldRow> sales, IReadOnlyList<CostRow> purchases, long otherCost, FuturesReceipt futures = null)
         {
             Sales = sales;
             Purchases = purchases;
             OtherCost = otherCost;
+            Futures = futures ?? FuturesReceipt.Empty;
             Day = day;
             Revenue = revenue;
             PurchaseCost = purchaseCost;

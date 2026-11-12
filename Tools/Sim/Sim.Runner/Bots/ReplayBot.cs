@@ -100,6 +100,19 @@ namespace Sim.Runner.Bots
                     foreach (var id in ResearchIds.All)
                         if (ResearchIds.Code(id) == act.Research) return session.Research(id);
                     throw new InvalidOperationException("unknown research code in log: " + act.Research);
+                case "FuturesOpen":
+                    foreach (var kv in act.Items)
+                    {
+                        var r = session.SetFuturesLeverage(kv.Key, act.Leverage10); if (!r.Ok) return r;
+                        r = session.SetFuturesTerm(kv.Key, act.Term); if (!r.Ok) return r;
+                        r = session.SetFuturesQuantity(kv.Key, kv.Value); if (!r.Ok) return r;
+                        return session.ConfirmFutures(kv.Key);
+                    }
+                    return CommandResult.Fail(DomainError.InvalidQuantity);
+                case "FuturesChoice":
+                    if (!Enum.TryParse(act.Choice, out FuturesShortfallChoice choice))
+                        throw new InvalidOperationException("unknown futures choice in log: " + act.Choice);
+                    return session.ChooseFuturesShortfall(act.ContractId, choice);
                 default:
                     throw new InvalidOperationException("unexpected act kind in log: " + act.Kind);
             }

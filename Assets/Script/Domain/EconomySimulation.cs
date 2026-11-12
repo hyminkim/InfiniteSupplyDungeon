@@ -91,6 +91,8 @@ namespace InfiniteSupplyDungeon.Domain
         public GuildState Guild { get; }
         /// <summary>R&amp;D 연구 상태(연구별 완료 레벨).</summary>
         public ResearchState Research { get; }
+        /// <summary>선물 거래 상태(계약·증거금·상단 적립/예치/인도품·오늘의 만기 기록). 변경은 이 클래스의 명령으로만 한다.</summary>
+        public FuturesBook Futures { get; }
 
         /// <summary>마지막 영업의 결과. 첫 영업 전에는 null.</summary>
         public BusinessResult LastBusiness { get; private set; }
@@ -129,8 +131,9 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>전일 완제품 소화율 PrevProductCR(ItemId 인덱스). 개발·시뮬레이션 전용 읽기 창구.</summary>
         public IReadOnlyList<double> PrevProductCR => prevProductCR;
 
-        public long TotalGold => Shop.Gold + Guild.Gold + Adventurers.Cash;
-        public long ExpectedTotalGold => InitialTotalGold + MagicIssuedTotal - RepairSpentTotal - MaintPaidTotal;
+        /// <summary>플레이어 + 길드 + 모험가 + 선물 거래 증거금 보관액(만기 전까지 어느 주머니에도 없는 돈). 예치금은 길드 금고 안에 있어 따로 더하지 않는다.</summary>
+        public long TotalGold => Shop.Gold + Guild.Gold + Adventurers.Cash + Futures.MarginHeld;
+        public long ExpectedTotalGold => InitialTotalGold + MagicIssuedTotal - RepairSpentTotal - MaintPaidTotal - Futures.FeeTotal;
 
         /// <summary>
         /// <paramref name="events"/>를 주면 그 사건 레이어가 ⑤ 사건·소문 선정을 맡고 효과 배율(<see cref="Effects"/>)도 겸한다 —
@@ -152,6 +155,7 @@ namespace InfiniteSupplyDungeon.Domain
             Dungeon = new DungeonState(parameters);
             Guild = new GuildState(parameters);
             Research = new ResearchState();
+            Futures = new FuturesBook();
             baseValueToday = ResearchModel.EffectiveBaseValues(Research, parameters);
 
             InitialTotalGold = TotalGold;
@@ -206,7 +210,11 @@ namespace InfiniteSupplyDungeon.Domain
             currentRawPrice = RawPriceModel.Day1Prices(p);
 
             // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월.
+            Futures.ClearSettlements();
             RunGuildQuotaPurchase();
+
+            // ③-1 레버리지 만기 처리 — 1일 차 아침엔 계약이 없어 아무 일도 없다.
+            RunLeverageMaturity();
 
             // ④ 완제품 시세 — 1일 차 특례: BasePrice. 2일 차 계산의 PrevProductPrice도 이 값이다(§4.3.3).
             baseValueToday = ResearchModel.EffectiveBaseValues(Research, p);
@@ -226,7 +234,8 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanBuy(ItemId raw, int quantity)
         {
-            if (!InTrading) return DomainError.WrongStage;
+            var gate = TradingGate();
+            if (gate != DomainError.None) return gate;
             if (!ItemIds.IsMaterial(raw)) return DomainError.NotAMaterial;
             if (quantity <= 0) return DomainError.InvalidQuantity;
             if (quantity > RemainingMarketSupplyOf(raw)) return DomainError.QuotaExceeded;
@@ -262,7 +271,8 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanLoadWorkshop(ItemId material, int batches)
         {
-            if (!InTrading) return DomainError.WrongStage;
+            var gate = TradingGate();
+            if (gate != DomainError.None) return gate;
             return Shop.CanLoadWorkshop(material, batches);
         }
 
@@ -311,7 +321,8 @@ namespace InfiniteSupplyDungeon.Domain
         /// </summary>
         public DomainError CanResearch(ResearchId id)
         {
-            if (!InTrading) return DomainError.WrongStage;
+            var gate = TradingGate();
+            if (gate != DomainError.None) return gate;
             var prerequisite = ResearchModel.Prerequisite(id);
             if (prerequisite.HasValue && Research.LevelOf(prerequisite.Value) < 1) return DomainError.ResearchLocked;
             int level = Research.LevelOf(id);
@@ -348,7 +359,8 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanOpenBusiness()
         {
-            if (!InTrading) return DomainError.WrongStage;
+            var gate = TradingGate();
+            if (gate != DomainError.None) return gate;
             if (Shop.Overflow > 0) return DomainError.OverflowNotCleared;
             return DomainError.None;
         }
@@ -360,6 +372,9 @@ namespace InfiniteSupplyDungeon.Domain
         {
             DomainErrors.ThrowIfError(CanOpenBusiness(), nameof(OpenBusiness));
             var p = Parameters;
+
+            // ⑦-0 리버스 만기 처리(선물 거래 §4.3): 모험가 구매 계산 전에 인도한다. 인도품은 Futures.Inbound에 따로 두어 오늘 공급에서 제외한다.
+            RunReverseMaturity();
 
             // ⑦ 모험가 구매 — 플레이어 매대 + 길드 재고가 하나의 시장, 예산은 Adventurers.Cash.
             var playerSupply = new int[ItemIds.Count];
@@ -385,6 +400,14 @@ namespace InfiniteSupplyDungeon.Domain
 
             var guildCrafting = GuildCrafting.Craft(Recipes, Guild.RawStockArray, Effects);
             Guild.ApplyCrafting(guildCrafting.Products, guildCrafting.RawLeftover);
+            // 리버스 인도품은 상단 가공품과 함께 ⑧에서 길드 재고로 합쳐진다 — 다음 날 결산부터 공급에 들어간다(선물 거래 §4.3).
+            foreach (var product in ItemIds.Products)
+            {
+                int inbound = Futures.InboundArray[(int)product];
+                if (inbound <= 0) continue;
+                Guild.ReceiveProduct(product, inbound);
+                Futures.InboundArray[(int)product] = 0;
+            }
             var guildCraftedBuilder = new ItemTally.Builder();
             foreach (var product in ItemIds.Products) guildCraftedBuilder.Add(product, guildCrafting.Products[(int)product]);
 
@@ -483,8 +506,12 @@ namespace InfiniteSupplyDungeon.Domain
             // ② 원재료 시세: 전일 완제품 시세 + 전일 원재료 소화율 + Supply_value + 오늘의 N. (시차 체인 §2.4)
             currentRawPrice = RawPriceModel.Compute(p, Recipes, supplyValue, Adventurers.Population, prevProductPrice, prevRawCR);
 
-            // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월.
+            // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월. (어제 영수증이 읽은 만기 기록은 여기서 비운다.)
+            Futures.ClearSettlements();
             RunGuildQuotaPurchase();
+
+            // ③-1 레버리지 만기 처리(선물 거래 §7.1): 인도 / 취소 / 상단 물량 부족 시 선택 대기.
+            RunLeverageMaturity();
 
             // ④ 완제품 시세: 당일 원재료 시세 + 전일 완제품 소화율 + 갱신 후 D + ③ 이후의 MarketCash + N. (판단: 클래스 주석 참조)
             currentProductPrice = ProductPriceModel.Compute(p, Recipes, currentRawPrice, prevProductCR, Dungeon.Danger,
@@ -506,6 +533,265 @@ namespace InfiniteSupplyDungeon.Domain
             events?.Advance(Day, Dungeon.Danger, rng);
         }
 
+        // ── 선물 거래 (선물 거래 시스템 v1.0) ─────────────────────
+
+        /// <summary>선택 가능한 최소 배율 × 10(기본 배율). 선물 거래가 해금되지 않았어도 파라미터 값을 돌려준다.</summary>
+        public int FuturesMinLeverage10 => FuturesModel.MinLeverage10(Parameters);
+
+        /// <summary>선택 가능한 최대 배율 × 10(현재 연구 반영). 해금 전이면 0.</summary>
+        public int FuturesMaxLeverage10 => FuturesModel.MaxLeverage10(Parameters, Research);
+
+        static bool IsFuturesItem(FuturesType type, ItemId item) =>
+            type == FuturesType.Leverage ? ItemIds.IsMaterial(item) && item != ItemId.ManaStone : ItemIds.IsProduct(item);
+
+        /// <summary>
+        /// 이 품목의 계약가 F(오늘 시세: 레버리지는 원재료 시세, 리버스는 완제품 시세, 최소 1). 계약할 수 없는 품목이거나 시작 전이면 0.
+        /// </summary>
+        public int FuturesContractPrice(FuturesType type, ItemId item)
+        {
+            if (!initialized || !IsFuturesItem(type, item)) return 0;
+            int price = type == FuturesType.Leverage ? currentRawPrice[(int)item] : currentProductPrice[(int)item];
+            return Math.Max(1, price);
+        }
+
+        /// <summary>
+        /// 지금 맺을 수 있는 최대 수량 Q_max = min(현금 한도, 상단 한도)(선물 거래 §4.4-4). 해금 전·계약할 수 없는 품목·배율이 이상하면 0.
+        /// 레버리지 상단 한도는 만기 n에 비례하고 계약 시점의 위험도 D를 쓴다. 리버스는 (GuildGold − Escrow) × 비율 / F다.
+        /// </summary>
+        public int FuturesQMax(FuturesType type, ItemId item, int leverage10, int term)
+        {
+            if (!initialized || !Research.IsFuturesUnlocked || !IsFuturesItem(type, item) || leverage10 < 11) return 0;
+            var p = Parameters;
+            int f = FuturesContractPrice(type, item);
+            int playerCap = FuturesModel.PlayerCap(Shop.Gold, f, leverage10, p.FuturesFeeRate);
+            int guildCap = type == FuturesType.Leverage
+                ? FuturesModel.LevCap(p, item, term, Dungeon.Danger)
+                : FuturesModel.RevCap(Guild.Gold, Futures.Escrow, f, p.FuturesRevVaultRatio);
+            return FuturesModel.QMax(playerCap, guildCap);
+        }
+
+        /// <summary>
+        /// 새 계약 가능 여부(영업 준비 ⑥ 전용). 검사 순서: 단계/선택 대기(WrongStage, FuturesChoicePending) → 해금(FuturesLocked) → 품목(FuturesInvalidItem) →
+        /// 배율(FuturesLeverageOutOfRange) → 만기(FuturesTermOutOfRange) → 수량 1 이상(InvalidQuantity) → 같은 품목 진행 중 계약(FuturesDuplicateItem) →
+        /// 증거금 + 수수료 ≤ 소지금(NotEnoughGold) → 수량 ≤ Q_max(FuturesExceedsLimit).
+        /// </summary>
+        public DomainError CanOpenFutures(FuturesType type, ItemId item, int leverage10, int term, int quantity)
+        {
+            var gate = TradingGate();
+            if (gate != DomainError.None) return gate;
+            var p = Parameters;
+            if (!Research.IsFuturesUnlocked) return DomainError.FuturesLocked;
+            if (!IsFuturesItem(type, item)) return DomainError.FuturesInvalidItem;
+            if (leverage10 < FuturesMinLeverage10 || leverage10 > FuturesMaxLeverage10) return DomainError.FuturesLeverageOutOfRange;
+            if (term < p.FuturesMinTerm || term > p.FuturesMaxTerm) return DomainError.FuturesTermOutOfRange;
+            if (quantity < 1) return DomainError.InvalidQuantity;
+            if (Futures.ActiveOf(item) != null) return DomainError.FuturesDuplicateItem;
+
+            long f = FuturesContractPrice(type, item);
+            long outlay = FuturesModel.Margin(f, quantity, leverage10) + FuturesModel.Fee(f, quantity, p.FuturesFeeRate);
+            if (outlay > Shop.Gold) return DomainError.NotEnoughGold;
+            if (quantity > FuturesQMax(type, item, leverage10, term)) return DomainError.FuturesExceedsLimit;
+            return DomainError.None;
+        }
+
+        /// <summary>
+        /// 계약한다(비가역). 계약가 F는 오늘 시세다. 증거금 + 수수료를 소지금에서 내고(증거금은 <see cref="FuturesBook.MarginHeld"/>로 보관, 수수료는 소멸),
+        /// 리버스는 상단 금고 안에 대금 F × Q를 예치로 묶는다(골드는 움직이지 않는다). 만기일은 오늘 + term. 난수를 쓰지 않는다.
+        /// </summary>
+        public FuturesContract OpenFutures(FuturesType type, ItemId item, int leverage10, int term, int quantity)
+        {
+            DomainErrors.ThrowIfError(CanOpenFutures(type, item, leverage10, term, quantity), nameof(OpenFutures));
+
+            int f = FuturesContractPrice(type, item);
+            long margin = FuturesModel.Margin(f, quantity, leverage10);
+            long fee = FuturesModel.Fee(f, quantity, Parameters.FuturesFeeRate);
+
+            Shop.Spend(margin + fee);
+            Futures.AddMargin(margin);
+            Futures.AddFee(fee);
+
+            var contract = new FuturesContract(Futures.NextId(), type, item, quantity, f, margin, fee, leverage10, Day, Day + term);
+            Futures.Add(contract);
+            if (type == FuturesType.Reverse) Futures.AddEscrow(contract.Notional);
+            return contract;
+        }
+
+        /// <summary>레버리지 상단 물량 부족 선택 가능 여부. 선택을 기다리는 계약(AwaitingChoice)만 대상이다.</summary>
+        public DomainError CanChooseFuturesShortfall(int contractId, FuturesShortfallChoice choice)
+        {
+            if (!InTrading) return DomainError.WrongStage;
+            var contract = Futures.Find(contractId);
+            if (contract == null) return DomainError.FuturesNoSuchContract;
+            if (contract.Status != FuturesStatus.AwaitingChoice) return DomainError.FuturesNotAwaitingChoice;
+            return DomainError.None;
+        }
+
+        /// <summary>
+        /// 레버리지 상단 물량 부족(선물 거래 §6-1)을 푼다. DeliverPartial: 모인 만큼(Q')만 인도하고 지불액 F × Q' − ⌊M × Q' / Q⌋를 내며(못 내면 계약 취소·증거금 몰수),
+        /// 증거금 M은 전부 길드로 간다(인도분 비율만 대금에 충당, 나머지는 몰수). Q'가 0이면 증거금만 몰수된다. Extend: 계약을 Extended로 두고 매일 아침 다시 검사한다.
+        /// </summary>
+        public void ChooseFuturesShortfall(int contractId, FuturesShortfallChoice choice)
+        {
+            DomainErrors.ThrowIfError(CanChooseFuturesShortfall(contractId, choice), nameof(ChooseFuturesShortfall));
+            var c = Futures.Find(contractId);
+
+            if (choice == FuturesShortfallChoice.Extend)
+            {
+                c.Status = FuturesStatus.Extended;
+                RecordFutures(c, FuturesOutcome.Extended, 0, 0, 0, 0, 0);
+                return;
+            }
+
+            int i = (int)c.ItemId;
+            int partial = Futures.ReserveArray[i];
+            if (partial <= 0)
+            {
+                CancelLeverage(c, FuturesOutcome.CancelledShortStock);
+                return;
+            }
+
+            long pay = FuturesModel.PartialPayment(c.ContractPrice, partial, c.Margin, c.Quantity);
+            if (Shop.Gold < pay)
+            {
+                CancelLeverage(c, FuturesOutcome.CancelledNoCash);
+                return;
+            }
+
+            long credited = FuturesModel.PartialMarginCredit(c.Margin, partial, c.Quantity);
+            Shop.Spend(pay);
+            Guild.Earn(pay);
+            Futures.ReleaseMargin(c.Margin);
+            Guild.Earn(c.Margin);
+            Futures.ReserveArray[i] -= partial;
+            Shop.AddToWarehouse(c.ItemId, partial);
+            c.Status = FuturesStatus.Settled;
+            RecordFutures(c, FuturesOutcome.PartialDelivered, partial, pay, 0, 0, c.Margin - credited);
+        }
+
+        /// <summary>
+        /// ③ 안: 진행 중(Open/Extended)인 레버리지 품목은 오늘 쿼터 매입분을 가공 대상에서 빼 <see cref="FuturesBook.Reserve"/>에 적립한다.
+        /// 적립량은 min(오늘 실제 매입량, Q − 적립량)이고, Q를 넘는 잔량은 길드 원재료 재고에 남아 ⑧에서 가공된다.
+        /// 계약을 맺은 날은 ⑥이 ③보다 뒤라서 다음 날 아침부터 적립이 시작된다. 선택 대기 중인 계약은 적립하지 않는다.
+        /// </summary>
+        void AccumulateLeverageReserve()
+        {
+            foreach (var c in Futures.Contracts)
+            {
+                if (c.Type != FuturesType.Leverage) continue;
+                if (c.Status != FuturesStatus.Open && c.Status != FuturesStatus.Extended) continue;
+                int i = (int)c.ItemId;
+                int amount = Math.Min(Math.Min(qtyGuildToday[i], c.Quantity - Futures.ReserveArray[i]), Guild.RawStockOf(c.ItemId));
+                if (amount <= 0) continue;
+                Guild.TakeRaw(c.ItemId, amount);
+                Futures.ReserveArray[i] += amount;
+            }
+        }
+
+        /// <summary>
+        /// ③-1 레버리지 만기 처리(선물 거래 §4.2, §7.1): 만기일의 Open 계약과 매일 아침 재검사하는 Extended 계약.
+        /// 적립 ≥ Q이고 잔금을 낼 수 있으면 인도(Delivered), 적립 ≥ Q인데 잔금이 모자라면 취소·증거금 몰수(CancelledNoCash, 적립분은 길드 원재료 재고로 돌아가 ⑧에서 가공),
+        /// 적립 &lt; Q이면 Open은 선택 대기(AwaitingChoice), Extended는 계속 연장. 난수를 쓰지 않는다.
+        /// </summary>
+        void RunLeverageMaturity()
+        {
+            foreach (var c in Futures.Contracts)
+            {
+                if (c.Type != FuturesType.Leverage) continue;
+                bool due = (c.Status == FuturesStatus.Open && c.MaturityDay == Day) || c.Status == FuturesStatus.Extended;
+                if (!due) continue;
+
+                int i = (int)c.ItemId;
+                if (Futures.ReserveArray[i] >= c.Quantity)
+                {
+                    long remainder = c.Remainder;
+                    if (Shop.Gold >= remainder)
+                    {
+                        Shop.Spend(remainder);
+                        Guild.Earn(remainder);
+                        Futures.ReleaseMargin(c.Margin);
+                        Guild.Earn(c.Margin);
+                        Futures.ReserveArray[i] -= c.Quantity;
+                        Shop.AddToWarehouse(c.ItemId, c.Quantity); // 창고가 넘쳐도 일단 인도한다(§4.2-1). 초과분은 결산 ⑧의 정리 규칙을 따른다.
+                        c.Status = FuturesStatus.Settled;
+                        RecordFutures(c, FuturesOutcome.Delivered, c.Quantity, remainder, 0, 0, 0);
+                    }
+                    else
+                    {
+                        CancelLeverage(c, FuturesOutcome.CancelledNoCash);
+                    }
+                }
+                else if (c.Status == FuturesStatus.Extended)
+                {
+                    RecordFutures(c, FuturesOutcome.Extended, 0, 0, 0, 0, 0);
+                }
+                else
+                {
+                    c.Status = FuturesStatus.AwaitingChoice;
+                    RecordFutures(c, FuturesOutcome.AwaitingChoice, 0, 0, 0, 0, 0);
+                }
+            }
+        }
+
+        // 레버리지 계약을 취소한다: 증거금 전액을 길드 금고로 몰수하고, 모아 둔 적립 원재료는 길드 원재료 재고로 돌려보낸다(⑧에서 가공).
+        void CancelLeverage(FuturesContract c, FuturesOutcome outcome)
+        {
+            int i = (int)c.ItemId;
+            int returned = Futures.ReserveArray[i];
+            Futures.ReleaseMargin(c.Margin);
+            Guild.Earn(c.Margin);
+            if (returned > 0)
+            {
+                Futures.ReserveArray[i] = 0;
+                Guild.ReceiveRaw(c.ItemId, returned);
+            }
+            c.Status = FuturesStatus.Cancelled;
+            RecordFutures(c, outcome, 0, 0, 0, 0, c.Margin);
+        }
+
+        /// <summary>
+        /// ⑦-0 리버스 만기 처리(선물 거래 §4.3): 만기일(Open) 계약마다 창고 + 매대의 완제품이 Q개 이상이면 창고에서 먼저, 모자라면 매대에서 빼 인도한다.
+        /// 예치금을 풀어 길드가 대금 F × Q를 내고 증거금은 플레이어에게 돌아가며, 인도품은 <see cref="FuturesBook.Inbound"/>에 둔다(⑧까지 시장에 안 나옴).
+        /// 1개라도 모자라면 인도 불성립: 예치금 해제, 증거금은 길드로 몰수. 난수를 쓰지 않는다.
+        /// </summary>
+        void RunReverseMaturity()
+        {
+            foreach (var c in Futures.Contracts)
+            {
+                if (c.Type != FuturesType.Reverse || c.Status != FuturesStatus.Open || c.MaturityDay != Day) continue;
+
+                int j = (int)c.ItemId;
+                long notional = c.Notional;
+                Futures.ReleaseEscrow(notional);
+
+                if (Shop.WarehouseOf(c.ItemId) + Shop.CounterOf(c.ItemId) >= c.Quantity)
+                {
+                    // 판단(6-5 보류): 상단 금고를 깎는 사건(EffectKind.GuildGold)이 아직 없고 ③ 예산이 Gold − Escrow라서 Guild.Gold ≥ Escrow가 항상 성립하므로
+                    // 여기서 상단 현금이 F × Q에 모자랄 수 없다. 사건이 구현되면 §6-5의 선택(일부 인도 / 연장)을 이 자리에 넣는다. 그 전까지는 불변식 위반으로 본다.
+                    if (Guild.Gold < notional)
+                        throw new InvalidOperationException($"리버스 만기 시 상단 금고 {Guild.Gold}G가 대금 {notional}G보다 적다. 선물 거래 §6-5(상단 현금 부족 선택)는 사건 구현 전까지 보류 상태다.");
+
+                    Shop.RemoveForDelivery(c.ItemId, c.Quantity);
+                    Guild.Spend(notional);
+                    Shop.Earn(notional);
+                    Futures.ReleaseMargin(c.Margin);
+                    Shop.Earn(c.Margin);
+                    Futures.InboundArray[j] += c.Quantity;
+                    c.Status = FuturesStatus.Settled;
+                    RecordFutures(c, FuturesOutcome.Delivered, c.Quantity, 0, notional, c.Margin, 0);
+                }
+                else
+                {
+                    Futures.ReleaseMargin(c.Margin);
+                    Guild.Earn(c.Margin);
+                    c.Status = FuturesStatus.Cancelled;
+                    RecordFutures(c, FuturesOutcome.CancelledShortStock, 0, 0, 0, 0, c.Margin);
+                }
+            }
+        }
+
+        void RecordFutures(FuturesContract c, FuturesOutcome outcome, int delivered, long paid, long received, long marginReturned, long marginForfeited)
+            => Futures.AddSettlement(new FuturesSettlement(c.Id, c.Type, c.ItemId, outcome, delivered, paid, received, marginReturned, marginForfeited, Day));
+
         // ── 공통 ─────────────────────────────────────────────────
 
         /// <summary>
@@ -515,7 +801,9 @@ namespace InfiniteSupplyDungeon.Domain
         /// </summary>
         void RunGuildQuotaPurchase()
         {
-            var purchase = GuildPurchaseModel.Purchase(Parameters, Recipes, mining.Quota, currentRawPrice, Guild.Gold, prevProductCR);
+            // 리버스 예치금은 금고 안의 예약액이라 매입 예산에서 뺀다(선물 거래 §6-5: max(0, GuildGold − Escrow)).
+            long budget = Math.Max(0, Guild.Gold - Futures.Escrow);
+            var purchase = GuildPurchaseModel.Purchase(Parameters, Recipes, mining.Quota, currentRawPrice, budget, prevProductCR);
 
             Guild.Spend(purchase.Spend);
             Adventurers.Earn(purchase.Spend);
@@ -526,9 +814,22 @@ namespace InfiniteSupplyDungeon.Domain
                 if (purchase.GuildRawIntake[(int)raw] > 0) Guild.ReceiveRaw(raw, purchase.GuildRawIntake[(int)raw]);
             Guild.SetBacklog(purchase.Backlog);
             qtyGuildToday = purchase.QtyGuild;
+
+            AccumulateLeverageReserve();
         }
 
         bool InTrading => initialized && Stage == DayStage.Trading;
+
+        /// <summary>
+        /// 영업 준비(⑥) 명령의 공통 관문: 단계가 Trading이 아니면 WrongStage, 레버리지 상단 물량 부족 선택이 끝나지 않았으면 FuturesChoicePending
+        /// (선물 거래 §6-1: "고르기 전에는 영업 준비로 넘어가지 않습니다"). 매입·작업장·연구·영업 개시·새 계약이 이 관문을 지난다.
+        /// </summary>
+        DomainError TradingGate()
+        {
+            if (!InTrading) return DomainError.WrongStage;
+            if (Futures.HasAwaitingChoice) return DomainError.FuturesChoicePending;
+            return DomainError.None;
+        }
 
         double[] FilledCR(double value)
         {

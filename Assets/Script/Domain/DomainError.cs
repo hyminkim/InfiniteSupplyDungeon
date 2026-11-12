@@ -36,6 +36,24 @@ namespace InfiniteSupplyDungeon.Domain
         ResearchCompleted,
         /// <summary>반복 연구가 최대 레벨(오버플로우 방지 상한)에 닿았다.</summary>
         ResearchMaxLevel,
+        /// <summary>선물 거래가 아직 해금되지 않았다(RND-007 미완료).</summary>
+        FuturesLocked,
+        /// <summary>이 계약 종류로 거래할 수 없는 품목이다(레버리지는 마석 제외 원재료 4종, 리버스는 완제품 4종만).</summary>
+        FuturesInvalidItem,
+        /// <summary>배율이 선택 가능 범위(기본 배율 ~ 현재 최대 배율)를 벗어났다.</summary>
+        FuturesLeverageOutOfRange,
+        /// <summary>만기 일수가 선택 가능 범위를 벗어났다.</summary>
+        FuturesTermOutOfRange,
+        /// <summary>같은 품목에 진행 중인 계약이 이미 있다.</summary>
+        FuturesDuplicateItem,
+        /// <summary>수량이 현금 한도 또는 상단 한도(Q_max)를 넘는다.</summary>
+        FuturesExceedsLimit,
+        /// <summary>레버리지 상단 물량 부족 선택이 끝나지 않아 영업 준비 명령을 쓸 수 없다.</summary>
+        FuturesChoicePending,
+        /// <summary>그런 번호의 계약이 없다.</summary>
+        FuturesNoSuchContract,
+        /// <summary>선택을 기다리는 계약이 아니다.</summary>
+        FuturesNotAwaitingChoice,
     }
 
     /// <summary>CanXxx가 돌려준 <see cref="DomainError"/>를 Xxx의 예외로 바꾼다.</summary>

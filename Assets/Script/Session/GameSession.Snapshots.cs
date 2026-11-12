@@ -50,6 +50,17 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>연구소 보드(R&amp;D 기획서 §3.2): 보유 마석, 연구 8종의 현재→다음 값과 비용·가능 여부. ShopOps 밖에서는 모든 행이 WrongStage다.</summary>
         public ResearchBoard ResearchBoard => BuildResearchBoard();
 
+        /// <summary>
+        /// 선물 거래 보드(해금 여부, 배율·만기 범위, 8품목 초안 줄). 초안 수량은 읽는 시점의 QMax로 붙잡힌 값이다. 밤 동안은 밤이 오기 전 모습이다.
+        /// </summary>
+        public FuturesBoard FuturesBoard => phase == GamePhase.Night ? frozenFuturesBoard : BuildFuturesBoard();
+
+        /// <summary>정보 메뉴 "계약" 탭: 진행 중인 계약(만기 빠른 순). 밤 동안은 밤이 오기 전 모습이다.</summary>
+        public FuturesContractsBoard FuturesContracts => phase == GamePhase.Night ? frozenFuturesContracts : BuildFuturesContractsBoard();
+
+        /// <summary>선택을 기다리는 레버리지 계약(선물 거래 §6-1) — 지금 이 순간의 목록. 비어 있지 않으면 매입·제작·연구·영업 개시·새 계약이 막혀 있다.</summary>
+        public IReadOnlyList<FuturesChoiceView> FuturesPendingChoices => phase == GamePhase.Night ? new FuturesChoiceView[0] : BuildPendingChoices();
+
         /// <summary>★ 개발·밸런싱 전용(<see cref="DebugSnapshot"/>). 출시 UI는 읽지 않는다.</summary>
         public DebugSnapshot Debug => BuildDebug();
 
@@ -200,9 +211,10 @@ namespace InfiniteSupplyDungeon.Session
 
             long revenue = result.Market.PlayerRevenue;
             long purchaseCost = PurchaseCostToday;
-            long netProfit = revenue - purchaseCost - result.MaintPaid - otherCostToday; // ★ 매입·유지비·수리비를 모두 뺀다.
+            var futures = BuildFuturesReceipt();
+            long netProfit = revenue - purchaseCost - result.MaintPaid - otherCostToday + futures.NetEffect; // ★ 매입·유지비·수리비를 빼고 선물 실현 손익을 더한다.
             return new SettlementReport(sim.Day, revenue, purchaseCost, result.MaintPaid, result.MaintUnpaid, netProfit,
-                sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday);
+                sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday, futures);
         }
 
         // 턴 기록(ExpeditionResult.TurnLog)을 연출용 0..1 게이지 값으로 바꾼다. 연출 전용이라 float로 충분하다.
@@ -254,7 +266,7 @@ namespace InfiniteSupplyDungeon.Session
             var raid = new RaidReport(result.Raided, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged);
 
             return new MorningReport(sim.Day, result.Grade, raid, today, previous.AsReadOnly(),
-                business != null ? business.TotalRevenue : 0);
+                business != null ? business.TotalRevenue : 0, BuildFuturesMorningNotice());
         }
 
         UpgradeBoard BuildUpgrades()
@@ -284,6 +296,125 @@ namespace InfiniteSupplyDungeon.Session
             }
             return new ResearchBoard(sim.Shop.WarehouseOf(ItemId.ManaStone), research.IsFuturesUnlocked,
                 ResearchModel.FuturesMaxLeverage(research, p), Array.AsReadOnly(rows));
+        }
+
+        FuturesBoard BuildFuturesBoard()
+        {
+            var p = sim.Parameters;
+            bool unlocked = sim.Research.IsFuturesUnlocked;
+            var rows = new List<FuturesRow>();
+            foreach (var item in FuturesItems)
+            {
+                TryFuturesType(item, out var type);
+                int leverage10 = FuturesLeverageOf(item);
+                int term = FuturesTermOf(item);
+                int qMax = FuturesQMaxOf(item);
+                int quantity = FuturesQuantityOf(item);
+                int price = sim.FuturesContractPrice(type, item);
+                long margin = quantity > 0 ? FuturesModel.Margin(price, quantity, leverage10) : 0;
+                long fee = quantity > 0 ? FuturesModel.Fee(price, quantity, p.FuturesFeeRate) : 0;
+                var reason = phase == GamePhase.ShopOps ? sim.CanOpenFutures(type, item, leverage10, term, quantity) : DomainError.WrongStage;
+                rows.Add(new FuturesRow(item, type, price, leverage10, term, quantity, qMax, margin, fee, (long)price * quantity,
+                    sim.Futures.ActiveOf(item) != null, reason == DomainError.None, reason));
+            }
+            return new FuturesBoard(unlocked, sim.FuturesMinLeverage10, sim.FuturesMaxLeverage10, p.FuturesMinTerm, p.FuturesMaxTerm, rows.AsReadOnly());
+        }
+
+        FuturesContractsBoard BuildFuturesContractsBoard()
+        {
+            var active = new List<FuturesContract>();
+            foreach (var c in sim.Futures.Contracts)
+                if (c.IsActive) active.Add(c);
+            active.Sort((a, b) => a.MaturityDay != b.MaturityDay ? a.MaturityDay.CompareTo(b.MaturityDay) : a.Id.CompareTo(b.Id));
+
+            long gold = sim.Shop.Gold;
+            var entries = new List<FuturesContractView>();
+            foreach (var c in active)
+            {
+                int today = sim.FuturesContractPrice(c.Type, c.ItemId);
+                bool waiting = c.Status != FuturesStatus.Open;
+                int daysLeft = waiting ? 0 : Math.Max(0, c.MaturityDay - sim.Day);
+                bool leverage = c.Type == FuturesType.Leverage;
+                long pnl = leverage ? (long)(today - c.ContractPrice) * c.Quantity : (long)(c.ContractPrice - today) * c.Quantity;
+                int held = leverage ? 0 : sim.Shop.WarehouseOf(c.ItemId) + sim.Shop.CounterOf(c.ItemId);
+                long requiredGold = leverage ? c.Remainder : 0;
+                bool meets = leverage ? gold >= requiredGold : held >= c.Quantity;
+                entries.Add(new FuturesContractView(c.Id, c.Type, c.ItemId, c.Quantity, c.ContractPrice, today, c.Leverage10, c.Margin,
+                    c.MaturityDay, daysLeft, c.Status, pnl, requiredGold, gold, leverage ? 0 : c.Quantity, held, meets));
+            }
+            return new FuturesContractsBoard(sim.Research.IsFuturesUnlocked, entries.AsReadOnly());
+        }
+
+        IReadOnlyList<FuturesChoiceView> BuildPendingChoices()
+        {
+            var list = new List<FuturesChoiceView>();
+            long gold = sim.Shop.Gold;
+            foreach (var c in sim.Futures.Contracts)
+            {
+                if (c.Status != FuturesStatus.AwaitingChoice) continue;
+                int collected = sim.Futures.ReserveOf(c.ItemId); // 이 계약 하나의 모인 수량만 내보낸다(상단 전체 적립은 아니다).
+                long pay = collected > 0 ? FuturesModel.PartialPayment(c.ContractPrice, collected, c.Margin, c.Quantity) : 0;
+                long forfeited = collected > 0 ? c.Margin - FuturesModel.PartialMarginCredit(c.Margin, collected, c.Quantity) : c.Margin;
+                list.Add(new FuturesChoiceView(c.Id, c.ItemId, c.Quantity, collected, pay, forfeited, gold));
+            }
+            return list.AsReadOnly();
+        }
+
+        // 오늘(sim.Day) 아침에 기록된 만기 처리 줄. 밤이 끝난 직후 아침 알림에는 레버리지만 있고(리버스 ⑦-0은 영업 때 기록된다),
+        // 결산 영수증에는 오늘 아침 레버리지 + 영업 중 리버스가 같이 있다(기록은 다음 날 ③에서 비워진다).
+        List<FuturesSettlementView> TodaySettlementViews(bool includeNotices)
+        {
+            var list = new List<FuturesSettlementView>();
+            foreach (var s in sim.Futures.Settlements)
+            {
+                bool notice = s.Outcome == FuturesOutcome.Extended || s.Outcome == FuturesOutcome.AwaitingChoice;
+                if (notice && !includeNotices) continue;
+                list.Add(new FuturesSettlementView(s.ContractId, s.Type, s.ItemId, s.Outcome, s.QuantityDelivered, s.GoldPaid, s.GoldReceived,
+                    s.MarginReturned, s.MarginForfeited));
+            }
+            return list;
+        }
+
+        FuturesMorningNotice BuildFuturesMorningNotice()
+        {
+            var due = new List<FuturesReverseDue>();
+            foreach (var c in sim.Futures.Contracts)
+            {
+                if (c.Type != FuturesType.Reverse || c.Status != FuturesStatus.Open || c.MaturityDay != sim.Day) continue;
+                due.Add(new FuturesReverseDue(c.Id, c.ItemId, c.Quantity, sim.Shop.WarehouseOf(c.ItemId) + sim.Shop.CounterOf(c.ItemId)));
+            }
+            return new FuturesMorningNotice(TodaySettlementViews(true).AsReadOnly(), due.AsReadOnly(), BuildPendingChoices());
+        }
+
+        // 결산 영수증의 선물 줄. 순수익에는 실현 손익만 넣는다: 증거금 납입·반환은 예치금의 이동이라 제외하고(매입비가 "산 값"만 세는 것과 같은 결),
+        // 리버스 대금은 매출처럼 더하고, 레버리지로 받은 원재료는 매입비처럼 F × 인도 수량만큼 빼며, 몰수 증거금과 수수료는 손실로 뺀다.
+        FuturesReceipt BuildFuturesReceipt()
+        {
+            var lines = new List<FuturesSettlementView>();
+            long received = 0, goodsCost = 0, returned = 0, forfeited = 0;
+            foreach (var s in sim.Futures.Settlements)
+            {
+                if (s.Outcome == FuturesOutcome.Extended || s.Outcome == FuturesOutcome.AwaitingChoice) continue;
+                lines.Add(new FuturesSettlementView(s.ContractId, s.Type, s.ItemId, s.Outcome, s.QuantityDelivered, s.GoldPaid, s.GoldReceived,
+                    s.MarginReturned, s.MarginForfeited));
+                received += s.GoldReceived;
+                returned += s.MarginReturned;
+                forfeited += s.MarginForfeited;
+                if (s.Type == FuturesType.Leverage && s.QuantityDelivered > 0)
+                {
+                    var c = sim.Futures.Find(s.ContractId);
+                    goodsCost += (long)c.ContractPrice * s.QuantityDelivered; // 낸 잔금 + 증거금 충당분
+                }
+            }
+
+            long fee = 0, deposited = 0;
+            foreach (var c in sim.Futures.Contracts)
+            {
+                if (c.StartDay != sim.Day) continue;
+                fee += c.Fee;
+                deposited += c.Margin;
+            }
+            return new FuturesReceipt(lines.AsReadOnly(), received, goodsCost, returned, forfeited, fee, deposited);
         }
 
         DebugSnapshot BuildDebug()

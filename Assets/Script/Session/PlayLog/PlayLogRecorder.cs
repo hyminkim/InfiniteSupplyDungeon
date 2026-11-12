@@ -78,6 +78,9 @@ namespace InfiniteSupplyDungeon.Session
                 .Obj("items", o => { foreach (var line in action.Items) o.Int(line.Item.ToString(), line.Quantity); })
                 .Int("cost", action.Cost);
             if (action.Research.HasValue) json.Str("research", ResearchIds.Code(action.Research.Value));
+            if (action.Kind == PlayActionKind.FuturesOpen) json.Int("lev", action.Leverage10).Int("term", action.Term);
+            if (action.Kind == PlayActionKind.FuturesChoice && action.Choice.HasValue)
+                json.Int("cid", action.ContractId).Str("choice", action.Choice.Value.ToString());
             json.Int("ms", Math.Max(0, clockMs() - phaseStartMs));
             sink.Append(json.ToString());
         }

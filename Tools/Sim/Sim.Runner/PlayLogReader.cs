@@ -29,8 +29,10 @@ namespace Sim.Runner
     /// <summary>확정 명령 줄(act).</summary>
     public sealed class ActLine
     {
-        public string Kind, Phase, Research;
+        public string Kind, Phase, Research, Choice;
         public long Cost, Ms;
+        /// <summary>FuturesOpen: 배율 × 10, 만기. FuturesChoice: 계약 번호(ContractId).</summary>
+        public int Leverage10, Term, ContractId;
         public readonly Dictionary<ItemId, int> Items = new Dictionary<ItemId, int>();
     }
 
@@ -214,6 +216,10 @@ namespace Sim.Runner
             if (root.TryGetProperty("items", out var items))
                 foreach (var p in items.EnumerateObject())
                     if (Enum.TryParse(p.Name, out ItemId item)) a.Items[item] = p.Value.GetInt32();
+            if (root.TryGetProperty("lev", out var lev)) a.Leverage10 = lev.GetInt32();
+            if (root.TryGetProperty("term", out var term)) a.Term = term.GetInt32();
+            if (root.TryGetProperty("cid", out var cid)) a.ContractId = cid.GetInt32();
+            a.Choice = Str(root, "choice");
             return a;
         }
 

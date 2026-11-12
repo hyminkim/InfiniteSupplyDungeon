@@ -264,6 +264,25 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("선물 거래 배율 확장 레벨당 최대 배율 증가량(R&D 기획서 v1.0 §4.2, 유효 0.5~5.0).")]
         [SerializeField] double rndFuturesMultStep = 1.0;
 
+        [Header("선물 거래 (선물 거래 시스템 v1.0 §7.3)")]
+        [Tooltip("최소 만기 일수(유효 1~3).")]
+        [SerializeField] int futuresMinTerm = 2;
+
+        [Tooltip("최대 만기 일수(유효 2~10, 최소 만기 이상).")]
+        [SerializeField] int futuresMaxTerm = 5;
+
+        [Tooltip("계약 금액 대비 수수료율. 소멸하며 0이면 비활성(유효 0.0~0.1).")]
+        [SerializeField] double futuresFeeRate = 0.0;
+
+        [Tooltip("레버리지 수량 상한 산출용 평균 원정 결과 배율(유효 0.4~1.5).")]
+        [SerializeField] double futuresExpectedM = 0.85;
+
+        [Tooltip("기대 쿼터 누적량 중 계약 가능 비율(유효 0.1~1.0).")]
+        [SerializeField] double futuresLevCapRatio = 0.8;
+
+        [Tooltip("리버스 1건이 묶을 수 있는 상단 가용 금고 비율(유효 0.05~1.0).")]
+        [SerializeField] double futuresRevVaultRatio = 0.3;
+
         // ── 읽기 전용 접근자 ─────────────────────────────────────
         public IReadOnlyList<MaterialBalance> Materials => materials;
         public IReadOnlyList<ProductBalance> Products => products;
@@ -344,6 +363,12 @@ namespace InfiniteSupplyDungeon.Data
         public int RndFuturesMultBaseCost => rndFuturesMultBaseCost;
         public int RndFuturesMultCostStep => rndFuturesMultCostStep;
         public double RndFuturesMultStep => rndFuturesMultStep;
+        public int FuturesMinTerm => futuresMinTerm;
+        public int FuturesMaxTerm => futuresMaxTerm;
+        public double FuturesFeeRate => futuresFeeRate;
+        public double FuturesExpectedM => futuresExpectedM;
+        public double FuturesLevCapRatio => futuresLevCapRatio;
+        public double FuturesRevVaultRatio => futuresRevVaultRatio;
 
 #if UNITY_EDITOR
         void OnValidate()

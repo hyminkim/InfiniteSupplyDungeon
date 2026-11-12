@@ -62,7 +62,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             CollectionAssert.IsSubsetOf(
                 new[] { typeof(GameSession), typeof(MorningReport), typeof(QuoteBoard), typeof(ShopSnapshot), typeof(BuyPreview),
                         typeof(DisplayPreview), typeof(BusinessReport), typeof(SettlementReport), typeof(NightReport), typeof(UpgradeBoard),
-                        typeof(CraftPreview), typeof(RumourBoard), typeof(QuoteHistory) },
+                        typeof(CraftPreview), typeof(RumourBoard), typeof(QuoteHistory), typeof(FuturesBoard), typeof(FuturesContractsBoard),
+                        typeof(FuturesMorningNotice), typeof(FuturesReceipt) },
                 scanned);
         }
 

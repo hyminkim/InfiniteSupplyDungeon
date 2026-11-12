@@ -360,6 +360,27 @@ namespace InfiniteSupplyDungeon.Domain
             Gold += amount;
         }
 
+        /// <summary>선물 거래의 증거금·잔금·수수료 지출. 가진 골드보다 많이 쓸 수 없다(검사는 호출자가 먼저 한다).</summary>
+        internal void Spend(long amount)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "음수는 쓸 수 없다.");
+            if (amount > Gold) throw new InvalidOperationException($"소지금 {Gold}G보다 많이 쓸 수 없다({amount}G).");
+            Gold -= amount;
+        }
+
+        /// <summary>선물 거래(리버스) 인도: 완제품을 창고에서 먼저, 모자라면 매대에서 뺀다. 합계가 모자라면 예외(호출자가 먼저 확인한다).</summary>
+        internal void RemoveForDelivery(ItemId product, int quantity)
+        {
+            if (!ItemIds.IsProduct(product)) throw new ArgumentException($"{product}은(는) 완제품이 아니다.", nameof(product));
+            if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+            int i = (int)product;
+            if ((long)warehouse[i] + counter[i] < quantity)
+                throw new InvalidOperationException($"{product} 재고(창고 {warehouse[i]} + 매대 {counter[i]})가 {quantity}개에 모자란다.");
+            int fromWarehouse = Math.Min(quantity, warehouse[i]);
+            warehouse[i] -= fromWarehouse;
+            counter[i] -= quantity - fromWarehouse;
+        }
+
         // ── 복원 훅 ──────────────────────────────────────────────
 
         /// <summary>창고에 재고를 직접 넣는다(시작 재고·세이브 복원·테스트 준비용). 골드는 움직이지 않는다.</summary>

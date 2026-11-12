@@ -13,6 +13,11 @@ namespace InfiniteSupplyDungeon.Session
         readonly int[] craftDraft = new int[ItemIds.Count];   // ItemId가 인덱스. 재료만 쓴다(작업장에 넣을 수량).
         readonly int[] displayDraft = new int[ItemIds.Count]; // ItemId가 인덱스. 완제품만 쓴다.
 
+        // 선물 초안(품목별). 0은 "아직 안 골랐다"라서 읽을 때 기본값(최소 배율·최소 만기)으로 본다. 배율·만기는 날이 바뀌어도 남고 수량만 매일 0에서 시작한다.
+        readonly int[] futuresLeverageDraft = new int[ItemIds.Count];
+        readonly int[] futuresTermDraft = new int[ItemIds.Count];
+        readonly int[] futuresQuantityDraft = new int[ItemIds.Count];
+
         // ── 매입 초안 ────────────────────────────────────────────
 
         /// <summary>재료의 매입 수량을 정한다(ShopOps). 0..Max로 붙잡는다. 음수는 InvalidQuantity, 재료가 아니면 NotAMaterial.</summary>
@@ -412,6 +417,153 @@ namespace InfiniteSupplyDungeon.Session
             return any ? CommandResult.Success : CommandResult.Fail(DomainError.InvalidQuantity);
         }
 
+        // ── 선물 초안 ────────────────────────────────────────────
+        //
+        // 초안 수량 정책: "쓰기 쪽에서 한 번, 읽기 쪽에서 한 번" 붙잡는다. Set*은 새 값을 QMax로 자르고, 배율·만기를 바꾸면 이미 있던 수량도 새 QMax로 줄인다.
+        // 골드가 바뀌는 확정 명령(ClampDrafts)에서도 줄인다. 그래도 놓치는 경로(선물 선택, 시세 변화)가 있어서 읽을 때(보드·Confirm) 한 번 더 QMax로 자른다.
+        // 그래서 보드가 보여 주는 수량 = Confirm이 실제로 쓰는 수량이다. 품목마다 따로 자르므로 8개 초안의 합이 골드를 넘을 수 있지만
+        // 그건 보드의 CanConfirm / Confirm의 도메인 검증이 거른다(먼저 확정한 쪽이 골드를 쓰고, 나머지 초안은 다음 읽기에서 다시 줄어든다).
+
+        /// <summary>선물 거래 8품목: 원재료 4종(Leverage) 다음 완제품 4종(Reverse).</summary>
+        static readonly ItemId[] FuturesItems = BuildFuturesItems();
+
+        static ItemId[] BuildFuturesItems()
+        {
+            var list = new List<ItemId>();
+            foreach (var m in ShopCatalog.CraftMaterials) list.Add(m);
+            foreach (var p in ItemIds.Products) list.Add(p);
+            return list.ToArray();
+        }
+
+        static bool TryFuturesType(ItemId item, out FuturesType type)
+        {
+            type = FuturesType.Leverage;
+            if (!IsKnownItem(item)) return false;
+            if (ItemIds.IsProduct(item)) { type = FuturesType.Reverse; return true; }
+            return ItemIds.IsMaterial(item) && item != ItemId.ManaStone;
+        }
+
+        CommandResult CheckFuturesDraftCommand(ItemId item, out FuturesType type)
+        {
+            type = FuturesType.Leverage;
+            if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
+            if (!TryFuturesType(item, out type)) return CommandResult.Fail(DomainError.FuturesInvalidItem);
+            if (!sim.Research.IsFuturesUnlocked) return CommandResult.Fail(DomainError.FuturesLocked);
+            return CommandResult.Success;
+        }
+
+        // 지금 유효한 초안 배율 × 10: 안 골랐으면 최소 배율, 고른 값은 [최소, 최대]로 붙잡는다.
+        int FuturesLeverageOf(ItemId item)
+        {
+            int min = sim.FuturesMinLeverage10;
+            int value = futuresLeverageDraft[(int)item];
+            if (value <= 0) return min;
+            return Math.Max(min, Math.Min(value, Math.Max(min, sim.FuturesMaxLeverage10)));
+        }
+
+        int FuturesTermOf(ItemId item)
+        {
+            int min = sim.Parameters.FuturesMinTerm;
+            int value = futuresTermDraft[(int)item];
+            if (value <= 0) return min;
+            return Math.Max(min, Math.Min(value, sim.Parameters.FuturesMaxTerm));
+        }
+
+        int FuturesQMaxOf(ItemId item)
+        {
+            if (!TryFuturesType(item, out var type)) return 0;
+            return sim.FuturesQMax(type, item, FuturesLeverageOf(item), FuturesTermOf(item));
+        }
+
+        // 지금 유효한 초안 수량(= QMax로 붙잡은 값).
+        int FuturesQuantityOf(ItemId item) => Math.Max(0, Math.Min(futuresQuantityDraft[(int)item], FuturesQMaxOf(item)));
+
+        void ClampFuturesDrafts()
+        {
+            foreach (var item in FuturesItems) futuresQuantityDraft[(int)item] = FuturesQuantityOf(item);
+        }
+
+        /// <summary>선물 초안의 배율 × 10을 정한다(ShopOps). [최소, 최대 배율]로 붙잡고, 이미 있던 수량은 새 QMax로 줄인다. 해금 전이면 FuturesLocked.</summary>
+        public CommandResult SetFuturesLeverage(ItemId item, int leverage10)
+        {
+            var check = CheckFuturesDraftCommand(item, out _);
+            if (!check.Ok) return check;
+
+            int min = sim.FuturesMinLeverage10;
+            futuresLeverageDraft[(int)item] = Math.Max(min, Math.Min(leverage10, Math.Max(min, sim.FuturesMaxLeverage10)));
+            futuresQuantityDraft[(int)item] = FuturesQuantityOf(item);
+            return Succeed();
+        }
+
+        /// <summary>선물 초안의 만기(일)를 정한다(ShopOps). [최소, 최대 만기]로 붙잡고, 이미 있던 수량은 새 QMax로 줄인다.</summary>
+        public CommandResult SetFuturesTerm(ItemId item, int term)
+        {
+            var check = CheckFuturesDraftCommand(item, out _);
+            if (!check.Ok) return check;
+
+            futuresTermDraft[(int)item] = Math.Max(sim.Parameters.FuturesMinTerm, Math.Min(term, sim.Parameters.FuturesMaxTerm));
+            futuresQuantityDraft[(int)item] = FuturesQuantityOf(item);
+            return Succeed();
+        }
+
+        /// <summary>선물 초안의 수량을 정한다(ShopOps). 0..QMax로 붙잡는다. 음수는 InvalidQuantity.</summary>
+        public CommandResult SetFuturesQuantity(ItemId item, int quantity)
+        {
+            var check = CheckFuturesDraftCommand(item, out _);
+            if (!check.Ok) return check;
+            if (quantity < 0) return CommandResult.Fail(DomainError.InvalidQuantity);
+
+            futuresQuantityDraft[(int)item] = Math.Min(quantity, FuturesQMaxOf(item));
+            return Succeed();
+        }
+
+        /// <summary>
+        /// 이 품목의 선물 초안으로 계약한다(비가역, ShopOps). 도메인 검증(<c>CanOpenFutures</c>)이 곧 이 명령의 검증이다 —
+        /// 수량은 읽는 시점의 QMax로 붙잡은 초안 수량이고, 0이면 InvalidQuantity다. 성공하면 그 품목의 수량 초안만 0으로 돌아가고(배율·만기는 유지)
+        /// 골드가 줄었으니 다른 초안도 다시 붙잡는다.
+        /// </summary>
+        public CommandResult ConfirmFutures(ItemId item)
+        {
+            var check = CheckFuturesDraftCommand(item, out var type);
+            if (!check.Ok) return check;
+
+            int leverage10 = FuturesLeverageOf(item);
+            int term = FuturesTermOf(item);
+            int quantity = FuturesQuantityOf(item);
+
+            var error = sim.CanOpenFutures(type, item, leverage10, term, quantity);
+            if (error != DomainError.None) return CommandResult.Fail(error);
+
+            sim.OpenFutures(type, item, leverage10, term, quantity);
+            futuresQuantityDraft[(int)item] = 0;
+            ClampDrafts();
+            Emit(PlayActionKind.FuturesOpen, Lines(new ItemAmount(item, quantity)), leverage10: leverage10, term: term);
+            return Succeed();
+        }
+
+        /// <summary>레버리지 상단 물량 부족 선택 가능 여부(ShopOps).</summary>
+        public CommandResult CanChooseFuturesShortfall(int contractId, FuturesShortfallChoice choice)
+        {
+            if (phase != GamePhase.ShopOps) return CommandResult.Fail(DomainError.WrongStage);
+            if (!Enum.IsDefined(typeof(FuturesShortfallChoice), choice)) return CommandResult.Fail(DomainError.InvalidQuantity);
+            return FromError(sim.CanChooseFuturesShortfall(contractId, choice));
+        }
+
+        /// <summary>
+        /// 선택 대기 중인 레버리지 계약에 대해 일부 인도 / 연장을 고른다(ShopOps). 고르기 전에는 매입·제작·연구·영업 개시·새 계약이 FuturesChoicePending으로 막힌다.
+        /// 일부 인도는 골드를 쓰므로 다른 초안도 다시 붙잡는다.
+        /// </summary>
+        public CommandResult ChooseFuturesShortfall(int contractId, FuturesShortfallChoice choice)
+        {
+            var check = CanChooseFuturesShortfall(contractId, choice);
+            if (!check.Ok) return check;
+
+            sim.ChooseFuturesShortfall(contractId, choice);
+            ClampDrafts();
+            Emit(PlayActionKind.FuturesChoice, contractId: contractId, choice: choice);
+            return Succeed();
+        }
+
         // ── 초안 관리 ────────────────────────────────────────────
 
         // 매입·제작은 0, 진열은 지금 매대 수량에서 다시 시작한다.
@@ -419,6 +571,7 @@ namespace InfiniteSupplyDungeon.Session
         {
             Array.Clear(buyDraft, 0, buyDraft.Length);
             Array.Clear(craftDraft, 0, craftDraft.Length);
+            Array.Clear(futuresQuantityDraft, 0, futuresQuantityDraft.Length); // 배율·만기는 남기고 수량만 0에서 다시 시작
             ResetDisplayDraft();
         }
 
@@ -454,6 +607,8 @@ namespace InfiniteSupplyDungeon.Session
                 craftDraft[(int)material] = batches * input;
                 workshopSpace -= batches;
             }
+
+            ClampFuturesDrafts();
 
             int space = sim.Shop.CounterCapacity;
             foreach (var product in ItemIds.Products)

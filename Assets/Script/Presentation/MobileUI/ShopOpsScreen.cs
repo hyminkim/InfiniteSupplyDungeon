@@ -22,6 +22,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("일러스트 영역을 눌렀다는 신호. 누르면 레이어 배우가 다음 포즈로 넘어간다. 없으면 layered 아래에서 찾는다.")]
         [SerializeField] IllustrationTap illustrationTap;
 
+        [Tooltip("패널 높이 분할. 거래 탭의 현물|선물 바가 보이면 그 높이만큼 패널을 키운다.")]
+        [SerializeField] ShopOpsLayout layout;
+
         [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab, LabTab")]
         [SerializeField] GameObject[] tabPanels;
 
@@ -118,11 +121,60 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var morning = session != null ? session.Morning : null;
                 var popup = ConfirmPopup.Instance;
                 if (morning != null && morning.Day == session.Day && popup != null)
-                    popup.Show(MorningNotice.Title, MorningNotice.Build(morning, items), null, "확인", false);
+                    popup.Show(MorningNotice.Title, MorningNotice.Build(morning, items), () => ShowFuturesMorning(session, items, morning), "확인", false);
+                else
+                    ShowFuturesMorning(session, items, morning);
             }
+
+            // 불러오기 등으로 선택 대기 계약이 있는 채 영업 준비에 들어온 경우에도 선택 창을 띄운다(고르기 전에는 거래가 막혀 있다).
+            ShowPendingChoice(session, items);
 
             RefreshCurrent();
         }
+
+        // ── 선물 거래: 아침 흐름 ────────────────────────────────
+
+        /// <summary>"지난 밤 결과" 다음: 오늘 만기 알림(있으면) → 물량 부족 선택(있으면).</summary>
+        void ShowFuturesMorning(GameSession session, ItemTable items, MorningReport morning)
+        {
+            var popup = ConfirmPopup.Instance;
+            var notice = morning != null ? morning.Futures : null;
+            if (popup != null && !popup.IsOpen && FuturesText.HasMorningContent(notice))
+            {
+                popup.Show(FuturesText.MorningTitle, FuturesText.MorningBody(notice, id => NameOfItem(items, id)),
+                    () => ShowPendingChoice(session, items), "확인", false);
+                return;
+            }
+            ShowPendingChoice(session, items);
+        }
+
+        /// <summary>
+        /// 선택 대기 중인 레버리지 계약이 있으면 첫 번째에 대해 선택 창을 띄운다. 닫을 수 없는 두 선택지 창이고, 고르면 세션이 Changed를 올려
+        /// 이 화면이 다시 그려지면서 남은 선택이 있으면 이어서 다음 창을 띄운다.
+        /// </summary>
+        void ShowPendingChoice(GameSession session, ItemTable items)
+        {
+            var popup = ConfirmPopup.Instance;
+            if (session == null || popup == null || popup.IsOpen) return;
+            var pending = session.FuturesPendingChoices;
+            if (pending.Count == 0) return;
+
+            var choice = pending[0];
+            int id = choice.ContractId;
+            popup.Show(FuturesText.ChoiceTitle, FuturesText.ChoiceBody(choice, itemId => NameOfItem(items, itemId)),
+                () => ChooseShortfall(session, items, id, Domain.FuturesShortfallChoice.DeliverPartial),
+                FuturesText.DeliverPartialText, true, Audio.SoundKeys.SfxClick, FuturesText.ExtendText,
+                () => ChooseShortfall(session, items, id, Domain.FuturesShortfallChoice.Extend));
+        }
+
+        void ChooseShortfall(GameSession session, ItemTable items, int contractId, Domain.FuturesShortfallChoice choice)
+        {
+            var result = session.ChooseFuturesShortfall(contractId, choice);
+            if (!result.Ok) Toast.Show(UiText.ErrorText(result.Error));
+            ShowPendingChoice(session, items); // 실패했거나 아직 남은 선택이 있으면 다시 띄운다(이미 떠 있으면 무시).
+        }
+
+        static string NameOfItem(ItemTable items, Domain.ItemId id) => items != null ? items.DisplayNameOf(id) : id.ToString();
 
         public void SetTab(ShopTab tab)
         {
@@ -143,6 +195,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (lastSession == null || views == null) return;
             int index = (int)current;
             if (index < views.Length && views[index] != null) views[index].Refresh(lastSession, lastItems);
+            UpdatePanelExtra();
+        }
+
+        // 거래 탭의 현물|선물 바(해금 뒤 보임)는 카드 영역을 줄이므로 그만큼 패널을 키운다. 다른 탭에서는 0.
+        void UpdatePanelExtra()
+        {
+            if (layout == null) return;
+            float extra = 0f;
+            int index = (int)ShopTab.Trade;
+            if (current == ShopTab.Trade && views != null && index < views.Length && views[index] is TradeTab trade) extra = trade.ExtraPanelHeight;
+            layout.SetExtraPanelHeight(extra);
         }
 
         void ApplyIllustration()

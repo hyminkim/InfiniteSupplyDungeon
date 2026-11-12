@@ -50,9 +50,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case ResearchId.Weapon: return "철검 공격력 +" + d + " " + change;
                 case ResearchId.Armor: return "가죽 갑옷 방어력 +" + d + " " + change;
                 case ResearchId.Potion: return "체력 포션 회복량 +" + d + " " + change;
-                case ResearchId.FuturesUnlock: return "선물 거래 기능 해금 (기본 " + Number(next) + "배율) (기능 준비 중)";
+                case ResearchId.FuturesUnlock: return "선물 거래 기능 해금 (기본 " + Number(next) + "배율)";
                 case ResearchId.FuturesLeverage:
-                    return "선물 거래 최대 배율 +" + d + "배율 (" + Number(current) + " → " + Number(next) + "배율) (기능 준비 중)";
+                    return "선물 거래 최대 배율 +" + d + "배율 (" + Number(current) + " → " + Number(next) + "배율)";
                 default: return "";
             }
         }

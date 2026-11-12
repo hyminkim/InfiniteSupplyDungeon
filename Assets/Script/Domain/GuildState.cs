@@ -75,6 +75,23 @@ namespace InfiniteSupplyDungeon.Domain
             rawStock[(int)raw] += quantity;
         }
 
+        /// <summary>선물 거래: 길드 원재료 재고에서 레버리지 적립분으로 옮겨 가거나(③) 취소된 적립분이 돌아온다(<see cref="ReceiveRaw"/>). 재고보다 많이 꺼낼 수 없다.</summary>
+        internal void TakeRaw(ItemId raw, int quantity)
+        {
+            if (!ItemIds.IsMaterial(raw)) throw new ArgumentException($"{raw}은(는) 원재료가 아니다.", nameof(raw));
+            if (quantity < 0 || quantity > rawStock[(int)raw])
+                throw new ArgumentOutOfRangeException(nameof(quantity), quantity, $"길드 {raw} 재고 {rawStock[(int)raw]}개.");
+            rawStock[(int)raw] -= quantity;
+        }
+
+        /// <summary>선물 거래: 리버스 인도품이 길드 완제품 재고로 합쳐진다(⑧).</summary>
+        internal void ReceiveProduct(ItemId product, int quantity)
+        {
+            if (!ItemIds.IsProduct(product)) throw new ArgumentException($"{product}은(는) 완제품이 아니다.", nameof(product));
+            if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+            productStock[(int)product] += quantity;
+        }
+
         /// <summary>⑦ 길드 매장에서 완제품이 팔린다. 재고보다 많이 팔 수 없다.</summary>
         public void SellProduct(ItemId product, int quantity)
         {

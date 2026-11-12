@@ -28,6 +28,11 @@ namespace InfiniteSupplyDungeon.App
             /// <summary>연구 번호. -1이면 없음.</summary>
             public int research;
             public long cost;
+            /// <summary>FuturesOpen: 배율 × 10 / 만기. FuturesChoice: 계약 번호 / 선택(-1이면 없음). 옛 저장에는 없어 0으로 읽힌다(선물 종류가 아니면 쓰이지 않는다).</summary>
+            public int leverage10;
+            public int term;
+            public int contractId;
+            public int choice;
         }
 
         [Serializable]
@@ -147,6 +152,10 @@ namespace InfiniteSupplyDungeon.App
                     items = items,
                     research = a.Research.HasValue ? (int)a.Research.Value : -1,
                     cost = a.Cost,
+                    leverage10 = a.Leverage10,
+                    term = a.Term,
+                    contractId = a.ContractId,
+                    choice = a.Choice.HasValue ? (int)a.Choice.Value : -1,
                 };
             }
             return new SaveDto { version = save.Version, seed = save.Seed, paramsHash = save.ParamsHash, day = save.Day, actions = actions };
@@ -172,7 +181,14 @@ namespace InfiniteSupplyDungeon.App
                     if (!Enum.IsDefined(typeof(ResearchId), a.research)) return null;
                     research = (ResearchId)a.research;
                 }
-                actions.Add(new PlayAction((PlayActionKind)a.kind, a.day, (GamePhase)a.phase, items.AsReadOnly(), research, a.cost));
+                FuturesShortfallChoice? choice = null;
+                if ((PlayActionKind)a.kind == PlayActionKind.FuturesChoice)
+                {
+                    if (!Enum.IsDefined(typeof(FuturesShortfallChoice), a.choice)) return null;
+                    choice = (FuturesShortfallChoice)a.choice;
+                }
+                actions.Add(new PlayAction((PlayActionKind)a.kind, a.day, (GamePhase)a.phase, items.AsReadOnly(), research, a.cost,
+                    a.leverage10, a.term, a.contractId, choice));
             }
             return new SaveGame(dto.version, dto.seed, dto.paramsHash, dto.day, actions);
         }

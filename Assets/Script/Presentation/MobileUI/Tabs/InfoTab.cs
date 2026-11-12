@@ -11,17 +11,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         Quote,
         Board,
+        /// <summary>진행 중인 선물 계약 목록. 선물 거래 해금 전에는 버튼을 숨긴다.</summary>
+        Contract,
     }
 
-    /// <summary>정보 탭의 하위 패널(시장 가격 공시·길드 게시판)이 따르는 공통 바탕.</summary>
+    /// <summary>정보 탭의 하위 패널(시장 가격 공시·길드 게시판·계약)이 따르는 공통 바탕.</summary>
     public abstract class InfoPanel : MonoBehaviour
     {
         public abstract void Refresh(GameSession session, ItemTable items);
     }
 
     /// <summary>
-    /// 정보 탭: 위쪽 하위 탭 바(시장 가격 공시 | 길드 게시판)와 하위 패널 2개.
-    /// 일러스트 키는 하위 탭을 따라간다(시세 = 정보 v2 레이어, 게시판 = 길드 레이어).
+    /// 정보 탭: 위쪽 하위 탭 바(시장 가격 공시 | 길드 게시판 | 계약)와 하위 패널 3개. 계약 탭은 선물 거래 해금 후에만 보인다.
+    /// 일러스트 키는 하위 탭을 따라간다(시세 = 정보 v2 레이어, 게시판·계약 = 길드 레이어).
     /// 하루가 시작되면 ShopOpsScreen이 <see cref="SelectSubTab"/>으로 시장 가격 공시를 골라 준다.
     /// </summary>
     public sealed class InfoTab : ShopTabView
@@ -43,6 +45,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public InfoSubTab CurrentSubTab => current;
         public Button[] SubTabButtons => subTabButtons;
+        public InfoPanel[] Panels => panels;
 
         public override string IllustrationKey
         {
@@ -51,7 +54,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 switch (current)
                 {
                     case InfoSubTab.Quote: return SkinKeys.IllustQuote;
-                    case InfoSubTab.Board: return SkinKeys.IllustRumour;
+                    case InfoSubTab.Board:
+                    case InfoSubTab.Contract: return SkinKeys.IllustRumour; // 계약 탭은 전용 그림이 없어 게시판 그림을 쓴다
+
                     default: return SkinKeys.IllustInfo;
                 }
             }
@@ -60,7 +65,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         // 시세 = 정보 v2 레이어 아트(배경 / 점원 / 카운터 전경 / 손님), 게시판 = 길드 레이어 아트(벽 / 게시판 / 길드장).
         // 점원 키는 기본(시작) 포즈의 0번 프레임이고, 이후는 LayerAnimator가 바꾼다. 손님은 (day-1) % 3으로 정해 날마다 돌아가며 나온다(결정적).
         public override string[] IllustrationLayerKeys =>
-            current == InfoSubTab.Board
+            current != InfoSubTab.Quote
                 ? new[] { SkinKeys.IllustRumourBack, SkinKeys.IllustRumourMid, SkinKeys.IllustRumourFore }
                 : new[] { SkinKeys.IllustInfoBack, QuoteClerkPoses[0][0], SkinKeys.IllustInfoFore, SkinKeys.IllustInfoCustomer[customerIndex] };
 
@@ -88,9 +93,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         static readonly LayerAdjust[] BoardAdjust =
             { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { pinRight = true, scale = 1.2f } };
 
-        public override LayerAdjust[] IllustrationLayerAdjust => current == InfoSubTab.Board ? BoardAdjust : QuoteAdjust;
+        public override LayerAdjust[] IllustrationLayerAdjust => current != InfoSubTab.Quote ? BoardAdjust : QuoteAdjust;
 
-        public override float IllustrationFocusY => current == InfoSubTab.Board ? 0.5f : 0.85f;
+        public override float IllustrationFocusY => current != InfoSubTab.Quote ? 0.5f : 0.85f;
 
         void Awake() => Wire();
 
@@ -136,6 +141,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             items = itemTable;
             if (s != null)
             {
+                bool unlocked = s.FuturesBoard.IsUnlocked;
+                int contract = (int)InfoSubTab.Contract;
+                if (contract < subTabButtons.Length && subTabButtons[contract] != null)
+                    subTabButtons[contract].gameObject.SetActive(unlocked);
+                if (!unlocked && current == InfoSubTab.Contract) SelectSubTab(InfoSubTab.Quote);
+
                 int index = Mathf.Max(0, s.Day - 1) % SkinKeys.IllustInfoCustomer.Length;
                 if (index != customerIndex)
                 {

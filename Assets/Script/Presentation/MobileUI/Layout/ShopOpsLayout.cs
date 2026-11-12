@@ -32,6 +32,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] float illustrationMaxHeightRatio = 0.65f;
         [SerializeField] float topBarHeight = 150f;
 
+        float extraPanelHeight;
         float lastHeight = -1f;
         float lastWidth = -1f;
 
@@ -45,6 +46,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void OnRectTransformDimensionsChange() => Apply();
 
+        /// <summary>맞춤 높이에 더하는 높이(거래 탭의 현물|선물 바 등). 값이 바뀌면 바로 다시 나눈다.</summary>
+        public void SetExtraPanelHeight(float extra)
+        {
+            if (Mathf.Approximately(extra, extraPanelHeight)) return;
+            extraPanelHeight = extra;
+            Apply();
+        }
+
         public void Apply()
         {
             if (illustration == null || panel == null || nav == null) return;
@@ -56,7 +65,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             float minIllustration = illustrationMaxAspect > 0f ? Mathf.Max(illustrationMinHeight, topBarHeight + width / illustrationMaxAspect) : illustrationMinHeight;
             float available = total - navHeight;
-            float fit = Mathf.Min(panelFitHeight, available - minIllustration);
+            float fit = Mathf.Min(panelFitHeight + extraPanelHeight, available - minIllustration);
             float panelHeight = Mathf.Max(panelMinHeight, available * panelShare, fit);
             panelHeight = Mathf.Max(panelMinHeight, Mathf.Min(panelHeight, available - minIllustration));
             // 일러스트가 너무 길어지면 그만큼 패널을 키운다.

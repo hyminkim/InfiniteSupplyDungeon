@@ -61,11 +61,15 @@ namespace InfiniteSupplyDungeon.Session
         public IReadOnlyList<RumourView> PreviousRumours { get; }
         /// <summary>방금 끝난 날(어제) 플레이어 매대의 판매 대금. 어제 영업 결과의 합계다.</summary>
         public long YesterdayRevenue { get; }
+        /// <summary>선물 알림(레버리지 만기 결과, 오늘 만기인 리버스, 선택 대기). 없으면 비어 있는 알림.</summary>
+        public FuturesMorningNotice Futures { get; }
 
         public MorningReport(int day, OutcomeGrade grade, RaidReport raid,
-            IReadOnlyList<RumourView> rumours, IReadOnlyList<RumourView> previousRumours, long yesterdayRevenue)
+            IReadOnlyList<RumourView> rumours, IReadOnlyList<RumourView> previousRumours, long yesterdayRevenue,
+            FuturesMorningNotice futures = null)
         {
             YesterdayRevenue = yesterdayRevenue;
+            Futures = futures ?? new FuturesMorningNotice(new FuturesSettlementView[0], new FuturesReverseDue[0], new FuturesChoiceView[0]);
             Day = day;
             Grade = grade;
             Raid = raid;

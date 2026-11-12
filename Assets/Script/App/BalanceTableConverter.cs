@@ -117,6 +117,12 @@ namespace InfiniteSupplyDungeon.App
                 RndFuturesMultBaseCost = t.RndFuturesMultBaseCost,
                 RndFuturesMultCostStep = t.RndFuturesMultCostStep,
                 RndFuturesMultStep = t.RndFuturesMultStep,
+                FuturesMinTerm = t.FuturesMinTerm,
+                FuturesMaxTerm = t.FuturesMaxTerm,
+                FuturesFeeRate = t.FuturesFeeRate,
+                FuturesExpectedM = t.FuturesExpectedM,
+                FuturesLevCapRatio = t.FuturesLevCapRatio,
+                FuturesRevVaultRatio = t.FuturesRevVaultRatio,
             };
         }
 
