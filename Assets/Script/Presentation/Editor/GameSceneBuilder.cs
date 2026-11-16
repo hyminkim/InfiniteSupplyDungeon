@@ -202,8 +202,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var art = NewRect("Art", illustration);
             var artImage = AddImage(art, SkinKeys.IllustInfo, false);
             artImage.preserveAspect = false;
-            artImage.raycastTarget = true; // 레이어가 꺼진 탭에서도 탭(포즈 넘기기)이 닿도록
-            var illustrationTap = illustration.gameObject.AddComponent<IllustrationTap>();
             SetRef(cover, "art", artImage);
             SetFloat(cover, "anchorY", 0f);
 
@@ -222,7 +220,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 var layerRect = NewRect(layerNames[i], layers);
                 var layerImage = AddImage(layerRect, layerKeys[i], false);
                 layerImage.preserveAspect = false;
-                layerImage.raycastTarget = true; // IllustrationTap(부모 Illustration)이 클릭을 받도록
+                layerImage.raycastTarget = false;
                 layerSkins[i] = layerRect.GetComponent<SkinImage>();
             }
             SetObjectArray(layered, "layers", layerSkins);
@@ -262,7 +260,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "nav", nav);
             SetRef(screen, "illustration", art.GetComponent<SkinImage>());
             SetRef(screen, "layered", layered);
-            SetRef(screen, "illustrationTap", illustrationTap);
             SetObjectArray(screen, "tabPanels", tabObjects);
 
             return SavePrefab(root.gameObject, "ShopOpsScreen");
@@ -384,6 +381,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             return status;
         }
 
+        // ui_nav_frame 아트에서 잰 칸 구분선 x 위치(바 너비 대비): 왼쪽 바, 구분선 5개, 오른쪽 바.
+        static readonly float[] NavDividers = { 0.00886f, 0.17595f, 0.33797f, 0.5f, 0.66287f, 0.82405f, 0.99114f };
+        // 금색 칸 핀 바의 반폭(바 너비 대비) — 하이라이트를 이만큼 넓혀 구분선에 핀이 겹치게 한다.
+        const float NavHighlightPad = 0.01392f;
+
         static BottomNav BuildBottomNav(RectTransform parent)
         {
             var navRect = NewRect("BottomNav", parent);
@@ -391,10 +393,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var frame = NewRect("Frame", navRect);
             Stretch(frame);
-            AddImage(frame, SkinKeys.NavFrame, true);
-
-            var cells = NewRect("Cells", navRect);
-            Stretch(cells, 26f, 26f, 26f, 26f);
+            var frameImage = AddImage(frame, SkinKeys.NavFrame, true);
+            // 프레임 보더(위/아래)를 가로 배율에 맞춰 핀·모서리 비율을 지킨다.
+            frame.gameObject.AddComponent<SliceFitWidth>();
 
             string[] names = { "정보", "거래", "공방", "매대", "창고", "연구소" }; // ShopTab 순서
             string[] icons = { SkinKeys.IconNavInfo, SkinKeys.IconNavTrade, SkinKeys.IconNavWorkshop, SkinKeys.IconNavCounter, SkinKeys.IconNavWarehouse, SkinKeys.IconNavLab };
@@ -404,30 +405,48 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             array.arraySize = names.Length;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // 하이라이트를 먼저 전부 만들어 칸(아이콘·라벨·버튼)이 그 위에 그려지게 한다.
+            var highlights = new RectTransform[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
-                var cell = NewRect("Cell_" + names[i], cells);
-                Anchor(cell, i / 6f, 0f, (i + 1) / 6f, 1f);
-                var bg = AddImage(cell, SkinKeys.NavCell, false);
-                bg.raycastTarget = true;
+                var highlight = NewRect("Highlight_" + names[i], navRect);
+                Anchor(highlight, NavDividers[i] - NavHighlightPad, 0f, NavDividers[i + 1] + NavHighlightPad, 1f);
+                AddImage(highlight, SkinKeys.NavCellSelected, true);
+                // 프레임과 같은 픽셀 배율로 그려 금색 핀이 바 핀과 같은 크기가 되게 한다.
+                var fit = highlight.gameObject.AddComponent<SliceFitWidth>();
+                SetRef(fit, "widthSource", frameImage);
+                highlight.gameObject.SetActive(false);
+                highlights[i] = highlight;
+            }
+
+            for (int i = 0; i < names.Length; i++)
+            {
+                var cell = NewRect("Cell_" + names[i], navRect);
+                Anchor(cell, NavDividers[i], 0f, NavDividers[i + 1], 1f);
+                // 투명 Image는 히트 영역 용도다(프레임 아트가 칸 모양을 그린다).
+                var hit = cell.gameObject.AddComponent<Image>();
+                hit.color = new Color(0f, 0f, 0f, 0f);
+                hit.raycastTarget = true;
                 var button = cell.gameObject.AddComponent<Button>();
-                button.targetGraphic = bg;
+                button.targetGraphic = hit;
                 AddSoundHook(cell.gameObject, UiSoundKind.Switch);
 
                 var icon = NewRect("Icon", cell);
                 icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 1f);
                 icon.pivot = new Vector2(0.5f, 1f);
-                icon.anchoredPosition = new Vector2(0f, -8f);
+                icon.anchoredPosition = new Vector2(0f, -34f);
                 icon.sizeDelta = new Vector2(68f, 68f);
                 AddImage(icon, icons[i], false).preserveAspect = true;
 
                 var label = NewRect("Label", cell);
-                Anchor(label, 0f, 0f, 1f, 0.34f);
+                Anchor(label, 0f, 0f, 1f, 0f);
+                label.offsetMin = new Vector2(0f, 26f);
+                label.offsetMax = new Vector2(0f, 73f);
                 var text = AddText(label, names[i], 26, Cream, TextAlignmentOptions.Midline, false);
 
                 SetInt(nav, $"cells.Array.data[{i}].tab", i);
                 SetRef(nav, $"cells.Array.data[{i}].button", button);
-                SetRef(nav, $"cells.Array.data[{i}].background", cell.GetComponent<SkinImage>());
+                SetRef(nav, $"cells.Array.data[{i}].highlight", highlights[i].gameObject);
                 SetRef(nav, $"cells.Array.data[{i}].label", text);
             }
 
@@ -548,8 +567,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var skinImage = rt.gameObject.AddComponent<SkinImage>();
             skinImage.SetKey(key);
             if (sliced && image.sprite != null && image.sprite.border != Vector4.zero) image.type = Image.Type.Sliced;
+            // 버튼 스프라이트는 높이를 버튼 높이에 맞춰 양 끝 캡을 지키고 가운데만 늘인다.
+            if (IsButtonKey(key) && image.type == Image.Type.Sliced) rt.gameObject.AddComponent<SliceFitHeight>();
             return image;
         }
+
+        // ui_btn_*(+/-/MAX 포함), ui_cta_green, ui_subtab* 가 버튼 스프라이트다.
+        static bool IsButtonKey(string key) =>
+            key != null && (key.StartsWith("ui_btn_") || key == SkinKeys.CtaGreen || key == SkinKeys.Subtab || key == SkinKeys.SubtabSelected);
 
         static TextMeshProUGUI AddText(RectTransform rt, string text, float size, Color color, TextAlignmentOptions alignment, bool bold)
         {

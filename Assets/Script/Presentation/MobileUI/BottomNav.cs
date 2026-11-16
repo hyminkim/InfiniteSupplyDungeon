@@ -27,7 +27,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             public ShopTab tab;
             public Button button;
-            public SkinImage background;
+            public GameObject highlight;
             public TMP_Text label;
         }
 
@@ -60,7 +60,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             foreach (var cell in cells)
             {
                 bool on = cell.tab == selected;
-                if (cell.background != null) cell.background.SetKey(on ? SkinKeys.NavCellSelected : SkinKeys.NavCell);
+                if (cell.highlight != null) cell.highlight.SetActive(on);
                 if (cell.label != null) cell.label.color = on ? SelectedLabel : NormalLabel;
             }
         }

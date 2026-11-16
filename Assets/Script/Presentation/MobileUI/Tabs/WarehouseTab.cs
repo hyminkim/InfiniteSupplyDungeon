@@ -39,6 +39,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("초과 안내 줄 오른쪽의 [정리하기] — 창고 정리 창을 연다")]
         [SerializeField] Button cleanupButton;
 
+        [Tooltip("현황 상자 아래 [창고 수리 (수리비 N G)] — 창고가 손상됐을 때만 보인다")]
+        [SerializeField] Button repairButton;
+        [SerializeField] TMP_Text repairLabel;
+
         [Header("요약 줄")]
         [SerializeField] SummaryBar summary;
 
@@ -83,6 +87,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (wired) return;
             wired = true;
             if (cleanupButton != null) cleanupButton.onClick.AddListener(OnCleanup);
+            if (repairButton != null) repairButton.onClick.AddListener(OnRepair);
+        }
+
+        // 수리: 확인 창 → RepairWarehouse. 골드가 모자라면 세션이 거절하고 사유를 토스트로 보인다.
+        void OnRepair()
+        {
+            var popup = ConfirmPopup.Instance;
+            if (popup == null || session == null) return;
+            var s = session;
+            popup.Show("창고 수리", "수리비 " + UiText.Gold(s.Shop.Warehouse.RepairCost) + "를 내고 창고를 수리할까요?", () =>
+            {
+                var result = s.RepairWarehouse();
+                if (result.Ok) Toast.Show("창고를 수리했습니다");
+                else Toast.Show(UiText.ErrorText(result.Error));
+            });
         }
 
         void OnCleanup() => OpenCleanup();
@@ -122,6 +141,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     damagedText.text = "습격으로 손상됨: 용량 " + percent + "%";
                 }
             }
+
+            if (repairButton != null) repairButton.gameObject.SetActive(warehouse.Damaged);
+            if (repairLabel != null && warehouse.Damaged) repairLabel.text = "창고 수리 (수리비 " + UiText.Gold(warehouse.RepairCost).Replace("G", " G") + ")";
 
             RefreshSummary(shop, warehouse, fill, red);
 

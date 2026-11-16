@@ -9,7 +9,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// <summary>GameSceneBuilder의 연구소 부분: 연구소 탭(하위 탭 3 + 보유 마석 줄 + 카드 스크롤)과 연구 카드 프리팹. 좌표의 단일 진실이다.</summary>
     public static partial class GameSceneBuilder
     {
-        const float ResearchCardHeight = 210f;
+        const float ResearchCardHeight = 190f; // = 아이콘 칸(150) + 위아래 여백 20씩. 글 영역은 이 칸의 높이를 넘지 않는다.
+        const float SubTabInsetX = 12f;     // 하위 탭 바를 패널 틀 안쪽으로 들이는 여백(탭 호스트 기준)
+        const float SubTabInsetTop = 10f;
+        const float SubTabSpacing = 10f;
+        const float ManaRowHeight = 112f;
 
         static GameObject BuildLabTab(RectTransform tabHost, GameObject researchCardPrefab)
         {
@@ -22,11 +26,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var buttons = new Button[3];
             var images = new SkinImage[3];
             var texts = new TMP_Text[3];
-            float tabWidth = (1012f - 16f) / 3f;
+            float tabWidth = (1012f - 2f * SubTabInsetX - 2f * SubTabSpacing) / 3f; // 세 탭 같은 폭, 사이 간격 일정
             for (int i = 0; i < 3; i++)
             {
                 var rect = NewRect("SubTab_" + i, tab);
-                TL(rect, i * (tabWidth + 8f), 0f, tabWidth, 62f);
+                TL(rect, SubTabInsetX + i * (tabWidth + SubTabSpacing), SubTabInsetTop, tabWidth, 62f);
                 var image = AddImage(rect, SkinKeys.Subtab, true);
                 image.raycastTarget = true;
                 var button = rect.gameObject.AddComponent<Button>();
@@ -40,17 +44,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 texts[i] = text;
             }
 
-            // 보유 마석 줄
+            // 보유 마석 줄: 카드가 적을 때 눈에 띄도록 머리띠처럼 크게(아이콘 + 큰 숫자). 글은 LabTab이 "보유 마석 <size>n</size>개"로 채운다.
+            float manaTop = SubTabInsetTop + 62f + 10f;
             var manaRow = NewRect("ManaRow", tab);
-            TL(manaRow, 0f, 72f, 1012f, 68f);
+            TL(manaRow, 0f, manaTop, 1012f, ManaRowHeight);
             AddImage(manaRow, SkinKeys.InfoboxFrame, true);
             var manaIconRect = NewRect("Icon", manaRow);
-            TL(manaIconRect, 32f, 8f, 52f, 52f);
+            TL(manaIconRect, 40f, (ManaRowHeight - 76f) * 0.5f, 76f, 76f);
             AddImage(manaIconRect, SkinKeys.Icon(ItemId.ManaStone), false).preserveAspect = true;
-            var manaText = Label(manaRow, "Text", 100f, 10f, 860f, 48f, "보유 마석 0개", 32, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            var manaText = Label(manaRow, "Text", 136f, 12f, 840f, ManaRowHeight - 24f, "보유 마석 0개", 60, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
+            manaText.richText = true;
 
             // 카드 스크롤
-            var content = BuildScroll(tab, "Scroll", 0f, 0f, 0f, 150f, out _);
+            var content = BuildScroll(tab, "Scroll", 0f, 0f, 0f, manaTop + ManaRowHeight + 10f, out _);
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 8f;
             vlg.padding = new RectOffset(16, 16, 6, 6);
@@ -79,43 +85,55 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             layout.preferredHeight = ResearchCardHeight;
             var card = root.gameObject.AddComponent<ResearchCard>();
 
+            // 칸 구성(세로 20..170): 왼쪽 아이콘 칸(150), 가운데 글 영역(칸 높이 안으로 제한), 오른쪽 비용 + 버튼.
             var slot = NewRect("IconSlot", root);
-            TL(slot, 14f, 31f, 148f, 148f);
+            TL(slot, 16f, 20f, 150f, 150f);
             AddImage(slot, SkinKeys.IconSlot, true);
             var iconRect = NewRect("Icon", slot);
             Stretch(iconRect, 10f, 10f, 10f, 10f);
             AddImage(iconRect, SkinKeys.IconRndWarehouse, false).preserveAspect = true;
 
-            var title = Label(root, "Title", 182f, 12f, 520f, 46f, "", 34, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            // 글 크기 위계: 이름(36) > 비용 숫자(32) > 설명(22~24, 흐린 색). 이름·설명은 칸 안에서 자동 축소한다.
+            var title = Label(root, "Title", 186f, 20f, 510f, 48f, "", 36, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 24f;
+            title.fontSizeMax = 36f;
+            title.overflowMode = TextOverflowModes.Ellipsis;
 
             var descRect = NewRect("Description", root);
-            TL(descRect, 182f, 60f, 520f, 98f);
-            var description = AddText(descRect, "", 24, UiColors.Ink, TextAlignmentOptions.TopLeft, false);
+            TL(descRect, 186f, 72f, 510f, 70f);
+            var description = AddText(descRect, "", 22, InkSoft, TextAlignmentOptions.TopLeft, false);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Ellipsis;
             description.enableAutoSizing = true;
-            description.fontSizeMin = 18f;
-            description.fontSizeMax = 24f;
-            description.maxVisibleLines = 3;
+            description.fontSizeMin = 16f;
+            description.fontSizeMax = 22f;
 
-            var note = Label(root, "Note", 182f, 164f, 520f, 36f, "", 21, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var note = Label(root, "Note", 186f, 144f, 510f, 26f, "", 20, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            note.enableAutoSizing = true;
+            note.fontSizeMin = 15f;
+            note.fontSizeMax = 20f;
+            note.overflowMode = TextOverflowModes.Ellipsis;
 
-            // 오른쪽: 비용 줄(위) + [연구] 버튼(아래)
+            // 오른쪽: 비용 줄(위) + [연구] 버튼(아래), 둘 다 칸 높이(20..170) 안
             var costGroup = NewRect("Cost", root);
-            TR(costGroup, 18f, 28f, 250f, 56f);
+            TR(costGroup, 18f, 20f, 250f, 56f);
             var costIconRect = NewRect("Icon", costGroup);
             TL(costIconRect, 0f, 4f, 48f, 48f);
             AddImage(costIconRect, SkinKeys.Icon(ItemId.ManaStone), false).preserveAspect = true;
-            var costText = Label(costGroup, "Text", 56f, 4f, 194f, 48f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var costText = Label(costGroup, "Text", 56f, 4f, 194f, 48f, "", 32, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            costText.enableAutoSizing = true;
+            costText.fontSizeMin = 22f;
+            costText.fontSizeMax = 32f;
 
             var buttonRect = NewRect("Button", root);
-            TR(buttonRect, 18f, 96f, 250f, 92f);
+            TR(buttonRect, 18f, 86f, 250f, 84f);
             var buttonImage = AddImage(buttonRect, SkinKeys.CtaGreen, true);
             buttonImage.raycastTarget = true;
             var button = buttonRect.gameObject.AddComponent<Button>();
             button.targetGraphic = buttonImage;
             var colors = button.colors;
-            colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.85f);
+            colors.disabledColor = new Color(0.88f, 0.88f, 0.88f, 1f); // 비활성은 회색 버튼 스프라이트(ResearchCard가 바꾼다)라 색 틴트는 약하게
             button.colors = colors;
             var buttonLabelRect = NewRect("Label", buttonRect);
             Stretch(buttonLabelRect, 16f, 8f, 16f, 8f);
@@ -124,7 +142,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Refs(card,
                 ("icon", iconRect.GetComponent<SkinImage>()), ("title", title), ("description", description), ("note", note),
                 ("costGroup", costGroup.gameObject), ("costIcon", costIconRect.GetComponent<SkinImage>()), ("costText", costText),
-                ("button", button), ("buttonLabel", buttonLabel));
+                ("button", button), ("buttonSkin", buttonImage.GetComponent<SkinImage>()), ("buttonLabel", buttonLabel));
 
             return SaveWidgetPrefab(root.gameObject, "ResearchCard");
         }

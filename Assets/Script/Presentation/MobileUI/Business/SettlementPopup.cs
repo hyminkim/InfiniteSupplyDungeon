@@ -42,6 +42,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text profitValue;
         [Tooltip("선물 거래 구역 머리줄(오늘 선물 거래가 없으면 통째로 숨긴다)과 오른쪽 합계")]
         [SerializeField] GameObject futuresHeader;
+        [Tooltip("선물 거래 구역 위의 구역 간격(머리줄과 함께 숨긴다)")]
+        [SerializeField] GameObject futuresGap;
         [SerializeField] TMP_Text futuresNet;
         [Tooltip("선매도 대금 → 증거금 반환 → 증거금 몰수 → 선매입 인수 원가 → 수수료. 값이 0인 줄은 숨긴다")]
         [SerializeField] Row[] futuresRows;
@@ -162,7 +164,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 Show(row, true);
                 SetIcon(row, SkinKeys.Icon(sale.Product));
                 Set(row.label, NameOf(sale.Product));
-                Set(row.value, UiText.Gold(sale.Revenue));
+                Set(row.value, "+" + UiText.Gold(sale.Revenue));
             }
 
             // 재료 매입(0개인 재료는 숨김) → 유지비 → 기타.
@@ -235,10 +237,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (i == 1 && row.value != null) row.value.color = UiColors.Muted; // 참고 줄
             }
             if (futuresHeader != null) futuresHeader.SetActive(any);
+            if (futuresGap != null) futuresGap.SetActive(any);
             if (futuresNet != null)
             {
                 futuresNet.text = FuturesText.SignedGold(receipt.NetEffect);
-                futuresNet.color = receipt.NetEffect >= 0 ? UiColors.Bright : UiColors.Warning;
+                futuresNet.color = receipt.NetEffect >= 0 ? UiColors.Fall : UiColors.Warning;
             }
         }
 

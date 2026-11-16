@@ -14,6 +14,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     public sealed class ConfirmPopup : MonoBehaviour
     {
         [SerializeField] GameObject modal;
+        [Tooltip("모달 틀. 본문 길이에 맞춰 높이를 줄이고 늘린다(없으면 고정).")]
+        [SerializeField] RectTransform frame;
         [SerializeField] TMP_Text titleText;
         [SerializeField] TMP_Text bodyText;
         [SerializeField] ScrollRect bodyScroll;
@@ -23,6 +25,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text cancelLabel;
 
         const string DefaultCancelText = "취소";
+
+        // 틀 높이 = 제목 영역 + 본문 + 버튼 영역. 본문은 [최소, 최대] 사이에서 내용에 맞춘다(넘치면 스크롤).
+        // 빌더의 BodyScroll 위·아래 여백(110 / 190)과 같아야 한다.
+        const float FrameChrome = 110f + 190f;
+        const float MinBodyHeight = 100f;
+        const float MaxBodyHeight = 400f;
+        // 버튼 폭(빌더와 같다)과 둘 사이 간격. 한 쌍으로 가운데 정렬하는 데 쓴다.
+        const float CancelWidth = 320f;
+        const float ConfirmWidth = 380f;
+        const float ButtonGap = 24f;
 
         Action onConfirm;
         Action onCancel;
@@ -74,12 +86,40 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (bodyText != null) bodyText.text = body;
             if (confirmLabel != null) confirmLabel.text = confirmText;
             if (cancelButton != null) cancelButton.gameObject.SetActive(showCancel);
+            PlaceButtons(showCancel);
             if (modal != null) modal.SetActive(true);
+            FitFrame();
             if (bodyScroll != null)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)bodyScroll.content);
                 bodyScroll.verticalNormalizedPosition = 1f;
             }
+        }
+
+        // 취소가 숨겨지면 확인을 가운데에, 둘 다 보이면 한 쌍을 가운데에 놓는다(두 버튼 모두 pivot (0.5, 0)).
+        void PlaceButtons(bool showCancel)
+        {
+            if (confirmButton == null) return;
+            var confirmRect = (RectTransform)confirmButton.transform;
+            float y = confirmRect.anchoredPosition.y;
+            if (!showCancel || cancelButton == null)
+            {
+                confirmRect.anchoredPosition = new Vector2(0f, y);
+                return;
+            }
+            float total = CancelWidth + ButtonGap + ConfirmWidth;
+            var cancelRect = (RectTransform)cancelButton.transform;
+            cancelRect.anchoredPosition = new Vector2(-total / 2f + CancelWidth / 2f, y);
+            confirmRect.anchoredPosition = new Vector2(total / 2f - ConfirmWidth / 2f, y);
+        }
+
+        // 본문 높이에 맞춰 틀 높이를 정한다.
+        void FitFrame()
+        {
+            if (frame == null || bodyText == null) return;
+            bodyText.ForceMeshUpdate();
+            float body = Mathf.Clamp(bodyText.preferredHeight, MinBodyHeight, MaxBodyHeight);
+            frame.sizeDelta = new Vector2(frame.sizeDelta.x, FrameChrome + body);
         }
 
         public void Close()

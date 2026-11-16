@@ -88,7 +88,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var board = session.ResearchBoard;
 
             if (manaIcon != null) manaIcon.SetKey(SkinKeys.Icon(ItemId.ManaStone));
-            if (manaText != null) manaText.text = "보유 마석 " + board.ManaStone + "개";
+            if (manaText != null) manaText.text = "<size=60%>보유 마석</size>  " + board.ManaStone + "<size=60%>개</size>"; // 숫자를 크게
 
             var rows = LabText.SortedForTab(board, current);
             for (int i = 0; i < rows.Count; i++)

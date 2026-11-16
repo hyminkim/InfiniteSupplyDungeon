@@ -1,13 +1,22 @@
 #!/usr/bin/env python
-"""Slices Docs/ui 문서/ui set sheets into Assets/Art/Final per manifest_final.json.
-Run: python -I Tools/ArtCrop/slice_final.py   (writes borders to slices_final.json)"""
+"""Slices Docs/아트원본/ui set sheets into Assets/Art/Final per manifest_final.json.
+Run: python -I Tools/ArtCrop/slice_final.py   (writes borders to slices_final.json)
+
+Optional post-process fields on a manifest entry (only with "scale"; all coordinates are 1x px of the
+downscaled crop, applied in this order after cleanup, before scaling back up):
+  "erase":     [[x, y, w, h, srcx], ...]  repaint the rect by copying column srcx (same rows) over every
+                                          column of the rect. Use to remove ornaments from a plain band/card.
+  "diff_only": true                       keep only the pixels that "erase" changed (the removed ornament),
+                                          enclosed holes filled from the original. Gives the ornament alone.
+  "post_crop": [x, y, w, h]               crop to this rect (after erase/diff_only).
+  "trim":      true                       crop to the opaque bounding box."""
 import json
 import os
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-SRC_DIR = os.path.join(ROOT, "Docs", "ui 문서", "ui set")
+SRC_DIR = os.path.join(ROOT, "Docs", "아트원본", "ui set")
 OUT_DIR = os.path.join(ROOT, "Assets", "Art", "Final")
 ALPHA_CUT = 40
 MIN_ISLAND = 6
@@ -38,6 +47,37 @@ def despeckle(ap, w, h, min_px):
                     ap[x, y] = 0
 
 
+RED_MIN_R, RED_MAX_GB = 180, 60
+
+
+def remove_stray_red(img):
+    """Peel saturated-red fringe pixels that touch the transparent edge. Returns count removed."""
+    px = img.load()
+    w, h = img.size
+    removed = 0
+    while True:
+        hit = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < ALPHA_CUT or not (r > RED_MIN_R and g < RED_MAX_GB and b < RED_MAX_GB):
+                    continue
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        nx, ny = x + dx, y + dy
+                        if (dx or dy) and (not (0 <= nx < w and 0 <= ny < h) or px[nx, ny][3] < ALPHA_CUT):
+                            hit.append((x, y))
+                            break
+                    else:
+                        continue
+                    break
+        if not hit:
+            return removed
+        for x, y in hit:
+            px[x, y] = (0, 0, 0, 0)
+        removed += len(hit)
+
+
 def cleanup(img):
     img = img.convert("RGBA")
     px = img.load()
@@ -54,6 +94,40 @@ def cleanup(img):
             if ap[x, y] == 0:
                 px[x, y] = (0, 0, 0, 0)
     return img
+
+
+def erase_cols(img, rects):
+    px = img.load()
+    src = img.copy().load()
+    for x, y, w, h, sx in rects:
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                px[xx, yy] = src[sx, yy]
+
+
+def keep_diff(orig, erased):
+    """Pixels of orig that differ from erased; transparent holes fully enclosed by kept pixels are refilled."""
+    w, h = orig.size
+    po, pe = orig.load(), erased.load()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    pq = out.load()
+    for y in range(h):
+        for x in range(w):
+            if po[x, y] != pe[x, y]:
+                pq[x, y] = po[x, y]
+    reach = [[False] * w for _ in range(h)]
+    stack = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    while stack:
+        x, y = stack.pop()
+        if not (0 <= x < w and 0 <= y < h) or reach[y][x] or pq[x, y][3] != 0:
+            continue
+        reach[y][x] = True
+        stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    for y in range(h):
+        for x in range(w):
+            if pq[x, y][3] == 0 and not reach[y][x] and po[x, y][3] != 0:
+                pq[x, y] = po[x, y]
+    return out
 
 
 def main():
@@ -83,6 +157,24 @@ def main():
             img.paste(R, (L.width + mid_w, 0))
         else:
             img = src.crop(box(e["rect"]))
+        if e.get("scale"):
+            num, den = e["scale"]
+            assert img.width % den == 0 and img.height % den == 0, (e["out"], img.size, den)
+            img = img.resize((img.width // den, img.height // den), Image.NEAREST)
+            if e.get("redfix", True):
+                img = cleanup(img)
+                n = remove_stray_red(img)
+                print("red px removed (1x):", e["out"], n)
+            if e.get("erase"):
+                orig = img.copy()
+                erase_cols(img, e["erase"])
+                if e.get("diff_only"):
+                    img = keep_diff(orig, img)
+            if e.get("post_crop"):
+                img = img.crop(box(e["post_crop"]))
+            if e.get("trim"):
+                img = img.crop(img.getchannel("A").point(lambda v: 255 if v else 0).getbbox())
+            img = img.resize((img.width * num, img.height * num), Image.NEAREST)
         img = cleanup(img)
         path = os.path.join(OUT_DIR, e["out"])
         os.makedirs(os.path.dirname(path), exist_ok=True)

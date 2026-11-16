@@ -16,6 +16,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string NavCellSelected = "ui_nav_cell_selected";
         public const string CardBg = "ui_card_bg";
         public const string CtaGreen = "ui_cta_green";
+        public const string BtnGreen = "ui_btn_green";
+        public const string BtnGray = "ui_btn_gray";
+        public const string BtnOrange = "ui_btn_orange";
+        public const string BtnRed = "ui_btn_red";
+        public const string BannerPlate = "ui_banner_plate";
+        public const string BannerDiamond = "ui_banner_diamond";
+        public const string SliderCard = "ui_slider_card";
+        public const string SliderCardSlot = "ui_slider_card_slot";
         public const string BtnBlank = "ui_btn_blank";
         public const string DayBanner = "ui_day_banner";
         public const string IconSlot = "ui_icon_slot";
@@ -86,6 +94,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustLab = "illust_lab";
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
+        public const string IllustBoardScene = "illust_board_scene";
 
         // 공식 아트 v2 (정보 / 거래 / 매대 / 창고). 포즈는 _a_1, 프레임은 _1.._n (Assets/Art/Final/README.md).
         public const string IllustInfoBack = "illust_info_back";
@@ -126,6 +135,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string LoadingBgFore = "loading_bg_fore";
         public const string LoadingLabel = "loading_label";
         public const string LoadingSmith = "loading_smith";
+        public const string LoadingSmithShadow = "loading_smith_shadow_soft";
         public const string LoadingDot = "loading_dot";
 
         public static string Tile(ItemId id) => "tile_" + id;

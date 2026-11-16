@@ -46,8 +46,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (days.Count == 0) return;
 
             int today = days[0].Day;
-            foreach (var header in previous1Headers) if (header != null) header.text = today - 1 >= 1 ? "D" + (today - 1) : "-";
-            foreach (var header in previous2Headers) if (header != null) header.text = today - 2 >= 1 ? "D" + (today - 2) : "-";
+            foreach (var header in previous1Headers) if (header != null) header.text = today - 1 >= 1 ? "1일 전" : "-";
+            foreach (var header in previous2Headers) if (header != null) header.text = today - 2 >= 1 ? "2일 전" : "-";
 
             for (int i = 0; i < rows.Length; i++)
             {

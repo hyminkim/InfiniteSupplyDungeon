@@ -45,6 +45,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text bubbleText;
         [SerializeField] CanvasGroup bubbleGroup;
         [SerializeField] float bubbleMaxWidth = 520f;
+        [Tooltip("말풍선이 화면 가장자리에서 떨어져야 하는 최소 거리(캔버스 단위)")]
+        [SerializeField] float bubbleScreenMargin = 24f;
         [SerializeField] Vector2 bubblePadding = new Vector2(36f, 62f);
 
         [Header("팝 템플릿(꺼져 있는 Image + SkinImage; 복제해서 쓴다)")]
@@ -80,10 +82,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void Awake() => Wire();
 
+        // 말풍선의 기본 위치(대기열 머리 앵커 기준). 빌더가 정한 값을 처음에 기억해 둔다.
+        Vector2 BubbleHome => bubbleHome;
+        Vector2 bubbleHome;
+
         void Wire()
         {
             if (wired) return;
             wired = true;
+            if (bubble != null) bubbleHome = bubble.anchoredPosition;
             if (skipButton != null) skipButton.onClick.AddListener(Skip);
             HideBubble();
             if (coinTemplate != null) coinTemplate.gameObject.SetActive(false);
@@ -236,13 +243,37 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (bubble == null || bubbleText == null) return;
             bubbleText.text = line;
             bubbleText.textWrappingMode = TextWrappingModes.Normal;
-            float innerMax = bubbleMaxWidth - bubblePadding.x;
+            // 최대 폭은 보이는 화면 폭에서 양쪽 여백을 뺀 값으로도 제한한다. 긴 글은 줄바꿈으로 풍선이 커지고 화면 밖으로 나가지 않는다.
+            var screenRect = (RectTransform)transform;
+            float scale = screenRect.lossyScale.x > 0f ? screenRect.lossyScale.x : 1f;
+            float visibleWidth = screenRect.rect.width;
+            float maxWidth = Mathf.Min(bubbleMaxWidth, Mathf.Max(200f, visibleWidth - 2f * bubbleScreenMargin));
+            float innerMax = maxWidth - bubblePadding.x;
             var preferred = bubbleText.GetPreferredValues(line, innerMax, 0f);
-            float width = Mathf.Min(bubbleMaxWidth, preferred.x + bubblePadding.x);
+            float width = Mathf.Min(maxWidth, preferred.x + bubblePadding.x);
             float height = preferred.y + bubblePadding.y;
             bubble.sizeDelta = new Vector2(width, height);
+            bubble.anchoredPosition = BubbleHome;
             if (bubbleGroup != null) bubbleGroup.alpha = 0f;
             bubble.gameObject.SetActive(true);
+            ClampBubble(screenRect, scale);
+        }
+
+        // 풍선을 보이는 화면(이 화면 RectTransform) 안으로 밀어 넣는다: 가로·세로 모두 여백을 남긴다.
+        void ClampBubble(RectTransform screenRect, float scale)
+        {
+            Canvas.ForceUpdateCanvases();
+            var screenCorners = new Vector3[4];
+            var bubbleCorners = new Vector3[4];
+            screenRect.GetWorldCorners(screenCorners);
+            bubble.GetWorldCorners(bubbleCorners);
+            float margin = bubbleScreenMargin * scale;
+            float dx = 0f, dy = 0f;
+            if (bubbleCorners[2].x > screenCorners[2].x - margin) dx = screenCorners[2].x - margin - bubbleCorners[2].x;
+            if (bubbleCorners[0].x + dx < screenCorners[0].x + margin) dx = screenCorners[0].x + margin - bubbleCorners[0].x;
+            if (bubbleCorners[2].y > screenCorners[2].y - margin) dy = screenCorners[2].y - margin - bubbleCorners[2].y;
+            if (bubbleCorners[0].y + dy < screenCorners[0].y + margin) dy = screenCorners[0].y + margin - bubbleCorners[0].y;
+            if (dx != 0f || dy != 0f) bubble.position += new Vector3(dx, dy, 0f);
         }
 
         void HideBubble()

@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 길드 게시판: 날짜 배너 + 지난 밤 습격 유무 한 줄 + 그날의 소문 카드를 오래된 날부터 아래로 쌓는다(최신이 맨 아래).
-    /// 열릴 때와 새 날이 더해졌을 때 맨 아래로 스크롤한다. 게시판 내용이 바뀐 것을 알아챌 때만 다시 만든다.
+    /// 길드 게시판: 날짜 배너 + 지난 밤 습격 유무 한 줄 + 그날의 소문 카드를 최신 날부터 아래로 쌓는다(최신이 맨 위, 하루 안의 순서는 그대로).
+    /// 열릴 때와 새 날이 더해졌을 때 맨 위로 스크롤한다. 스크롤바는 내용이 넘칠 때만 보인다. 게시판 내용이 바뀐 것을 알아챌 때만 다시 만든다.
     /// </summary>
     public sealed class RumourBoardPanel : InfoPanel
     {
@@ -59,8 +59,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (emptyText != null) emptyText.gameObject.SetActive(board.Days.Count == 0);
 
-            foreach (var day in board.Days)
+            for (int d = board.Days.Count - 1; d >= 0; d--)
             {
+                var day = board.Days[d]; // 최신 날부터
                 var banner = Instantiate(dayBannerPrefab, content);
                 banner.Set(day.Day);
                 spawned.Add(banner.gameObject);
@@ -96,7 +97,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             scrollPending = false;
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             Canvas.ForceUpdateCanvases();
-            scroll.verticalNormalizedPosition = 0f;
+            scroll.verticalNormalizedPosition = 1f; // 맨 위(최신 날)
         }
     }
 }

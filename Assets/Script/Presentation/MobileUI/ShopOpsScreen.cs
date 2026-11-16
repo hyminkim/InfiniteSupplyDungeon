@@ -7,7 +7,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// ShopOps 화면. 상단 바·하단 내비·일러스트·탭 호스트를 이어 준다. 현재 탭은 이 컴포넌트가 가지고 있고,
     /// 활성 탭에만 <c>Refresh</c>를 부른다(상단 바는 항상). 일러스트 키는 활성 탭이 정한다(정보 탭은 하위 탭을 따라 바뀐다).
-    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 지난 밤 결과가 있으면 팝업으로 알린다.
+    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 팝업을 차례로 띄운다(던전 공략 → 습격 → 오늘의 소문 → 선물).
     /// 탭이 다른 탭으로 보내 달라고 요청하면(<see cref="ShopTabView.TabRequested"/>) 그 탭으로 옮긴다.
     /// </summary>
     public sealed class ShopOpsScreen : MonoBehaviour
@@ -18,9 +18,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         [Tooltip("뒤→앞 레이어를 겹쳐 쌓는 일러스트. 레이어 스프라이트가 없으면 꺼지고 단일 illustration을 쓴다.")]
         [SerializeField] LayeredIllustration layered;
-
-        [Tooltip("일러스트 영역을 눌렀다는 신호. 누르면 레이어 배우가 다음 포즈로 넘어간다. 없으면 layered 아래에서 찾는다.")]
-        [SerializeField] IllustrationTap illustrationTap;
 
         [Tooltip("패널 높이 분할. 거래 탭의 현물|선물 바가 보이면 그 높이만큼 패널을 키운다.")]
         [SerializeField] ShopOpsLayout layout;
@@ -34,6 +31,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         GameSession lastSession;
         ItemTable lastItems;
         bool pendingDayStart;
+        bool morningChain; // 공략·습격·소문 팝업이 진행 중이면 선택 창을 미룬다(수리로 Changed가 올라와도 순서가 꼬이지 않게)
         bool wired;
         LayerAnimator animator;
 
@@ -59,10 +57,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (nav != null) nav.TabSelected += SetTab;
 
-            // 프레임 애니메이터는 layered와 같은 오브젝트에 있고, 탭 신호는 Illustration 오브젝트에 있다(둘 다 없어도 동작한다).
+            // 프레임 애니메이터는 layered와 같은 오브젝트에 있다(없어도 동작한다).
             if (layered != null) animator = layered.GetComponent<LayerAnimator>();
-            if (illustrationTap == null && layered != null) illustrationTap = layered.GetComponentInParent<IllustrationTap>(true);
-            if (illustrationTap != null) illustrationTap.Tapped += OnIllustrationTapped;
 
             SetTab(current);
         }
@@ -81,16 +77,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             router = null;
         }
 
-        void OnDestroy()
-        {
-            Detach();
-            if (illustrationTap != null) illustrationTap.Tapped -= OnIllustrationTapped;
-        }
-
-        void OnIllustrationTapped()
-        {
-            if (animator != null) animator.NextPose();
-        }
+        void OnDestroy() => Detach();
 
         void OnDayStarted()
         {
@@ -105,6 +92,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             lastSession = session;
             lastItems = items;
 
+            // 일러스트 포즈는 날짜로 정해진다: 하루 동안 같고 다음 날 바뀐다. 탭 일러스트가 적용되기 전에 날짜를 알려 둔다.
+            if (animator != null && session != null) animator.SetDay(session.Day);
+
             if (topBar != null) topBar.Refresh(session);
 
             // 새 하루: 시장 가격 공시를 열고, 지난 밤 결과 팝업을 띄운다.
@@ -117,26 +107,82 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     info.SelectSubTab(InfoSubTab.Quote);
                 }
 
-                // 오늘 아침의 지난 밤 결과는 팝업으로 알린다(1일차에는 지난 밤이 없다).
+                // 오늘 아침 팝업 순서: 던전 공략 결과 → 습격 → 오늘의 소문 → 선물 → 선택 대기 계약(1일차에는 지난 밤이 없다).
                 var morning = session != null ? session.Morning : null;
                 var popup = ConfirmPopup.Instance;
                 if (morning != null && morning.Day == session.Day && popup != null)
-                    popup.Show(MorningNotice.Title, MorningNotice.Build(morning, items), () => ShowFuturesMorning(session, items, morning), "확인", false);
+                {
+                    morningChain = true;
+                    ShowGradePopup(session, items, morning);
+                }
                 else
                     ShowFuturesMorning(session, items, morning);
             }
 
             // 불러오기 등으로 선택 대기 계약이 있는 채 영업 준비에 들어온 경우에도 선택 창을 띄운다(고르기 전에는 거래가 막혀 있다).
-            ShowPendingChoice(session, items);
+            if (!morningChain) ShowPendingChoice(session, items);
 
             RefreshCurrent();
         }
 
+        // ── 아침 팝업 연쇄: 공략 결과 → 습격 → 소문 ─────────────
+
+        void ShowGradePopup(GameSession session, ItemTable items, MorningReport morning)
+        {
+            ConfirmPopup.Instance.Show(MorningNotice.GradeTitle, MorningNotice.GradeBody(morning.Grade),
+                () => ShowRaidPopup(session, items, morning), "확인", false);
+        }
+
+        void ShowRaidPopup(GameSession session, ItemTable items, MorningReport morning)
+        {
+            var popup = ConfirmPopup.Instance;
+            if (popup == null) { ShowFuturesMorning(session, items, morning); return; }
+
+            bool occurred = morning.Raid != null && morning.Raid.Occurred;
+            // 습격이 없던 날은 습격 팝업 자체를 띄우지 않는다.
+            if (!occurred) { ShowRumourPopup(session, items, morning); return; }
+            bool damaged = session.Shop.Warehouse.Damaged;
+            string body = MorningNotice.RaidBody(morning.Raid, damaged ? session.Shop.Warehouse.RepairCost : 0L, damaged, id => NameOfItem(items, id));
+            if (!damaged)
+            {
+                popup.Show(MorningNotice.RaidTitle, body, () => ShowRumourPopup(session, items, morning), "확인", false);
+                return;
+            }
+
+            // 창고가 손상됐으면 [수리하기] / [닫기]. 골드가 모자라면 수리가 거절되고 같은 창을 다시 띄운다(창고 탭에서도 수리할 수 있다).
+            popup.Show(MorningNotice.RaidTitle, body,
+                () =>
+                {
+                    var result = session.RepairWarehouse();
+                    if (result.Ok)
+                    {
+                        Toast.Show("창고를 수리했습니다");
+                        ShowRumourPopup(session, items, morning);
+                    }
+                    else
+                    {
+                        Toast.Show(UiText.ErrorText(result.Error));
+                        ShowRaidPopup(session, items, morning);
+                    }
+                },
+                "수리하기", true, Audio.SoundKeys.SfxClick, "닫기",
+                () => ShowRumourPopup(session, items, morning));
+        }
+
+        void ShowRumourPopup(GameSession session, ItemTable items, MorningReport morning)
+        {
+            var popup = ConfirmPopup.Instance;
+            string body = MorningNotice.RumourBody(morning.Rumours);
+            if (popup == null || body == null) { ShowFuturesMorning(session, items, morning); return; }
+            popup.Show(MorningNotice.RumourTitle, body, () => ShowFuturesMorning(session, items, morning), "확인", false);
+        }
+
         // ── 선물 거래: 아침 흐름 ────────────────────────────────
 
-        /// <summary>"지난 밤 결과" 다음: 오늘 만기 알림(있으면) → 물량 부족 선택(있으면).</summary>
+        /// <summary>아침 팝업(공략·습격·소문) 다음: 오늘 만기 알림(있으면) → 물량 부족 선택(있으면).</summary>
         void ShowFuturesMorning(GameSession session, ItemTable items, MorningReport morning)
         {
+            morningChain = false;
             var popup = ConfirmPopup.Instance;
             var notice = morning != null ? morning.Futures : null;
             if (popup != null && !popup.IsOpen && FuturesText.HasMorningContent(notice))

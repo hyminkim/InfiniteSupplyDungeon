@@ -1,19 +1,21 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
-using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 영업 준비(아침)를 시작할 때 띄우는 지난 밤 결과 팝업의 문구. 순수 C#이다.
-    /// 첫 줄은 "전투 성공, 습격 없음" / "전투 실패, 습격 없음" / "전투 실패, 습격 발생" 꼴이고,
-    /// 습격이 있었으면 잃은 창고 물건을 정확한 수치로 덧붙인다(습격은 창고만 털어 매대 손실은 없다).
+    /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업 세 장의 문구. 순수 C#이다.
+    /// 던전 공략 결과(등급만) → 습격(습격이 있던 날만: 방어 실패 + 창고 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만).
+    /// 가운데 정렬·큰 글씨는 TMP 리치 텍스트 태그로 한다(팝업 본문 기본 정렬은 왼쪽 위).
     /// </summary>
     public static class MorningNotice
     {
-        public const string Title = "지난 밤 결과";
+        public const string GradeTitle = "던전 공략";
+        public const string RaidTitle = "습격";
+        public const string RumourTitle = "오늘의 소문";
 
         public static string GradeLabel(OutcomeGrade grade)
         {
@@ -25,21 +27,41 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        public static string Build(MorningReport morning, ItemTable items)
+        /// <summary>던전 공략 결과: 등급 한 단어만 가운데에 크게.</summary>
+        public static string GradeBody(OutcomeGrade grade) =>
+            "<align=center><size=160%><b>" + GradeLabel(grade) + "</b></size></align>";
+
+        /// <summary>
+        /// 습격 문구. 습격이 없었으면 한 줄. 있었으면 "방어 실패" + 잃은 개수와 품목별 수량,
+        /// 창고가 손상된 상태(<paramref name="damaged"/>)면 용량 감소와 수리비(<paramref name="repairCost"/>)를 덧붙인다.
+        /// </summary>
+        public static string RaidBody(RaidReport raid, long repairCost, bool damaged, Func<ItemId, string> nameOf)
         {
-            var raid = morning.Raid;
-            bool occurred = raid != null && raid.Occurred;
+            if (raid == null || !raid.Occurred) return "<align=center>습격이 발생하지 않았습니다.</align>";
 
             var sb = new StringBuilder();
-            sb.Append("<b>전투 ").Append(GradeLabel(morning.Grade)).Append(", ").Append(occurred ? "습격 발생" : "습격 없음").Append("</b>");
-            if (!occurred) return sb.ToString();
-
-            sb.Append("\n\n창고 손실 ").Append(raid.TotalLost).Append("개");
+            sb.Append("<align=center><b>방어 실패</b></align>\n");
+            if (raid.TotalLost > 0) sb.Append("\n지난 밤 습격으로 창고 물건 ").Append(raid.TotalLost).Append("개를 잃었습니다.");
+            else sb.Append("\n도난당한 물품은 없습니다.");
             var parts = new List<string>();
             foreach (var loss in raid.Losses)
-                parts.Add((items != null ? items.DisplayNameOf(loss.Item) : loss.Item.ToString()) + " " + loss.Quantity);
+                parts.Add((nameOf != null ? nameOf(loss.Item) : loss.Item.ToString()) + " " + loss.Quantity);
             if (parts.Count > 0) sb.Append('\n').Append(string.Join(" · ", parts));
-            if (raid.WarehouseNewlyDamaged) sb.Append("\n\n창고가 손상되어 용량이 60%로 줄었습니다.");
+            if (damaged)
+                sb.Append("\n\n창고가 손상되어 용량이 60%로 줄었습니다.\n수리비 ").Append(UiText.Gold(repairCost));
+            return sb.ToString();
+        }
+
+        /// <summary>오늘의 소문: 한 줄에 하나, 앞에 "· ". 새 소문이 없으면 null(팝업을 건너뛴다).</summary>
+        public static string RumourBody(IReadOnlyList<RumourView> rumours)
+        {
+            if (rumours == null || rumours.Count == 0) return null;
+            var sb = new StringBuilder();
+            for (int i = 0; i < rumours.Count; i++)
+            {
+                if (i > 0) sb.Append('\n');
+                sb.Append("· ").Append(rumours[i].Text);
+            }
             return sb.ToString();
         }
     }

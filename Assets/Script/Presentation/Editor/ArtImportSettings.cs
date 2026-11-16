@@ -13,6 +13,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// 단 Final/Illustrations, Final/Icons(256px로 줄인 아이콘이라 UI에서 비정수 배율로 줄어 그려진다),
     /// Final/Loading의 loading_bg_*(레이어 배경, 비정수 배율)는 Point면 일렁이므로 Bilinear. 나머지 로딩 스프라이트는 Point.
     /// Final/Title의 title_bg_*·title_logo(리샘플된 공식 아트, 비정수 배율)도 Bilinear.
+    /// 파일명이 _soft로 끝나는 PNG(부드러운 그라데이션, 예: loading_smith_shadow_soft)는 어느 폴더든 Bilinear.
     /// 9-slice 보더는 Tools/ArtCrop/slices.json(Sample)·slices_final.json(Final) (키 = 루트 아래 경로, 값 = [L,B,R,T])에서 읽는다.
     /// </summary>
     public static class ArtImportSettings
@@ -86,6 +87,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         static bool UsesBilinear(string path)
         {
+            // 이름이 _soft로 끝나는 파일은 부드러운 그라데이션(그림자·후광)이라 Point면 계단이 진다 → Bilinear.
+            if (Path.GetFileNameWithoutExtension(path).EndsWith("_soft", System.StringComparison.Ordinal)) return true;
             if (path.StartsWith(FinalIllustrationsPath, System.StringComparison.Ordinal)) return true;
             if (path.StartsWith(FinalIconsPath, System.StringComparison.Ordinal)) return true;
             if (path.StartsWith(FinalTitlePath, System.StringComparison.Ordinal)) return true;

@@ -288,7 +288,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", canvasRect);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.6f);
+            dimImage.color = new Color(0f, 0f, 0f, 0.7f);
             dimImage.raycastTarget = false;
             dim.SetSiblingIndex(2);
 
@@ -299,6 +299,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 글 판. 위에는 제목 판, 아래에는 돌아가기 버튼 자리를 남긴다.
             var frame = NewRect("Frame", column);
             Stretch(frame, 40f, 230f, 40f, 170f);
+            // 글 뒤에 어두운 바탕을 한 겹 더 깔아(액자 안쪽) 배경 그림이 글을 방해하지 않게 한다.
+            var textBack = NewRect("TextBack", frame);
+            Stretch(textBack, 14f, 14f, 14f, 14f);
+            var textBackImage = textBack.gameObject.AddComponent<Image>();
+            textBackImage.color = new Color(0.04f, 0.03f, 0.02f, 0.88f);
+            textBackImage.raycastTarget = false;
             AddImage(frame, SkinKeys.PanelFrame, true).raycastTarget = false;
 
             var content = BuildScroll(frame, "BodyScroll", 60f, 50f, 60f, 60f, out var scroll);
@@ -373,6 +379,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetObjectArray(layered, "layers", layerSkins);
             layersRoot.SetSiblingIndex(1); // Background(0) 바로 뒤, SafeArea 앞
 
+            // 배경 전체를 어둡게 깔아 문구·대장장이·제품이 복잡한 배경 위에서도 또렷하게 보이게 한다.
+            var dim = NewRect("Dim", canvasRect);
+            Stretch(dim);
+            var dimImage = dim.gameObject.AddComponent<Image>();
+            // 리니어 색공간이라 알파를 화면에서 느끼는 것보다 높게 잡아야 체감상 충분히 어두워진다.
+            dimImage.color = new Color(0f, 0f, 0f, 0.8f);
+            dimImage.raycastTarget = false;
+            dim.SetSiblingIndex(2); // 레이어 배경 바로 위, SafeArea(문구·캐릭터) 아래
+
             var stage = NewRect("Stage", safeArea);
             stage.anchorMin = stage.anchorMax = new Vector2(0.5f, 0.5f);
             stage.pivot = new Vector2(0.5f, 0.5f);
@@ -382,6 +397,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var label = NewRect("Label", stage);
             PlaceCentered(label, new Vector2(0f, 190f), new Vector2(497f, 220f), new Vector2(0.5f, 0.5f));
             AddImage(label, SkinKeys.LoadingLabel, false).preserveAspect = true;
+
+            // 대장장이 뒤의 부드러운 어두운 후광: 복잡한 배경에서 애니메이션이 또렷이 보이게 한다(대장장이의 1.6배, 약간 아래).
+            var smithShadow = NewRect("SmithShadow", stage);
+            PlaceCentered(smithShadow, new Vector2(-290f, -95f), new Vector2(560f, 350f), new Vector2(0.5f, 0.5f));
+            AddImage(smithShadow, SkinKeys.LoadingSmithShadow, false).raycastTarget = false;
 
             var smith = NewRect("Smith", stage);
             PlaceCentered(smith, new Vector2(-290f, -170f), new Vector2(280f, 245f), new Vector2(0.5f, 0f));

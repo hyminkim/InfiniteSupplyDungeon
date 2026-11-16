@@ -29,6 +29,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] Button primaryButton;
         [SerializeField] TMP_Text primaryLabel;
         [SerializeField] CanvasGroup primaryGroup;
+        [SerializeField] SkinImage primarySkin; // 2단계(폐기 확정)에서 빨간 버튼으로 바꾼다
         [SerializeField] Button secondaryButton;
         [SerializeField] TMP_Text secondaryLabel;
         [SerializeField] Button closeButton;
@@ -170,7 +171,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 summaryText.text = draft != null ? "매대 " + draft.CounterUsedAfter + " / " + draft.CounterCapacity : "";
                 summaryText.color = UiColors.Bright;
             }
-            SetPrimary("매대로 옮기기", draft != null && draft.CanConfirm.Ok);
+            SetPrimary("매대로 옮기기", draft != null && draft.CanConfirm.Ok, SkinKeys.CtaGreen);
             SetSecondary("폐기로 넘어가기", true);
         }
 
@@ -207,7 +208,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 summaryText.text = "폐기 " + sum + "개 / 필요 " + need + "개";
                 summaryText.color = sum >= need ? UiColors.Fall : UiColors.Warning;
             }
-            SetPrimary("폐기 확정", sum > 0);
+            SetPrimary("폐기 확정", sum > 0, SkinKeys.BtnRed);
             SetSecondary("", false);
         }
 
@@ -218,8 +219,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 LayoutRebuilder.ForceRebuildLayoutImmediate(cardScroll.content);
         }
 
-        void SetPrimary(string label, bool interactable)
+        void SetPrimary(string label, bool interactable, string skinKey)
         {
+            if (primarySkin != null) primarySkin.SetKey(skinKey);
             if (primaryLabel != null) primaryLabel.text = label;
             if (primaryButton != null) primaryButton.interactable = interactable;
             if (primaryGroup != null) primaryGroup.alpha = interactable ? 1f : 0.5f;

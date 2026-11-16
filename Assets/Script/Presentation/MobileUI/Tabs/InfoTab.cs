@@ -37,8 +37,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text[] subTabLabels;
         [SerializeField] InfoPanel[] panels;
 
+        const int CustomerSalt = 104729; // 손님 고르기용 salt(배우 포즈 salt와 겹치지 않게)
+
         InfoSubTab current = InfoSubTab.Quote;
-        int customerIndex; // 오늘 나올 손님 (day-1) % 3
+        int customerIndex; // 오늘 나올 손님(DailyPick)
         GameSession session;
         ItemTable items;
         bool wired;
@@ -63,18 +65,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         // 시세 = 정보 v2 레이어 아트(배경 / 점원 / 카운터 전경 / 손님), 게시판 = 길드 레이어 아트(벽 / 게시판 / 길드장).
-        // 점원 키는 기본(시작) 포즈의 0번 프레임이고, 이후는 LayerAnimator가 바꾼다. 손님은 (day-1) % 3으로 정해 날마다 돌아가며 나온다(결정적).
+        // 점원 키는 기본(시작) 포즈의 0번 프레임이고, 이후는 LayerAnimator가 바꾼다. 손님은 날짜로 하루 한 명 정해진다(DailyPick, 같은 날엔 그대로).
         public override string[] IllustrationLayerKeys =>
             current != InfoSubTab.Quote
-                ? new[] { SkinKeys.IllustRumourBack, SkinKeys.IllustRumourMid, SkinKeys.IllustRumourFore }
+                ? new[] { SkinKeys.IllustBoardScene, SkinKeys.IllustRumourFore }
                 : new[] { SkinKeys.IllustInfoBack, QuoteClerkPoses[0][0], SkinKeys.IllustInfoFore, SkinKeys.IllustInfoCustomer[customerIndex] };
 
-        // 점원 포즈: 앞이 기본(B = 턱 괴기, 3프레임), 탭하면 A(2프레임)로 넘어간다.
+        // 점원 포즈: B = 턱 괴기(3프레임), A(2프레임). 하루 한 포즈가 날짜로 정해진다(LayerAnimator.SetDay).
         static readonly string[][] QuoteClerkPoses = { SkinKeys.IllustInfoClerkB, SkinKeys.IllustInfoClerkA };
 
         static readonly LayerActor[] QuoteActors =
         {
-            new LayerActor { layer = 1, poses = QuoteClerkPoses, mode = LayerActorMode.Blink, startPose = 0 },
+            new LayerActor { layer = 1, poses = QuoteClerkPoses, mode = LayerActorMode.Blink },
         };
 
         public override LayerActor[] IllustrationActors => current == InfoSubTab.Quote ? QuoteActors : null;
@@ -90,8 +92,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             new LayerAdjust { onStage = true, stagePos = new Vector2(0.279f, 0.034f), stagePivot = new Vector2(0.5f, 0f) },
         };
 
+        // 게시판 장면(640x480, 4:3)은 coverStage로 폭을 꽉 채워 게시판 전체 폭이 보이게 하고(stageFocusY 0.7 = 게시판 중심이 보이는 창 가운데),
+        // 길드장(1024x1536)은 오른쪽 아래에 작게 세워 게시판 대부분을 가리지 않게 한다.
         static readonly LayerAdjust[] BoardAdjust =
-            { new LayerAdjust(), new LayerAdjust(), new LayerAdjust { pinRight = true, scale = 1.2f } };
+            { new LayerAdjust { coverStage = true, stageFocusY = 0.7f }, new LayerAdjust { pinRight = true, scale = 0.42f, offset = new Vector2(0.05f, 0f) } };
 
         public override LayerAdjust[] IllustrationLayerAdjust => current != InfoSubTab.Quote ? BoardAdjust : QuoteAdjust;
 
@@ -147,7 +151,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     subTabButtons[contract].gameObject.SetActive(unlocked);
                 if (!unlocked && current == InfoSubTab.Contract) SelectSubTab(InfoSubTab.Quote);
 
-                int index = Mathf.Max(0, s.Day - 1) % SkinKeys.IllustInfoCustomer.Length;
+                int index = DailyPick.Index(s.Day, CustomerSalt, SkinKeys.IllustInfoCustomer.Length);
                 if (index != customerIndex)
                 {
                     customerIndex = index;

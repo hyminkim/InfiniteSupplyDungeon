@@ -18,6 +18,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] SkinImage costIcon;
         [SerializeField] TMP_Text costText;
         [SerializeField] Button button;
+        [Tooltip("[연구] 버튼 배경. 연구할 수 있으면 초록(CTA), 없으면 회색(비활성 = 보조 색)")]
+        [SerializeField] SkinImage buttonSkin;
         [SerializeField] TMP_Text buttonLabel;
 
         ResearchId id;
@@ -61,7 +63,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (costIcon != null) costIcon.SetKey(SkinKeys.Icon(ItemId.ManaStone));
 
             if (buttonLabel != null) buttonLabel.text = done ? "완료됨" : "연구";
-            if (button != null) button.interactable = row.CanResearch && !done;
+            bool canClick = row.CanResearch && !done;
+            if (button != null) button.interactable = canClick;
+            if (buttonSkin != null) buttonSkin.SetKey(canClick ? SkinKeys.CtaGreen : SkinKeys.BtnGray); // 색 역할: 초록 = 주 행동, 회색 = 보조·비활성
+            if (buttonLabel != null) buttonLabel.color = canClick ? UiColors.Bright : new Color(UiColors.Bright.r, UiColors.Bright.g, UiColors.Bright.b, 0.6f);
         }
     }
 }

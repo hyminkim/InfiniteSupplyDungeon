@@ -62,7 +62,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustTrade;
 
-        // 길드 배경 / 위쪽 조명 띠(스크린 혼합) / NPC. NPC는 무대 아래 가운데에 서고, 탭하면 3가지 포즈를 돈다(1프레임 포즈라 깜빡이지 않는다).
+        // 길드 배경 / 위쪽 조명 띠(스크린 혼합) / NPC. NPC는 무대 아래 가운데에 서고, 그날의 포즈 하나가 날짜로 정해진다(1프레임 포즈라 깜빡이지 않는다).
         public override string[] IllustrationLayerKeys { get; } =
             new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeLight, SkinKeys.IllustTradeNpc[0] };
 
@@ -72,8 +72,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 layer = 2,
                 mode = LayerActorMode.Blink,
-                startPose = 0,
-                poses = new[] { new[] { SkinKeys.IllustTradeNpc[0] }, new[] { SkinKeys.IllustTradeNpc[1] }, new[] { SkinKeys.IllustTradeNpc[2] } },
+                poses = System.Array.ConvertAll(SkinKeys.IllustTradeNpc, key => new[] { key }), // NPC 한 명 = 포즈 하나(키만 덧붙이면 늘어난다)
             },
         };
 

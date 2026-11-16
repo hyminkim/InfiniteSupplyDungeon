@@ -97,34 +97,42 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(column);
             column.gameObject.AddComponent<ContentColumn>();
 
-            // 머리글: 어두운 판 + 아래 크림색 알약. 스프라이트 비율(138:54) 그대로 키운다.
-            var header = NewRect("Header", column);
+            // 머리글: BannerPlate(어두운 판, 양 끝 금색 뾰족) + 위·아래 가장자리 중앙의 다이아몬드 장식.
+            // 제목과 "N일차 - 오후"는 판 안쪽 가운데에 두고, 글자는 자동 크기(최대값 제한)라 넘치지 않는다.
+            var header = BuildBannerPlate(column, "Header", new Vector2(720f, 170f), out _);
             header.anchorMin = header.anchorMax = new Vector2(0.5f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
-            header.anchoredPosition = new Vector2(0f, -10f);
-            header.sizeDelta = new Vector2(600f, 235f);
-            AddImage(header, "ui_business_header", true).pixelsPerUnitMultiplier = 138f / 600f;
+            header.anchoredPosition = new Vector2(0f, -40f);
             var sun = NewRect("Sun", header);
-            sun.anchorMin = sun.anchorMax = new Vector2(0.25f, 0.70f);
-            sun.sizeDelta = new Vector2(60f, 60f);
+            sun.anchorMin = sun.anchorMax = new Vector2(0.13f, 0.66f);
+            sun.sizeDelta = new Vector2(56f, 56f);
             AddImage(sun, SkinKeys.IconSun, false).preserveAspect = true;
             var titleRect = NewRect("Title", header);
-            Anchor(titleRect, 0.28f, 0.48f, 0.80f, 0.93f);
-            AddText(titleRect, "영업 중", 68, Bright, TextAlignmentOptions.Midline, true);
+            Anchor(titleRect, 0.2f, 0.47f, 0.8f, 0.9f);
+            var titleText = AddText(titleRect, "영업 중", 68, Bright, TextAlignmentOptions.Midline, true);
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMax = 68f;
+            titleText.fontSizeMin = 28f;
             var subRect = NewRect("Sub", header);
-            Anchor(subRect, 0.22f, 0.04f, 0.78f, 0.29f);
-            var subText = AddText(subRect, "1일차 - 오후", 34, Ink, TextAlignmentOptions.Midline, true);
+            Anchor(subRect, 0.2f, 0.14f, 0.8f, 0.44f);
+            var subText = AddText(subRect, "1일차 - 오후", 36, Cream, TextAlignmentOptions.Midline, true);
+            subText.enableAutoSizing = true;
+            subText.fontSizeMax = 36f;
+            subText.fontSizeMin = 20f;
 
-            // 건너뛰기
+            // 건너뛰기: 머리글 바로 아래, 일러스트 영역 오른쪽 위 모서리(회색 버튼).
             var skip = NewRect("SkipButton", column);
-            TR(skip, 16f, 20f, 220f, 76f);
-            var skipImage = AddImage(skip, SkinKeys.BtnBlank, true);
+            TR(skip, 24f, 216f, 250f, 76f);
+            var skipImage = AddImage(skip, SkinKeys.BtnGray, true);
             skipImage.raycastTarget = true;
             var skipButton = skip.gameObject.AddComponent<Button>();
             skipButton.targetGraphic = skipImage;
             var skipLabel = NewRect("Label", skip);
-            Stretch(skipLabel, 6f, 4f, 6f, 4f);
-            AddText(skipLabel, "건너뛰기 ▶▶", 28, Bright, TextAlignmentOptions.Midline, true);
+            Stretch(skipLabel, 10f, 4f, 10f, 4f);
+            var skipText = AddText(skipLabel, "건너뛰기 ▶▶", 28, Bright, TextAlignmentOptions.Midline, true);
+            skipText.enableAutoSizing = true;
+            skipText.fontSizeMax = 28f;
+            skipText.fontSizeMin = 18f;
 
             // 판매 현황 판
             var board = NewRect("SalesBoard", column);
@@ -181,6 +189,31 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             return SavePrefab(root.gameObject, "BusinessScreen");
         }
 
+        /// <summary>
+        /// 제목 판: BannerPlate(9-slice, 높이에 맞춰 캡을 키운다) + 위·아래 가장자리 중앙의 다이아몬드(늘리지 않은 별도 Image).
+        /// 반환값은 판 RectTransform이고 크기만 정해져 있다(앵커·위치는 호출자가 정한다). 글자는 호출자가 판 안에 넣는다.
+        /// </summary>
+        static RectTransform BuildBannerPlate(RectTransform parent, string name, Vector2 size, out RectTransform diamondTop)
+        {
+            var plate = NewRect(name, parent);
+            plate.sizeDelta = size;
+            AddImage(plate, SkinKeys.BannerPlate, true);
+            plate.gameObject.AddComponent<SliceFitHeight>();
+            float diamondHeight = Mathf.Round(size.y * 0.34f);
+            var diamondSize = new Vector2(diamondHeight * 40f / 48f, diamondHeight);
+            diamondTop = NewRect("DiamondTop", plate);
+            diamondTop.anchorMin = diamondTop.anchorMax = new Vector2(0.5f, 1f);
+            diamondTop.sizeDelta = diamondSize;
+            diamondTop.anchoredPosition = Vector2.zero;
+            AddImage(diamondTop, SkinKeys.BannerDiamond, false).preserveAspect = true;
+            var diamondBottom = NewRect("DiamondBottom", plate);
+            diamondBottom.anchorMin = diamondBottom.anchorMax = new Vector2(0.5f, 0f);
+            diamondBottom.sizeDelta = diamondSize;
+            diamondBottom.anchoredPosition = Vector2.zero;
+            AddImage(diamondBottom, SkinKeys.BannerDiamond, false).preserveAspect = true;
+            return plate;
+        }
+
         // ── 결산 창 ─────────────────────────────────────────────
 
         // 결산 창 한 줄의 배선용 묶음.
@@ -202,7 +235,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", root);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.55f);
+            dimImage.color = new Color(0f, 0f, 0f, 0.8f);
             dimImage.raycastTarget = true;
 
             var frame = NewRect("Frame", root);
@@ -211,20 +244,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             frame.sizeDelta = new Vector2(960f, 1520f);
             AddImage(frame, SkinKeys.PopupFrame, true).raycastTarget = true;
 
-            var plate = NewRect("TitlePlate", frame);
+            var plate = BuildBannerPlate(frame, "TitlePlate", new Vector2(640f, 120f), out _);
             plate.anchorMin = plate.anchorMax = new Vector2(0.5f, 1f);
             plate.pivot = new Vector2(0.5f, 0.5f);
-            plate.anchoredPosition = new Vector2(0f, -30f);
-            plate.sizeDelta = new Vector2(560f, 100f);
-            AddImage(plate, SkinKeys.PopupTitle, true);
+            plate.anchoredPosition = new Vector2(0f, -44f);
             var titleRect = NewRect("Title", plate);
-            Stretch(titleRect, 40f, 8f, 40f, 8f);
-            AddText(titleRect, "영업 결산", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            Stretch(titleRect, 60f, 22f, 60f, 22f);
+            var settleTitle = AddText(titleRect, "영업 결산", 52, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            settleTitle.enableAutoSizing = true;
+            settleTitle.fontSizeMax = 52f;
+            settleTitle.fontSizeMin = 28f;
 
             var pill = NewRect("DayPill", frame);
             pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 1f);
             pill.pivot = new Vector2(0.5f, 1f);
-            pill.anchoredPosition = new Vector2(0f, -92f);
+            pill.anchoredPosition = new Vector2(0f, -124f);
             pill.sizeDelta = new Vector2(180f, 48f);
             AddImage(pill, SkinKeys.BtnBlank, true);
             var pillLabel = NewRect("Label", pill);
@@ -232,13 +266,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dayText = AddText(pillLabel, "1일차", 26, UiColors.Cream, TextAlignmentOptions.Midline, true);
 
             var pages = NewRect("Pages", frame);
-            Stretch(pages, 48f, 200f, 48f, 160f);
+            Stretch(pages, 48f, 200f, 48f, 190f);
 
             // ── 1쪽 ──
             // 1쪽은 선물 거래 줄까지 다 보이면 높이를 넘을 수 있어 스크롤로 감싼다(page1 = 스크롤 루트, 줄들은 Content 아래).
             var page1Content = BuildScroll(pages, "Page1", 0f, 0f, 0f, 0f, out var page1Scroll);
             var page1Stack = page1Content.gameObject.AddComponent<VerticalLayoutGroup>();
-            page1Stack.spacing = 8f;
+            page1Stack.spacing = 12f;
             page1Stack.childAlignment = TextAnchor.UpperCenter;
             page1Stack.childControlWidth = true;
             page1Stack.childControlHeight = true;
@@ -246,23 +280,27 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             page1Stack.childForceExpandHeight = false;
             page1Content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var page1 = page1Content;
-            BuildSectionHeader(page1, "SalesHeader", "매출", SkinKeys.IconGold, UiColors.Bright, out var revenueValue);
+            BuildSectionHeader(page1, "SalesHeader", "매출", SkinKeys.IconGold, UiColors.Fall, out var revenueValue, true, SkinKeys.ArrowDown, true);
             var salesRows = new RowRefs[ItemIds.Products.Length];
             for (int i = 0; i < salesRows.Length; i++)
-                salesRows[i] = BuildAmountRow(page1, "Sale_" + i, UiColors.Cream, UiColors.Bright, false);
+                salesRows[i] = BuildAmountRow(page1, "Sale_" + i, UiColors.Cream, UiColors.Fall, false);
 
-            BuildSectionHeader(page1, "CostHeader", "비용", SkinKeys.IconGold, UiColors.Warning, out var costValue);
+            BuildSpacer(page1, "Gap1", 22f);
+            BuildSectionHeader(page1, "CostHeader", "비용", SkinKeys.IconGold, UiColors.Warning, out var costValue, true, SkinKeys.ArrowUp, true);
             var costRows = new RowRefs[ShopCatalog.TradeMaterials.Count + 2];
             for (int i = 0; i < costRows.Length; i++)
                 costRows[i] = BuildAmountRow(page1, "Cost_" + i, UiColors.Cream, UiColors.Warning, i == ShopCatalog.TradeMaterials.Count);
 
+            var futuresGap = BuildSpacer(page1, "Gap2", 22f);
             var futuresHeader = BuildSectionHeader(page1, "FuturesHeader", FuturesText.ReceiptHeader, SkinKeys.IconGold, UiColors.Bright, out var futuresNet);
             var futuresRows = new RowRefs[5];
             for (int i = 0; i < futuresRows.Length; i++)
-                futuresRows[i] = BuildAmountRow(page1, "Futures_" + i, UiColors.Cream, i == 0 ? UiColors.Bright : UiColors.Warning, false);
+                futuresRows[i] = BuildAmountRow(page1, "Futures_" + i, UiColors.Cream, i == 0 ? UiColors.Fall : UiColors.Warning, false);
             futuresHeader.gameObject.SetActive(false);
+            futuresGap.gameObject.SetActive(false);
             foreach (var r in futuresRows) r.root.SetActive(false);
 
+            BuildSpacer(page1, "Gap3", 30f);
             var profit = NewRect("ProfitBox", page1);
             profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 230f;
             AddImage(profit, "ui_profit_box", true).pixelsPerUnitMultiplier = 0.5f;
@@ -361,7 +399,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var next = BuildLayoutButton(bar, "NextButton", SkinKeys.CtaGreen, "다음 ▶", 42, 400f, 110f, out _);
 
             Refs(popup,
-                ("dayText", dayText), ("page1", page1Scroll.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
+                ("dayText", dayText), ("page1", page1Scroll.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresGap", futuresGap.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
                 ("profitValue", profitValue), ("page2", page2.gameObject), ("craftedEmpty", emptyRect.gameObject),
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
                 ("warningBox", warning.gameObject),
@@ -391,16 +429,34 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         }
 
         /// <summary>구역 머리줄(아이콘 + 이름 + 오른쪽 합계).</summary>
-        static RectTransform BuildSectionHeader(RectTransform parent, string name, string title, string iconKey, Color valueColor,
-            out TMP_Text value, bool withValue = true)
+        static RectTransform BuildSpacer(RectTransform parent, string name, float height)
         {
             var rect = NewRect(name, parent);
-            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 80f;
+            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
+            return rect;
+        }
+
+        static RectTransform BuildSectionHeader(RectTransform parent, string name, string title, string iconKey, Color valueColor,
+            out TMP_Text value, bool withValue = true, string arrowKey = null, bool arrowFlip = false)
+        {
+            var rect = NewRect(name, parent);
+            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
             AddImage(rect, SkinKeys.InfoboxFrame, true);
             var icon = NewRect("Icon", rect);
             TL(icon, 26f, 16f, 48f, 48f);
             AddImage(icon, iconKey, false).preserveAspect = true;
             Label(rect, "Title", 92f, 0f, 460f, 80f, title, 36, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            if (arrowKey != null)
+            {
+                // 매출 ▲ 초록 / 비용 ▼ 빨강: 제목 글자 바로 뒤. 스프라이트가 위=빨강·아래=초록이라 반대 키를 180° 돌려 쓴다(색은 스프라이트 그대로).
+                var arrow = NewRect("Arrow", rect);
+                TL(arrow, 92f + 36f * title.Length + 20f, 20f, 40f, 40f);
+                arrow.pivot = new Vector2(0.5f, 0.5f); // 180° 회전이 제자리에서 돌도록 가운데 피벗(위치는 왼쪽-위 기준 값에서 옮긴다)
+                arrow.anchoredPosition += new Vector2(20f, -20f);
+                var arrowImage = AddImage(arrow, arrowKey, false);
+                arrowImage.preserveAspect = true;
+                if (arrowFlip) arrow.localEulerAngles = new Vector3(0f, 0f, 180f);
+            }
             value = null;
             if (withValue)
             {
@@ -414,15 +470,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         static RowRefs BuildAmountRow(RectTransform parent, string name, Color labelColor, Color valueColor, bool withNote)
         {
             var rect = NewRect(name, parent);
-            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
+            rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 72f;
             var icon = NewRect("Icon", rect);
-            TL(icon, 40f, 6f, 48f, 48f);
+            TL(icon, 40f, 12f, 48f, 48f);
             AddImage(icon, SkinKeys.IconGold, false).preserveAspect = true;
-            var label = Label(rect, "Label", 112f, 0f, 380f, 60f, "", 32, labelColor, TextAlignmentOptions.MidlineLeft, false);
+            var label = Label(rect, "Label", 112f, 0f, 380f, 72f, "", 32, labelColor, TextAlignmentOptions.MidlineLeft, false);
             TMP_Text note = null;
-            if (withNote) note = Label(rect, "Note", 330f, 0f, 260f, 60f, "", 24, UiColors.Warning, TextAlignmentOptions.MidlineLeft, false);
+            if (withNote) note = Label(rect, "Note", 330f, 0f, 260f, 72f, "", 24, UiColors.Warning, TextAlignmentOptions.MidlineLeft, false);
             var valueRect = NewRect("Value", rect);
-            TR(valueRect, 40f, 0f, 260f, 60f);
+            TR(valueRect, 40f, 0f, 260f, 72f);
             var value = AddText(valueRect, "", 34, valueColor, TextAlignmentOptions.MidlineRight, false);
             return new RowRefs { root = rect.gameObject, icon = icon.GetComponent<SkinImage>(), label = label, value = value, note = note };
         }
@@ -554,14 +610,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            var close = BuildLayoutButton(bar, "CloseButton", SkinKeys.BtnBlank, "닫기", 36, 180f, 110f, out _);
-            var secondary = BuildLayoutButton(bar, "SecondaryButton", SkinKeys.BtnBlank, "폐기로 넘어가기", 34, 340f, 110f, out _);
+            var close = BuildLayoutButton(bar, "CloseButton", SkinKeys.BtnGray, "닫기", 36, 180f, 110f, out _);
+            var secondary = BuildLayoutButton(bar, "SecondaryButton", SkinKeys.BtnRed, "폐기로 넘어가기", 34, 340f, 110f, out _);
             var primary = BuildLayoutButton(bar, "PrimaryButton", SkinKeys.CtaGreen, "매대로 옮기기", 36, 300f, 110f, out var primaryGroup);
 
             Refs(popup,
                 ("modal", modal.gameObject), ("stepText", step), ("statusText", status), ("summaryText", summary),
                 ("errorText", error), ("cardScroll", scroll),
-                ("primaryButton", primary), ("primaryLabel", primary.GetComponentInChildren<TMP_Text>()), ("primaryGroup", primaryGroup),
+                ("primaryButton", primary), ("primarySkin", primary.GetComponent<SkinImage>()), ("primaryLabel", primary.GetComponentInChildren<TMP_Text>()), ("primaryGroup", primaryGroup),
                 ("secondaryButton", secondary), ("secondaryLabel", secondary.GetComponentInChildren<TMP_Text>()),
                 ("closeButton", close));
             SetObjectArray(popup, "cards", cards);
