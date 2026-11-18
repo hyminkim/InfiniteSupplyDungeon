@@ -33,6 +33,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] Section gold;
         [SerializeField] TMP_Text dayLabel;
 
+        /// <summary>소지금 구역(튜토리얼 하이라이트용). 값 글자의 부모 구역이다.</summary>
+        public RectTransform GoldRect => gold != null && gold.valueLabel != null ? gold.valueLabel.transform.parent as RectTransform : null;
+
         public void Refresh(GameSession session)
         {
             if (session == null) return;

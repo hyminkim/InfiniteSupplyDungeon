@@ -1,0 +1,114 @@
+using System.Collections.Generic;
+
+namespace InfiniteSupplyDungeon.Presentation.MobileUI
+{
+    /// <summary>
+    /// 첫 실행 튜토리얼 19칸(기획서 §2.2의 18단계; 12단계는 창고 표 설명 12a와 연구소 탭 안내 12b로 나눴다). 순수 C#이다.
+    /// 화자·대사·하이라이트 대상·진행 방식이 모두 여기 한 곳의 데이터다.
+    /// </summary>
+    public static class TutorialScript
+    {
+        /// <summary>완료/건너뛰기를 기록하는 PlayerPrefs 키. 있으면 새 게임에서도 튜토리얼을 하지 않는다.</summary>
+        public const string DoneKey = "isd.tutorial.done";
+
+        const TutorialSpeaker Adv = TutorialSpeaker.AdventurerGuildMaster;
+        const TutorialSpeaker Mer = TutorialSpeaker.MerchantGuildMaster;
+        const TutorialSpeaker Lab = TutorialSpeaker.LabChief;
+        const TutorialAdvance Tap = TutorialAdvance.TapTarget;
+
+        static readonly TutorialStep[] steps =
+        {
+            // 1 소문 팝업(1일차)
+            new TutorialStep(Adv, "어서 오세요, 새내기 상인님! 저는 모험가 길드장이에요. 이 소문 팝업은 그날 생긴 소문을 보여 줘요. 오늘 나온 첫 소문도 한번 읽어 보세요.",
+                TutorialTarget.RumourPopup),
+            // 2 시세(정보 탭의 시장 가격 공시)
+            new TutorialStep(Mer, "물건 가격은 상인 길드가 정해요. 여기서 오늘 가격을 확인할 수 있어요.",
+                TutorialTarget.InfoQuotePanel),
+            // 3~7 원재료 매입
+            new TutorialStep(Mer, "소문과 시세는 언제든 여기 '정보' 탭에서 다시 볼 수 있어요.",
+                TutorialTarget.NavInfo),
+            new TutorialStep(Mer, "오늘 매입할 수 있는 원재료 품목이에요.",
+                TutorialTarget.TradeCardList),
+            new TutorialStep(Mer, "슬라이더로 수량을 정해요. [-] [+] 버튼을 누르거나 숫자를 직접 입력해도 돼요.",
+                TutorialTarget.TradeQuantity),
+            new TutorialStep(Mer, "지금 가진 돈과 전체 매입 비용은 여기서 확인하세요.",
+                TutorialTarget.TradeSummaryLeft),
+            new TutorialStep(Mer, "[매입 확정]을 누르면 원재료가 매입돼요.",
+                TutorialTarget.TradeConfirm),
+            // 8~9 공방
+            new TutorialStep(Mer, "원재료는 공방에서 모험가들이 쓰는 물건으로 가공해야 해요. 가공한 물건은 다음 날 판매할 수 있어요.",
+                TutorialTarget.WorkshopCardList),
+            new TutorialStep(Mer, "공방에는 수용량 제한이 있어요. 사용량을 잘 확인하세요.",
+                TutorialTarget.WorkshopUsage),
+            // 10~11 매대
+            new TutorialStep(Mer, "물건은 매대에 진열해야 팔려요. 진열하지 않은 물건은 창고로 들어가요.",
+                TutorialTarget.CounterCardList),
+            new TutorialStep(Mer, "영업을 시작하기 전에 창고를 확인해 볼까요? 아래의 '창고' 탭을 눌러 보세요.",
+                TutorialTarget.NavWarehouse, Tap),
+            // 12a~12b 창고
+            new TutorialStep(Mer, "창고에서는 내가 가진 물건을 한눈에 확인할 수 있어요.",
+                TutorialTarget.WarehouseTable),
+            new TutorialStep(Mer, "이어서 연구소로 가 볼까요? '연구소' 탭을 눌러 보세요.",
+                TutorialTarget.NavLab, Tap),
+            // 13 연구소
+            new TutorialStep(Lab, "여기는 연구소예요. 시설 확장, 물건 품질 향상, 선물 거래를 연구할 수 있어요. 연구에는 마석이 필요하답니다.",
+                TutorialTarget.LabCardList),
+            // 14 영업 개시
+            new TutorialStep(Mer, "준비가 끝났다면 [영업 개시]를 눌러 보세요. 영업을 시작하면 모험가들이 와서 물건을 사 가요.",
+                TutorialTarget.CounterOpen, Tap),
+            // 15 결산
+            new TutorialStep(Mer, "여기서 오늘의 영업 결과를 확인할 수 있어요.",
+                TutorialTarget.SettlementFrame),
+            // 16~17 전투
+            new TutorialStep(Adv, "모험가들은 여러분에게서 산 물건을 가지고 던전을 공략하러 가요.",
+                TutorialTarget.NightScreen),
+            new TutorialStep(Adv, "이 두 게이지는 모험가와 몬스터의 체력이에요. 몬스터 체력이 먼저 떨어지면 대성공, 모험가 체력이 먼저 떨어지면 실패, 그 외에는 성공이에요.",
+                TutorialTarget.NightGauges),
+            // 18 다음 날 아침
+            new TutorialStep(Adv, "아침이 오면 또 하루가 시작돼요. 이렇게 하루가 반복돼요. 이제 튜토리얼은 끝이에요, 행운을 빌어요!",
+                TutorialTarget.None),
+        };
+
+        public static IReadOnlyList<TutorialStep> Steps => steps;
+        public static int Count => steps.Length;
+
+        /// <summary>이 대상을 보여 줄 때 떠 있어야 하는 탭. 탭과 무관한 대상(팝업·결산·밤 화면)은 null.</summary>
+        public static ShopTab? TabOf(TutorialTarget target)
+        {
+            switch (target)
+            {
+                case TutorialTarget.InfoQuotePanel: return ShopTab.Info;
+                case TutorialTarget.NavInfo:
+                case TutorialTarget.TradeCardList:
+                case TutorialTarget.TradeQuantity:
+                case TutorialTarget.TradeSummaryLeft:
+                case TutorialTarget.TradeConfirm:
+                    return ShopTab.Trade;
+                case TutorialTarget.WorkshopCardList:
+                case TutorialTarget.WorkshopUsage:
+                    return ShopTab.Workshop;
+                case TutorialTarget.CounterCardList:
+                case TutorialTarget.NavWarehouse:
+                case TutorialTarget.CounterOpen: // 영업 개시 CTA는 매대 탭에 있다(창고 탭 요약 줄에는 CTA가 없다).
+                    return ShopTab.Counter;
+                case TutorialTarget.WarehouseTable:
+                case TutorialTarget.NavLab:
+                    return ShopTab.Warehouse;
+                case TutorialTarget.LabCardList: return ShopTab.Lab;
+                default: return null;
+            }
+        }
+
+        /// <summary>TapTarget 단계에서 플레이어가 눌러야 하는 내비 칸이 여는 탭(내비 칸이 아니면 null).</summary>
+        public static ShopTab? TapTabOf(TutorialTarget target)
+        {
+            switch (target)
+            {
+                case TutorialTarget.NavInfo: return ShopTab.Info;
+                case TutorialTarget.NavWarehouse: return ShopTab.Warehouse;
+                case TutorialTarget.NavLab: return ShopTab.Lab;
+                default: return null;
+            }
+        }
+    }
+}

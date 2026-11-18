@@ -45,6 +45,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public bool IsOpen => modal != null && modal.activeSelf;
 
+        public RectTransform Frame => frame;
         public Button ConfirmButton => confirmButton;
         public Button CancelButton => cancelButton;
         public string Body => bodyText != null ? bodyText.text : "";

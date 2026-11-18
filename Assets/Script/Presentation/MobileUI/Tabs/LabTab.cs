@@ -34,6 +34,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         bool wired;
 
         public ResearchTab CurrentSubTab => current;
+        /// <summary>연구 카드 스크롤의 보이는 영역(튜토리얼 하이라이트용).</summary>
+        public RectTransform CardListRect => content != null ? content.parent as RectTransform : null;
         public Button[] SubTabButtons => subTabButtons;
         /// <summary>그려 둔 카드(검증용).</summary>
         public IReadOnlyList<ResearchCard> Cards => cards;

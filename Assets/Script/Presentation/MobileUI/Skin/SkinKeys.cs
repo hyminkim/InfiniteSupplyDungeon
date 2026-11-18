@@ -58,6 +58,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IconSun = "icon_sun";
         public const string IconWarning = "icon_warning";
         public const string IconTopbarWarehouse = "icon_topbar_warehouse";
+
+        // 튜토리얼 화자 초상(스프라이트가 없으면 초상은 숨긴다)
+        public const string TutorAdventurerGuild = "tutor_adventurer_guild";
+        public const string TutorMerchantGuild = "tutor_merchant_guild";
+        public const string TutorLabChief = "tutor_lab_chief";
         public const string IconTopbarCounter = "icon_topbar_counter";
         public const string IconTopbarWorkshop = "icon_topbar_workshop";
         public const string IconRumourGuild = "icon_rumour_guild";

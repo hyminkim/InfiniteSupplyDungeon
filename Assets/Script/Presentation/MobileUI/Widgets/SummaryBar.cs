@@ -12,6 +12,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     public sealed class SummaryBar : MonoBehaviour
     {
         [Header("왼쪽")]
+        [Tooltip("캡션+값을 감싸는 영역(튜토리얼 하이라이트용; 없으면 캡션의 부모)")]
+        [SerializeField] RectTransform leftArea;
         [SerializeField] TMP_Text leftCaption;
         [SerializeField] GameObject leftIcon;
         [SerializeField] TMP_Text leftValue;
@@ -31,6 +33,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] CanvasGroup ctaGroup;
 
         public Button CtaButton => ctaButton;
+        public RectTransform CtaRect => ctaButton != null ? (RectTransform)ctaButton.transform : null;
+        public RectTransform LeftRect => leftArea != null ? leftArea : (leftCaption != null ? (RectTransform)leftCaption.transform.parent : null);
+        public RectTransform MiddleRect => middleGroup != null ? (RectTransform)middleGroup.transform : null;
         public bool CtaInteractable => ctaButton != null && ctaButton.interactable;
 
         public void SetLeft(string caption, string value, bool showIcon)

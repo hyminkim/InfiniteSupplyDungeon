@@ -65,6 +65,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
+        /// <summary>칸의 RectTransform(튜토리얼 하이라이트용). 없으면 null.</summary>
+        public RectTransform CellRect(ShopTab tab)
+        {
+            if (cells == null) return null;
+            foreach (var cell in cells)
+                if (cell.tab == tab && cell.button != null) return (RectTransform)cell.button.transform;
+            return null;
+        }
+
         /// <summary>칸을 누른 것과 같다(검증·자동화용).</summary>
         public void Select(ShopTab tab) => TabSelected?.Invoke(tab);
     }

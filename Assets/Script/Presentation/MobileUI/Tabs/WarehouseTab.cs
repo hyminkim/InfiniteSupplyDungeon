@@ -46,12 +46,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("요약 줄")]
         [SerializeField] SummaryBar summary;
 
+        [Tooltip("품목 표 틀(튜토리얼 하이라이트용)")]
+        [SerializeField] RectTransform tableRect;
+
         [Header("표(재료 5 → 완제품 4)")]
         [SerializeField] Row[] rows;
 
         GameSession session;
         ItemTable items;
         bool wired;
+
+        public RectTransform TableRect => tableRect;
+        public SummaryBar Summary => summary;
 
         public override string IllustrationKey => SkinKeys.IllustWarehouse;
 

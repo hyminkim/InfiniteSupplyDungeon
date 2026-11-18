@@ -21,7 +21,7 @@
     {
       "id": "p_debug",
       "type": "text",
-      "text": "**IMGUI 디버그 뷰 (임시)** · MonoBehaviour · ✅ 완료(Step 5) · 개발용으로 유지\n`Presentation/DebugSessionView.cs`\n`ISessionView` 구현. 모바일 UI가 생긴 뒤에도 남은 개발 뷰(Game 씬에서는 DBG 토글로 꺼 둠, SampleScene에서 켜짐) — 스냅샷을 글자로 찍고 버튼으로 명령을 부른다. 클릭은 큐에 쌓아 Update에서 실행(OnGUI 도중 컨트롤 수가 바뀌면 IMGUI가 예외). `referenceHeight`로 비례 확대. 개발 전용 Debug 토글이 `DebugSnapshot`을 읽는다.",
+      "text": "**IMGUI 디버그 뷰 (임시)** · MonoBehaviour · ✅ 완료(Step 5) · 개발용으로 유지\n`Presentation/DebugSessionView.cs`\n`ISessionView` 구현. 모바일 UI가 생긴 뒤에도 남은 개발 뷰(Game 씬에서는 꺼 둠(게임 안 토글 없음), SampleScene에서 켜짐) — 스냅샷을 글자로 찍고 버튼으로 명령을 부른다. 클릭은 큐에 쌓아 Update에서 실행(OnGUI 도중 컨트롤 수가 바뀌면 IMGUI가 예외). `referenceHeight`로 비례 확대. 개발 전용 Debug 토글이 `DebugSnapshot`을 읽는다.",
       "x": 30,
       "y": 1006,
       "width": 440,
@@ -563,7 +563,7 @@
     {
       "id": "p_widgets",
       "type": "text",
-      "text": "**위젯·레이아웃·공용** · ✅ 완료(Step 6c)\n`Widgets/*`: `QuantityCard`(슬라이더+[0][-][값][+][MAX], 값 칸은 숫자 직접 입력 `TMP_InputField`) · `RepeatButton` · `SummaryBar` · `ConfirmPopup`\n`Layout/*`: `SafeAreaFitter` · `ContentColumn`(최대 1080) · `CoverImage` · `LayeredIllustration` · `LayerAnimator` · `IllustrationTap` · `ShopOpsLayout`\n`Toast` · `UiTween` · `UiColors` · `UiText`. 캔버스 1080×1920 Expand, 9:16·9:21·4:5. 개발용 `Dev/`: `UiSnapshot` · `DebugViewToggle`.",
+      "text": "**위젯·레이아웃·공용** · ✅ 완료(Step 6c)\n`Widgets/*`: `QuantityCard`(슬라이더+[0][-][값][+][MAX], 값 칸은 숫자 직접 입력 `TMP_InputField`) · `RepeatButton` · `SummaryBar` · `ConfirmPopup`\n`Layout/*`: `SafeAreaFitter` · `ContentColumn`(최대 1080) · `CoverImage` · `LayeredIllustration` · `LayerAnimator` · `IllustrationTap` · `ShopOpsLayout`\n`Toast` · `UiTween` · `UiColors` · `UiText`. 캔버스 1080×1920 Expand, 9:16·9:21·4:5. 개발용 `Dev/`: `UiSnapshot`.",
       "x": 950,
       "y": 726,
       "width": 440,

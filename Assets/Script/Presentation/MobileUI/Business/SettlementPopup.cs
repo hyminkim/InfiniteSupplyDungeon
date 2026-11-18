@@ -28,6 +28,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             public TMP_Text note;
         }
 
+        [Tooltip("모달 틀(튜토리얼 하이라이트용)")]
+        [SerializeField] RectTransform frame;
+
         [Header("머리글")]
         [SerializeField] TMP_Text dayText;
 
@@ -72,6 +75,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         int page;
         bool wired;
 
+        public RectTransform Frame => frame;
         public int Page => page;
         public Button NextButton => nextButton;
         public Button PrevButton => prevButton;

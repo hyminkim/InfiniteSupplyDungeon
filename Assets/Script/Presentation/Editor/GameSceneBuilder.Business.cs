@@ -399,7 +399,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var next = BuildLayoutButton(bar, "NextButton", SkinKeys.CtaGreen, "다음 ▶", 42, 400f, 110f, out _);
 
             Refs(popup,
-                ("dayText", dayText), ("page1", page1Scroll.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresGap", futuresGap.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
+                ("frame", frame), ("dayText", dayText), ("page1", page1Scroll.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresGap", futuresGap.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
                 ("profitValue", profitValue), ("page2", page2.gameObject), ("craftedEmpty", emptyRect.gameObject),
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
                 ("warningBox", warning.gameObject),

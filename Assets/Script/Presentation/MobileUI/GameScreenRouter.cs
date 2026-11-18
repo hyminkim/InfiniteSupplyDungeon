@@ -31,6 +31,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public ItemTable Items => items;
 
+        /// <summary>지금 바인딩된 세션(없으면 null). 튜토리얼이 읽는다.</summary>
+        public GameSession Session => session;
+
         public void Bind(GameSession s)
         {
             Unbind();

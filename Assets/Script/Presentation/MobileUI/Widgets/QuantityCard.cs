@@ -64,6 +64,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public int Step => step;
         public int SliderMax => sliderMax;
         public Slider Slider => slider;
+        /// <summary>슬라이더·[0][-][값][+][MAX]를 담은 오른쪽 조작 영역(튜토리얼 하이라이트용).</summary>
+        public RectTransform ControlsRect => slider != null ? slider.transform.parent as RectTransform : null;
         public RepeatButton MinusButton => minusButton;
         public RepeatButton PlusButton => plusButton;
         public Button ZeroButton => zeroButton;

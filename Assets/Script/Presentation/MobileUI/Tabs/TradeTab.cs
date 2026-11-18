@@ -60,6 +60,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         ItemTable items;
         bool wired;
 
+        /// <summary>카드 목록의 보이는 영역(스크롤 뷰포트)과 첫 카드·요약 줄(튜토리얼 하이라이트용).</summary>
+        public RectTransform CardListRect => cards != null && cards.Length > 0 && cards[0] != null ? cards[0].transform.parent.parent as RectTransform : null;
+        public QuantityCard FirstCard => cards != null && cards.Length > 0 ? cards[0] : null;
+        public SummaryBar Summary => summary;
+
         public override string IllustrationKey => SkinKeys.IllustTrade;
 
         // 길드 배경 / 위쪽 조명 띠(스크린 혼합) / NPC. NPC는 무대 아래 가운데에 서고, 그날의 포즈 하나가 날짜로 정해진다(1프레임 포즈라 깜빡이지 않는다).

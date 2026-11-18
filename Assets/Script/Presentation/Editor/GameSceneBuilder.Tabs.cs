@@ -141,7 +141,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 왼쪽: 아이콘 칸 + 제목
             var slot = NewRect("IconSlot", root);
-            if (workshop) TL(slot, 18f, 54f, 140f, 131f); // SliderCardSlot(94x88)의 비율
+            if (workshop) TL(slot, 14f, 24f, 140f, 148f); // SliderCardSlot(94x88)의 비율
             else if (compact) TL(slot, 22f, 16f, 120f, 120f); else TL(slot, 14f, 24f, 140f, 148f);
             AddImage(slot, SkinKeys.SliderCardSlot, true);
             var tileRect = NewRect("Tile", slot);
@@ -149,7 +149,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var tile = AddImage(tileRect, SkinKeys.Tile(ItemId.IronOre), false);
             tile.preserveAspect = true;
 
-            var title = Label(root, "Title", 172f, workshop ? 12f : compact ? 8f : 14f, 400f, workshop ? 54f : compact ? 42f : 46f, "", workshop ? 42 : compact ? 32 : 34, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var title = Label(root, "Title", 172f, workshop ? 12f : compact ? 8f : 14f, 400f, workshop ? 54f : compact ? 42f : 46f, "", workshop ? 42 : compact ? 32 : 42, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
             if (workshop) // 이름은 카드에서 가장 크게. 긴 이름은 줄여서 들어가게 한다.
             {
                 title.enableAutoSizing = true;
@@ -398,6 +398,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var bar = root.gameObject.AddComponent<SummaryBar>();
 
             // 왼쪽: 캡션 + (아이콘 + 큰 값)
+            var leftArea = NewRect("LeftArea", root); // 튜토리얼 하이라이트용 투명 영역(캡션 + 값 줄)
+            TL(leftArea, 24f, 8f, 316f, 124f);
             var leftCaption = Label(root, "LeftCaption", 36f, 14f, 300f, 30f, "", 24, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
             var row = NewRect("LeftRow", root);
             TL(row, 36f, 52f, 300f, 70f);
@@ -456,7 +458,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var ctaLabel = AddText(ctaLabelRect, "확정 →", 36, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
             Refs(bar,
-                ("leftCaption", leftCaption), ("leftIcon", leftIcon.gameObject), ("leftValue", leftValue),
+                ("leftArea", leftArea), ("leftCaption", leftCaption), ("leftIcon", leftIcon.gameObject), ("leftValue", leftValue),
                 ("middleGroup", middle.gameObject), ("middleIcon", middleIconRect.GetComponent<SkinImage>()),
                 ("middleCaption", middleCaption), ("middleValue", middleValue),
                 ("gaugeGroup", gauge.gameObject), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
@@ -680,7 +682,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Refs(component,
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fill.GetComponent<SkinImage>()),
                 ("overflowText", overflow), ("damagedText", damaged), ("cleanupButton", cleanupButton),
-                ("repairButton", repairButton), ("repairLabel", repairLabel));
+                ("repairButton", repairButton), ("repairLabel", repairLabel), ("tableRect", table));
             var summaryObject = AddSummaryBar(tab, summaryPrefab);
             SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
             SetArraySize(component, "rows", totalRows);
@@ -859,6 +861,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 y += 16f;
             }
 
+            SetRef(panel, "tableRect", table);
             SetObjectArray(panel, "previous1Headers", prev1Headers);
             SetObjectArray(panel, "previous2Headers", prev2Headers);
             SetArraySize(panel, "rows", QuotePanel.RowCount);

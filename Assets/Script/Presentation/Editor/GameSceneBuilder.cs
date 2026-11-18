@@ -99,7 +99,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var settlement = BuildSettlementPopup(safeArea);
             var cleanup = BuildCleanupPopup(safeArea);
             var night = BuildNightScreen(safeArea);
-            BuildDebugToggle(safeArea, debugView);
             BuildConfirmPopup(safeArea);
 
             // ── 라우터 ──────────────────────────────────────────
@@ -112,13 +111,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(router, "cleanup", cleanup.GetComponent<CleanupPopup>());
             SetRef(router, "night", night.GetComponent<NightScreen>());
 
+            // 튜토리얼 층은 안전 영역의 맨 마지막 자식이어야 확인 창·토스트까지 덮는다.
+            BuildTutorial(safeArea, router, shopOps.GetComponent<ShopOpsScreen>(), night.GetComponent<NightScreen>(), settlement.GetComponent<SettlementPopup>());
+
             // 프리팹 인스턴스의 초기 레이아웃값을 한 번 맞춰 둔다(런타임에는 컴포넌트가 다시 계산한다).
             fitter.Apply();
             foreach (var column in canvasObject.GetComponentsInChildren<ContentColumn>(true)) column.Apply();
             foreach (var layout in canvasObject.GetComponentsInChildren<ShopOpsLayout>(true)) layout.Apply();
             foreach (var cover in canvasObject.GetComponentsInChildren<CoverImage>(true)) cover.Apply();
 
-            AddSoundHooks(canvasObject); // 프리팹 밖의 씬 버튼(DBG 토글 등)
+            AddSoundHooks(canvasObject); // 프리팹 밖의 씬 버튼
 
             business.SetActive(false);
             settlement.SetActive(false);
@@ -469,28 +471,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(label, 20f, 6f, 20f, 6f);
             var text = AddText(label, "", 30, Bright, TextAlignmentOptions.Midline, false);
             SetRef(component, "label", text);
-        }
-
-        static void BuildDebugToggle(RectTransform parent, DebugSessionView target)
-        {
-            var rect = NewRect("DebugToggle", parent);
-            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            // 상단 바(150) 아래로 늘어진 날짜 판(~62) 바로 밑, 일러스트 영역의 왼쪽 가장자리.
-            rect.anchoredPosition = new Vector2(8f, -222f);
-            rect.sizeDelta = new Vector2(64f, 64f);
-            var image = AddImage(rect, SkinKeys.BtnBlank, true);
-            image.raycastTarget = true;
-            image.color = new Color(1f, 1f, 1f, 0.45f);
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            var toggle = rect.gameObject.AddComponent<DebugViewToggle>();
-            SetRef(toggle, "target", target);
-
-            var label = NewRect("Label", rect);
-            Stretch(label);
-            var text = AddText(label, "DBG", 22, Bright, TextAlignmentOptions.Midline, true);
-            text.color = new Color(Bright.r, Bright.g, Bright.b, 0.8f);
         }
 
         // ── 프리팹 ──────────────────────────────────────────────

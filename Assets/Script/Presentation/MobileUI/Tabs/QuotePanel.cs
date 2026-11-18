@@ -35,6 +35,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>표의 총 행 수 = 시세 공시 재료 + 완제품.</summary>
         public static int RowCount => ItemIds.Materials.Length + ItemIds.Products.Length;
 
+        [Tooltip("시세 표 틀(튜토리얼 하이라이트용)")]
+        [SerializeField] RectTransform tableRect;
+        public RectTransform TableRect => tableRect;
+
         [Tooltip("재료 5(마석 마지막) → 완제품 4")]
         [SerializeField] Row[] rows;
 

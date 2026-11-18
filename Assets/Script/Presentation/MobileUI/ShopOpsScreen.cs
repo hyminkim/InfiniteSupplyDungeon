@@ -1,3 +1,4 @@
+using System;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Session;
 using UnityEngine;
@@ -37,6 +38,28 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public ShopTab CurrentTab => current;
         public BottomNav Nav => nav;
+        public TopStatusBar TopBar => topBar;
+
+        /// <summary>탭이 바뀐 직후에 올라간다(내비 누름·자동 전환 모두). 튜토리얼이 구독한다.</summary>
+        public event Action<ShopTab> TabChanged;
+
+        /// <summary>
+        /// 아침 팝업 연쇄를 시작하기 직전에 부른다. true를 돌려주면 연쇄를 미루고, 넘겨 준 이어가기 동작을 나중에 부르면 시작한다.
+        /// 튜토리얼 18단계가 쓴다. 비어 있으면 곧바로 시작한다.
+        /// </summary>
+        public Func<Action, bool> BeforeMorningPopups;
+
+        /// <summary>해당 형식의 탭 뷰(없으면 null). 튜토리얼이 하이라이트 대상을 찾을 때 읽는다.</summary>
+        public T GetTab<T>() where T : ShopTabView
+        {
+            Wire();
+            if (views == null) return null;
+            foreach (var view in views)
+                if (view is T typed) return typed;
+            return null;
+        }
+
+        /// <summary>일러스트 레이어의 RectTransform(없거나 꺼져 있으면 null).</summary>
 
         void Awake() => Wire();
 
@@ -107,16 +130,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     info.SelectSubTab(InfoSubTab.Quote);
                 }
 
-                // 오늘 아침 팝업 순서: 던전 공략 결과 → 습격 → 오늘의 소문 → 선물 → 선택 대기 계약(1일차에는 지난 밤이 없다).
-                var morning = session != null ? session.Morning : null;
-                var popup = ConfirmPopup.Instance;
-                if (morning != null && morning.Day == session.Day && popup != null)
-                {
-                    morningChain = true;
-                    ShowGradePopup(session, items, morning);
-                }
-                else
-                    ShowFuturesMorning(session, items, morning);
+                // 오늘 아침 팝업 순서: 던전 공략 결과 → 습격 → 오늘의 소문 → 선물 → 선택 대기 계약.
+                // 1일차에는 지난 밤이 없으므로 환영 소문(오늘의 소문)만 띄운다. 튜토리얼이 연쇄를 미루게 할 수 있다.
+                var capturedSession = session;
+                var capturedItems = items;
+                Action start = () => StartMorningChain(capturedSession, capturedItems);
+                if (BeforeMorningPopups != null && BeforeMorningPopups(start)) morningChain = true; // 미루는 동안 선택 창도 미룬다.
+                else start();
             }
 
             // 불러오기 등으로 선택 대기 계약이 있는 채 영업 준비에 들어온 경우에도 선택 창을 띄운다(고르기 전에는 거래가 막혀 있다).
@@ -126,6 +146,38 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         // ── 아침 팝업 연쇄: 공략 결과 → 습격 → 소문 ─────────────
+
+        void StartMorningChain(GameSession session, ItemTable items)
+        {
+            var morning = session != null ? session.Morning : null;
+            var popup = ConfirmPopup.Instance;
+            if (morning != null && morning.Day == session.Day && popup != null)
+            {
+                morningChain = true;
+                ShowGradePopup(session, items, morning);
+                return;
+            }
+
+            // 1일차: 지난 밤이 없으니 게시판의 1일차 소문(환영 소문)만 보여 준다.
+            if (session != null && morning == null && session.Day == 1 && popup != null)
+            {
+                string body = MorningNotice.RumourBody(RumoursOfDay(session, session.Day));
+                if (body != null)
+                {
+                    morningChain = true;
+                    popup.Show(MorningNotice.RumourTitle, body, () => ShowFuturesMorning(session, items, null), "확인", false);
+                    return;
+                }
+            }
+            ShowFuturesMorning(session, items, morning);
+        }
+
+        static System.Collections.Generic.IReadOnlyList<RumourView> RumoursOfDay(GameSession session, int day)
+        {
+            foreach (var entry in session.RumourBoard.Days)
+                if (entry.Day == day) return entry.Rumours;
+            return null;
+        }
 
         void ShowGradePopup(GameSession session, ItemTable items, MorningReport morning)
         {
@@ -234,6 +286,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             ApplyIllustration();
             RefreshCurrent();
+            TabChanged?.Invoke(tab);
         }
 
         void RefreshCurrent()

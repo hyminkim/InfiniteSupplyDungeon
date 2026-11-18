@@ -83,6 +83,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public bool IsPlaying => main != null;
         /// <summary>"화면을 터치하여 계속"이 떠서 터치를 기다리는 중인지.</summary>
         public bool IsWaitingForTap => tapButton != null && tapButton.gameObject.activeSelf;
+        /// <summary>모험가(파랑)·몬스터(빨강) 게이지 한 줄(아이콘 + 막대). 튜토리얼 하이라이트용.</summary>
+        public RectTransform AdventurerGaugeRect => blueFill != null ? blueFill.rectTransform.parent.parent as RectTransform : null;
+        public RectTransform MonsterGaugeRect => redFill != null ? redFill.rectTransform.parent.parent as RectTransform : null;
+
+        /// <summary>
+        /// Begin에서 연출을 시작하기 전에 부른다. true를 돌려주면 첫 모습(게이지가 보이는 채)으로 멈춰 두고, 넘겨 준 이어가기 동작을 부를 때 연출을 시작한다.
+        /// 튜토리얼 16~17단계가 쓴다. 비어 있으면 곧바로 시작한다.
+        /// </summary>
+        public System.Func<System.Action, bool> BeforeStart;
+
+        int beginId; // 보류 중에 Begin이 다시 불리면 이전 이어가기 동작은 무효다.
+
         public Button SkipButton => skipButton;
         public Button TapButton => tapButton;
         public float BlueFill => blueFill != null ? blueFill.fillAmount : 0f;
@@ -119,6 +131,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (dayText != null) dayText.text = "DAY " + (night != null ? night.Day : s.Day);
             ComputeFinals();
             ResetVisuals();
+            int id = ++beginId;
+            if (BeforeStart != null && BeforeStart(() => { if (id == beginId && isActiveAndEnabled) StartRun(); }))
+            {
+                // 보류: 게이지가 보이는 첫 모습으로 멈춰 둔다(안내 중에 게이지가 비어 보이지 않게).
+                SetFills(night != null ? night.StartBlue : 1f, 1f);
+                if (skipButton != null) skipButton.gameObject.SetActive(false);
+                return;
+            }
+            StartRun();
+        }
+
+        void StartRun()
+        {
             if (skipButton != null) skipButton.gameObject.SetActive(true);
             main = StartCoroutine(Run());
         }

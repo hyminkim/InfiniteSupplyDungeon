@@ -1,0 +1,70 @@
+namespace InfiniteSupplyDungeon.Presentation.MobileUI
+{
+    /// <summary>튜토리얼 화자(기획서 §1: 설명 캐릭터 세 명).</summary>
+    public enum TutorialSpeaker
+    {
+        AdventurerGuildMaster,
+        MerchantGuildMaster,
+        LabChief,
+    }
+
+    /// <summary>하이라이트할 UI 대상 식별자. 실제 RectTransform은 <see cref="TutorialDirector"/>가 해석한다.</summary>
+    public enum TutorialTarget
+    {
+        /// <summary>대상 없음(화면 전체를 어둡게).</summary>
+        None,
+        /// <summary>아침 팝업(오늘의 소문)의 틀.</summary>
+        RumourPopup,
+        /// <summary>정보 탭의 시장 가격 공시 표.</summary>
+        InfoQuotePanel,
+        NavInfo,
+        TradeCardList,
+        /// <summary>거래 탭 첫 카드의 슬라이더 + [-][+] + 값 칸.</summary>
+        TradeQuantity,
+        /// <summary>거래 탭 요약 줄의 왼쪽(총 매입 비용) + 상단 바의 소지금.</summary>
+        TradeSummaryLeft,
+        /// <summary>거래 탭 요약 줄의 [매입 확정].</summary>
+        TradeConfirm,
+        WorkshopCardList,
+        /// <summary>공방 요약 줄의 사용량(게이지) 블록.</summary>
+        WorkshopUsage,
+        CounterCardList,
+        NavWarehouse,
+        WarehouseTable,
+        NavLab,
+        LabCardList,
+        /// <summary>매대 탭 요약 줄의 [영업 개시].</summary>
+        CounterOpen,
+        SettlementFrame,
+        /// <summary>밤 전투 화면 전체(구멍 없이 전체를 어둡게 하되 안내를 아래에 둔다).</summary>
+        NightScreen,
+        /// <summary>밤 전투 화면의 모험가·몬스터 게이지 두 줄.</summary>
+        NightGauges,
+    }
+
+    /// <summary>단계가 넘어가는 방법.</summary>
+    public enum TutorialAdvance
+    {
+        /// <summary>대사창의 [다음] 버튼.</summary>
+        Next,
+        /// <summary>구멍 속 대상(내비 칸·영업 개시)을 직접 눌러야 한다. [다음]은 숨긴다.</summary>
+        TapTarget,
+    }
+
+    /// <summary>튜토리얼 한 단계(불변).</summary>
+    public sealed class TutorialStep
+    {
+        public TutorialSpeaker Speaker { get; }
+        public string Text { get; }
+        public TutorialTarget Target { get; }
+        public TutorialAdvance Advance { get; }
+
+        public TutorialStep(TutorialSpeaker speaker, string text, TutorialTarget target, TutorialAdvance advance = TutorialAdvance.Next)
+        {
+            Speaker = speaker;
+            Text = text;
+            Target = target;
+            Advance = advance;
+        }
+    }
+}
