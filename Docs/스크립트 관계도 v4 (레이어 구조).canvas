@@ -543,7 +543,8 @@
     {
       "id": "p_front",
       "type": "text",
-      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16, 저장 UI 2026-11-07)\n`MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 저장 파일이 있을 때만 켜져 이어하기를 요청(`SaveSlot.ContinueRequested`). 저장이 있는 채로 화면을 터치하면 '새 게임 시작' 확인 팝업([새로 시작]/[취소], 저장이 지워짐)이 먼저 뜨고, 저장이 없으면 바로 새 게임. 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
+      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16, 저장 UI 2026-11-07)\n`MobileUI/Help/*`: `HelpPopup`(ConfirmPopup과 별개 모달, 확인 창 위에 겹침) · `HelpButton`([?], 튜토리얼 중 숨김) · `HelpText`(기획서 §3.2 문구)
+MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 저장 파일이 있을 때만 켜져 이어하기를 요청(`SaveSlot.ContinueRequested`). 저장이 있는 채로 화면을 터치하면 '새 게임 시작' 확인 팝업([새로 시작]/[취소], 저장이 지워짐)이 먼저 뜨고, 저장이 없으면 바로 새 게임. 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
       "x": 30,
       "y": 726,
       "width": 440,

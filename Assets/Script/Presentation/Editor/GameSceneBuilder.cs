@@ -100,6 +100,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var cleanup = BuildCleanupPopup(safeArea);
             var night = BuildNightScreen(safeArea);
             BuildConfirmPopup(safeArea);
+            BuildHelpPopup(safeArea); // 확인 창 위(소문 팝업 [?]), 튜토리얼 층 아래
 
             // ── 라우터 ──────────────────────────────────────────
             var routerObject = new GameObject("GameScreenRouter");
@@ -246,6 +247,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             BuildToast(panel);
 
+            // 도움말 [?]: 패널 프레임 윗변 오른쪽에 걸친 배지(탭 내용·하위 탭 바를 가리지 않는다). 주제는 ShopOpsScreen이 현재 탭으로 정한다.
+            var panelHelp = AddHelpButton(panel, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-60f, 0f), null);
+
             var nav = BuildBottomNav(column);
 
             // 배선
@@ -263,6 +267,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "illustration", art.GetComponent<SkinImage>());
             SetRef(screen, "layered", layered);
             SetObjectArray(screen, "tabPanels", tabObjects);
+            SetRef(screen, "helpButton", panelHelp);
 
             return SavePrefab(root.gameObject, "ShopOpsScreen");
         }

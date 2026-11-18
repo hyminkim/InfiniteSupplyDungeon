@@ -265,6 +265,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(pillLabel);
             var dayText = AddText(pillLabel, "1일차", 26, UiColors.Cream, TextAlignmentOptions.Midline, true);
 
+            // 도움말 [?]: 틀 오른쪽 위 안쪽(제목판 오른쪽, 겹치지 않음)
+            AddHelpButton(frame, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), HelpTopic.Settlement);
+
             var pages = NewRect("Pages", frame);
             Stretch(pages, 48f, 200f, 48f, 190f);
 

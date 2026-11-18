@@ -26,6 +26,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("ShopTab 순서대로: InfoTab, TradeTab, WorkshopTab, CounterTab, WarehouseTab, LabTab")]
         [SerializeField] GameObject[] tabPanels;
 
+        [Tooltip("패널 프레임 오른쪽 위 [?]. 주제는 현재 탭을 따른다.")]
+        [SerializeField] HelpButton helpButton;
+
         ShopTab current = ShopTab.Info;
         GameScreenRouter router;
         ShopTabView[] views;
@@ -79,11 +82,28 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
 
             if (nav != null) nav.TabSelected += SetTab;
+            if (helpButton != null) helpButton.Resolve = ResolveHelp;
 
             // 프레임 애니메이터는 layered와 같은 오브젝트에 있다(없어도 동작한다).
             if (layered != null) animator = layered.GetComponent<LayerAnimator>();
 
             SetTab(current);
+        }
+
+        // [?] 내용: 지금 탭의 설명. 정보 탭은 하위 탭 문구가 덧붙는다.
+        (string title, string body) ResolveHelp()
+        {
+            switch (current)
+            {
+                case ShopTab.Info:
+                    var info = GetTab<InfoTab>();
+                    return info != null ? HelpText.ForInfo(info.CurrentSubTab) : HelpText.For(HelpTopic.Info);
+                case ShopTab.Trade: return HelpText.For(HelpTopic.Trade);
+                case ShopTab.Workshop: return HelpText.For(HelpTopic.Workshop);
+                case ShopTab.Counter: return HelpText.For(HelpTopic.Counter);
+                case ShopTab.Warehouse: return HelpText.For(HelpTopic.Warehouse);
+                default: return HelpText.For(HelpTopic.Lab);
+            }
         }
 
         /// <summary>라우터가 바인딩할 때 불러 새 하루 이벤트를 구독한다.</summary>
@@ -166,6 +186,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 {
                     morningChain = true;
                     popup.Show(MorningNotice.RumourTitle, body, () => ShowFuturesMorning(session, items, null), "확인", false);
+                    popup.SetHelp(HelpTopic.Rumour);
                     return;
                 }
             }
@@ -227,6 +248,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             string body = MorningNotice.RumourBody(morning.Rumours);
             if (popup == null || body == null) { ShowFuturesMorning(session, items, morning); return; }
             popup.Show(MorningNotice.RumourTitle, body, () => ShowFuturesMorning(session, items, morning), "확인", false);
+            popup.SetHelp(HelpTopic.Rumour);
         }
 
         // ── 선물 거래: 아침 흐름 ────────────────────────────────

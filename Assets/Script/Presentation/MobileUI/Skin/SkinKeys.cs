@@ -25,6 +25,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string SliderCard = "ui_slider_card";
         public const string SliderCardSlot = "ui_slider_card_slot";
         public const string BtnBlank = "ui_btn_blank";
+        /// <summary>도움말 [?] 전용 스프라이트 키. 아직 스킨에 없어 빌더는 BtnBlank를 쓴다(스프라이트가 생기면 교체).</summary>
+        public const string BtnHelp = "ui_btn_help";
         public const string DayBanner = "ui_day_banner";
         public const string IconSlot = "ui_icon_slot";
         public const string BtnMinus = "ui_btn_minus";

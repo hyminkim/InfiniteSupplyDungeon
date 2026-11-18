@@ -158,6 +158,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             tapButton.targetGraphic = tapImage;
             tapButton.transition = Selectable.Transition.None;
 
+            // 도움말 [?]: 오른쪽 위(머리글은 가운데 720폭, 건너뛰기는 그 아래). 터치 받이보다 위라야 눌린다. 보임 조건은 NightScreen이 건다.
+            var nightHelp = AddHelpButton(root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), HelpTopic.Night);
+
             Refs(screen,
                 ("dayText", dayText), ("shaker", shaker), ("artFront", imageA), ("artBack", imageB),
                 ("backdrop", backArt.GetComponent<SkinImage>()),
@@ -165,7 +168,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("banner", banner), ("bannerGroup", bannerGroup), ("bannerText", bannerText),
                 ("promptRoot", promptRect.gameObject), ("promptText", promptText), ("flash", flashImage),
                 ("skipButton", skipButton), ("tapButton", tapButton),
-                ("dropLayer", drops), ("dropTemplate", dropImage));
+                ("dropLayer", drops), ("dropTemplate", dropImage), ("helpButton", nightHelp));
 
             // 평소엔 꺼 두는 것들(NightScreen이 켠다)
             layerB.gameObject.SetActive(false);

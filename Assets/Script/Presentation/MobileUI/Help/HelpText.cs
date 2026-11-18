@@ -1,0 +1,56 @@
+namespace InfiniteSupplyDungeon.Presentation.MobileUI
+{
+    /// <summary>도움말 팝업의 제목·본문(기획서 §3.2 원문). 순수 C#이라 에디트 모드 테스트로 확인한다.</summary>
+    public static class HelpText
+    {
+        public static string Title(HelpTopic topic)
+        {
+            switch (topic)
+            {
+                case HelpTopic.Rumour: return "소문";
+                case HelpTopic.Quote: return "시세";
+                case HelpTopic.Info: return "정보";
+                case HelpTopic.Trade: return "원재료 매입";
+                case HelpTopic.Workshop: return "공방";
+                case HelpTopic.Counter: return "매대";
+                case HelpTopic.Warehouse: return "창고";
+                case HelpTopic.Lab: return "연구소";
+                case HelpTopic.Settlement: return "영업 결산";
+                case HelpTopic.Night: return "전투";
+                default: return "";
+            }
+        }
+
+        public static string Body(HelpTopic topic)
+        {
+            switch (topic)
+            {
+                case HelpTopic.Rumour: return "그날 생긴 소문을 보여 줍니다.";
+                case HelpTopic.Quote: return "상인 길드가 정한 오늘 물건 가격입니다.";
+                case HelpTopic.Info: return "소문과 시세를 언제든 다시 확인할 수 있습니다.";
+                case HelpTopic.Trade: return "살 품목의 수량을 슬라이더, 버튼, 숫자 입력으로 정합니다. 소지금과 총 비용을 확인하고 매입을 확정합니다.";
+                case HelpTopic.Workshop: return "원재료를 모험가용 물건으로 가공합니다. 가공한 물건은 다음 날 팔 수 있습니다. 공방에는 수용량 제한이 있습니다.";
+                case HelpTopic.Counter: return "진열한 물건만 팔립니다. 진열하지 않은 물건은 창고로 들어갑니다.";
+                case HelpTopic.Warehouse: return "가진 물건을 확인합니다.";
+                case HelpTopic.Lab: return "마석으로 시설 확장, 물건 품질 향상, 선물 거래를 연구합니다.";
+                case HelpTopic.Settlement: return "그날의 영업 결과입니다.";
+                case HelpTopic.Night: return "모험가가 산 물건으로 던전을 공략합니다. 몬스터 체력이 먼저 떨어지면 대성공, 모험가 체력이 먼저 떨어지면 실패, 그 외는 성공입니다.";
+                default: return "";
+            }
+        }
+
+        public static (string title, string body) For(HelpTopic topic) => (Title(topic), Body(topic));
+
+        /// <summary>정보 탭 [?]: 정보 문구 + 지금 하위 탭 문구(시세 → 시세, 게시판 → 소문, 계약 → 정보 문구만).</summary>
+        public static (string title, string body) ForInfo(InfoSubTab sub)
+        {
+            string body = Body(HelpTopic.Info);
+            switch (sub)
+            {
+                case InfoSubTab.Quote: body += "\n\n" + Body(HelpTopic.Quote); break;
+                case InfoSubTab.Board: body += "\n\n" + Body(HelpTopic.Rumour); break;
+            }
+            return (Title(HelpTopic.Info), body);
+        }
+    }
+}

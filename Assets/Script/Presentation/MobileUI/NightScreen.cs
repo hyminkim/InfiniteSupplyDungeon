@@ -41,6 +41,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("버튼")]
         [SerializeField] Button skipButton;
         [SerializeField] Button tapButton;
+        [Tooltip("오른쪽 위 [?]. 터치 대기 중에만 보인다.")]
+        [SerializeField] HelpButton helpButton;
 
         [Header("연출 값")]
         [SerializeField] float duskSeconds = 1.5f;
@@ -114,6 +116,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             wired = true;
             if (skipButton != null) skipButton.onClick.AddListener(Skip);
             if (tapButton != null) tapButton.onClick.AddListener(OnTap);
+            if (helpButton != null) helpButton.VisibleWhen = () => IsWaitingForTap; // 연출이 끝나 터치 대기 중일 때만 [?]
         }
 
         void OnDisable() => StopAnimation();

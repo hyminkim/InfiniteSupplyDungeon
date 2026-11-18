@@ -23,6 +23,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text confirmLabel;
         [SerializeField] Button cancelButton;
         [SerializeField] TMP_Text cancelLabel;
+        [Tooltip("틀 오른쪽 위 [?]. 기본 꺼짐 — SetHelp로 주제를 정하면 보인다.")]
+        [SerializeField] HelpButton helpButton;
 
         const string DefaultCancelText = "취소";
 
@@ -54,6 +56,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             Instance = this;
             Wire();
+            SetHelp(null);
             if (modal != null) modal.SetActive(false);
         }
 
@@ -79,6 +82,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             string confirmSound = SoundKeys.SfxClick, string cancelText = null, Action onCancelAction = null)
         {
             Wire();
+            SetHelp(null);
             onConfirm = onConfirmAction;
             onCancel = onCancelAction;
             if (cancelLabel != null) cancelLabel.text = string.IsNullOrEmpty(cancelText) ? DefaultCancelText : cancelText;
@@ -94,6 +98,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)bodyScroll.content);
                 bodyScroll.verticalNormalizedPosition = 1f;
+            }
+        }
+
+        /// <summary>이 창의 [?]를 켜고 주제를 정한다. null이면 숨긴다. <see cref="Show"/>마다 숨김으로 돌아가므로 Show 직후에 부른다.</summary>
+        public void SetHelp(HelpTopic? topic)
+        {
+            if (helpButton == null) return;
+            if (topic.HasValue)
+            {
+                var t = topic.Value;
+                helpButton.Resolve = () => HelpText.For(t);
+                helpButton.VisibleWhen = () => true;
+            }
+            else
+            {
+                helpButton.Resolve = null;
+                helpButton.VisibleWhen = () => false;
             }
         }
 

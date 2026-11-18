@@ -545,7 +545,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             confirmLabel.fontSizeMin = 24f;
             confirmLabel.fontSizeMax = 40f;
 
+            // 도움말 [?]: 틀 오른쪽 위 안쪽 모서리(제목판 오른쪽). 기본 꺼짐 — ConfirmPopup.SetHelp가 켠다.
+            var confirmHelp = AddHelpButton(frame, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), null);
+
             Refs(popup,
+                ("helpButton", confirmHelp),
                 ("modal", modal.gameObject), ("frame", frame), ("titleText", titleText), ("bodyText", bodyText), ("bodyScroll", scroll),
                 ("confirmButton", confirmButton), ("confirmLabel", confirmLabel), ("cancelButton", cancelButton), ("cancelLabel", cancelLabel));
 

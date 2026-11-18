@@ -46,6 +46,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>지금 진행 중인 단계 번호(0부터). 튜토리얼이 꺼져 있으면 -1.</summary>
         public int CurrentIndex => active ? index : -1;
         public bool IsActive => active;
+        /// <summary>튜토리얼이 진행 중인지(도움말 [?] 버튼이 숨는 조건).</summary>
+        public static bool Running { get; private set; }
         /// <summary>오버레이가 보이는 중인지(숨은 대기 중이면 false).</summary>
         public bool IsOverlayVisible => overlay != null && overlay.IsVisible;
         public TutorialOverlay Overlay => overlay;
@@ -69,6 +71,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void OnDestroy()
         {
+            Running = false;
             if (overlay != null)
             {
                 overlay.NextClicked -= Next;
@@ -94,6 +97,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (PlayerPrefs.HasKey(TutorialScript.DoneKey)) return;
 
             active = true;
+            Running = true;
             awaitingFirst = true;
             firstFrames = 0;
             index = 0;
@@ -269,6 +273,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (!active) return;
             active = false;
+            Running = false;
             awaitingFirst = false;
             wait = Wait.None;
             PlayerPrefs.SetInt(TutorialScript.DoneKey, 1);
