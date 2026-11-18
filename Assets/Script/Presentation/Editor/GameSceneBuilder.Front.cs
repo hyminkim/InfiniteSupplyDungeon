@@ -323,7 +323,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             plate.sizeDelta = new Vector2(560f, 100f);
             AddImage(plate, SkinKeys.PopupTitle, true).raycastTarget = false;
             var titleRect = NewRect("Title", plate);
-            Stretch(titleRect, 40f, 8f, 40f, 8f);
+            Stretch(titleRect, 96f, 8f, 96f, 8f);
             AddText(titleRect, CreditsContent.Title, 44, Bright, TextAlignmentOptions.Midline, true);
 
             var back = NewRect("BackButton", column);

@@ -498,8 +498,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             plate.sizeDelta = new Vector2(560f, 100f);
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
-            Stretch(titleRect, 40f, 8f, 40f, 8f);
+            Stretch(titleRect, 96f, 8f, 96f, 8f);
             var titleText = AddText(titleRect, "확인", 44, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMax = 44f;
+            titleText.fontSizeMin = 26f;
 
             // 본문(스크롤)
             var content = BuildScroll(frame, "BodyScroll", 56f, 190f, 56f, 110f, out var scroll);

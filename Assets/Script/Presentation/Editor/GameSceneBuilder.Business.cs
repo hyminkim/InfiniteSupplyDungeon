@@ -244,12 +244,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             frame.sizeDelta = new Vector2(960f, 1520f);
             AddImage(frame, SkinKeys.PopupFrame, true).raycastTarget = true;
 
-            var plate = BuildBannerPlate(frame, "TitlePlate", new Vector2(640f, 120f), out _);
+            var plate = NewRect("TitlePlate", frame);
             plate.anchorMin = plate.anchorMax = new Vector2(0.5f, 1f);
             plate.pivot = new Vector2(0.5f, 0.5f);
             plate.anchoredPosition = new Vector2(0f, -44f);
+            plate.sizeDelta = new Vector2(600f, 104f);
+            AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
-            Stretch(titleRect, 60f, 22f, 60f, 22f);
+            Stretch(titleRect, 100f, 16f, 100f, 16f);
             var settleTitle = AddText(titleRect, "영업 결산", 52, UiColors.Bright, TextAlignmentOptions.Midline, true);
             settleTitle.enableAutoSizing = true;
             settleTitle.fontSizeMax = 52f;
@@ -306,7 +308,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             BuildSpacer(page1, "Gap3", 30f);
             var profit = NewRect("ProfitBox", page1);
             profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 230f;
-            AddImage(profit, "ui_profit_box", true).pixelsPerUnitMultiplier = 0.5f;
+            AddImage(profit, SkinKeys.ProfitBox, true).pixelsPerUnitMultiplier = 0.5f;
             Label(profit, "Caption", 0f, 52f, 864f, 44f, "오늘의 순이익", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
             var coinRect = NewRect("Icon", profit);
             TL(coinRect, 250f, 104f, 84f, 84f);
@@ -564,7 +566,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             plate.sizeDelta = new Vector2(560f, 100f);
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
-            Stretch(titleRect, 40f, 8f, 40f, 8f);
+            Stretch(titleRect, 96f, 8f, 96f, 8f);
             AddText(titleRect, "창고 정리", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
             var status = Label(frame, "Status", 48f, 100f, 864f, 44f, "", 32, UiColors.Bright, TextAlignmentOptions.Midline, false);

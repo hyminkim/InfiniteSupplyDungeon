@@ -553,13 +553,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             skinImage.SetKey(key);
             if (sliced && image.sprite != null && image.sprite.border != Vector4.zero) image.type = Image.Type.Sliced;
             // 버튼 스프라이트는 높이를 버튼 높이에 맞춰 양 끝 캡을 지키고 가운데만 늘인다.
-            if (IsButtonKey(key) && image.type == Image.Type.Sliced) rt.gameObject.AddComponent<SliceFitHeight>();
+            if ((IsButtonKey(key) || IsPlateKey(key)) && image.type == Image.Type.Sliced) rt.gameObject.AddComponent<SliceFitHeight>();
             return image;
         }
 
         // ui_btn_*(+/-/MAX 포함), ui_cta_green, ui_subtab* 가 버튼 스프라이트다.
         static bool IsButtonKey(string key) =>
             key != null && (key.StartsWith("ui_btn_") || key == SkinKeys.CtaGreen || key == SkinKeys.Subtab || key == SkinKeys.SubtabSelected);
+
+        // 양 끝이 뾰족하거나 깃발이 달린 판: 높이에 맞춰 캡을 균일하게 키워야 모양이 안 깨진다.
+        static bool IsPlateKey(string key) =>
+            key == SkinKeys.DayBanner || key == SkinKeys.TitlePlate || key == SkinKeys.PopupTitle
+            || key == SkinKeys.SectionHeaderGreen || key == SkinKeys.SectionHeaderBlue || key == SkinKeys.NightHeader;
 
         static TextMeshProUGUI AddText(RectTransform rt, string text, float size, Color color, TextAlignmentOptions alignment, bool bold)
         {

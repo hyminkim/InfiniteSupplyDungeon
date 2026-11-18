@@ -38,6 +38,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string SliderKnob = "ui_slider_knob";
         public const string SummaryBar = "ui_summary_bar";
         public const string InfoboxFrame = "ui_infobox_frame";
+        public const string ProfitBox = "ui_profit_box";
         public const string TableFrame = "ui_table_frame";
         public const string TitlePlate = "ui_title_plate";
         public const string SectionHeaderGreen = "ui_section_header_green";
@@ -124,6 +125,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string CombatWin = "combat_win";
         public const string CombatLose = "combat_lose";
         public const string CombatHeader = "ui_combat_header";
+        public const string NightHeader = "ui_night_header";
         public const string IconMoon = "icon_moon";
         public const string GaugePanel = "ui_gauge_panel";
         public const string IconAdventurers = "icon_adventurers";

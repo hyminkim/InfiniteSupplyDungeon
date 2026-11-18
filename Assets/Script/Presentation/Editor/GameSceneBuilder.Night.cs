@@ -77,17 +77,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             header.anchorMin = header.anchorMax = new Vector2(0.5f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
             header.anchoredPosition = new Vector2(0f, -24f);
-            header.sizeDelta = new Vector2(720f, 176f);
-            AddImage(header, SkinKeys.CombatHeader, true).pixelsPerUnitMultiplier = 0.5f;
+            header.sizeDelta = new Vector2(720f, 130f);
+            AddImage(header, SkinKeys.NightHeader, true);
             var dayRect = NewRect("Day", header);
-            Anchor(dayRect, 0.08f, 0.18f, 0.48f, 0.82f);
+            Anchor(dayRect, 0.12f, 0.15f, 0.48f, 0.85f);
             var dayText = AddText(dayRect, "DAY 1", 52, Bright, TextAlignmentOptions.Midline, true);
             var nightRect = NewRect("Night", header);
-            Anchor(nightRect, 0.50f, 0.18f, 0.80f, 0.82f);
+            Anchor(nightRect, 0.50f, 0.15f, 0.78f, 0.85f);
             AddText(nightRect, "NIGHT", 52, Bright, TextAlignmentOptions.Midline, true);
             var moon = NewRect("Moon", header);
-            moon.anchorMin = moon.anchorMax = new Vector2(0.88f, 0.5f);
-            moon.sizeDelta = new Vector2(52f, 64f);
+            moon.anchorMin = moon.anchorMax = new Vector2(0.85f, 0.5f);
+            moon.sizeDelta = new Vector2(46f, 56f);
             AddImage(moon, SkinKeys.IconMoon, false).preserveAspect = true;
 
             // 건너뛰기(머리글 아래 오른쪽)
@@ -106,14 +106,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             banner.anchorMin = banner.anchorMax = new Vector2(0.5f, 0.5f);
             banner.pivot = new Vector2(0.5f, 0.5f);
             banner.anchoredPosition = new Vector2(0f, 270f);
-            banner.sizeDelta = new Vector2(900f, 190f);
-            AddImage(banner, SkinKeys.TitlePrompt, true).pixelsPerUnitMultiplier = 0.45f;
+            banner.sizeDelta = new Vector2(860f, 150f);
+            AddImage(banner, SkinKeys.PopupTitle, true);
             var bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             bannerGroup.interactable = false;
             var bannerLabel = NewRect("Label", banner);
-            Stretch(bannerLabel, 60f, 20f, 60f, 20f);
+            Stretch(bannerLabel, 150f, 16f, 150f, 16f); // 양 끝 깃발 캡(높이 150 기준 약 136) 안쪽
             var bannerText = AddText(bannerLabel, "", 62, Bright, TextAlignmentOptions.Midline, true);
+            bannerText.enableAutoSizing = true;
+            bannerText.fontSizeMax = 62f;
+            bannerText.fontSizeMin = 36f;
 
             // 게이지 판: 모험가(파랑) · 몬스터(빨강). 숫자는 두지 않는다.
             var board = NewRect("GaugePanel", column);
