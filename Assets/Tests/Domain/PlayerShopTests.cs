@@ -392,17 +392,32 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void Raid_DoesNotTouchCounterOrWorkshop()
+        public void Raid_TakesThirtyPercentOfCounter_ButNotWorkshop()
         {
             var shop = DomainTestFactory.Shop(craftCapacity: 10);
             Stock(shop, ItemId.IronSword, 0, onCounter: 10);
             Stock(shop, ItemId.IronOre, 10);
             shop.LoadWorkshop(ItemId.IronOre, 5); // 전부 작업장(5회)
 
-            shop.Raid();
+            var loss = shop.Raid();
 
-            Assert.AreEqual(10, shop.CounterOf(ItemId.IronSword));
-            Assert.AreEqual(10, shop.WorkshopOf(ItemId.IronOre));
+            Assert.AreEqual(7, shop.CounterOf(ItemId.IronSword), "매대 10의 30% = 3");
+            Assert.AreEqual(3, loss.Looted[ItemId.IronSword]);
+            Assert.AreEqual(10, shop.WorkshopOf(ItemId.IronOre), "작업장은 털리지 않는다");
+            Assert.AreEqual(0, loss.Looted[ItemId.IronOre]);
+        }
+
+        [Test]
+        public void Raid_FloorsWarehouseAndCounterSeparately_AndSumsTheReport()
+        {
+            var shop = DomainTestFactory.Shop(warehouseCapacity: 100);
+            Stock(shop, ItemId.Potion, 10, onCounter: 7);
+
+            var loss = shop.Raid();
+
+            Assert.AreEqual(7, shop.WarehouseOf(ItemId.Potion), "창고 floor(10 · 0.3) = 3");
+            Assert.AreEqual(5, shop.CounterOf(ItemId.Potion), "매대 floor(7 · 0.3) = 2");
+            Assert.AreEqual(5, loss.Looted[ItemId.Potion], "리포트는 3 + 2");
         }
 
         [Test]

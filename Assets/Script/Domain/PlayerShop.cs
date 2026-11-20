@@ -267,8 +267,9 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 습격 / 수리 (§5.9-2) ─────────────────────────────────
 
         /// <summary>
-        /// ★ Formula §5.9-2: 습격 — 창고의 각 품목(원재료·완제품)이 floor(재고 · RaidLossRate)(명세: 30%)만큼 털리고,
-        /// 아직 손상 전이면 손상된다(이미 손상이면 겹치지 않는다). 매대·작업장은 습격 대상이 아니다(명세는 '창고 내'만 규정). rng를 쓰지 않는다.
+        /// ★ Formula §5.9-2: 습격 — 창고의 각 품목(원재료·완제품)과 매대의 각 완제품이 공간별로 floor(재고 · RaidLossRate)(명세: 30%)만큼 털리고,
+        /// 아직 손상 전이면 손상된다(이미 손상이면 겹치지 않는다). 작업장은 습격 대상이 아니다. rng를 쓰지 않는다.
+        /// 공간마다 따로 내림하므로 창고 3 + 매대 3은 0개가 털린다(합쳐 6이었다면 1개). 리포트에는 두 공간 손실이 품목별로 합쳐 들어간다.
         /// 발동 여부(P_raid)는 호출자(<see cref="PostExpedition"/>의 결과)가 정한다. 용량이 60%로 줄면서 생긴 과적은 창고 정리(§5.7-2)로 푼다.
         /// </summary>
         public RaidLoss Raid()
@@ -277,9 +278,11 @@ namespace InfiniteSupplyDungeon.Domain
             for (int i = 0; i < warehouse.Length; i++)
             {
                 int loss = (int)Math.Floor(warehouse[i] * p.RaidLossRate);
-                if (loss <= 0) continue;
+                int counterLoss = (int)Math.Floor(counter[i] * p.RaidLossRate);
+                if (loss + counterLoss <= 0) continue;
                 warehouse[i] -= loss;
-                lootBuilder.Add((ItemId)i, loss);
+                counter[i] -= counterLoss;
+                lootBuilder.Add((ItemId)i, loss + counterLoss);
             }
 
             bool newlyDamaged = !WarehouseDamaged;

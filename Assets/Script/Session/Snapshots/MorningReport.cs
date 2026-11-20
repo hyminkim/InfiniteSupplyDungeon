@@ -25,7 +25,7 @@ namespace InfiniteSupplyDungeon.Session
     }
 
     /// <summary>
-    /// 어젯밤 습격의 결과. 소문과 달리 ★정확한 수치를 보여주는 유일한 밤 정보다(§6.1). 창고만 털린다.
+    /// 어젯밤 습격의 결과. 소문과 달리 ★정확한 수치를 보여주는 유일한 밤 정보다(§6.1). 창고와 매대가 털린다(작업장은 안전).
     /// 습격이 없었으면 <see cref="Occurred"/>가 false이고 나머지는 비어 있다.
     /// </summary>
     public sealed class RaidReport

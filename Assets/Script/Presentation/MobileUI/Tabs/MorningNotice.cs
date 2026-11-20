@@ -8,7 +8,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업 세 장의 문구. 순수 C#이다.
-    /// 던전 공략 결과(등급만) → 습격(습격이 있던 날만: 방어 실패 + 창고 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만).
+    /// 던전 공략 결과(등급만) → 습격(습격이 있던 날만: 방어 실패 + 창고·매대 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만).
     /// 가운데 정렬·큰 글씨는 TMP 리치 텍스트 태그로 한다(팝업 본문 기본 정렬은 왼쪽 위).
     /// </summary>
     public static class MorningNotice
@@ -41,7 +41,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var sb = new StringBuilder();
             sb.Append("<align=center><b>방어 실패</b></align>\n");
-            if (raid.TotalLost > 0) sb.Append("\n지난 밤 습격으로 창고 물건 ").Append(raid.TotalLost).Append("개를 잃었습니다.");
+            if (raid.TotalLost > 0) sb.Append("\n지난 밤 습격으로 창고·매대 물건 ").Append(raid.TotalLost).Append("개를 잃었습니다.");
             else sb.Append("\n도난당한 물품은 없습니다.");
             var parts = new List<string>();
             foreach (var loss in raid.Losses)
