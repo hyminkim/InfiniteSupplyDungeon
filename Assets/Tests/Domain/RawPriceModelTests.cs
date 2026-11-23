@@ -3,118 +3,84 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
-    // 명세 v1.1 §5.2 원재료 시세 (ZOPA-CR). 2일 차 기준: 전일 완제품 시세 = BasePrice, N = 20, D = 250.
-    //   Cost_total = 20 × (75 + 50 + 0.08·450 + 0.05·450 + 25) = 20 × 208.5 = 4,170
+    // 경제 개편 원재료 시세(수요곡선): 레시피 원재료 P_i = RoundPrice(BaseBuyPrice_i × I_merchant × exp(−k × (M_i / R_i − 1))),
+    // R_i = max(1, N_j) × In / Out. 마석 P = RoundPrice(MagicPeg × exp(−k × (M / (0.5 × N) − 1))), 지수 없음.
     [TestFixture]
     public class RawPriceModelTests
     {
         static readonly SimulationParameters P = SimulationParameters.Default;
         static readonly RecipeBook Recipes = RecipeBook.Default;
-        static readonly int[] PrevProducts = ProductPriceModel.Day1Prices(P);
+
+        static int[] Need(int sword, int armor, int potion, int rations) => Arr.Ints(
+            (ItemId.IronSword, sword), (ItemId.LeatherArmor, armor), (ItemId.Potion, potion), (ItemId.Rations, rations));
 
         [Test]
-        public void Day1Prices_AreBasePrices()
+        public void MerchantIndex_IsPerCapitaMoneyOverTheMerchantShareOfT0_WithoutClamping()
         {
-            var prices = RawPriceModel.Day1Prices(P);
+            // (20,000 / 20) / (0.25 × 2,100) = 1,000 / 525
+            Assert.AreEqual(1000.0 / 525.0, RawPriceModel.MerchantIndex(20000, 20, 2100, 0.75), 1e-12);
+            Assert.AreEqual(42.0, RawPriceModel.MerchantIndex(441000, 20, 2100, 0.75), 1e-9, "상한 없음");
+        }
+
+        [Test]
+        public void RecipeRaws_UseTheRecipeRatioForTheNeed()
+        {
+            // N = 20 → 필요 원료: 철 40 / 가죽 60 / 약초 10 / 고기 6.67. 시장 물량이 필요량과 같으면 배율 1.
+            var market = Arr.Ints((ItemId.IronOre, 40), (ItemId.Leather, 60), (ItemId.Herb, 10), (ItemId.Foodstuff, 7), (ItemId.ManaStone, 10));
+
+            var prices = RawPriceModel.Compute(P, Recipes, market, Need(20, 20, 20, 20), 1.0, 20);
 
             Assert.AreEqual(150, prices[(int)ItemId.IronOre]);
             Assert.AreEqual(100, prices[(int)ItemId.Leather]);
             Assert.AreEqual(100, prices[(int)ItemId.Herb]);
-            Assert.AreEqual(100, prices[(int)ItemId.Foodstuff]);
-            Assert.AreEqual(200, prices[(int)ItemId.ManaStone]);
+            // 7 / 6.667 = 1.05 → exp(−0.7 × 0.05) = 0.9656 → 96.56
+            Assert.AreEqual(97, prices[(int)ItemId.Foodstuff]);
+            Assert.AreEqual(200, prices[(int)ItemId.ManaStone], "시장 10 = 0.5 × 20 → 배율 1");
         }
 
         [Test]
-        public void CostTotal_MatchesTheSpecFormula()
+        public void ScarceRaw_IsExpensive_AndPlentifulRaw_IsCheap_ScaledByTheMerchantIndex()
         {
-            Assert.AreEqual(4170.0, RawPriceModel.CostTotal(P, 20, PrevProducts), 1e-9);
-            Assert.AreEqual(4170.0, RawPriceModel.CostTotal(P, 20.9, PrevProducts), 1e-9, "N은 ⌊N⌋");
-            Assert.AreEqual(208.5, RawPriceModel.CostTotal(P, 0.3, PrevProducts), 1e-9, "N은 최소 1");
+            var market = Arr.Ints((ItemId.IronOre, 0), (ItemId.Leather, 120), (ItemId.Herb, 10), (ItemId.Foodstuff, 7));
+
+            var prices = RawPriceModel.Compute(P, Recipes, market, Need(20, 20, 20, 20), 2.0, 20);
+
+            Assert.AreEqual(604, prices[(int)ItemId.IronOre], "150 × 2 × 2.0138 = 604.1");
+            Assert.AreEqual(99, prices[(int)ItemId.Leather], "100 × 2 × 0.4966 = 99.3 (S = 2R)");
+            Assert.AreEqual(200, prices[(int)ItemId.Herb], "S = R → 100 × 2");
         }
 
         [Test]
-        public void GuildCeiling_IsPrevProductPriceTimesRecipeRatio()
+        public void NeedBelowOne_IsTreatedAsOne()
         {
-            var pmax = RawPriceModel.GuildCeilings(P, Recipes, PrevProducts);
+            var market = Arr.Ints((ItemId.IronOre, 2), (ItemId.Herb, 1), (ItemId.Leather, 3), (ItemId.Foodstuff, 1));
 
-            Assert.AreEqual(225.0, pmax[(int)ItemId.IronOre], 1e-9, "0.5 × 450");
-            Assert.AreEqual(150.0, pmax[(int)ItemId.Leather], 1e-9, "450 / 3");
-            Assert.AreEqual(150.0, pmax[(int)ItemId.Herb], 1e-9, "2 × 75");
-            Assert.AreEqual(150.0, pmax[(int)ItemId.Foodstuff], 1e-9, "3 × 50");
-            Assert.AreEqual(200.0, pmax[(int)ItemId.ManaStone], 1e-9, "MagicPeg × E_peg");
+            var prices = RawPriceModel.Compute(P, Recipes, market, Need(0, 0, 0, 0), 1.0, 20);
+
+            Assert.AreEqual(150, prices[(int)ItemId.IronOre], "N=0 → max(1) × 2 = 2, 시장 2 → 배율 1");
+            Assert.AreEqual(100, prices[(int)ItemId.Leather], "max(1) × 3 = 3, 시장 3");
+            Assert.AreEqual(100, prices[(int)ItemId.Herb], "max(1) × 1/2 = 0.5 → 분모는 1로 올려 시장 1 → 배율 1");
         }
 
         [Test]
-        public void AdventurerFloor_IsBasePriceTimesCostOverSupply()
+        public void ManaStone_HasNoPurchasingPowerIndex()
         {
-            var pmin = RawPriceModel.AdventurerFloors(P, 5000, 20, PrevProducts);
+            var market = Arr.Ints((ItemId.ManaStone, 0));
+            var cheap = RawPriceModel.Compute(P, Recipes, market, Need(20, 20, 20, 20), 0.1, 20);
+            var rich = RawPriceModel.Compute(P, Recipes, market, Need(20, 20, 20, 20), 9.0, 20);
 
-            Assert.AreEqual(125.1, pmin[(int)ItemId.IronOre], 1e-9, "150 × 4170/5000");
-            Assert.AreEqual(83.4, pmin[(int)ItemId.Leather], 1e-9);
-            Assert.AreEqual(83.4, pmin[(int)ItemId.Herb], 1e-9);
-            Assert.AreEqual(83.4, pmin[(int)ItemId.Foodstuff], 1e-9);
-            Assert.AreEqual(166.8, pmin[(int)ItemId.ManaStone], 1e-9, "마석도 같은 식");
+            Assert.AreEqual(cheap[(int)ItemId.ManaStone], rich[(int)ItemId.ManaStone]);
+            Assert.AreEqual(403, cheap[(int)ItemId.ManaStone], "200 × 2.0138");
         }
 
         [Test]
-        public void Zopa_AtHalfConsumption_SitsInTheMiddle()
+        public void PricesNeverDropBelowOne()
         {
-            var cr = Arr.Doubles(0.5);
+            var market = Arr.Ints((ItemId.IronOre, 1000), (ItemId.Leather, 1000), (ItemId.Herb, 1000), (ItemId.Foodstuff, 1000), (ItemId.ManaStone, 1000));
 
-            var prices = RawPriceModel.Compute(P, Recipes, 5000, 20, PrevProducts, cr);
+            var prices = RawPriceModel.Compute(P, Recipes, market, Need(20, 20, 20, 20), 0.0, 20);
 
-            Assert.AreEqual(175, prices[(int)ItemId.IronOre], "125.1 + 0.5 × 99.9 = 175.05");
-            Assert.AreEqual(117, prices[(int)ItemId.Leather], "83.4 + 0.5 × 66.6 = 116.7");
-            Assert.AreEqual(117, prices[(int)ItemId.Herb]);
-            Assert.AreEqual(117, prices[(int)ItemId.Foodstuff]);
-            Assert.AreEqual(183, prices[(int)ItemId.ManaStone], "166.8 + 0.5 × 33.2 = 183.4");
-        }
-
-        [Test]
-        public void Zopa_Extremes_PickLowAndHigh()
-        {
-            var low = RawPriceModel.Compute(P, Recipes, 5000, 20, PrevProducts, Arr.Doubles(0.0));
-            var high = RawPriceModel.Compute(P, Recipes, 5000, 20, PrevProducts, Arr.Doubles(1.0));
-
-            Assert.AreEqual(125, low[(int)ItemId.IronOre], "CR 0 = 덤핑 → P_low = 125.1");
-            Assert.AreEqual(83, low[(int)ItemId.Leather]);
-            Assert.AreEqual(167, low[(int)ItemId.ManaStone]);
-            Assert.AreEqual(225, high[(int)ItemId.IronOre], "CR 1 = 품귀 → P_high = P_max");
-            Assert.AreEqual(150, high[(int)ItemId.Leather]);
-            Assert.AreEqual(200, high[(int)ItemId.ManaStone]);
-        }
-
-        [Test]
-        public void Inversion_AfterAFailure_PMinExceedsPMax_AndTheSameFormulaHandlesIt()
-        {
-            // 공급이 모자란 밤: Supply = 2,000(결과 배율이 없어진 뒤로는 모델에 직접 넣는다) → Cost/Supply = 2.085 → 철광석 P_min = 312.75 > P_max 225
-            double supply = 2000.0;
-
-            var atZero = RawPriceModel.Compute(P, Recipes, supply, 20, PrevProducts, Arr.Doubles(0.0));
-            var atHalf = RawPriceModel.Compute(P, Recipes, supply, 20, PrevProducts, Arr.Doubles(0.5));
-            var atOne = RawPriceModel.Compute(P, Recipes, supply, 20, PrevProducts, Arr.Doubles(1.0));
-
-            Assert.AreEqual(225, atZero[(int)ItemId.IronOre], "P_low = P_max");
-            Assert.AreEqual(269, atHalf[(int)ItemId.IronOre], "225 + 0.5 × 87.75 = 268.875");
-            Assert.AreEqual(313, atOne[(int)ItemId.IronOre], "P_high = P_min = 312.75");
-            Assert.AreEqual(417, atOne[(int)ItemId.ManaStone], "마석 P_min = 200 × 2.085");
-        }
-
-        [Test]
-        public void GreatSuccess_LowersTheFloor()
-        {
-            double supply = MiningModel.SupplyValue(250, P); // 30 · 250 = 7,500
-            var pmin = RawPriceModel.AdventurerFloors(P, supply, 20, PrevProducts);
-
-            Assert.AreEqual(83.4, pmin[(int)ItemId.IronOre], 1e-9, "150 × 4170/7500");
-        }
-
-        [Test]
-        public void PegEffect_RaisesTheMagicCeiling()
-        {
-            var prices = RawPriceModel.Compute(P, Recipes, 5000, 20, PrevProducts, Arr.Doubles(1.0), ePeg: 1.5);
-
-            Assert.AreEqual(300, prices[(int)ItemId.ManaStone], "P_max = 200 × 1.5, CR 1이면 P_high");
+            foreach (var raw in ItemIds.Materials) Assert.AreEqual(1, prices[(int)raw]);
         }
 
         [Test]
@@ -123,26 +89,6 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0.6, RawPriceModel.RawCR(2, 7, 15, 0.5), 1e-12);
             Assert.AreEqual(0.5, RawPriceModel.RawCR(0, 0, 0, 0.5), "분모 0이면 전날 값 유지");
             Assert.AreEqual(1.0, RawPriceModel.RawCR(20, 20, 15, 0.5), "상한 1.0");
-        }
-
-        [Test]
-        public void Rounding_IsHalfUp_AndPriceNeverDropsBelowOne()
-        {
-            Assert.AreEqual(11, RawPriceModel.Zopa(10, 11, 0.5), "10.5 → 11");
-            Assert.AreEqual(10, RawPriceModel.Zopa(10, 11, 0.49));
-            Assert.AreEqual(1, RawPriceModel.Zopa(0.2, 0.3, 0.5), "max(1, ·)");
-            Assert.AreEqual(1, RawPriceModel.Zopa(-5, -2, 0.5));
-        }
-
-        [Test]
-        public void LowerPrevProductPrice_PullsTheCeilingDown()
-        {
-            var prev = (int[])PrevProducts.Clone();
-            prev[(int)ItemId.IronSword] = 300;
-
-            var pmax = RawPriceModel.GuildCeilings(P, Recipes, prev);
-
-            Assert.AreEqual(150.0, pmax[(int)ItemId.IronOre], 1e-9, "0.5 × 300 — 시차 체인: 전일 시세를 읽는다");
         }
     }
 }

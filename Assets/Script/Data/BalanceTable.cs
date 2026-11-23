@@ -16,15 +16,17 @@ namespace InfiniteSupplyDungeon.Data
         public double ratio;
     }
 
-    /// <summary>완제품 한 줄: 기초가·길드 시작 재고·구매 가중치. <see cref="SimulationParameters.BaseValue"/> · <c>InitialGuildProductStock</c> · <c>BuyWeight</c>의 한 칸이 된다.</summary>
+    /// <summary>완제품 한 줄: 기초가·길드/플레이어 시작 재고·구매 가중치. <see cref="SimulationParameters.BaseValue"/> · <c>InitialGuildProductStock</c> · <c>InitialPlayerStock</c> · <c>BuyWeight</c>의 한 칸이 된다.</summary>
     [Serializable]
     public class ProductBalance
     {
         public ItemId id;
         [Tooltip("완제품 기초가 BasePrice_j(1 이상, 명세 §4.2).")]
         public int baseValue;
-        [Tooltip("길드 매장의 시작 재고(§4.3.2: 4종 각 16).")]
+        [Tooltip("길드 매장의 시작 재고(경제 개편: 식량 8 / 나머지 각 12).")]
         public int initialGuildStock;
+        [Tooltip("플레이어 창고의 시작 재고(경제 개편: 식량 8 / 나머지 각 4).")]
+        public int initialPlayerStock;
         [Tooltip("buyWeight — 예산 부족 시 완제품 구매 가중치(§5.6, 0보다 커야 한다).")]
         public double buyWeight;
     }
@@ -47,20 +49,20 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("원재료 5종(마석 포함)의 기초 매입가와 가치 배분율. 원재료마다 정확히 한 줄.")]
         [SerializeField] List<MaterialBalance> materials = new()
         {
-            new MaterialBalance { id = ItemId.IronOre, baseBuyPrice = 150, ratio = 0.15 },
-            new MaterialBalance { id = ItemId.Leather, baseBuyPrice = 100, ratio = 0.10 },
-            new MaterialBalance { id = ItemId.Herb, baseBuyPrice = 100, ratio = 0.35 },
-            new MaterialBalance { id = ItemId.Foodstuff, baseBuyPrice = 100, ratio = 0.25 },
-            new MaterialBalance { id = ItemId.ManaStone, baseBuyPrice = 200, ratio = 0.15 },
+            new MaterialBalance { id = ItemId.IronOre, baseBuyPrice = 150, ratio = 0.20 },
+            new MaterialBalance { id = ItemId.Leather, baseBuyPrice = 100, ratio = 0.15 },
+            new MaterialBalance { id = ItemId.Herb, baseBuyPrice = 100, ratio = 0.20 },
+            new MaterialBalance { id = ItemId.Foodstuff, baseBuyPrice = 100, ratio = 0.15 },
+            new MaterialBalance { id = ItemId.ManaStone, baseBuyPrice = 200, ratio = 0.60 },
         };
 
-        [Tooltip("완제품 4종의 기초가·길드 시작 재고·구매 가중치. 완제품마다 정확히 한 줄.")]
+        [Tooltip("완제품 4종의 기초가·길드/플레이어 시작 재고·구매 가중치. 완제품마다 정확히 한 줄.")]
         [SerializeField] List<ProductBalance> products = new()
         {
-            new ProductBalance { id = ItemId.IronSword, baseValue = 450, initialGuildStock = 16, buyWeight = 3 },
-            new ProductBalance { id = ItemId.LeatherArmor, baseValue = 450, initialGuildStock = 16, buyWeight = 3 },
-            new ProductBalance { id = ItemId.Potion, baseValue = 75, initialGuildStock = 16, buyWeight = 1 },
-            new ProductBalance { id = ItemId.Rations, baseValue = 50, initialGuildStock = 16, buyWeight = 4 },
+            new ProductBalance { id = ItemId.IronSword, baseValue = 450, initialGuildStock = 12, initialPlayerStock = 4, buyWeight = 3 },
+            new ProductBalance { id = ItemId.LeatherArmor, baseValue = 450, initialGuildStock = 12, initialPlayerStock = 4, buyWeight = 3 },
+            new ProductBalance { id = ItemId.Potion, baseValue = 75, initialGuildStock = 12, initialPlayerStock = 4, buyWeight = 1 },
+            new ProductBalance { id = ItemId.Rations, baseValue = 50, initialGuildStock = 8, initialPlayerStock = 8, buyWeight = 4 },
         };
 
         [Header("사건")]
@@ -88,10 +90,10 @@ namespace InfiniteSupplyDungeon.Data
 
         [Header("채굴·위험도 변동")]
         [Tooltip("α — Supply_value = α × D (§5.1). 원정 결과 배율은 없다.")]
-        [SerializeField] double supplyValueAlpha = 30.0;
+        [SerializeField] double supplyValueAlpha = 20.0;
 
         [Tooltip("대성공의 위험도 변동 ΔD(§5.8-3).")]
-        [SerializeField] double dangerDeltaGreat = -40;
+        [SerializeField] double dangerDeltaGreat = -20;
 
         [Tooltip("성공·실패 공통 위험도 변동의 기저값. ΔD = base + coef × (1 - p) (§5.8-3).")]
         [SerializeField] double dangerDeltaBase = 10;
@@ -111,7 +113,7 @@ namespace InfiniteSupplyDungeon.Data
         [SerializeField] double raidChanceOnFail = 1.0;
 
         [Tooltip("k — 목표 심도 계수. D_target = k × D (§5.8-1).")]
-        [SerializeField] double targetDepthCoef = 10.0;
+        [SerializeField] double targetDepthCoef = 13.0;
 
         [Tooltip("인구 1명당 방어력 기준 계수. 흡수 비율 = (계수 × N) / (계수 × N + DEF_total) (§5.8-1).")]
         [SerializeField] double defenseCoefPerPop = 3.75;
@@ -132,15 +134,12 @@ namespace InfiniteSupplyDungeon.Data
         [SerializeField] double staminaPerAdventurer = 100;
 
         [Tooltip("환경 기초 피로도 비율. C = S_max × 0.04 × E_fatigue (§5.8-1).")]
-        [SerializeField] double envFatigueRate = 0.04;
+        [SerializeField] double envFatigueRate = 0.0475;
 
 
         [Header("길드·시장")]
         [Tooltip("guildWeightFloor — 길드 원재료 매입 가중치 하한(§5.3).")]
         [SerializeField] double guildWeightFloor = 0.1;
-
-        [Tooltip("GuildQuotaRatio — 길드 선배정 쿼터율(§5.1).")]
-        [SerializeField] double guildQuotaRatio = 0.5;
 
         [Tooltip("MagicPeg — 마석 1개당 왕국 고정 환전가(§5.3).")]
         [SerializeField] int magicPegValue = 200;
@@ -170,8 +169,8 @@ namespace InfiniteSupplyDungeon.Data
 
 
         [Header("창고·수리·습격")]
-        [Tooltip("수리비 기준. Cost_repair = repairFeeBase × 창고 레벨 (§5.9-2).")]
-        [SerializeField] int repairFeeBase = 200;
+        [Tooltip("수리비 기준(창고 칸당). Cost_repair = repairFeeBase × 창고 기본 용량 (경제 개편).")]
+        [SerializeField] int repairFeeBase = 10;
 
         [Tooltip("매일 창고 유지비 고정분(§5.7-3, 0 = 비활성).")]
         [SerializeField] int maintBase = 0;
@@ -189,6 +188,29 @@ namespace InfiniteSupplyDungeon.Data
         [Header("기타")]
         [Tooltip("PrevRawCR / PrevProductCR의 초기값(판단: 수급 균형 0.5).")]
         [SerializeField] double initialConsumptionRate = 0.5;
+
+
+        [Header("경제 개편")]
+        [Tooltip("길드 목표 재고 배율. 목표 = 오늘 수요 × 이 값(0 이상).")]
+        [SerializeField] double guildStockRatio = 1.0;
+
+        [Tooltip("식량 비축 일수. 모험가는 인구 × 이 값까지 식량을 쌓아 두려 한다(1 이상).")]
+        [SerializeField] int rationStockDays = 2;
+
+        [Tooltip("수요곡선 기울기 k. 시세 배율 = exp(−k × (공급/필요량 − 1))(0 이상).")]
+        [SerializeField] double priceCurveK = 0.7;
+
+        [Tooltip("모험가 몫 비율. 구매력 지수의 기준 몫(0 초과 1 미만).")]
+        [SerializeField] double adventurerMoneyShare = 0.75;
+
+        [Tooltip("마석 1인당 기준 수요량. 마석 시세의 필요량 = 이 값 × 인구(0 초과).")]
+        [SerializeField] double manaStonePerCapita = 0.5;
+
+        [Tooltip("전투 노이즈 폭. 원정마다 피로도·목표 심도에 (1 + ε), ε ∈ [-폭, +폭)(0 이상 1 미만).")]
+        [SerializeField] double combatNoise = 0.25;
+
+        [Tooltip("거짓 소문 비율. 소문은 공개되지만 이 확률로 효과가 등록되지 않는다(0~1).")]
+        [SerializeField] double rumourFalseRate = 0.1;
 
 
         [Header("R&D")]
@@ -277,7 +299,7 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("레버리지 수량 상한 산출용 평균 원정 결과 배율(유효 0.4~1.5).")]
         [SerializeField] double futuresExpectedM = 0.85;
 
-        [Tooltip("기대 쿼터 누적량 중 계약 가능 비율(유효 0.1~1.0).")]
+        [Tooltip("기대 길드 매입 누적량 중 계약 가능 비율(유효 0.1~1.0).")]
         [SerializeField] double futuresLevCapRatio = 0.8;
 
         [Tooltip("리버스 1건이 묶을 수 있는 상단 가용 금고 비율(유효 0.05~1.0).")]
@@ -316,7 +338,6 @@ namespace InfiniteSupplyDungeon.Data
 
         // 길드·시장
         public double GuildWeightFloor => guildWeightFloor;
-        public double GuildQuotaRatio => guildQuotaRatio;
         public int MagicPegValue => magicPegValue;
         public double MLife => mLife;
 
@@ -337,6 +358,15 @@ namespace InfiniteSupplyDungeon.Data
 
         // 기타
         public double InitialConsumptionRate => initialConsumptionRate;
+
+        // 경제 개편
+        public double GuildStockRatio => guildStockRatio;
+        public int RationStockDays => rationStockDays;
+        public double PriceCurveK => priceCurveK;
+        public double AdventurerMoneyShare => adventurerMoneyShare;
+        public double ManaStonePerCapita => manaStonePerCapita;
+        public double CombatNoise => combatNoise;
+        public double RumourFalseRate => rumourFalseRate;
 
         // R&D 연구소
         public int RndWarehouseBaseCost => rndWarehouseBaseCost;

@@ -191,7 +191,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Snapshots_show_the_state_from_before_the_night_until_the_morning_reveals_the_raid()
         {
-            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
+            // 소지금 100G라 습격 뒤 수리비(500G)를 못 낸다 — 창고가 손상된 채 아침 보고가 공개되는 경로를 본다.
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided(100));
             var s = rig.Session;
             rig.Sim.Shop.AddToWarehouse(ItemId.IronSword, 30);
             rig.Sim.Shop.AddToWarehouse(ItemId.Potion, 10);
@@ -257,21 +258,22 @@ namespace InfiniteSupplyDungeon.Tests.Session
         [Test]
         public void Upgrade_board_reports_the_repair_row_and_RepairWarehouse_charges_exactly_that()
         {
-            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided(300));
             var s = rig.Session;
             var board = s.Upgrades;
             Assert.IsFalse(board.Repair.Damaged, "1일 차에는 손상이 없다");
-            Assert.AreEqual(200, board.Repair.Cost, "RepairFeeBase 200 x 창고 레벨 1");
-            Assert.IsTrue(board.Repair.CanAfford);
+            Assert.AreEqual(500, board.Repair.Cost, "RepairFeeBase 10 x 창고 기본 용량 50");
+            Assert.IsFalse(board.Repair.CanAfford, "소지금 300G < 500G");
             Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
 
-            // 환경 피로도가 큰 세계(Raided)의 1일 차 원정은 실패하고 반드시 습격당한다 → 둘째 날 아침 창고가 손상돼 있다.
+            // 환경 피로도가 큰 세계(Raided)의 1일 차 원정은 실패하고 반드시 습격당한다 → 수리비를 못 내 둘째 날 아침 창고가 손상돼 있다.
             SessionTestFactory.FinishDay(s);
             Assert.IsTrue(s.Upgrades.Repair.Damaged);
             Assert.AreEqual(rig.Sim.Shop.RepairCost, s.Upgrades.Repair.Cost);
+            rig.Sim.Shop.Earn(800); // 테스트 설정: 외부에서 돈이 생겼다
             long gold = s.Shop.Gold;
             Assert.IsTrue(s.RepairWarehouse().Ok);
-            Assert.AreEqual(gold - 200, s.Shop.Gold);
+            Assert.AreEqual(gold - 500, s.Shop.Gold);
             Assert.IsFalse(s.Upgrades.Repair.Damaged, "수리는 즉시 반영된다");
             Assert.IsFalse(s.Shop.Warehouse.Damaged);
             Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);

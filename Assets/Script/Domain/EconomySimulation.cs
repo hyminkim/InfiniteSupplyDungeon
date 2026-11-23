@@ -24,25 +24,24 @@ namespace InfiniteSupplyDungeon.Domain
     /// 흐름: <see cref="Initialize"/>(1일 차 아침, §2.3) → [매입·가공·진열] → <see cref="OpenBusiness"/>(⑦~⑨) → [창고 정리] →
     /// <see cref="EndDay"/>(⑩~⑪, Day++, 다음 날 아침 ①~④⑤) → ...
     ///
-    /// 난수 규율(결정성): 난수는 <see cref="EndDay"/>에서만 뽑는다. 순서는 (1) 철검 EquippedWeapon개 각각 NextDouble 1회,
-    /// (2) 갑옷 EquippedArmor개 각각 1회, (3) 원정이 실패이고 0 &lt; P_raid &lt; 1일 때만 습격 판정 NextDouble 1회 — <see cref="PostExpedition.Resolve"/>의 순서 그대로다.
-    /// 플레이어 명령과 <see cref="OpenBusiness"/>와 아침 처리는 난수를 쓰지 않는다. 그래서 같은 시드 + 같은 명령열이면 시세·결과가 항상 같다.
+    /// 난수 규율(결정성): 난수는 <see cref="EndDay"/>에서만 뽑는다. 순서는 (0) 전투 노이즈 ε NextDouble 1회(CombatNoise가 0이어도 항상 뽑는다),
+    /// (1) 철검 EquippedWeapon개 각각 NextDouble 1회, (2) 갑옷 EquippedArmor개 각각 1회, (3) 원정이 실패이고 0 &lt; P_raid &lt; 1일 때만 습격 판정 NextDouble 1회
+    /// — (1)~(3)은 <see cref="PostExpedition.Resolve"/>의 순서 그대로다. 이어서 다음 날 아침 사건 레이어가 [발생 수, 사건·소문 선택, 거짓 소문 판정]을 뽑는다
+    /// (<see cref="EventDirector"/> 주석). 플레이어 명령과 <see cref="OpenBusiness"/>와 아침 처리는 난수를 쓰지 않는다. 그래서 같은 시드 + 같은 명령열이면 시세·결과가 항상 같다.
     ///
     /// 통화 원장(§1.2, §5.10): 새 통화가 생기는 곳은 길드의 마석 왕국 납품(<see cref="MagicIssuedTotal"/>) 한 곳, 사라지는 곳은 수리비·유지비뿐이다.
     /// 그 밖의 모든 이동(매입·판매·길드 매입)은 Shop.Gold / Guild.Gold / Adventurers.Cash 사이의 이동이라
     /// <see cref="TotalGold"/> == <see cref="ExpectedTotalGold"/>가 모든 명령 뒤에 성립해야 한다. 사건 즉시형(골드 증감)은 이번 빌드 범위가 아니다.
     ///
-    /// 시차 체인(§2.4): 원재료 시세(②)는 전일 완제품 시세(PrevProductPrice)와 전일 원재료 소화율을, 완제품 시세(④)는 당일 원재료 시세와 전일 완제품 소화율을 읽는다.
-    /// PrevXxx 저장은 ⑨(영업 개시 끝)에서 한다.
-    ///
-    /// 판단(명세 모호 — "어느 D인가"): 명세 §5.1은 Supply_value의 D를 "원정을 수행한 당일 위험도 D_t(갱신 전 값)"로 못박았다. 그래서 ①의 Supply_value는
-    /// 갱신 전 D_t로 구해 ②의 P_min(= Base × Cost_total / Supply_value)에도 그대로 쓰인다. 반면 §5.4의 P_max 위험도 항(1 + (D−100)/200 × 2)과 §5.2의 N은
-    /// "오늘의 시장 상태"를 묘사하는 입력이라 갱신 후 D_{t+1}, N_{t+1}(= 새 날의 Dungeon.Danger, Adventurers.Population)을 쓴다.
-    /// 이렇게 읽어야 1일 차(D0)에서 2일 차로 넘어갈 때 완제품 시세 상한이 새 날의 위험도를 반영하고, 대성공(D 하락)·실패(D 상승)가 이튿날 시세에 즉시 보인다는
-    /// §5.1 설계 의도("익일 장비 시세가 디플레이션")와 맞는다. 되돌리려면 StartNextMorning의 danger 인자만 바꾸면 된다.
+    /// 시세(경제 개편: 수요곡선): 아침 ① 채굴과 ③-1 레버리지 만기가 끝난 뒤 ④에서 원재료·완제품 시세를 한꺼번에 고시한다(<see cref="QuotePrices"/>).
+    /// 가격 = 기초가 × 구매력 지수 × exp(−k × (공급/필요량 − 1))이고, 구매력 지수는 시세를 매기기 직전의 잔고(모험가 현금 / 길드·플레이어 금고)로 구한다.
+    /// 지수의 기준 T0(<see cref="PurchasingPowerBase"/>)는 개시 시점의 1인당 전체 통화다. 소화율 PrevXxxCR은 길드 매입 가중치용 기록으로만 남는다.
     ///
     /// 사건·소문 선정(⑤)은 <see cref="EventDirector"/>(선택 주입)가 맡는다. <see cref="SelectEventsAndRumours"/>가 ④ 바로 뒤에서 부르고, 1일 차는 선정 대신 고정 사건 EVT-000을 공시한다(§2.3).
-/// 효과 시점(§5.12-3): ⑤에서 등록된 기간 L의 효과는 그날의 ⑦⑧⑩⑪, 이튿날 ①~④와 영업·야간까지, L일째 되는 날 ①~④까지 적용되고 그날 ⑤ 차감에서 사라진다(①은 ⑤보다 앞서므로 발생일의 ①에는 적용되지 않는다).
+    /// 효과 시점(경제 개편): ⑤에서 뽑은 기간 L의 효과는 그날에는 적용되지 않고(소문만 돈다), 이튿날 아침 ①부터 L일 동안(t+1 ~ t+L) 아침·영업·야간에 적용된다.
+    /// 아침 처리 맨 앞에서 <see cref="EventDirector.BeginMorning"/>이 기간을 차감하고 대기 효과를 켠다. 거짓 소문이면 효과가 등록되지 않는다.
+    /// 경제 개편 요약: 길드는 선배정 없이 영업(⑦) 뒤에 플레이어가 사고 남은 원재료 중 목표 재고에 필요한 만큼(마석은 전량)만 사고(<see cref="RunGuildRawPurchase"/>),
+    /// 목표 재고까지만 가공하며 남은 원재료는 길드 재고에 보관한다. 습격 뒤 수리는 밤에 자동 결제되며 돈이 모자라면 패배(<see cref="IsDefeated"/>)다.
     /// 판단(명세 공백): 결산 단계(Settlement)에서도 창고→매대 이동(SetCounter)을 허용한다 — §5.7-2 창고 정리의 1단계가 "매대 이동"이기 때문이다.
     /// 매입과 작업장 투입은 Trading 전용이다.
     ///
@@ -53,10 +52,9 @@ namespace InfiniteSupplyDungeon.Domain
         readonly Random rng;
         readonly EventDirector events;
 
-        // 시세와 시차 체인 상태(§4.3.3).
+        // 시세와 소화율 상태(§4.3.3).
         int[] currentRawPrice;          // CurrentRawPrice
         int[] currentProductPrice;      // CurrentProductPrice
-        int[] prevProductPrice;         // PrevProductPrice (⑨에서 저장)
         double[] prevRawCR;             // PrevRawCR
         double[] prevProductCR;         // PrevProductCR
         int[] yesterdayRawPrice;        // 시세표 Delta 계산용(어제의 원재료 시세). 1일 차는 null.
@@ -69,7 +67,6 @@ namespace InfiniteSupplyDungeon.Domain
         MiningResult mining;
         readonly int[] boughtByPlayer = new int[ItemIds.Count];
         int[] qtyGuildToday = new int[ItemIds.Count];
-        int foodBoughtToday;            // ⑦에서 모험가가 산 식량 = 원정 식량 충족의 근거(§5.8)
 
         bool initialized;
         DailyQuote quote;
@@ -81,6 +78,9 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary><see cref="Initialize"/>(1일 차 아침)를 이미 불렀는가. Session이 "이미 시작한 시뮬레이션인가"를 가리는 데 쓴다.
         public bool IsInitialized => initialized;
+
+        /// <summary>습격을 맞고도 수리비를 못 내 패배했는가. 한 번 참이 되면 되돌아가지 않는다(게임 오버 UI는 아직 없어 명령을 막지는 않는다).</summary>
+        public bool IsDefeated { get; private set; }
 
         public int Day { get; private set; } = 1;
         public DayStage Stage { get; private set; } = DayStage.Trading;
@@ -130,6 +130,9 @@ namespace InfiniteSupplyDungeon.Domain
         public IReadOnlyList<double> PrevRawCR => prevRawCR;
         /// <summary>전일 완제품 소화율 PrevProductCR(ItemId 인덱스). 개발·시뮬레이션 전용 읽기 창구.</summary>
         public IReadOnlyList<double> PrevProductCR => prevProductCR;
+
+        /// <summary>T0 — 구매력 지수의 기준. 개시 시점(시작 재고 지급 직후)의 1인당 전체 통화 = (모험가 현금 + 길드 + 플레이어) / N. 한 번 굳으면 바뀌지 않는다.</summary>
+        public double PurchasingPowerBase { get; private set; }
 
         /// <summary>플레이어 + 길드 + 모험가 + 선물 거래 증거금 보관액(만기 전까지 어느 주머니에도 없는 돈). 예치금은 길드 금고 안에 있어 따로 더하지 않는다.</summary>
         public long TotalGold => Shop.Gold + Guild.Gold + Adventurers.Cash + Futures.MarginHeld;
@@ -191,9 +194,9 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 1일 차 아침 (§2.3) ───────────────────────────────────
 
         /// <summary>
-        /// 1일 차 아침: 원정 결과 없이 Supply_value = α × D0, 길드 쿼터 분리(이월 0), 원재료·완제품 시세 = BasePrice,
-        /// ③ 길드 쿼터 매입(전일 ProductCR 대신 InitialConsumptionRate 가중)과 마석 납품. 사건 선정(⑤)은 생략하고 고정 사건 EVT-000·소문 RUM-000을 공시한다.
-        /// 한 번만 부를 수 있다.
+        /// 1일 차 아침: 원정 결과 없이 Supply_value = α × D0(이월 0, 전량 시장 물량), 원재료·완제품 시세는 다른 날과 같은 수요곡선으로 고시(T0 확정 포함),
+        /// 플레이어 창고에 시작 재고(InitialPlayerStock) 지급. 길드 매입은 영업 뒤라 1일 차 아침에는 없다.
+        /// 사건 선정(⑤)은 생략하고 고정 사건 EVT-000·소문 RUM-000을 공시한다. 한 번만 부를 수 있다.
         /// </summary>
         public void Initialize()
         {
@@ -203,23 +206,25 @@ namespace InfiniteSupplyDungeon.Domain
             prevRawCR = FilledCR(p.InitialConsumptionRate);
             prevProductCR = FilledCR(p.InitialConsumptionRate);
 
+            // 플레이어 시작 재고: 첫날부터 팔 물건이 있어야 영업이 성립한다.
+            foreach (var product in ItemIds.Products)
+                if (p.InitialPlayerStock[(int)product] > 0) Shop.AddToWarehouse(product, p.InitialPlayerStock[(int)product]);
+
             // ① 채굴 입고 — 1일 차 특례: Supply_value = α × D0 (이월 0).
             mining = MiningModel.Compute(MiningModel.Day1SupplyValue(p), p, Guild.BacklogArray, Effects);
 
-            // ② 원재료 시세 — 1일 차 특례: BasePrice.
-            currentRawPrice = RawPriceModel.Day1Prices(p);
+            // ② 원재료 시세는 ③-1 뒤 ④에서 한꺼번에 고시한다(QuotePrices).
 
-            // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월.
+            // ③ 길드 원재료 매입은 영업(⑦) 뒤로 옮겼다(RunGuildRawPurchase). 여기서는 만기 기록만 비운다.
             Futures.ClearSettlements();
-            RunGuildQuotaPurchase();
 
             // ③-1 레버리지 만기 처리 — 1일 차 아침엔 계약이 없어 아무 일도 없다.
             RunLeverageMaturity();
 
-            // ④ 완제품 시세 — 1일 차 특례: BasePrice. 2일 차 계산의 PrevProductPrice도 이 값이다(§4.3.3).
+            // ④ 시세 고시 — 1일 차도 같은 수요곡선을 쓴다. T0는 시작 재고를 준 직후의 잔고로 굳힌다.
             baseValueToday = ResearchModel.EffectiveBaseValues(Research, p);
-            currentProductPrice = ProductPriceModel.Day1Prices(p, baseValueToday);
-            prevProductPrice = (int[])currentProductPrice.Clone();
+            PurchasingPowerBase = (Adventurers.Cash + Guild.Gold + Shop.Gold) / (double)EngineMath.PopulationFloor(Adventurers.Population);
+            QuotePrices();
 
             // ⑤ 사건·소문 선정 — 1일 차는 생략하고 EVT-000/RUM-000을 고정 공시한다(§2.3).
             events?.StartDay1();
@@ -238,7 +243,7 @@ namespace InfiniteSupplyDungeon.Domain
             if (gate != DomainError.None) return gate;
             if (!ItemIds.IsMaterial(raw)) return DomainError.NotAMaterial;
             if (quantity <= 0) return DomainError.InvalidQuantity;
-            if (quantity > RemainingMarketSupplyOf(raw)) return DomainError.QuotaExceeded;
+            if (quantity > RemainingMarketSupplyOf(raw)) return DomainError.MarketSupplyExceeded;
             return Shop.CanBuy(raw, quantity, currentRawPrice[(int)raw]);
         }
 
@@ -381,7 +386,7 @@ namespace InfiniteSupplyDungeon.Domain
             foreach (var product in ItemIds.Products) playerSupply[(int)product] = Shop.CounterOf(product);
 
             var market = MarketClearing.Clear(p, Adventurers.Population, Adventurers.EquippedWeapons, Adventurers.EquippedArmors,
-                Adventurers.HeldPotion, Adventurers.Cash, currentProductPrice, playerSupply, Guild.ProductStockArray, prevProductCR);
+                Adventurers.HeldPotion, Adventurers.HeldRations, Adventurers.Cash, currentProductPrice, playerSupply, Guild.ProductStockArray, prevProductCR);
 
             foreach (var product in ItemIds.Products)
             {
@@ -393,12 +398,24 @@ namespace InfiniteSupplyDungeon.Domain
             Adventurers.Spend(market.TotalRevenue);
             Adventurers.AddEquipment(market.Sold(ItemId.IronSword), market.Sold(ItemId.LeatherArmor));
             Adventurers.AddPotions(market.Sold(ItemId.Potion));
-            foodBoughtToday = market.Sold(ItemId.Rations); // 식량은 소모품 — 원정 식량 충족률의 근거로 오늘만 기억한다.
+            Adventurers.AddRations(market.Sold(ItemId.Rations)); // 식량은 쌓아 두었다가 밤에 인구만큼 소모된다.
+
+            // 길드 목표 재고: 오늘 수요(식량은 인구) × GuildStockRatio × E^output. 매입 필요량과 가공량이 같은 목표를 본다.
+            var targetStock = new int[ItemIds.Count];
+            foreach (var product in ItemIds.Products)
+            {
+                int j = (int)product;
+                int baseAmount = product == ItemId.Rations ? EngineMath.PopulationFloor(Adventurers.Population) : market.Demand[j];
+                double eOutput = EngineMath.NonNegative(Effects.GuildOutput(Recipes.MaterialOf(product)));
+                targetStock[j] = EngineMath.FloorQty(baseAmount * p.GuildStockRatio * eOutput);
+            }
+
+            // ⑦-1 길드 원재료 매입: 플레이어가 사고 남은 시장 물량 중 목표 재고에 필요한 만큼(마석은 전량)을, 오늘 판매 수입이 들어온 금고로 산다.
+            RunGuildRawPurchase(targetStock);
 
             // ⑧ 가공품 입고(플레이어·길드) → 창고 유지비. 창고 초과 정리는 Settlement 단계에서 플레이어가 한다(CanEndDay).
             var playerCrafted = Shop.Craft(Recipes);
-
-            var guildCrafting = GuildCrafting.Craft(Recipes, Guild.RawStockArray, Effects);
+            var guildCrafting = GuildCrafting.Craft(Recipes, Guild.RawStockArray, Guild.ProductStockArray, targetStock, Effects);
             Guild.ApplyCrafting(guildCrafting.Products, guildCrafting.RawLeftover);
             // 리버스 인도품은 상단 가공품과 함께 ⑧에서 길드 재고로 합쳐진다 — 다음 날 결산부터 공급에 들어간다(선물 거래 §4.3).
             foreach (var product in ItemIds.Products)
@@ -421,7 +438,6 @@ namespace InfiniteSupplyDungeon.Domain
                 int i = (int)raw;
                 prevRawCR[i] = RawPriceModel.RawCR(boughtByPlayer[i], qtyGuildToday[i], mining.Avail[i], prevRawCR[i]);
             }
-            prevProductPrice = (int[])currentProductPrice.Clone();
 
             Stage = DayStage.Settlement;
             quoteDirty = true;
@@ -451,22 +467,41 @@ namespace InfiniteSupplyDungeon.Domain
             double dangerBefore = Dungeon.Danger; // D_t — 갱신 전 값(§5.1: Supply_value 기준)
             double populationBefore = Adventurers.Population;
 
-            // ⑩ 원정 진격: 장비·오늘 산 식량·보유 포션으로 시뮬레이션한다(난수 없음).
+            // ⑩ 원정 진격: 장비·보유 식량·보유 포션으로 시뮬레이션한다. 이 밤의 첫 난수는 전투 노이즈 ε다(CombatNoise가 0이어도 항상 뽑는다).
+            double eps = (2 * rng.NextDouble() - 1) * p.CombatNoise;
             var expedition = ExpeditionSimulator.SimulateFromEquipment(p, dangerBefore, populationBefore,
-                Adventurers.EquippedWeapons, Adventurers.EquippedArmors, foodBoughtToday, Adventurers.HeldPotion, Effects.Fatigue(),
+                Adventurers.EquippedWeapons, Adventurers.EquippedArmors, Adventurers.HeldRations, Adventurers.HeldPotion, Effects.Fatigue(),
                 ResearchModel.AtkPerSword(Research.LevelOf(ResearchId.Weapon), p),
                 ResearchModel.DefPerArmor(Research.LevelOf(ResearchId.Armor), p),
-                ResearchModel.PotionHeal(Research.LevelOf(ResearchId.Potion), p));
+                ResearchModel.PotionHeal(Research.LevelOf(ResearchId.Potion), p),
+                eps);
             Adventurers.UsePotions(expedition.PotionsUsed);
-            foodBoughtToday = 0; // 식량은 출정 시 100% 소모된다(§5.9-1).
+            // 식량은 인구 1명당 1개씩 소모된다(충족률은 시뮬레이터가 보유량 / N으로 1에서 자른다). 모자라면 있는 만큼만 쓴다.
+            Adventurers.UseRations(Math.Min(Adventurers.HeldRations, EngineMath.PopulationFloor(populationBefore)));
 
             // ⑪ 원정 후처리: 철검 파손 → 갑옷 파손 → 습격 판정(난수는 이 순서로만 소비) → 위험도·인구.
             var post = PostExpedition.Resolve(p, expedition.Grade, expedition.Progress, Adventurers.EquippedWeapons,
                 Adventurers.EquippedArmors, dangerBefore, populationBefore, rng, Effects);
             Adventurers.Break(post.BrokenWeapons, post.BrokenArmors);
 
+            // 습격 직후 수리: 돈이 있으면 즉시 자동 결제(소멸), 모자라면 패배하고 창고는 손상된 채 남는다.
             RaidLoss raidLoss = default;
-            if (post.Raid) raidLoss = Shop.Raid();
+            long repairPaid = 0;
+            bool defeatedTonight = false;
+            if (post.Raid)
+            {
+                raidLoss = Shop.Raid();
+                if (Shop.CanRepair() == DomainError.None)
+                {
+                    repairPaid = Shop.Repair();
+                    RepairSpentTotal += repairPaid;
+                }
+                else
+                {
+                    IsDefeated = true;
+                    defeatedTonight = true;
+                }
+            }
 
             Dungeon.ApplyNight(expedition.Grade, expedition.Progress, post.NextDanger);
             Adventurers.SetPopulation(post.NextPopulation);
@@ -477,7 +512,8 @@ namespace InfiniteSupplyDungeon.Domain
             var night = new NightResult(dayDone, expedition.Grade, expedition.Depth, expedition.Progress, expedition.Turns,
                 expedition.PotionsUsed, post.BrokenWeapons, post.BrokenArmors, post.Raid, raidLoss,
                 post.NextPopulation - populationBefore, dangerBefore, post.NextDanger,
-                expedition.StartStamina, expedition.MaxStamina, expedition.TargetDepth, expedition.TurnLog);
+                expedition.StartStamina, expedition.MaxStamina, expedition.TargetDepth, expedition.TurnLog,
+                repairPaid, defeatedTonight);
             LastNight = night;
 
             StartNextMorning(MiningModel.SupplyValue(dangerBefore, p));
@@ -500,22 +536,22 @@ namespace InfiniteSupplyDungeon.Domain
             // 하루 단위 기록 초기화.
             Array.Clear(boughtByPlayer, 0, boughtByPlayer.Length);
 
-            // ① 채굴 입고: 전날 밤 결과로 산출한 Supply_value(갱신 전 D_t 기준) + 길드 미매입 이월분으로 쿼터를 분리한다.
+            // ⑤-0 사건 기간 차감·대기 효과 개시: 어제 뽑은 효과가 오늘 ①부터 켜지도록 ①보다 먼저 부른다.
+            events?.BeginMorning();
+
+            // ① 채굴 입고: 전날 밤 결과로 산출한 Supply_value(갱신 전 D_t 기준) + 길드가 어제 못 산 원재료 이월분을 전량 시장 물량으로 낸다.
             mining = MiningModel.Compute(supplyValue, p, Guild.BacklogArray, Effects);
 
-            // ② 원재료 시세: 전일 완제품 시세 + 전일 원재료 소화율 + Supply_value + 오늘의 N. (시차 체인 §2.4)
-            currentRawPrice = RawPriceModel.Compute(p, Recipes, supplyValue, Adventurers.Population, prevProductPrice, prevRawCR);
+            // ② 원재료 시세는 ④에서 완제품 시세와 함께 고시한다(③-1 뒤의 잔고로 지수를 구해야 하므로).
 
-            // ③ 길드 쿼터 매입·마석 왕국 납품·미매입 이월. (어제 영수증이 읽은 만기 기록은 여기서 비운다.)
+            // ③ 길드 원재료 매입은 영업(⑦) 뒤로 옮겼다. (어제 영수증이 읽은 만기 기록은 여기서 비운다.)
             Futures.ClearSettlements();
-            RunGuildQuotaPurchase();
 
             // ③-1 레버리지 만기 처리(선물 거래 §7.1): 인도 / 취소 / 상단 물량 부족 시 선택 대기.
             RunLeverageMaturity();
 
-            // ④ 완제품 시세: 당일 원재료 시세 + 전일 완제품 소화율 + 갱신 후 D + ③ 이후의 MarketCash + N. (판단: 클래스 주석 참조)
-            currentProductPrice = ProductPriceModel.Compute(p, Recipes, currentRawPrice, prevProductCR, Dungeon.Danger,
-                Adventurers.Cash, Adventurers.Population, baseValueToday);
+            // ④ 시세 고시: 오늘 수요·공급과 ③-1 뒤의 잔고로 원재료·완제품·마석 시세를 한꺼번에 매긴다.
+            QuotePrices();
 
             // ⑤ 사건·소문 선정.
             SelectEventsAndRumours();
@@ -524,13 +560,35 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         /// <summary>
-        /// ⑤ 사건·소문 선정 훅(명세 §5.11, §5.12): 기간 차감·만료 제거 → 발생 수 추첨 → 사건 선택(소문 중복 탈락) → 소문 공시.
+        /// ④ 수요곡선 시세 고시. 오늘 완제품 수요(식량 비축 규칙 포함), 상인 재고(길드 + 플레이어 창고 + 매대), 시장 원재료 물량, 현재 잔고로 만든 두 지수를 읽어
+        /// currentRawPrice·currentProductPrice를 정한다. 난수를 쓰지 않는다.
+        /// </summary>
+        void QuotePrices()
+        {
+            var p = Parameters;
+            var need = MarketClearing.Demands(Adventurers.Population, Adventurers.EquippedWeapons, Adventurers.EquippedArmors,
+                Adventurers.HeldPotion, Adventurers.HeldRations, p.RationStockDays);
+
+            var merchantStock = new int[ItemIds.Count];
+            foreach (var product in ItemIds.Products)
+                merchantStock[(int)product] = Guild.ProductStockArray[(int)product] + Shop.WarehouseOf(product) + Shop.CounterOf(product);
+
+            double adventurerIndex = ProductPriceModel.AdventurerIndex(Adventurers.Cash, Adventurers.Population, PurchasingPowerBase, p.AdventurerMoneyShare);
+            double merchantIndex = RawPriceModel.MerchantIndex(Guild.Gold + Shop.Gold, Adventurers.Population, PurchasingPowerBase, p.AdventurerMoneyShare);
+
+            currentRawPrice = RawPriceModel.Compute(p, Recipes, mining.Market, need, merchantIndex, Adventurers.Population);
+            currentProductPrice = ProductPriceModel.Compute(p, baseValueToday, need, merchantStock, adventurerIndex);
+        }
+
+        /// <summary>
+        /// ⑤ 사건·소문 선정 훅(명세 §5.11, §5.12): 발생 수 추첨 → 사건 선택(소문 중복 탈락) → 소문 공시 → 효과 대기 등록(거짓 소문 제외).
+        /// 기간 차감은 아침 맨 앞의 <see cref="EventDirector.BeginMorning"/>이 한다.
         /// <see cref="EventDirector.Advance"/>가 맡는다(이 클래스의 EndDay 안에서 불리므로 "난수는 EndDay에서만" 규율은 유지된다).
         /// 사건 레이어가 없으면 아무 일도 하지 않는다. 2일 차 이후 아침에만 불린다(1일 차는 §2.3 특례로 생략). ④ 이후라 Day, 갱신된 D를 쓴다.
         /// </summary>
         void SelectEventsAndRumours()
         {
-            events?.Advance(Day, Dungeon.Danger, rng);
+            events?.Advance(Day, Dungeon.Danger, rng, Parameters.RumourFalseRate);
         }
 
         // ── 선물 거래 (선물 거래 시스템 v1.0) ─────────────────────
@@ -669,9 +727,9 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         /// <summary>
-        /// ③ 안: 진행 중(Open/Extended)인 레버리지 품목은 오늘 쿼터 매입분을 가공 대상에서 빼 <see cref="FuturesBook.Reserve"/>에 적립한다.
+        /// 영업 후 길드 매입 직후: 진행 중(Open/Extended)인 레버리지 품목은 오늘 길드 매입분을 가공 대상에서 빼 <see cref="FuturesBook.Reserve"/>에 적립한다.
         /// 적립량은 min(오늘 실제 매입량, Q − 적립량)이고, Q를 넘는 잔량은 길드 원재료 재고에 남아 ⑧에서 가공된다.
-        /// 계약을 맺은 날은 ⑥이 ③보다 뒤라서 다음 날 아침부터 적립이 시작된다. 선택 대기 중인 계약은 적립하지 않는다.
+        /// 길드 매입이 ⑥ 이후로 옮겨져 계약을 맺은 날부터 적립이 시작된다. 선택 대기 중인 계약은 적립하지 않는다.
         /// </summary>
         void AccumulateLeverageReserve()
         {
@@ -795,19 +853,35 @@ namespace InfiniteSupplyDungeon.Domain
         // ── 공통 ─────────────────────────────────────────────────
 
         /// <summary>
-        /// ③ 길드 쿼터 매입을 실행해 상태에 반영한다: 길드 금고 → 모험가 자금(MarketCash)으로 매입 대금 이동, 마석 납품 대금 발행(길드 금고),
-        /// 마석 외 원재료는 길드 원재료 재고로 입고, 못 산 잔량은 이월.
-        /// 예산은 시작 시점의 길드 금고만이다(<see cref="GuildPurchaseModel"/> 판단). 가중치는 전일 완제품 소화율이다.
+        /// ⑦-1 길드 원재료 매입을 실행해 상태에 반영한다: 플레이어가 사고 남은 시장 물량 중 목표 재고에 필요한 만큼(마석은 전량)을 길드 금고 → 모험가 자금(MarketCash)으로 대금을 옮기며 사고,
+        /// 마석 납품 대금 발행(길드 금고), 마석 외 원재료는 길드 원재료 재고로 입고, 안 산 잔량은 이월(내일 시장 물량에 다시 합산).
+        /// 필요량 need_i = max(0, ⌈max(0, 목표_j − 길드 완제품 재고_j) / OutputCount⌉ × InputCount − 길드 원재료 재고_i).
+        /// 예산은 호출 시점의 길드 금고(오늘 완제품 판매 수입 포함)다(<see cref="GuildPurchaseModel"/> 판단). 가중치는 전일 완제품 소화율이다.
         /// </summary>
-        void RunGuildQuotaPurchase()
+        void RunGuildRawPurchase(int[] targetStock)
         {
+            var leftover = new int[ItemIds.Count];
+            foreach (var raw in ItemIds.Materials)
+                leftover[(int)raw] = Math.Max(0, mining.Market[(int)raw] - boughtByPlayer[(int)raw]);
+
+            var need = new int[ItemIds.Count];
+            foreach (var raw in ItemIds.Materials)
+            {
+                if (!Recipes.HasRecipeFor(raw)) continue;
+                var r = Recipes.OfMaterial(raw);
+                int lack = Math.Max(0, targetStock[(int)r.Product] - Guild.ProductStockArray[(int)r.Product]);
+                long batches = (long)Math.Ceiling(lack / (double)r.OutputCount);
+                need[(int)raw] = (int)Math.Max(0, batches * r.InputCount - Guild.RawStockArray[(int)raw]);
+            }
+
             // 리버스 예치금은 금고 안의 예약액이라 매입 예산에서 뺀다(선물 거래 §6-5: max(0, GuildGold − Escrow)).
             long budget = Math.Max(0, Guild.Gold - Futures.Escrow);
-            var purchase = GuildPurchaseModel.Purchase(Parameters, Recipes, mining.Quota, currentRawPrice, budget, prevProductCR);
+            var purchase = GuildPurchaseModel.Purchase(Parameters, Recipes, leftover, currentRawPrice, budget, need, prevProductCR);
 
+            // 마석은 사는 즉시 같은 값으로 왕국에 납품되므로 납품 수입을 먼저 넣는다(금고가 모자라도 마석 대금은 막히지 않는다).
+            Guild.Earn(purchase.MagicDelivery);
             Guild.Spend(purchase.Spend);
             Adventurers.Earn(purchase.Spend);
-            Guild.Earn(purchase.MagicDelivery);
             MagicIssuedTotal += purchase.MagicDelivery;
 
             foreach (var raw in ItemIds.Materials)

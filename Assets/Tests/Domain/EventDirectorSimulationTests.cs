@@ -26,9 +26,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         static EconomySimulation SimWith(EventDirector director)
         {
-            var sim = new EconomySimulation(DomainTestFactory.Params(), new Random(Seed), null, null, director);
+            var sim = new EconomySimulation(NoFalseRumours(), new Random(Seed), null, null, director);
             sim.Initialize();
             return sim;
+        }
+
+        // 거짓 소문(기본 10%)은 효과 등록을 건너뛰어 이 파일의 훅 검증을 흔드니 끈다.
+        static SimulationParameters NoFalseRumours()
+        {
+            var p = new SimulationParameters { RumourFalseRate = 0 };
+            p.Validate();
+            return p;
         }
 
         static int FloorQty(double x) => (int)Math.Floor(x + 1e-9);
@@ -127,7 +135,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         // ── §5.12-3 적용 기간 표: L = 2 ──────────────────────────
 
         [Test]
-        public void Duration_TwoDays_ReachesTheMorningOfDayTPlus2_AndNoFurther()
+        public void Duration_TwoDays_AppliesFromTheNextDay_ForExactlyTwoDays()
         {
             var test = SimWith(OneShot(2, (EffectKind.MiningYield, Item(ItemId.IronOre), -0.5)));
             var director = test.Events;
@@ -142,10 +150,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             }
 
             Assert.AreEqual(1.0, afterSelection[1], 1e-12, "1일 차 EVT-000 없음/효과 없음");
-            Assert.AreEqual(0.5, afterSelection[2], 1e-12, "t: 발생 직후 적용(⑦⑧⑩⑪)");
-            Assert.AreEqual(0.5, afterSelection[3], 1e-12, "t+1: 차감 후 남은 기간 1, 영업·야간까지 적용");
-            Assert.AreEqual(1.0, afterSelection[4], 1e-12, "t+2: 아침 ⑤ 차감에서 사라진다 -> 그날 ⑦⑧⑩⑪에는 없다");
-            Assert.AreEqual(1.0, afterSelection[5], 1e-12);
+            Assert.AreEqual(1.0, afterSelection[2], 1e-12, "t: 뽑은 날은 효과가 대기 중이라 ⑦⑧⑩⑪에 적용되지 않는다");
+            Assert.AreEqual(0.5, afterSelection[3], 1e-12, "t+1: 아침에 개시, 영업·야간까지 적용");
+            Assert.AreEqual(0.5, afterSelection[4], 1e-12, "t+2: 차감 후 남은 기간 1, 영업·야간까지 적용");
+            Assert.AreEqual(1.0, afterSelection[5], 1e-12, "t+3: 아침 차감에서 사라진다");
         }
 
         [Test]
@@ -178,22 +186,23 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         // ── 훅 5곳 ───────────────────────────────────────────────
 
         [Test]
-        public void Hook_QuotaRatio_RaisesTheGuildQuotaAndShrinksTheMarket()
+        public void Hook_GuildOutput_ScalesTheGuildTargetStock_ThroughTheEffectsInterface()
         {
-            var ctrl = SimWith(OneShot(2, (EffectKind.GuildQuotaRatio, Item(ItemId.IronOre), 0.0)));
-            var test = SimWith(OneShot(2, (EffectKind.GuildQuotaRatio, Item(ItemId.IronOre), 1.0))); // 쿼터율 0.5 -> 1.0
-            int iron = (int)ItemId.IronOre;
-            SimBots.IdleDay(ctrl);
-            SimBots.IdleDay(test);
-            SimBots.IdleDay(ctrl);
-            SimBots.IdleDay(test); // 3일 차 아침: 효과가 읽힌 첫 ①.
+            // 원재료가 넘치게(α 크게) 해서 길드 가공이 목표 재고에만 막히게 한 뒤, 철광석 계열(철검) 목표를 2배로 올리는 효과를 비교한다.
+            // 1일 차 길드 철검 재고는 전부 팔려 0이므로 필요량 = 목표 = ⌊수요 × GuildStockRatio × E^output⌋.
+            var rich = new SimulationParameters { RumourFalseRate = 0, CombatNoise = 0, SupplyValueAlpha = 2000.0, InitialGuildGold = 2_000_000_000L };
+            var fx = new StubEffects();
+            var ctrl = DomainTestFactory.Sim(1, rich, new StubEffects());
+            fx.OutputBy[(int)ItemId.IronOre] = 2.0;
+            var test = DomainTestFactory.Sim(1, rich, fx);
 
-            Assert.AreEqual(ctrl.TodayMining.Avail[iron], test.TodayMining.Avail[iron], "물량 자체는 같다");
-            Assert.Greater(ctrl.TodayMining.Market[iron], 0, "전제: 통제군에는 시장 물량이 있다");
-            Assert.Greater(test.TodayMining.Quota[iron], ctrl.TodayMining.Quota[iron]);
-            Assert.AreEqual(test.TodayMining.Avail[iron], test.TodayMining.Quota[iron], "쿼터 비율 100%: 전량이 길드 몫");
-            Assert.AreEqual(0, test.TodayMining.Market[iron]);
-            Assert.AreEqual(0, test.RemainingMarketSupplyOf(ItemId.IronOre), "플레이어 매입 가능량은 반대 방향으로 줄어든다");
+            var ctrlBusiness = ctrl.OpenBusiness();
+            var testBusiness = test.OpenBusiness();
+
+            int demand = ctrlBusiness.Market.Demand[(int)ItemId.IronSword];
+            Assert.AreEqual(demand, ctrlBusiness.GuildCrafted[ItemId.IronSword], "통제군: 목표 = 수요");
+            Assert.AreEqual(demand * 2, testBusiness.GuildCrafted[ItemId.IronSword], "목표 재고 ×2");
+            Assert.AreEqual(ctrlBusiness.GuildCrafted[ItemId.Potion], testBusiness.GuildCrafted[ItemId.Potion], "다른 품목은 그대로");
         }
 
         [Test]
@@ -204,11 +213,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             SimBots.IdleDay(ctrl);
             SimBots.IdleDay(test);
 
-            // 2일 차: 발생일의 야간(⑩)에 곧바로 적용된다.
+            // 2일 차에 뽑은 효과는 3일 차 아침부터 켜진다 — 2일 차 밤(⑩)에는 아직 없고 3일 차 밤에 적용된다.
+            SimBots.IdleDay(ctrl);
+            SimBots.IdleDay(test);
             var nightCtrl = SimBots.IdleDay(ctrl);
             var nightTest = SimBots.IdleDay(test);
 
-            Assert.AreEqual(2, nightTest.Day);
+            Assert.AreEqual(3, nightTest.Day);
             Assert.LessOrEqual(nightTest.Progress, nightCtrl.Progress);
             Assert.IsTrue(nightTest.Progress < nightCtrl.Progress || nightTest.PotionsUsed > nightCtrl.PotionsUsed || nightTest.Turns != nightCtrl.Turns,
                 $"피로도 ×51인데 원정이 그대로다 (진격률 {nightTest.Progress} vs {nightCtrl.Progress})");
@@ -221,6 +232,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var test = SimWith(OneShot(1, (EffectKind.EquipmentBreakRate, Item(ItemId.IronSword), 100.0))); // 0.08 × 101 -> 상한 1.0
             SimBots.IdleDay(ctrl);
             SimBots.IdleDay(test);
+            SimBots.IdleDay(ctrl);
+            SimBots.IdleDay(test); // 3일 차 아침에 효과가 켜진다
 
             var nightCtrl = IdleDayCapturing(ctrl, out int ctrlWeapons, out _);
             var nightTest = IdleDayCapturing(test, out int testWeapons, out _);
@@ -240,11 +253,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var test = SimWith(OneShot(1, up));
             SimBots.IdleDay(ctrl);
             SimBots.IdleDay(test);
-
             SimBots.IdleDay(ctrl);
             SimBots.IdleDay(test);
+            SimBots.IdleDay(ctrl);
+            SimBots.IdleDay(test); // 3일 차 영업(효과 켜진 첫 날)
 
-            Assert.AreEqual(2, test.LastBusiness.Day);
+            Assert.AreEqual(3, test.LastBusiness.Day);
             Assert.Greater(ctrl.LastBusiness.GuildCrafted.Total, 0, "전제: 길드가 오늘 가공한 것이 있다");
             Assert.Greater(test.LastBusiness.GuildCrafted.Total, ctrl.LastBusiness.GuildCrafted.Total);
         }
@@ -260,8 +274,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             {
                 (EffectKind.MiningYield, Item(ItemId.IronOre), -0.5),
                 (EffectKind.MiningYield, Item(ItemId.ManaStone), 1.0),
-                (EffectKind.GuildQuotaRatio, Item(ItemId.Herb), 0.8),
-                (EffectKind.GuildQuotaRatio, Item(ItemId.Leather), -1.0),
+                (EffectKind.GuildOutput, Item(ItemId.Herb), 0.8),
+                (EffectKind.GuildOutput, Item(ItemId.Leather), -1.0),
                 (EffectKind.EquipmentBreakRate, Item(ItemId.LeatherArmor), 3.0),
                 (EffectKind.ExpeditionFatigue, EffectTarget.OfScope(EffectScope.Expedition), 1.0),
                 (EffectKind.ProductInflow, Item(ItemId.Potion), 2.0),

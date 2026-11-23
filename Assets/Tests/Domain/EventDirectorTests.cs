@@ -45,6 +45,27 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             return (events.ToArray(), effects.ToArray(), rumours.ToArray());
         }
 
+        // 아침 한 번: 기간 차감·대기 효과 개시(BeginMorning) → 사건 선정(Advance). EconomySimulation.StartNextMorning과 같은 순서다.
+        internal static void Morn(EventDirector director, int day, double danger, Random rng, double falseRate = 0)
+        {
+            director.BeginMorning();
+            director.Advance(day, danger, rng, falseRate);
+        }
+
+        // 기간 1일짜리 사건이 "다음 선정 때 만료"되도록 아침을 두 번 굴린다(대기 → 개시 → 만료). 선정 규칙만 보는 테스트가 매일 풀이 가득 차 있다고 가정할 때 쓴다.
+        internal static void MornDaily(EventDirector director, int day, double danger, Random rng, double falseRate = 0)
+        {
+            director.BeginMorning();
+            Morn(director, day, danger, rng, falseRate);
+        }
+
+        // Morn 직후 대기 효과를 켠다 — "효과가 적용 중일 때의 배율"만 보고 싶은 테스트용.
+        internal static void MornActive(EventDirector director, int day, double danger, Random rng, double falseRate = 0)
+        {
+            Morn(director, day, danger, rng, falseRate);
+            director.BeginMorning();
+        }
+
         static bool Shares(RumourSpec[] rumours, string a, string b)
             => rumours.Any(r => r.LinkedEventIds.Contains(a) && r.LinkedEventIds.Contains(b));
 
@@ -63,7 +84,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             const int days = 20000;
             for (int d = 0; d < days; d++)
             {
-                director.Advance(2, 250, rng);
+                MornDaily(director, 2, 250, rng);
                 histogram[director.TodayEventIds.Count]++;
             }
 
@@ -80,7 +101,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var rng = new Random(1);
             for (int d = 0; d < 200; d++)
             {
-                director.Advance(2, 250, rng);
+                MornDaily(director, 2, 250, rng);
                 Assert.AreEqual(2, director.TodayEventIds.Count);
             }
         }
@@ -95,7 +116,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             for (int d = 0; d < 300; d++)
             {
                 int before = rng.Draws;
-                director.Advance(2, 250, rng);
+                MornDaily(director, 2, 250, rng);
                 Assert.AreEqual(1 + 2 * director.TodayEventIds.Count, rng.Draws - before, $"day {d}");
             }
         }
@@ -106,7 +127,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var director = Director(new EventSpec[0], new EffectSpec[0], new RumourSpec[0], 0, 0, 0, 1);
             var rng = new DrawCountingRandom(1);
 
-            director.Advance(2, 250, rng);
+            MornDaily(director, 2, 250, rng);
 
             Assert.AreEqual(1, rng.Draws);
             Assert.AreEqual(0, director.TodayEventIds.Count);
@@ -131,7 +152,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             for (int d = 2; d < 5002; d++)
             {
                 var before = director.ActiveEvents.Select(a => a.EventId).ToList();
-                director.Advance(d, 250, rng);
+                MornDaily(director, d, 250, rng);
 
                 var active = director.ActiveEvents.Select(a => a.EventId).ToList();
                 Assert.AreEqual(active.Count, active.Distinct().Count(), $"day {d}: 같은 사건이 둘 이상 적용 중");
@@ -160,7 +181,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             for (int d = 2; d < 2002; d++)
             {
-                director.Advance(d, 250, rng);
+                MornDaily(director, d, 250, rng);
                 var ids = director.TodayEventIds;
                 for (int i = 0; i < ids.Count; i++)
                     for (int j = i + 1; j < ids.Count; j++)
@@ -176,7 +197,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var effects = events.Select(e => Mine(e.Id, ItemId.IronOre, -0.1)).ToArray();
             var director = Director(events, effects, new[] { Rum("R1", "E1", "E2", "E3") }, 0, 0, 0, 1);
 
-            director.Advance(2, 250, new Random(1));
+            MornDaily(director, 2, 250, new Random(1));
 
             Assert.AreEqual(1, director.TodayEventIds.Count);
             Assert.AreEqual(1, director.TodayRumourIds.Count);
@@ -188,7 +209,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var (events, effects, rumours) = Independent(2, 2);
             var director = Director(events, effects, rumours, 0, 0, 0, 1);
 
-            director.Advance(2, 250, new Random(1));
+            MornDaily(director, 2, 250, new Random(1));
 
             CollectionAssert.AreEquivalent(new[] { "E1", "E2" }, director.TodayEventIds);
         }
@@ -204,7 +225,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             const int days = 8000;
             for (int d = 0; d < days; d++)
             {
-                director.Advance(2, 250, rng);
+                MornDaily(director, 2, 250, rng);
                 string id = director.TodayEventIds.Single();
                 counts[id] = counts.TryGetValue(id, out int c) ? c + 1 : 1;
             }
@@ -227,16 +248,16 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var director = Director(events, effects, rumours, 0, 0, 0, 1);
             var rng = new Random(1);
 
-            director.Advance(4, 250, rng);
+            MornDaily(director, 4, 250, rng);
             Assert.AreEqual(0, director.TodayEventIds.Count, "day 4, D 250: 어느 조건도 아니다");
 
-            director.Advance(5, 250, rng);
+            MornDaily(director, 5, 250, rng);
             CollectionAssert.AreEquivalent(new[] { "E1" }, director.TodayEventIds);
 
-            director.Advance(5, 300, rng);
+            MornDaily(director, 5, 300, rng);
             CollectionAssert.AreEquivalent(new[] { "E1", "E3", "E4" }, director.TodayEventIds, "모든 조건을 만족해야 하는 E4는 두 조건 모두 필요하다");
 
-            director.Advance(10, 250, rng);
+            MornDaily(director, 10, 250, rng);
             CollectionAssert.AreEquivalent(new[] { "E2" }, director.TodayEventIds);
         }
 
@@ -246,7 +267,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var events = new[] { Ev("E1", EventCondition.Unparsed("뭔가 이상한 조건")) };
             var director = Director(events, new[] { Mine("E1", ItemId.IronOre, -0.1) }, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
 
-            for (int d = 2; d < 50; d++) director.Advance(d, 250, new Random(d));
+            for (int d = 2; d < 50; d++) MornDaily(director, d, 250, new Random(d));
 
             Assert.AreEqual(0, director.TodayEventIds.Count);
             Assert.AreEqual(0, director.ActiveEvents.Count);
@@ -263,7 +284,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             for (int d = 2; d < 500; d++)
             {
-                director.Advance(d, 250, rng);
+                MornDaily(director, d, 250, rng);
                 CollectionAssert.DoesNotContain(director.TodayEventIds, "EVT-000");
                 CollectionAssert.AreEquivalent(new[] { "EVT-001", "EVT-002" }, director.TodayEventIds);
             }
@@ -284,7 +305,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             for (int d = 2; d < 100; d++)
             {
-                director.Advance(d, 250, new Random(d));
+                MornDaily(director, d, 250, new Random(d));
                 CollectionAssert.AreEqual(new[] { "OK" }, director.TodayEventIds);
             }
         }
@@ -306,7 +327,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             const int days = 6000;
             for (int d = 0; d < days; d++)
             {
-                director.Advance(2, 250, rng);
+                MornDaily(director, 2, 250, rng);
                 string id = director.TodayRumourIds.Single();
                 counts[id] = counts.TryGetValue(id, out int c) ? c + 1 : 1;
                 Assert.AreSame(director.RumourSpecOf(id), director.TodayRumourSpecs.Single());
@@ -330,7 +351,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var (events, effects, rumours) = Independent(3, 2);
             var director = Director(events, effects, rumours, 0, 0, 0, 1);
-            director.Advance(2, 250, new Random(1));
+            MornDaily(director, 2, 250, new Random(1));
             Assert.AreEqual(3, director.TodayEventIds.Count);
             Assert.AreEqual(3, director.TodayRumourSpecs.Count);
             Assert.AreEqual(3, director.ActiveEvents.Count);
@@ -353,7 +374,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var effects = new[] { Eff("EVT-000", EffectKind.None, EffectTarget.OfScope(EffectScope.None), 0, 0), Mine("EVT-001", ItemId.IronOre, -0.1) };
             var rumours = new[] { Rum("RUM-000", "EVT-000"), Rum("RUM-001", "EVT-001") };
             var director = Director(events, effects, rumours, 0, 1, 0, 0);
-            director.Advance(2, 250, new Random(1)); // 이전 상태가 남아 있어도 StartDay1이 걷어 낸다.
+            MornDaily(director, 2, 250, new Random(1)); // 이전 상태가 남아 있어도 StartDay1이 걷어 낸다.
 
             director.StartDay1();
 
@@ -377,39 +398,45 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
-        #region 적용 기간 (§5.12-3)
+        #region 적용 기간 (§5.12-3) — 경제 개편: 뽑은 날은 대기, 다음 날 아침부터 L일
 
         [Test]
-        public void Duration_TwoDays_TableFromTheSpec()
+        public void Duration_TwoDays_LagThenExactlyTwoDays()
         {
-            // 조건 '일차 = 2': 처음 한 번만 발생한다. L = 2.
+            // 조건 "일차 = 2": 처음 한 번만 발생한다. L = 2 → 효과는 3·4일 차에만 적용된다.
             var director = Director(new[] { Ev("E1", DayIs(2)) }, new[] { Mine("E1", ItemId.IronOre, -0.5, 2) }, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
             var rng = new Random(1);
 
-            director.Advance(2, 250, rng); // t = 2: 발생
+            Morn(director, 2, 250, rng); // t = 2: 발생(대기)
             CollectionAssert.AreEqual(new[] { "E1" }, director.TodayEventIds);
-            Assert.AreEqual(2, director.ActiveEvents.Single().RemainingDays, "생성일 남은 기간 = 2");
-            Assert.AreEqual(0.5, director.Mining(ItemId.IronOre), 1e-12);
+            Assert.AreEqual(2, director.ActiveEvents.Single().RemainingDays, "등록일 남은 기간 = 2");
+            Assert.AreEqual(1.0, director.Mining(ItemId.IronOre), "뽑은 날에는 효과가 없다");
 
-            director.Advance(3, 250, rng); // t+1 아침 ⑤: 차감 후 1, 아직 적용 중, 새 선택 없음(적용 중 사건은 후보 아님)
+            Morn(director, 3, 250, rng); // t+1 아침: 대기 효과 개시
+            Assert.AreEqual(2, director.ActiveEvents.Single().RemainingDays);
+            Assert.AreEqual(0.5, director.Mining(ItemId.IronOre), 1e-12);
+            Assert.AreEqual(0, director.TodayEventIds.Count, "대기·적용 중 사건은 후보가 아니다");
+
+            Morn(director, 4, 250, rng); // t+2 아침: 차감 후 1, 아직 적용 중
             Assert.AreEqual(1, director.ActiveEvents.Single().RemainingDays);
             Assert.AreEqual(0.5, director.Mining(ItemId.IronOre), 1e-12);
-            Assert.AreEqual(0, director.TodayEventIds.Count);
 
-            director.Advance(4, 250, rng); // t+2 아침 ⑤: 차감 후 0 → 제거
+            Morn(director, 5, 250, rng); // t+3 아침: 차감 후 0 → 제거
             Assert.AreEqual(0, director.ActiveEvents.Count);
             Assert.AreEqual(1.0, director.Mining(ItemId.IronOre));
         }
 
         [Test]
-        public void Duration_OneDay_EndsAtTheNextSelection()
+        public void Duration_OneDay_AppliesOnlyOnTheDayAfterThePick()
         {
             var director = Director(new[] { Ev("E1", DayIs(2)) }, new[] { Mine("E1", ItemId.IronOre, -0.5, 1) }, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
-            director.Advance(2, 250, new Random(1));
-            Assert.AreEqual(0.5, director.Mining(ItemId.IronOre), 1e-12);
+            Morn(director, 2, 250, new Random(1));
+            Assert.AreEqual(1.0, director.Mining(ItemId.IronOre), "뽑은 날은 대기");
 
-            director.Advance(3, 250, new Random(1));
+            Morn(director, 3, 250, new Random(1));
+            Assert.AreEqual(0.5, director.Mining(ItemId.IronOre), 1e-12, "다음 날 하루만 적용");
 
+            Morn(director, 4, 250, new Random(1));
             Assert.AreEqual(0, director.ActiveEvents.Count);
             Assert.AreEqual(1.0, director.Mining(ItemId.IronOre));
         }
@@ -417,15 +444,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Duration_ExpiredEvent_IsACandidateAgainOnTheSameMorning()
         {
-            // 조건 없는 사건 하나, L = 2, 매일 1건 발생: 2일 차 발생 → 3일 차 후보 아님 → 4일 차 만료 직후 다시 후보(§5.11-1).
+            // 조건 없는 사건 하나, L = 2, 매일 1건 발생: 2일 차 발생(대기) → 3·4일 차 후보 아님 → 5일 차 만료 직후 다시 후보(§5.11-1).
             var director = Director(new[] { Ev("E1") }, new[] { Mine("E1", ItemId.IronOre, -0.5, 2) }, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
             var rng = new Random(1);
 
-            director.Advance(2, 250, rng);
+            Morn(director, 2, 250, rng);
             Assert.AreEqual(1, director.TodayEventIds.Count);
-            director.Advance(3, 250, rng);
+            Morn(director, 3, 250, rng);
+            Assert.AreEqual(0, director.TodayEventIds.Count, "대기·적용 중이라 다시 뽑히지 않는다");
+            Morn(director, 4, 250, rng);
             Assert.AreEqual(0, director.TodayEventIds.Count, "적용 중이라 다시 뽑히지 않는다");
-            director.Advance(4, 250, rng);
+            Morn(director, 5, 250, rng);
             CollectionAssert.AreEqual(new[] { "E1" }, director.TodayEventIds, "만료된 날부터 다시 후보");
             Assert.AreEqual(2, director.ActiveEvents.Single().RemainingDays, "새로 발생했으니 기간이 다시 2");
         }
@@ -442,21 +471,88 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var director = Director(events, effects, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
             var rng = new Random(1);
 
-            director.Advance(2, 250, rng);
+            Morn(director, 2, 250, rng);
             Assert.AreEqual(3, director.ActiveEvents.Single().RemainingDays, "남은 기간 = 기간형 효과 적용 기간의 최댓값");
+            Assert.AreEqual(1.0, director.Mining(ItemId.IronOre), "대기 중");
+
+            Morn(director, 3, 250, rng); // 개시
             Assert.AreEqual(0.5, director.Mining(ItemId.IronOre), 1e-12);
             Assert.AreEqual(0.5, director.Mining(ItemId.Leather), 1e-12);
 
-            director.Advance(3, 250, rng);
+            Morn(director, 4, 250, rng);
             Assert.AreEqual(1.0, director.Mining(ItemId.IronOre), "짧은 효과는 먼저 끝난다");
             Assert.AreEqual(0.5, director.Mining(ItemId.Leather), 1e-12);
             Assert.AreEqual(2, director.ActiveEvents.Single().RemainingDays);
 
-            director.Advance(4, 250, rng);
+            Morn(director, 5, 250, rng);
             Assert.AreEqual(1, director.ActiveEvents.Single().RemainingDays);
-            director.Advance(5, 250, rng);
+            Morn(director, 6, 250, rng);
             Assert.AreEqual(0, director.ActiveEvents.Count);
             Assert.AreEqual(1.0, director.Mining(ItemId.Leather));
+        }
+
+        [Test]
+        public void FalseRumour_RateOne_PublishesTheRumourButRegistersNoEffect()
+        {
+            var director = Director(new[] { Ev("E1", DayIs(2)) }, new[] { Mine("E1", ItemId.IronOre, -0.5, 2) }, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
+            var rng = new Random(1);
+
+            Morn(director, 2, 250, rng, 1.0);
+
+            CollectionAssert.AreEqual(new[] { "E1" }, director.TodayEventIds, "사건은 뽑혔고");
+            CollectionAssert.AreEqual(new[] { "R1" }, director.TodayRumourIds, "소문은 공시된다");
+            CollectionAssert.AreEqual(new[] { "E1" }, director.TodayFalseEventIds);
+            Assert.AreEqual(0, director.ActiveEvents.Count, "효과는 등록되지 않는다");
+            Morn(director, 3, 250, rng, 1.0);
+            Assert.AreEqual(1.0, director.Mining(ItemId.IronOre));
+        }
+
+        [Test]
+        public void FalseRumour_RateZero_DrawsNoExtraRandomNumber()
+        {
+            var (events, effects, rumours) = Independent(3, 2);
+            var plain = new DrawCountingRandom(5);
+            var withZero = new DrawCountingRandom(5);
+            var a = Director(events, effects, rumours, 0, 0, 1, 0);
+            var b = Director(events, effects, rumours, 0, 0, 1, 0);
+
+            a.Advance(2, 250, plain);
+            b.Advance(2, 250, withZero, 0.0);
+
+            Assert.AreEqual(plain.Draws, withZero.Draws);
+            CollectionAssert.AreEqual(a.TodayEventIds, b.TodayEventIds);
+        }
+
+        [Test]
+        public void FalseRumour_PositiveRate_DrawsOncePerPickedEvent()
+        {
+            var (events, effects, rumours) = Independent(3, 2);
+            var zero = new DrawCountingRandom(5);
+            var some = new DrawCountingRandom(5);
+            var a = Director(events, effects, rumours, 0, 0, 1, 0);
+            var b = Director(events, effects, rumours, 0, 0, 1, 0);
+
+            a.Advance(2, 250, zero);
+            b.Advance(2, 250, some, 0.1);
+
+            Assert.AreEqual(2, a.TodayEventIds.Count);
+            Assert.AreEqual(zero.Draws + 2, some.Draws, "뽑힌 사건 2건 × 판정 1회");
+        }
+
+        [Test]
+        public void PendingEvent_StillBlocksItsConflictingEvents()
+        {
+            // E1·E2는 소문을 공유한다. E1이 대기 중인 동안 E2는 후보가 될 수 없다.
+            var events = new[] { Ev("E1", DayIs(2)), Ev("E2", DayIs(3)) };
+            var effects = new[] { Mine("E1", ItemId.IronOre, -0.5, 2), Mine("E2", ItemId.Leather, -0.5, 2) };
+            var rumours = new[] { Rum("R12", "E1", "E2") };
+            var director = Director(events, effects, rumours, 0, 1, 0, 0);
+            var rng = new Random(1);
+
+            Morn(director, 2, 250, rng);
+            Morn(director, 3, 250, rng);
+
+            Assert.AreEqual(0, director.TodayEventIds.Count, "E1이 적용 중이라 E2는 막힌다");
         }
 
         #endregion
@@ -471,7 +567,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             foreach (var raw in ItemIds.Materials)
             {
                 Assert.AreEqual(1.0, director.Mining(raw));
-                Assert.AreEqual(1.0, director.QuotaRatio(raw));
+                Assert.AreEqual(1.0, director.GuildOutput(raw));
             }
             foreach (var product in ItemIds.Products) Assert.AreEqual(1.0, director.Inflow(product));
             Assert.AreEqual(1.0, director.Break(ItemId.IronSword));
@@ -488,12 +584,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var rumours = new[] { Rum("R1", "E1"), Rum("R2", "E2") };
             var director = Director(events, effects, rumours, 0, 0, 1, 0);
 
-            director.Advance(2, 250, new Random(1));
+            MornActive(director, 2, 250, new Random(1));
 
             Assert.AreEqual(2, director.ActiveEvents.Count);
             Assert.AreEqual(0.84, director.Mining(ItemId.IronOre), 1e-9);
             Assert.AreEqual(1.0, director.Mining(ItemId.Leather), "다른 대상에는 영향이 없다");
-            Assert.AreEqual(1.0, director.QuotaRatio(ItemId.IronOre), "다른 종류에는 영향이 없다");
+            Assert.AreEqual(1.0, director.GuildOutput(ItemId.IronOre), "다른 종류에는 영향이 없다");
         }
 
         [Test]
@@ -503,12 +599,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var effects = events.Select(e => Mine(e.Id, ItemId.IronOre, -0.5)).ToArray();
             var rumours = events.Select(e => Rum("R" + e.Id, e.Id)).ToArray();
             var three = Director(events, effects, rumours, 0, 0, 0, 1);
-            three.Advance(2, 250, new Random(1));
+            MornActive(three, 2, 250, new Random(1));
             Assert.AreEqual(3, three.ActiveEvents.Count);
             Assert.AreEqual(0.125, three.Mining(ItemId.IronOre), 1e-12);
 
             var zero = Director(new[] { Ev("Z") }, new[] { Mine("Z", ItemId.Herb, -1.0) }, new[] { Rum("RZ", "Z") }, 0, 1, 0, 0);
-            zero.Advance(2, 250, new Random(1));
+            MornActive(zero, 2, 250, new Random(1));
             Assert.AreEqual(0.0, zero.Mining(ItemId.Herb));
         }
 
@@ -516,7 +612,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void Clamp_FactorsBelowMinusHundredPercent_NeverGoNegative()
         {
             var director = Director(new[] { Ev("Z") }, new[] { Mine("Z", ItemId.Herb, -1.5) }, new[] { Rum("RZ", "Z") }, 0, 1, 0, 0);
-            director.Advance(2, 250, new Random(1));
+            MornActive(director, 2, 250, new Random(1));
 
             Assert.AreEqual(0.0, director.Mining(ItemId.Herb));
         }
@@ -528,18 +624,18 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var effects = new[]
             {
                 Mine("E1", ItemId.ManaStone, -0.10),
-                Eff("E1", EffectKind.GuildQuotaRatio, EffectTarget.OfItem(ItemId.Foodstuff), 0.25, 2),
+                Eff("E1", EffectKind.GuildOutput, EffectTarget.OfItem(ItemId.Foodstuff), 0.25, 2),
                 Eff("E1", EffectKind.EquipmentBreakRate, EffectTarget.OfItem(ItemId.IronSword), 0.50, 2),
                 Eff("E1", EffectKind.ExpeditionFatigue, EffectTarget.OfScope(EffectScope.Expedition), -0.20, 2),
                 Eff("E1", EffectKind.ProductInflow, EffectTarget.OfItem(ItemId.Potion), 1.0, 2),
             };
             var director = Director(events, effects, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
-            director.Advance(2, 250, new Random(1));
+            MornActive(director, 2, 250, new Random(1));
 
             Assert.AreEqual(0.9, director.Mining(ItemId.ManaStone), 1e-12, "마석도 품목 대상이다");
             Assert.AreEqual(1.0, director.Mining(ItemId.IronOre));
-            Assert.AreEqual(1.25, director.QuotaRatio(ItemId.Foodstuff), 1e-12);
-            Assert.AreEqual(1.0, director.QuotaRatio(ItemId.ManaStone));
+            Assert.AreEqual(1.25, director.GuildOutput(ItemId.Foodstuff), 1e-12);
+            Assert.AreEqual(1.0, director.GuildOutput(ItemId.ManaStone));
             Assert.AreEqual(1.5, director.Break(ItemId.IronSword), 1e-12);
             Assert.AreEqual(1.0, director.Break(ItemId.LeatherArmor));
             Assert.AreEqual(0.8, director.Fatigue(), 1e-12);
@@ -551,7 +647,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void Multiplier_UsesTheDecimalValue_SoMinusThirtyPercentIsExactlyPointSeven()
         {
             var director = Director(new[] { Ev("E1") }, new[] { Mine("E1", ItemId.IronOre, -0.3) }, new[] { Rum("R1", "E1") }, 0, 1, 0, 0);
-            director.Advance(2, 250, new Random(1));
+            MornActive(director, 2, 250, new Random(1));
 
             Assert.AreEqual(0.7, director.Mining(ItemId.IronOre), 0.0, "float -0.3f가 -0.30000001...로 번지지 않는다");
         }
@@ -571,7 +667,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
                 var log = new List<string>();
                 for (int d = 2; d < 400; d++)
                 {
-                    director.Advance(d, 250, rng);
+                    MornActive(director, d, 250, rng);
                     log.Add(string.Join(",", director.TodayEventIds) + "/" + string.Join(",", director.TodayRumourIds));
                 }
                 return string.Join(";", log);

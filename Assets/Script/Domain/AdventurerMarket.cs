@@ -3,7 +3,7 @@ using System;
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
-    /// 시장·모험가 상태(명세 v1.1 §4.3.3): 모험가 인구 N, 모험가 총 보유 자금 MarketCash, 보유 장비와 포션.
+    /// 시장·모험가 상태(명세 v1.1 §4.3.3): 모험가 인구 N, 모험가 총 보유 자금 MarketCash, 보유 장비·포션·식량.
     /// 상태만 들고 작은 보호 메서드로만 바꾼다 — 구매 수요·정산·원정 공식은 <see cref="MarketClearing"/>,
     /// <see cref="ExpeditionSimulator"/>, <see cref="PostExpedition"/>이 계산하고 이 클래스는 결과를 받아 적는다.
     ///
@@ -28,6 +28,9 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>HeldPotion — 보유 포션 수.</summary>
         public int HeldPotion { get; private set; }
+
+        /// <summary>HeldRations — 보유 식량 수. 구매분이 쌓이고 밤에 인구 수만큼 소모된다.</summary>
+        public int HeldRations { get; private set; }
 
         /// <summary>사용 형태의 모험가 수 max(1, ⌊N⌋).</summary>
         public int Count => EngineMath.PopulationFloor(Population);
@@ -68,6 +71,20 @@ namespace InfiniteSupplyDungeon.Domain
         {
             if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
             HeldPotion += count;
+        }
+
+        /// <summary>⑦ 구매한 식량이 보유 식량으로 늘어난다.</summary>
+        public void AddRations(int count)
+        {
+            if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+            HeldRations += count;
+        }
+
+        /// <summary>⑩ 원정으로 소모한 식량이 보유 식량에서 빠진다.</summary>
+        public void UseRations(int count)
+        {
+            if (count < 0 || count > HeldRations) throw new ArgumentOutOfRangeException(nameof(count), count, $"보유 식량 {HeldRations}개.");
+            HeldRations -= count;
         }
 
         /// <summary>⑪ 파손된 장비가 착용 장비에서 빠진다. 가진 것보다 많이 깨질 수 없다.</summary>

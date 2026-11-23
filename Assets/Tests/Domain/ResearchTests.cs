@@ -147,7 +147,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             sim.Shop.Raid(); // 창고 손상
             Assert.IsTrue(sim.Shop.WarehouseDamaged);
             Assert.AreEqual(30, sim.Shop.EffectiveWarehouseCapacity, "floor(50 × 0.6)");
-            Assert.AreEqual(200, sim.Shop.RepairCost);
+            Assert.AreEqual(500, sim.Shop.RepairCost, "10 × 창고 기본 용량 50");
 
             // 습격은 마석도 30% 털지만 2개는 floor(0.6)=0이라 그대로다.
             sim.PerformResearch(ResearchId.Warehouse);
@@ -156,7 +156,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(70, sim.Shop.WarehouseBaseCapacity);
             Assert.AreEqual(42, sim.Shop.EffectiveWarehouseCapacity, "floor(70 × 0.6)");
             Assert.AreEqual(2, sim.Shop.WarehouseLevel);
-            Assert.AreEqual(400, sim.Shop.RepairCost, "RepairFeeBase 200 × (L + 1)");
+            Assert.AreEqual(700, sim.Shop.RepairCost, "10 × 창고 기본 용량 70");
         }
 
         [Test]
@@ -320,14 +320,15 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void AdventurerCeilings_UseTheGivenBaseValues()
+        public void ProductPrice_UsesTheGivenBaseValues()
         {
-            var plain = ProductPriceModel.AdventurerCeilings(P, 250, 1000000, 20);
-            var raised = ProductPriceModel.AdventurerCeilings(P, 250, 1000000, 20, Arr.Ints((ItemId.IronSword, 562)));
+            var need = Arr.Ints((ItemId.IronSword, 20), (ItemId.LeatherArmor, 20), (ItemId.Potion, 20), (ItemId.Rations, 20));
+            var plain = ProductPriceModel.Compute(P, P.BaseValue, need, need, 1.0);
+            var raised = ProductPriceModel.Compute(P, Arr.Ints((ItemId.IronSword, 562)), need, need, 1.0);
 
-            Assert.AreEqual(plain[(int)ItemId.IronSword] * 562 / 450, raised[(int)ItemId.IronSword], 1e-6);
-            Assert.AreEqual(0, raised[(int)ItemId.Potion], "넘긴 배열에 없는 칸은 0");
-            Assert.AreEqual(562, ProductPriceModel.Day1Prices(P, Arr.Ints((ItemId.IronSword, 562)))[(int)ItemId.IronSword]);
+            Assert.AreEqual(450, plain[(int)ItemId.IronSword]);
+            Assert.AreEqual(562, raised[(int)ItemId.IronSword], "S = N, 지수 1 → 기초가 그대로");
+            Assert.AreEqual(1, raised[(int)ItemId.Potion], "넘긴 배열에 없는 칸은 기초가 0 → 최소 1");
         }
 
         #endregion

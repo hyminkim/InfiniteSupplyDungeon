@@ -29,7 +29,7 @@ namespace Sim.Tests
             Assert.AreEqual(EffectTarget.OfItem(ItemId.IronOre), evt1[0].Target);
             Assert.AreEqual(EffectDirection.Decrease, evt1[0].Direction);
             Assert.AreEqual(2, evt1[0].DurationDays);
-            Assert.AreEqual(-0.10f, evt1[0].Value, 1e-6f);
+            Assert.AreEqual(-0.50f, evt1[0].Value, 1e-6f); // 기간형 효과 크기는 ±0.5로 통일(경제 개편)
         }
 
         [Test]

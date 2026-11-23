@@ -12,8 +12,8 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>지금 단계(Trading/Settlement)에서 허용되지 않는 명령. Session이 판정한다.</summary>
         WrongStage,
         NotEnoughGold,
-        /// <summary>오늘 길드가 플레이어에게 배정한 잔여 물량을 넘는다. Session이 판정한다.</summary>
-        QuotaExceeded,
+        /// <summary>오늘 시장에 나온 원재료의 잔여 물량을 넘는다. Session이 판정한다.</summary>
+        MarketSupplyExceeded,
         NotAMaterial,
         NotAProduct,
         CounterFull,

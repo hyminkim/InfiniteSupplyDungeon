@@ -15,35 +15,39 @@ MonoBehaviour:
   materials:
   - id: 0
     baseBuyPrice: 150
-    ratio: 0.15
+    ratio: 0.2
   - id: 1
     baseBuyPrice: 100
-    ratio: 0.1
+    ratio: 0.15
   - id: 2
     baseBuyPrice: 100
-    ratio: 0.35
+    ratio: 0.2
   - id: 6
     baseBuyPrice: 100
-    ratio: 0.25
+    ratio: 0.15
   - id: 8
     baseBuyPrice: 200
-    ratio: 0.15
+    ratio: 0.6
   products:
   - id: 3
     baseValue: 450
-    initialGuildStock: 16
+    initialGuildStock: 12
+    initialPlayerStock: 4
     buyWeight: 3
   - id: 4
     baseValue: 450
-    initialGuildStock: 16
+    initialGuildStock: 12
+    initialPlayerStock: 4
     buyWeight: 3
   - id: 5
     baseValue: 75
-    initialGuildStock: 16
+    initialGuildStock: 12
+    initialPlayerStock: 4
     buyWeight: 1
   - id: 7
     baseValue: 50
-    initialGuildStock: 16
+    initialGuildStock: 8
+    initialPlayerStock: 8
     buyWeight: 4
   eventCountWeights:
   - 0.3
@@ -55,23 +59,22 @@ MonoBehaviour:
   initialDanger: 250
   baseRegen: 10
   regenAcceleration: 1
-  supplyValueAlpha: 30
-  dangerDeltaGreat: -40
+  supplyValueAlpha: 20
+  dangerDeltaGreat: -20
   dangerDeltaBase: 10
   dangerDeltaProgressCoef: 5
   breakRateWeapon: 0.08
   breakRateArmor: 0.05
   raidChanceOnFail: 1
-  targetDepthCoef: 10
+  targetDepthCoef: 13
   defenseCoefPerPop: 3.75
   potionHeal: 40
   maxTurns: 20
   atkPerSword: 10
   defPerArmor: 15
   staminaPerAdventurer: 100
-  envFatigueRate: 0.04
+  envFatigueRate: 0.0475
   guildWeightFloor: 0.1
-  guildQuotaRatio: 0.5
   magicPegValue: 200
   mLife: 25
   initialPlayerGold: 2000
@@ -80,9 +83,16 @@ MonoBehaviour:
   initialCapWarehouse: 50
   initialCapCraft: 20
   initialCapCounter: 20
-  repairFeeBase: 200
+  repairFeeBase: 10
   maintBase: 0
   maintPerSlot: 0
   raidLossRate: 0.3
   damagedWarehouseRate: 0.6
   initialConsumptionRate: 0.5
+  guildStockRatio: 1
+  rationStockDays: 2
+  priceCurveK: 0.7
+  adventurerMoneyShare: 0.75
+  manaStonePerCapita: 0.5
+  combatNoise: 0.25
+  rumourFalseRate: 0.1

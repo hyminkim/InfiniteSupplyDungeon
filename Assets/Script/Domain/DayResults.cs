@@ -74,11 +74,18 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly double TargetDepth;
         /// <summary>턴별 기록(연출용). default NightResult에서는 null.</summary>
         public readonly IReadOnlyList<ExpeditionTurn> TurnLog;
+        /// <summary>습격 직후 자동으로 낸 수리비(소멸한 통화). 습격이 없었거나 돈이 모자라 못 냈으면 0.</summary>
+        public readonly long RepairPaid;
+        /// <summary>습격을 맞았는데 수리비를 못 내 패배했는가(창고는 손상된 채 남는다).</summary>
+        public readonly bool Defeated;
 
         public NightResult(int day, OutcomeGrade grade, double depth, double progress, int turns, int potionsUsed,
             int weaponsBroken, int armorsBroken, bool raided, RaidLoss raid, double populationDelta, double dangerBefore, double dangerAfter,
-            double startStamina, double maxStamina, double targetDepth, IReadOnlyList<ExpeditionTurn> turnLog)
+            double startStamina, double maxStamina, double targetDepth, IReadOnlyList<ExpeditionTurn> turnLog,
+            long repairPaid = 0, bool defeated = false)
         {
+            RepairPaid = repairPaid;
+            Defeated = defeated;
             Day = day;
             Grade = grade;
             Depth = depth;

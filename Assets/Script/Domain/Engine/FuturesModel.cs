@@ -50,7 +50,7 @@ namespace InfiniteSupplyDungeon.Domain
         static int ToLeverage10(double leverage) => (int)Math.Round(leverage * 10.0, MidpointRounding.AwayFromZero);
 
         /// <summary>
-        /// ★ Formula §4.2: 레버리지 수량 상한 Q^lev_max = ⌊n × α × max(1, D) × M_expected × Ratio_i / BasePrice_i × GuildQuotaRatio × futuresLevCapRatio⌋.
+        /// ★ Formula §4.2: 레버리지 수량 상한 Q^lev_max = ⌊n × α × max(1, D) × M_expected × Ratio_i / BasePrice_i × futuresLevCapRatio⌋.
         /// D는 계약 시점의 던전 위험도(채굴량 Supply_value = α × max(1, D)와 같은 항, <see cref="MiningModel.SupplyValue(double, SimulationParameters)"/>).
         /// </summary>
         public static int LevCap(SimulationParameters p, ItemId raw, int term, double danger)
@@ -58,7 +58,7 @@ namespace InfiniteSupplyDungeon.Domain
             if (term <= 0) return 0;
             int i = (int)raw;
             double supply = MiningModel.SupplyValue(danger, p);
-            double perDay = supply * p.FuturesExpectedM * p.MaterialRatio[i] / Math.Max(1, p.BaseBuyPrice[i]) * p.GuildQuotaRatio * p.FuturesLevCapRatio;
+            double perDay = supply * p.FuturesExpectedM * p.MaterialRatio[i] / Math.Max(1, p.BaseBuyPrice[i]) * p.FuturesLevCapRatio;
             return EngineMath.FloorQty(term * perDay);
         }
 

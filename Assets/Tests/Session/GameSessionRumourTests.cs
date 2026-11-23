@@ -39,9 +39,16 @@ namespace InfiniteSupplyDungeon.Tests.Session
         {
             var rig = SessionTestFactory.NewEventRig();
             var s = rig.Session;
+            // 경제 개편: 뽑힌 사건은 대기(하루) → 적용(하루) 동안 후보에서 빠지므로 기간 1일짜리 사건도 이틀에 한 번 터진다(2·4일 차).
             for (int day = 2; day <= 5; day++)
             {
                 SessionTestFactory.FinishDay(s);
+                if (day % 2 == 1)
+                {
+                    Assert.AreEqual(0, rig.Sim.TodayEventIds.Count, $"{day}일 차: 적용 중이라 다시 뽑히지 않는다");
+                    Assert.AreEqual(0, s.Morning.Rumours.Count);
+                    continue;
+                }
                 CollectionAssert.AreEqual(new[] { "E1" }, rig.Sim.TodayEventIds);
                 var rumour = s.Morning.Rumours.Single();
                 Assert.AreEqual("R1", rumour.Id);
@@ -49,8 +56,6 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 Assert.AreEqual(day, s.RumourBoard.Days.Last().Day);
                 Assert.AreEqual("R1", s.RumourBoard.Days.Last().Rumours.Single().Id);
             }
-            Assert.AreEqual(5, s.RumourBoard.Days.Count);
-            Assert.IsTrue(s.RumourBoard.Days.Take(4).All(d => d.Rumours.All(r => !r.IsNew)));
         }
 
         [Test]

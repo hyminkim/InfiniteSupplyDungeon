@@ -25,7 +25,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case DomainError.None: return "";
                 case DomainError.WrongStage: return "지금은 할 수 없습니다";
                 case DomainError.NotEnoughGold: return "골드가 부족합니다";
-                case DomainError.QuotaExceeded: return "오늘 배정된 물량을 넘었습니다";
+                case DomainError.MarketSupplyExceeded: return "오늘 시장 물량을 넘었습니다";
                 case DomainError.NotAMaterial: return "재료가 아닙니다";
                 case DomainError.NotAProduct: return "완제품이 아닙니다";
                 case DomainError.CounterFull: return "매대가 가득 찼습니다";

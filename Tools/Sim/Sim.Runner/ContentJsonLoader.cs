@@ -31,7 +31,7 @@ namespace Sim.Runner
 
         static bool IsImplemented(EffectKind k)
         {
-            return k == EffectKind.None || k == EffectKind.MiningYield || k == EffectKind.GuildQuotaRatio
+            return k == EffectKind.None || k == EffectKind.MiningYield || k == EffectKind.GuildOutput
                 || k == EffectKind.EquipmentBreakRate || k == EffectKind.ExpeditionFatigue || k == EffectKind.ProductInflow;
         }
 
@@ -145,7 +145,8 @@ namespace Sim.Runner
             {
                 case "없음": return EffectKind.None;
                 case "채굴량": return EffectKind.MiningYield;
-                case "길드 쿼터 비율": return EffectKind.GuildQuotaRatio;
+                case "길드 생산량":
+                case "길드 쿼터 비율": return EffectKind.GuildOutput; // 옛 이름도 받는다(구 데이터 호환)
                 case "장비 파손율": return EffectKind.EquipmentBreakRate;
                 case "원정 피로도": return EffectKind.ExpeditionFatigue;
                 case "완제품 유입량": return EffectKind.ProductInflow;

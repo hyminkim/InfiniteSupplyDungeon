@@ -453,15 +453,15 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Repair_IsPaidAndAppliedImmediately()
         {
-            var shop = DomainTestFactory.Shop(gold: 1000, warehouseCapacity: 100);
+            var shop = DomainTestFactory.Shop(gold: 5000, warehouseCapacity: 100);
             shop.Raid();
             Assert.AreEqual(60, shop.EffectiveWarehouseCapacity);
 
             Assert.AreEqual(DomainError.None, shop.CanRepair());
             long cost = shop.Repair();
 
-            Assert.AreEqual(200, cost, "200 · 창고 레벨 1");
-            Assert.AreEqual(800, shop.Gold);
+            Assert.AreEqual(1000, cost, "10 × 창고 기본 용량 100");
+            Assert.AreEqual(4000, shop.Gold);
             Assert.IsFalse(shop.WarehouseDamaged, "예약이 아니라 즉시 해제");
             Assert.AreEqual(100, shop.EffectiveWarehouseCapacity);
         }
@@ -479,7 +479,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.IsTrue(shop.WarehouseDamaged, "소지금이 모자라면 눌러도 작동하지 않는다");
             Assert.AreEqual(100, shop.Gold);
 
-            shop.Earn(1000);
+            shop.Earn(5000);
             shop.Repair();
             Assert.AreEqual(DomainError.NothingToRepair, shop.CanRepair(), "고친 뒤에는 다시 고칠 게 없다");
         }
@@ -490,13 +490,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var shop = new PlayerShop(new SimulationParameters { RepairFeeBase = 350 }, 1000, 20, 20, 50);
             shop.Raid();
 
-            Assert.AreEqual(350, shop.RepairCost);
+            Assert.AreEqual(350 * 50, shop.RepairCost, "RepairFeeBase × 창고 기본 용량(50)");
         }
 
         [Test]
         public void DeferredRepair_LeavesTheWarehouseDamaged_UntilPaid()
         {
-            var shop = DomainTestFactory.Shop(gold: 1000, warehouseCapacity: 100);
+            var shop = DomainTestFactory.Shop(gold: 5000, warehouseCapacity: 100);
             Stock(shop, ItemId.IronOre, 90);
             shop.Raid(); // 90 → 63 (용량 60 → 과적 3). [닫기]로 보류했다고 치고 아무것도 호출하지 않는다.
 

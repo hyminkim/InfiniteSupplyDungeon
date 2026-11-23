@@ -36,9 +36,16 @@ namespace InfiniteSupplyDungeon.Session
         public int TotalLost { get; }
         /// <summary>이 습격으로 창고가 새로 손상됐는지(이미 손상돼 있었다면 false).</summary>
         public bool WarehouseNewlyDamaged { get; }
+        /// <summary>습격 직후 자동으로 낸 수리비(G). 습격이 없었거나 못 냈으면 0.</summary>
+        public long RepairPaid { get; }
+        /// <summary>수리비를 못 내 패배했는가(창고는 손상된 채 남는다).</summary>
+        public bool Defeated { get; }
 
-        public RaidReport(bool occurred, IReadOnlyList<ItemAmount> losses, int totalLost, bool warehouseNewlyDamaged)
+        public RaidReport(bool occurred, IReadOnlyList<ItemAmount> losses, int totalLost, bool warehouseNewlyDamaged,
+            long repairPaid = 0, bool defeated = false)
         {
+            RepairPaid = repairPaid;
+            Defeated = defeated;
             Occurred = occurred;
             Losses = losses;
             TotalLost = totalLost;

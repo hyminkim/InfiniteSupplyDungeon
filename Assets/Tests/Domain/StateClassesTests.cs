@@ -138,8 +138,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var g = new GuildState(P);
 
             Assert.AreEqual(10000, g.Gold);
-            Assert.AreEqual(0.5, g.QuotaRatio);
-            foreach (var product in ItemIds.Products) Assert.AreEqual(16, g.ProductStockOf(product), product.ToString());
+            foreach (var product in ItemIds.Products) Assert.AreEqual(product == ItemId.Rations ? 8 : 12, g.ProductStockOf(product), product.ToString());
             foreach (var raw in ItemIds.Materials)
             {
                 Assert.AreEqual(0, g.RawStockOf(raw), raw.ToString());
@@ -165,7 +164,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var g = new GuildState(P);
 
-            g.SellProduct(ItemId.IronSword, 12);
+            g.SellProduct(ItemId.IronSword, 8);
 
             Assert.AreEqual(4, g.ProductStockOf(ItemId.IronSword));
             Assert.Throws<ArgumentOutOfRangeException>(() => g.SellProduct(ItemId.IronSword, 5));
@@ -192,7 +191,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             g.ApplyCrafting(Arr.Ints((ItemId.IronSword, 2)), Arr.Ints((ItemId.IronOre, 1)));
 
-            Assert.AreEqual(18, g.ProductStockOf(ItemId.IronSword));
+            Assert.AreEqual(14, g.ProductStockOf(ItemId.IronSword), "12 + 2");
             Assert.AreEqual(1, g.RawStockOf(ItemId.IronOre));
         }
 

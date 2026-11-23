@@ -75,8 +75,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void NoMagicDelivered_MeansTotalGoldNeverGrows()
         {
-            // 마석 매입이 전부 막히면(쿼터 0) 발행도 없다 — 총량은 초기값 이하로만 움직인다.
-            var p = new SimulationParameters { GuildQuotaRatio = 0.0, MaintBase = 10 };
+            // 마석이 아예 채굴되지 않으면(배분율 0) 납품도 발행도 없다 — 총량은 초기값 이하로만 움직인다.
+            var ratio = new double[ItemIds.Count];
+            ratio[(int)ItemId.IronOre] = 0.3; ratio[(int)ItemId.Leather] = 0.25; ratio[(int)ItemId.Herb] = 0.25; ratio[(int)ItemId.Foodstuff] = 0.2;
+            var p = new SimulationParameters { MaterialRatio = ratio, MaintBase = 10 };
             var sim = DomainTestFactory.Sim(2, p);
             for (int day = 0; day < 30; day++)
             {
@@ -87,22 +89,42 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void Repair_DestroysMoney_AndIsRecordedInTheLedger()
+        public void Repair_IsPaidAutomaticallyAfterTheRaid_DestroysMoney_AndIsRecordedInTheLedger()
         {
-            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 0, InitialGuildGold = 0 });
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 0, InitialGuildGold = 0, CombatNoise = 0 });
             sim.OpenBusiness();
-            sim.EndDay(); // 장비 0 → 실패 → 습격
+            long before = sim.TotalGold;
 
-            Assert.IsTrue(sim.Shop.WarehouseDamaged);
-            long total = sim.TotalGold;
+            var night = sim.EndDay(); // 장비 0 → 실패 → 습격 → 즉시 자동 수리
 
-            long cost = sim.Repair();
-
-            Assert.AreEqual(200, cost);
-            Assert.AreEqual(200, sim.RepairSpentTotal);
-            Assert.AreEqual(total - 200, sim.TotalGold);
+            Assert.IsTrue(night.Raided);
+            long cost = 10L * sim.Shop.WarehouseBaseCapacity;
+            Assert.AreEqual(500, cost, "수리비 = 10 × 창고 기본 용량 50");
+            Assert.AreEqual(cost, night.RepairPaid);
+            Assert.IsFalse(night.Defeated);
+            Assert.IsFalse(sim.IsDefeated);
+            Assert.IsFalse(sim.Shop.WarehouseDamaged, "습격 직후 수리가 끝나 창고는 멀쩡하다");
+            Assert.AreEqual(cost, sim.RepairSpentTotal);
+            Assert.AreEqual(before - cost, sim.TotalGold);
             Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
-            Assert.IsFalse(sim.Shop.WarehouseDamaged);
+        }
+
+        [Test]
+        public void Repair_WithTooLittleGold_MeansDefeat_AndTheWarehouseStaysDamaged_LedgerStillBalances()
+        {
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 0, InitialGuildGold = 0, InitialPlayerGold = 499, CombatNoise = 0 });
+            sim.OpenBusiness();
+
+            var night = sim.EndDay();
+
+            Assert.IsTrue(night.Raided);
+            Assert.IsTrue(night.Defeated);
+            Assert.IsTrue(sim.IsDefeated);
+            Assert.AreEqual(0, night.RepairPaid);
+            Assert.IsTrue(sim.Shop.WarehouseDamaged);
+            Assert.AreEqual(0, sim.RepairSpentTotal);
+            Assert.AreEqual(499, sim.Shop.Gold, "못 낸 수리비는 빚으로 남지 않는다");
+            Assert.AreEqual(sim.ExpectedTotalGold, sim.TotalGold);
         }
     }
 }

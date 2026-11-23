@@ -10,7 +10,7 @@ namespace InfiniteSupplyDungeon.Domain
     {
         None = 0,                // 없음 (EVT-000)
         MiningYield,             // 채굴량
-        GuildQuotaRatio,         // 길드 쿼터 비율
+        GuildOutput,             // 길드 생산량
         EquipmentBreakRate,      // 장비 파손율
         ExpeditionFatigue,       // 원정 피로도
         ProductInflow,           // 완제품 유입량

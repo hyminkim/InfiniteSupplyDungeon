@@ -33,11 +33,11 @@ namespace InfiniteSupplyDungeon.Domain
         public double RegenAcceleration { get; init; } = 1.0;
 
         // ── 던전 보상 (§5.1, §5.8-3) ─────────────────────────────
-        /// <summary>α — Supply_value = α × D (§5.1: 30.0). 원정 결과(대성공/성공/실패)에 따른 배율은 없다.</summary>
-        public double SupplyValueAlpha { get; init; } = 30.0;
+        /// <summary>α — Supply_value = α × D (경제 개편: 20.0). 원정 결과(대성공/성공/실패)에 따른 배율은 없다.</summary>
+        public double SupplyValueAlpha { get; init; } = 20.0;
 
-        /// <summary>대성공의 위험도 변동 ΔD(§5.8-3: -40).</summary>
-        public double DangerDeltaGreat { get; init; } = -40;
+        /// <summary>대성공의 위험도 변동 ΔD(경제 개편: -20).</summary>
+        public double DangerDeltaGreat { get; init; } = -20;
         /// <summary>성공·실패 공통 위험도 변동의 기저값. ΔD = Base + Coef × (1 - p) (§5.8-3: 10).</summary>
         public double DangerDeltaBase { get; init; } = 10;
         /// <summary>성공·실패 공통 위험도 변동의 진격률 계수. ΔD = Base + Coef × (1 - p) (§5.8-3: 5).</summary>
@@ -45,8 +45,8 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── 품목 (§4.2 표, §5.1 배분율) ──────────────────────────
         /// <summary>
-        /// Ratio_i — 원재료 가치 배분율(§5.1-2). ItemId 인덱스, 원재료 칸만 쓰고 합계는 1.0(고정). Validate가 1e-9 이내로 확인한다.
-        /// 마석 .15 / 고기(Foodstuff) .25 / 약초 .35 / 철광석 .15 / 가죽 .10.
+        /// Ratio_i — 원재료 가치 배분율(§5.1-2). ItemId 인덱스, 원재료 칸만 쓴다. 경제 개편으로 합계가 1.0이 아니다(합 1.3이 의도값) — 합계 검사는 없다.
+        /// 철광석 .20 / 가죽 .15 / 약초 .20 / 고기(Foodstuff) .15 / 마석 .60.
         /// </summary>
         public double[] MaterialRatio { get; init; } = MakeRatioArray();
 
@@ -69,8 +69,8 @@ namespace InfiniteSupplyDungeon.Domain
         public double BreakRateArmor { get; init; } = 0.05;
         /// <summary>P_raid — 원정 실패 시 습격 확률(§5.9-2: 1.0).</summary>
         public double RaidChanceOnFail { get; init; } = 1.0;
-        /// <summary>k — 목표 심도 계수. D_target = k × D (§5.8-1: 10.0).</summary>
-        public double TargetDepthCoef { get; init; } = 10.0;
+        /// <summary>k — 목표 심도 계수. D_target = k × D (§5.8-1: 경제 개편으로 13.0).</summary>
+        public double TargetDepthCoef { get; init; } = 13.0;
         /// <summary>인구 1명당 방어력 기준 계수. 흡수 비율 = (계수 × N) / (계수 × N + DEF_total) (§5.8-1: 3.75).</summary>
         public double DefenseCoefPerPop { get; init; } = 3.75;
         /// <summary>Heal — 포션 1개당 기력 회복량(§5.8-2: 40).</summary>
@@ -83,8 +83,8 @@ namespace InfiniteSupplyDungeon.Domain
         public double DefPerArmor { get; init; } = 15;
         /// <summary>인구 1명당 최대 기력. S_max = 100 × N (§5.8-2).</summary>
         public double StaminaPerAdventurer { get; init; } = 100;
-        /// <summary>환경 기초 피로도 비율. C = S_max × 0.04 × E_fatigue (§5.8-1).</summary>
-        public double EnvFatigueRate { get; init; } = 0.04;
+        /// <summary>환경 기초 피로도 비율. C = S_max × 0.0475 × E_fatigue (§5.8-1, 경제 개편).</summary>
+        public double EnvFatigueRate { get; init; } = 0.0475;
 
         // ── 구매 가중치 · 길드 (§5.3, §5.6, §7.1) ────────────────
         /// <summary>buyWeight — 예산 부족 시 완제품 구매 가중치(§5.6). ItemId 인덱스, 완제품 칸만 쓴다. 식량 4 / 철검 3 / 갑옷 3 / 포션 1.</summary>
@@ -92,8 +92,6 @@ namespace InfiniteSupplyDungeon.Domain
             (ItemId.Rations, 4), (ItemId.IronSword, 3), (ItemId.LeatherArmor, 3), (ItemId.Potion, 1));
         /// <summary>guildWeightFloor — 길드 원재료 매입 가중치 하한(§5.3: 0.1).</summary>
         public double GuildWeightFloor { get; init; } = 0.1;
-        /// <summary>GuildQuotaRatio — 길드 선배정 쿼터율(§5.1: 0.5).</summary>
-        public double GuildQuotaRatio { get; init; } = 0.5;
         /// <summary>MagicPeg — 마석 1개당 왕국 고정 환전가(§5.3: 200).</summary>
         public int MagicPegValue { get; init; } = 200;
         /// <summary>M_life — 1인당 기본 생계·위험 감수 마진(§5.2-2: 25 G).</summary>
@@ -103,17 +101,20 @@ namespace InfiniteSupplyDungeon.Domain
         public long InitialPlayerGold { get; init; } = 2000;
         public long InitialMarketCash { get; init; } = 30000;
         public long InitialGuildGold { get; init; } = 10000;
-        /// <summary>길드 완제품 시작 재고(§4.3.2: 4종 각 16). ItemId 인덱스, 완제품 칸만 쓴다.</summary>
+        /// <summary>길드 완제품 시작 재고(경제 개편: 식량 8 / 포션·철검·갑옷 각 12). ItemId 인덱스, 완제품 칸만 쓴다.</summary>
         public int[] InitialGuildProductStock { get; init; } = MakeItemArray(
-            (ItemId.IronSword, 16), (ItemId.LeatherArmor, 16), (ItemId.Potion, 16), (ItemId.Rations, 16));
+            (ItemId.IronSword, 12), (ItemId.LeatherArmor, 12), (ItemId.Potion, 12), (ItemId.Rations, 8));
+        /// <summary>플레이어 창고 시작 재고(경제 개편: 식량 8 / 나머지 각 4). ItemId 인덱스, 완제품 칸만 쓴다.</summary>
+        public int[] InitialPlayerStock { get; init; } = MakeItemArray(
+            (ItemId.IronSword, 4), (ItemId.LeatherArmor, 4), (ItemId.Potion, 4), (ItemId.Rations, 8));
 
         public int InitialCapWarehouse { get; init; } = 50;
         public int InitialCapCraft { get; init; } = 20;
         public int InitialCapCounter { get; init; } = 20;
 
         // ── 상점 사양 (§5.7, §5.9) ───────────────────────────────
-        /// <summary>수리비 기준. Cost_repair = RepairFeeBase × WarehouseLevel (§5.9-2: 200).</summary>
-        public int RepairFeeBase { get; init; } = 200;
+        /// <summary>수리비 기준(창고 칸당). Cost_repair = RepairFeeBase × 창고 기본 용량(경제 개편: 10).</summary>
+        public int RepairFeeBase { get; init; } = 10;
         /// <summary>매일 창고 유지비 고정분(§5.7-3: 0, 비활성).</summary>
         public int MaintBase { get; init; } = 0;
         /// <summary>매일 창고 유지비 칸당 비용(§5.7-3: 0, 비활성).</summary>
@@ -184,10 +185,26 @@ namespace InfiniteSupplyDungeon.Domain
         public double FuturesFeeRate { get; init; } = 0.0;
         /// <summary>레버리지 상한 산출용 평균 원정 결과 배율 M_expected(기본 0.85, 유효 0.4 ~ 1.5).</summary>
         public double FuturesExpectedM { get; init; } = 0.85;
-        /// <summary>기대 쿼터 누적량 중 계약 가능 비율(기본 0.8, 유효 0.1 ~ 1.0).</summary>
+        /// <summary>기대 길드 매입 누적량 중 계약 가능 비율(기본 0.8, 유효 0.1 ~ 1.0).</summary>
         public double FuturesLevCapRatio { get; init; } = 0.8;
         /// <summary>리버스 1건이 묶을 수 있는 상단 가용 금고 비율(기본 0.3, 유효 0.05 ~ 1.0).</summary>
         public double FuturesRevVaultRatio { get; init; } = 0.3;
+
+        // ── 경제 개편: 길드 재고 · 수급 시세 · 전투 노이즈 · 거짓 소문 ──
+        /// <summary>길드 목표 재고 배율. 목표 = 오늘 수요 × 이 값(기본 1.0, 0 이상).</summary>
+        public double GuildStockRatio { get; init; } = 1.0;
+        /// <summary>식량 비축 일수. 모험가는 인구 × 이 값까지 식량을 쌓아 두려 한다(기본 2, 1 이상).</summary>
+        public int RationStockDays { get; init; } = 2;
+        /// <summary>수요곡선 기울기 k. 시세 배율 = exp(−k × (공급/필요량 − 1))(기본 0.7, 0 이상).</summary>
+        public double PriceCurveK { get; init; } = 0.7;
+        /// <summary>모험가 몫 비율. 구매력 지수의 분모에 쓰는 전체 통화 중 모험가가 가져야 할 몫(기본 0.75, 0 초과 1 미만).</summary>
+        public double AdventurerMoneyShare { get; init; } = 0.75;
+        /// <summary>마석 1인당 기준 수요량. 마석 시세의 필요량 = 이 값 × 인구(기본 0.5, 0 초과).</summary>
+        public double ManaStonePerCapita { get; init; } = 0.5;
+        /// <summary>전투 노이즈 폭. 원정마다 피로도·목표 심도에 (1 + ε), ε ∈ [-폭, +폭)(기본 0.25, 0 이상 1 미만).</summary>
+        public double CombatNoise { get; init; } = 0.25;
+        /// <summary>거짓 소문 비율. 소문은 공개되지만 이 확률로 효과가 등록되지 않는다(기본 0.1, 0..1).</summary>
+        public double RumourFalseRate { get; init; } = 0.1;
 
         // ── 사건 (§7.1) ──────────────────────────────────────────
         /// <summary>하루 사건 발생 수 0/1/2/3의 확률(§7.1: 0.3/0.4/0.2/0.1, 합계 1). 단계 3에서 쓴다.</summary>
@@ -236,6 +253,7 @@ namespace InfiniteSupplyDungeon.Domain
             ValidateRatios();
             ValidateBuyWeights();
             ValidateGuildStock();
+            ValidateProductStockArray(InitialPlayerStock, nameof(InitialPlayerStock));
             ValidateEventWeights();
 
             Require(InitialPopulation >= 1, nameof(InitialPopulation), "1 이상이어야 한다(§6: N ≥ 1).");
@@ -258,7 +276,13 @@ namespace InfiniteSupplyDungeon.Domain
             Require(EnvFatigueRate >= 0, nameof(EnvFatigueRate), "음수일 수 없다.");
 
             Require(GuildWeightFloor >= 0 && GuildWeightFloor <= 1, nameof(GuildWeightFloor), "0..1이어야 한다.");
-            Require(GuildQuotaRatio >= 0 && GuildQuotaRatio <= 1, nameof(GuildQuotaRatio), "0..1이어야 한다.");
+            Require(IsFinite(GuildStockRatio) && GuildStockRatio >= 0, nameof(GuildStockRatio), "음수·NaN일 수 없다.");
+            Require(RationStockDays >= 1, nameof(RationStockDays), "1 이상이어야 한다.");
+            Require(IsFinite(PriceCurveK) && PriceCurveK >= 0, nameof(PriceCurveK), "음수·NaN일 수 없다.");
+            Require(IsFinite(AdventurerMoneyShare) && AdventurerMoneyShare > 0 && AdventurerMoneyShare < 1, nameof(AdventurerMoneyShare), "0 초과 1 미만이어야 한다.");
+            Require(IsFinite(ManaStonePerCapita) && ManaStonePerCapita > 0, nameof(ManaStonePerCapita), "0보다 커야 한다.");
+            Require(IsFinite(CombatNoise) && CombatNoise >= 0 && CombatNoise < 1, nameof(CombatNoise), "0 이상 1 미만이어야 한다.");
+            Require(IsFinite(RumourFalseRate) && RumourFalseRate >= 0 && RumourFalseRate <= 1, nameof(RumourFalseRate), "0..1이어야 한다.");
             Require(MagicPegValue >= 1, nameof(MagicPegValue), "1 이상이어야 한다.");
             Require(MLife >= 0, nameof(MLife), "음수일 수 없다.");
 
@@ -312,14 +336,11 @@ namespace InfiniteSupplyDungeon.Domain
             if (MaterialRatio.Length != ItemIds.Count)
                 throw new ArgumentException($"{nameof(MaterialRatio)} 배열은 {ItemIds.Count}칸이어야 하는데 {MaterialRatio.Length}칸이다.", nameof(MaterialRatio));
 
-            double sum = 0;
             foreach (var material in ItemIds.Materials)
             {
                 double ratio = MaterialRatio[(int)material];
                 Require(IsFinite(ratio) && ratio >= 0, nameof(MaterialRatio), $"[{material}]는 음수·NaN일 수 없다(값 {ratio}).");
-                sum += ratio;
             }
-            Require(Math.Abs(sum - 1.0) <= 1e-9, nameof(MaterialRatio), $"원재료 배분율 합계는 1.0이어야 한다(§5.1-2, 값 {sum}).");
         }
 
         void ValidateBuyWeights()
@@ -331,16 +352,19 @@ namespace InfiniteSupplyDungeon.Domain
                 Require(IsFinite(BuyWeight[(int)product]) && BuyWeight[(int)product] > 0, nameof(BuyWeight), $"[{product}]는 0보다 커야 한다.");
         }
 
-        void ValidateGuildStock()
+        void ValidateGuildStock() => ValidateProductStockArray(InitialGuildProductStock, nameof(InitialGuildProductStock));
+
+        // 완제품 칸만 0 이상 값을 가질 수 있는 시작 재고 배열(길드·플레이어 공용).
+        static void ValidateProductStockArray(int[] stock, string name)
         {
-            if (InitialGuildProductStock == null) throw new ArgumentNullException(nameof(InitialGuildProductStock));
-            if (InitialGuildProductStock.Length != ItemIds.Count)
-                throw new ArgumentException($"{nameof(InitialGuildProductStock)} 배열은 {ItemIds.Count}칸이어야 하는데 {InitialGuildProductStock.Length}칸이다.", nameof(InitialGuildProductStock));
-            for (int i = 0; i < InitialGuildProductStock.Length; i++)
+            if (stock == null) throw new ArgumentNullException(name);
+            if (stock.Length != ItemIds.Count)
+                throw new ArgumentException($"{name} 배열은 {ItemIds.Count}칸이어야 하는데 {stock.Length}칸이다.", name);
+            for (int i = 0; i < stock.Length; i++)
             {
-                int quantity = InitialGuildProductStock[i];
-                Require(quantity >= 0, nameof(InitialGuildProductStock), $"[{(ItemId)i}]는 음수일 수 없다(값 {quantity}).");
-                Require(quantity == 0 || ItemIds.IsProduct((ItemId)i), nameof(InitialGuildProductStock), $"[{(ItemId)i}]는 완제품이 아니다.");
+                int quantity = stock[i];
+                Require(quantity >= 0, name, $"[{(ItemId)i}]는 음수일 수 없다(값 {quantity}).");
+                Require(quantity == 0 || ItemIds.IsProduct((ItemId)i), name, $"[{(ItemId)i}]는 완제품이 아니다.");
             }
         }
 
@@ -388,6 +412,6 @@ namespace InfiniteSupplyDungeon.Domain
         }
 
         static double[] MakeRatioArray() => MakeWeightArray(
-            (ItemId.ManaStone, 0.15), (ItemId.Foodstuff, 0.25), (ItemId.Herb, 0.35), (ItemId.IronOre, 0.15), (ItemId.Leather, 0.10));
+            (ItemId.ManaStone, 0.60), (ItemId.Foodstuff, 0.15), (ItemId.Herb, 0.20), (ItemId.IronOre, 0.20), (ItemId.Leather, 0.15));
     }
 }

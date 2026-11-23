@@ -10,10 +10,11 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     // "Domain 폴더만 떼어내 콘솔 프로젝트에서 컴파일된다"(스크립트_구조.md §③)는 기준은 그대로다.
     internal static class DomainTestFactory
     {
-        // 명세 v1.1 §7.1 기본값 그대로의 파라미터(검증을 거친다).
+        // 명세 v1.1 §7.1 기본값 그대로의 파라미터(검증을 거친다). 단 전투 노이즈와 거짓 소문은 꺼 둔다 —
+        // 기존 검증은 "정해진 입력 → 정해진 결과"를 전제로 쓰였고, 두 확률 요소는 전용 테스트가 따로 다룬다.
         public static SimulationParameters Params()
         {
-            var p = SimulationParameters.Default;
+            var p = new SimulationParameters { CombatNoise = 0, RumourFalseRate = 0 };
             p.Validate();
             return p;
         }
@@ -28,11 +29,22 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             => QuoteBuilder.Default(day, price, delta, marketStock).Build();
 
         // 초기화까지 끝낸 오케스트레이터(1일 차 아침). 시드로 EndDay의 난수를 고정한다.
-        public static EconomySimulation Sim(int seed = 1, SimulationParameters p = null, IEffectModifiers effects = null)
+        // keepStartStock가 false(기본)면 플레이어의 시작 재고를 버려 빈 창고에서 시작한다(옛 검증의 전제). 통화는 움직이지 않는다.
+        public static EconomySimulation Sim(int seed = 1, SimulationParameters p = null, IEffectModifiers effects = null, bool keepStartStock = false)
         {
             var sim = new EconomySimulation(p ?? Params(), new Random(seed), null, effects);
             sim.Initialize();
+            if (!keepStartStock) ClearStartStock(sim);
             return sim;
+        }
+
+        public static void ClearStartStock(EconomySimulation sim)
+        {
+            foreach (var product in ItemIds.Products)
+            {
+                int held = sim.Shop.WarehouseOf(product);
+                if (held > 0) sim.Discard(product, held);
+            }
         }
 
         public static ItemTally Tally(params (ItemId id, int qty)[] entries)
@@ -178,7 +190,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     internal sealed class StubEffects : IEffectModifiers
     {
         public readonly double[] MiningBy = Ones();
-        public readonly double[] QuotaBy = Ones();
+        public readonly double[] OutputBy = Ones();
         public readonly double[] BreakBy = Ones();
         public readonly double[] InflowBy = Ones();
         public double FatigueValue = 1.0;
@@ -191,7 +203,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         public double Mining(ItemId raw) => MiningBy[(int)raw];
-        public double QuotaRatio(ItemId raw) => QuotaBy[(int)raw];
+        public double GuildOutput(ItemId raw) => OutputBy[(int)raw];
         public double Break(ItemId equipment) => BreakBy[(int)equipment];
         public double Fatigue() => FatigueValue;
         public double Inflow(ItemId product) => InflowBy[(int)product];

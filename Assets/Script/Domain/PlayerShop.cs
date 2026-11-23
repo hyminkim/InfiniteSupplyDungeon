@@ -109,8 +109,8 @@ namespace InfiniteSupplyDungeon.Domain
         public int CounterOf(ItemId product) => counter[(int)product];
         public int WorkshopOf(ItemId material) => workshop[(int)material];
 
-        /// <summary>★ Formula §5.9-2: 수리비 = RepairFeeBase · WarehouseLevel (명세: 200 × 레벨).</summary>
-        public long RepairCost => (long)p.RepairFeeBase * WarehouseLevel;
+        /// <summary>★ Formula §5.9-2(경제 개편): 수리비 = RepairFeeBase × 창고 기본 용량(칸당 10G, 확장하면 비싸진다).</summary>
+        public long RepairCost => (long)p.RepairFeeBase * WarehouseBaseCapacity;
 
         // ── 원재료 매입 (§5.5-1) ─────────────────────────────────
 

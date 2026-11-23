@@ -35,6 +35,11 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>1 + v — 곱 적용에 쓰는 효과 하나의 배율(§5.12-1).</summary>
         public readonly double Multiplier;
         public int Remaining;
+        /// <summary>
+        /// 대기 중 — 사건을 뽑은 날에는 효과가 적용되지 않고, 다음 날 아침(<see cref="EventDirector.BeginMorning"/>)부터 켜진다(소문이 하루 먼저 도는 지연).
+        /// 대기 중인 효과는 기간을 줄이지 않고 <see cref="EventDirector"/>의 배율 계산에서도 빠진다.
+        /// </summary>
+        public bool Pending = true;
 
         public ActiveEffect(EffectSpec spec, double multiplier)
         {
@@ -45,23 +50,30 @@ namespace InfiniteSupplyDungeon.Domain
     }
 
     /// <summary>
-    /// 사건 레이어(명세 v1.1 §5.11 사건·소문 선정, §5.12 사건 효과 적용). 순서 ⑤에서 <see cref="Advance"/>로 기간을 줄이고 새 사건을 뽑아
-    /// <c>ActiveEvents</c>에 등록하며, 동시에 <see cref="IEffectModifiers"/> 구현체로서 계산 모델이 부르는 효과 배율 E를 돌려준다.
+    /// 사건 레이어(명세 v1.1 §5.11 사건·소문 선정, §5.12 사건 효과 적용). 순서 ⑤에서 <see cref="BeginMorning"/>으로 기간을 줄이고
+    /// <see cref="Advance"/>로 새 사건을 뽑아 <c>ActiveEvents</c>에 등록하며, 동시에 <see cref="IEffectModifiers"/> 구현체로서 계산 모델이 부르는 효과 배율 E를 돌려준다.
     /// 효과가 어디서 오는지 모르는 엔진(Engine/*)과 사건 데이터를 아는 이 클래스 사이의 유일한 접점이 <see cref="IEffectModifiers"/>다.
     ///
-    /// 선정 규칙(§5.11): ⑤-1 기간 차감·만료 제거 → ⑤-2 발생 수 N_evt 추첨 → ⑤-3 후보 풀(등장 조건 충족, 적용 중인 사건과 그 사건과 소문이
+    /// 효과 지연(경제 개편): 날 t에 뽑은 사건의 효과는 그날은 적용되지 않고(영업·밤 모두) t+1 아침부터 DurationDays일 동안 적용된다.
+    /// 소문(t)이 먼저 돌고 효과(t+1~)가 따라오는 구조다. 대기 중 효과는 <see cref="ActiveEvents"/>에는 올라 있어 재선정·소문 충돌을 막지만
+    /// 배율 E에는 곱해지지 않는다. 매일 아침 <see cref="Advance"/>보다 먼저 <see cref="BeginMorning"/>을 불러야 한다.
+    ///
+    /// 선정 규칙(§5.11): (BeginMorning: 기간 차감·만료 제거, 대기 효과 개시) → ⑤-2 발생 수 N_evt 추첨 → ⑤-3 후보 풀(등장 조건 충족, 적용 중인 사건과 그 사건과 소문이
     /// 겹치는 사건 제외) → ⑤-4 풀에서 균등 무작위로 1개 고르고 소문이 겹치는 사건을 풀에서 탈락 → N_evt번 또는 풀이 빌 때까지 반복
-    /// → ⑤-5 고른 사건마다 연결 소문 중 1개를 균등 무작위로 공시 → ⑤-6 기간형 효과를 <c>ActiveEvents</c>에 등록.
+    /// → ⑤-5 고른 사건마다 연결 소문 중 1개를 균등 무작위로 공시 → ⑤-6 기간형 효과를 <c>ActiveEvents</c>에 대기 상태로 등록
+    /// (거짓 소문이면 등록하지 않는다 — 소문과 사건 ID는 그대로 공시된다).
     ///
     /// 난수 규율(결정성): <see cref="Advance"/> 한 번의 난수 소비 순서는 고정이다.
     /// (1) 발생 수 추첨 NextDouble() 정확히 1회(누적 확률 구간으로 0/1/2/3을 정한다),
     /// (2) 뽑힌 사건마다 순서대로 [사건 Next(풀 크기) 1회 → 그 사건의 소문 Next(연결 소문 수) 1회]. 연결 소문이 1개여도 Next(1)을 부른다
     /// (분기와 무관하게 호출 수가 같아야 결정성 검증이 쉽다). 풀이 비어 멈추면 거기서 끝이다. 풀은 사건 배열 순서를 유지한다.
+    /// (3) falseRate &gt; 0이면 뽑힌 사건마다 순서대로 거짓 소문 판정 NextDouble() 1회(&lt; falseRate면 효과 미등록). falseRate가 0이면 호출하지 않는다.
+    /// 야간 전투 노이즈의 난수는 이 호출보다 앞서 EndDay에서 소비된다(EconomySimulation 주석 참조).
     ///
     /// 판단(명세 공백):
     /// - EVT-000(1일 차 고정 사건, §2.3)은 풀에 들이지 않는다 — 등장 조건이 '일차 = 1'이라 2일 차 이후에는 어차피 만족되지 않지만 조건 문법과 무관하게 막는다.
     /// - 효과가 '없음'뿐인 사건, 연결 소문이 하나도 없는 사건도 풀에서 뺀다(공시할 소문이 없으면 §5.11-5를 따를 수 없다).
-    /// - 이번 빌드는 기간형 5종(채굴량·길드 쿼터 비율·장비 파손율·원정 피로도·완제품 유입량)만 적용한다. 그 밖의 종류(즉시형 4종 포함)가
+    /// - 이번 빌드는 기간형 5종(채굴량·길드 생산량·장비 파손율·원정 피로도·완제품 유입량)만 적용한다. 그 밖의 종류(즉시형 4종 포함)가
     ///   생성자에 들어오면 조용히 무시하지 않고 <see cref="NotSupportedException"/>으로 거부한다.
     /// - 효과 값은 float이라 (decimal)로 옮겨 1 + v를 구한다(-0.3f가 -0.30000001...로 번지지 않게).
     /// - 등장 조건의 D(위험도)는 소수 위험도를 내림해 비교한다. 이번 빌드의 조건은 전부 일차 조건이라 영향이 없다.
@@ -85,6 +97,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         readonly List<ActiveEvent> activeEvents = new List<ActiveEvent>();
         readonly List<string> todayEventIds = new List<string>();
+        readonly List<string> todayFalseEventIds = new List<string>();
         readonly List<string> todayRumourIds = new List<string>();
         readonly List<RumourSpec> todayRumourSpecs = new List<RumourSpec>();
 
@@ -93,6 +106,9 @@ namespace InfiniteSupplyDungeon.Domain
 
         /// <summary>오늘 새로 고른 사건 ID들(가장 최근 선정만). 개발·시뮬레이션·테스트 전용 — 플레이어에게 사건 ID를 내보내지 않는다(기획서 §4.3).</summary>
         public IReadOnlyList<string> TodayEventIds => todayEventIds;
+
+        /// <summary>오늘 뽑은 사건 중 거짓 소문이라 효과가 등록되지 않은 사건 ID들(가장 최근 선정만). 개발·시뮬레이션·테스트 전용 — 플레이어에게 내보내지 않는다.</summary>
+        public IReadOnlyList<string> TodayFalseEventIds => todayFalseEventIds;
 
         /// <summary>오늘 공시된 소문 ID들(가장 최근 선정만).</summary>
         public IReadOnlyList<string> TodayRumourIds => todayRumourIds;
@@ -138,7 +154,7 @@ namespace InfiniteSupplyDungeon.Domain
                 if (f.Kind == EffectKind.None) continue;
                 if (!IsImplementedPeriodic(f.Kind))
                     throw new NotSupportedException(
-                        $"사건 {f.EventId}의 효과 종류 {f.Kind}는 이번 빌드에서 구현되지 않았다(기간형 5종만 지원: 채굴량·길드 쿼터 비율·장비 파손율·원정 피로도·완제품 유입량).");
+                        $"사건 {f.EventId}의 효과 종류 {f.Kind}는 이번 빌드에서 구현되지 않았다(기간형 5종만 지원: 채굴량·길드 생산량·장비 파손율·원정 피로도·완제품 유입량).");
                 ValidatePeriodic(f);
                 periodicEffectsOf[ei].Add(f);
             }
@@ -189,7 +205,7 @@ namespace InfiniteSupplyDungeon.Domain
             switch (kind)
             {
                 case EffectKind.MiningYield:
-                case EffectKind.GuildQuotaRatio:
+                case EffectKind.GuildOutput:
                 case EffectKind.EquipmentBreakRate:
                 case EffectKind.ExpeditionFatigue:
                 case EffectKind.ProductInflow:
@@ -210,7 +226,7 @@ namespace InfiniteSupplyDungeon.Domain
             switch (f.Kind)
             {
                 case EffectKind.MiningYield:
-                case EffectKind.GuildQuotaRatio:
+                case EffectKind.GuildOutput:
                     ok = f.Target.IsItem && ItemIds.IsMaterial(f.Target.Item);
                     break;
                 case EffectKind.EquipmentBreakRate:
@@ -248,24 +264,36 @@ namespace InfiniteSupplyDungeon.Domain
         // ── ⑤ 사건·소문 선정 ─────────────────────────────────────
 
         /// <summary>
-        /// 순서 ⑤: 기간 차감·만료 제거 → 발생 수 추첨 → 후보 풀 → 순차 선택 → 소문 선택 → 효과 등록. 2일 차 이후 아침마다 한 번 부른다.
-        /// 난수 소비 순서는 클래스 주석 참조.
+        /// 아침 시작: 이미 켜진 효과의 기간을 1 줄이고 0이 된 효과를, 효과가 다 사라진 사건을 제거한 뒤(§5.12-3),
+        /// 어제 뽑아 대기 중이던 효과를 켠다(Remaining = DurationDays로 시작). 순서가 이래야 어제 뽑은 효과가 오늘 곧바로 한 번 줄지 않는다.
+        /// 2일 차 이후 아침마다 <see cref="Advance"/>보다 먼저 한 번 부른다. 난수를 쓰지 않는다.
         /// </summary>
-        public void Advance(int day, double danger, Random rng)
+        public void BeginMorning()
         {
-            if (rng == null) throw new ArgumentNullException(nameof(rng));
-
-            // ⑤-1 기간 차감: 효과마다 1 줄이고 0이 된 효과를, 효과가 다 사라진 사건을 제거한다(§5.12-3).
             for (int i = activeEvents.Count - 1; i >= 0; i--)
             {
                 var active = activeEvents[i];
                 for (int k = active.Effects.Count - 1; k >= 0; k--)
                 {
-                    active.Effects[k].Remaining--;
-                    if (active.Effects[k].Remaining <= 0) active.Effects.RemoveAt(k);
+                    var effect = active.Effects[k];
+                    if (effect.Pending) continue;
+                    effect.Remaining--;
+                    if (effect.Remaining <= 0) active.Effects.RemoveAt(k);
                 }
                 if (active.Effects.Count == 0) activeEvents.RemoveAt(i);
             }
+
+            foreach (var active in activeEvents)
+                foreach (var effect in active.Effects) effect.Pending = false;
+        }
+
+        /// <summary>
+        /// 순서 ⑤: 발생 수 추첨 → 후보 풀 → 순차 선택 → 소문 선택 → 효과 등록(대기). 2일 차 이후 아침마다 <see cref="BeginMorning"/> 다음에 한 번 부른다.
+        /// falseRate는 거짓 소문 비율(0이면 판정 난수를 쓰지 않는다). 난수 소비 순서는 클래스 주석 참조.
+        /// </summary>
+        public void Advance(int day, double danger, Random rng, double falseRate = 0)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
 
             ClearToday();
 
@@ -304,9 +332,15 @@ namespace InfiniteSupplyDungeon.Domain
                 pool.RemoveAll(e => e == chosen || Array.IndexOf(conflicts, e) >= 0);
             }
 
-            // ⑤-6 효과 적용 등록: 기간형 효과를 가진 사건을 ActiveEvents에 올린다.
+            // ⑤-6 효과 적용 등록: 기간형 효과를 가진 사건을 ActiveEvents에 대기 상태로 올린다.
+            // 거짓 소문이면 소문만 공시되고 효과는 등록하지 않는다(재선정 차단도 없다).
             foreach (int chosen in picked)
             {
+                if (falseRate > 0 && rng.NextDouble() < falseRate)
+                {
+                    todayFalseEventIds.Add(events[chosen].Id);
+                    continue;
+                }
                 var effects = new List<ActiveEffect>();
                 foreach (var spec in periodicEffectsOf[chosen])
                     effects.Add(new ActiveEffect(spec, (double)(1m + (decimal)spec.Value)));
@@ -342,6 +376,7 @@ namespace InfiniteSupplyDungeon.Domain
         void ClearToday()
         {
             todayEventIds.Clear();
+            todayFalseEventIds.Clear();
             todayRumourIds.Clear();
             todayRumourSpecs.Clear();
         }
@@ -363,8 +398,8 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>E^mine_i — 원재료 i(마석 포함)의 채굴량 배율.</summary>
         public double Mining(ItemId raw) => Combined(EffectKind.MiningYield, true, raw);
 
-        /// <summary>E^quota_i — 원재료 i(마석 포함)의 길드 쿼터 비율 배율.</summary>
-        public double QuotaRatio(ItemId raw) => Combined(EffectKind.GuildQuotaRatio, true, raw);
+        /// <summary>E^output_j — 원재료 i(마석 포함)로 만드는 완제품의 길드 생산량 배율.</summary>
+        public double GuildOutput(ItemId raw) => Combined(EffectKind.GuildOutput, true, raw);
 
         /// <summary>E^break_j — 장비(철검/가죽 갑옷)의 파손율 배율. 상한 1.0은 호출하는 쪽(⑪)이 건다.</summary>
         public double Break(ItemId equipment) => Combined(EffectKind.EquipmentBreakRate, true, equipment);
@@ -375,13 +410,14 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>E^inflow_j — 완제품 j의 길드 가공 산출량 배율.</summary>
         public double Inflow(ItemId product) => Combined(EffectKind.ProductInflow, true, product);
 
-        // E = max(0, Π(1 + v)) — 적용 중인 같은 종류·같은 대상의 효과를 모두 곱한다. 없으면 1.0.
+        // E = max(0, Π(1 + v)) — 적용 중(대기 제외)인 같은 종류·같은 대상의 효과를 모두 곱한다. 없으면 1.0.
         double Combined(EffectKind kind, bool byItem, ItemId item)
         {
             double e = 1.0;
             foreach (var active in activeEvents)
                 foreach (var effect in active.Effects)
                 {
+                    if (effect.Pending) continue;   // 아직 켜지지 않은 효과
                     var spec = effect.Spec;
                     if (spec.Kind != kind) continue;
                     if (byItem && !(spec.Target.IsItem && spec.Target.Item == item)) continue;

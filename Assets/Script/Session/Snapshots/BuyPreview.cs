@@ -9,11 +9,11 @@ namespace InfiniteSupplyDungeon.Session
     {
         public ItemId Material { get; }
         public int Price { get; }
-        /// <summary>오늘 이 재료를 더 살 수 있는 길드 할당 잔여.</summary>
+        /// <summary>오늘 이 재료를 더 살 수 있는 시장 잔여 물량.</summary>
         public int AvailableToBuy { get; }
         /// <summary>초안 수량(슬라이더 값).</summary>
         public int Quantity { get; }
-        /// <summary>다른 줄의 비용·수량을 빼고 남은 골드, 할당 잔여, 창고 빈 자리가 허락하는 최대 수량 — 슬라이더의 오른쪽 끝.</summary>
+        /// <summary>다른 줄의 비용·수량을 빼고 남은 골드, 시장 잔여 물량, 창고 빈 자리가 허락하는 최대 수량 — 슬라이더의 오른쪽 끝.</summary>
         public int MaxQuantity { get; }
         public long Cost { get; }
         /// <summary>오늘 이미 확정해 산 수량. 되돌릴 수 없으므로 슬라이더는 이 아래로 내려가지 못하고, 초안은 여기에 더 사는 몫이다.</summary>

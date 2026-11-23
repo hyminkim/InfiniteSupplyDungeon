@@ -46,10 +46,13 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly double StartStamina;
         /// <summary>턴별 기록(연출용 읽기 전용). 어떤 결과 값에도 영향을 주지 않는다.</summary>
         public readonly IReadOnlyList<ExpeditionTurn> TurnLog;
+        /// <summary>전투 노이즈 ε — 피로도 C와 목표 심도에 (1 + ε)가 곱해졌다. 0이면 노이즈 없음.</summary>
+        public readonly double Noise;
 
         public ExpeditionResult(OutcomeGrade grade, double depth, double targetDepth, double progress, int turns,
-            int potionsUsed, double finalStamina, double maxStamina, double startStamina, IReadOnlyList<ExpeditionTurn> turnLog)
+            int potionsUsed, double finalStamina, double maxStamina, double startStamina, IReadOnlyList<ExpeditionTurn> turnLog, double noise = 0)
         {
+            Noise = noise;
             Grade = grade;
             Depth = depth;
             TargetDepth = targetDepth;
@@ -64,10 +67,12 @@ namespace InfiniteSupplyDungeon.Domain
     }
 
     /// <summary>
-    /// ⑩ 야간 원정 진격(명세 v1.1 §5.8): 턴제 동역학 시뮬레이션. 난수가 없어 같은 입력이면 항상 같은 결과다.
+    /// ⑩ 야간 원정 진격(명세 v1.1 §5.8): 턴제 동역학 시뮬레이션. 이 모델 자체는 난수가 없다 — 전투 노이즈 ε는
+    /// 호출자(EndDay)가 뽑아 인자로 넘기므로 같은 입력이면 항상 같은 결과다.
     ///
     /// 정의: S_max = 100 × ⌊N⌋, S_0 = S_max × (식량 충족률), v_max = ATK_total, D_target = k × D,
-    /// C = S_max × 0.04 × E^fatigue (= 4.0 × N × E^fatigue), ΔS_t = v_t × 3.75N/(3.75N + DEF_total) + C.
+    /// C = S_max × 0.0475 × E^fatigue (= 4.75 × N × E^fatigue), ΔS_t = v_t × 3.75N/(3.75N + DEF_total) + C.
+    /// 경제 개편: 전투 노이즈 ε가 있으면 C와 D_target이 둘 다 (1 + ε)배가 된다(같은 ε라 한 원정 안에서 일관된 "운").
     ///
     /// 턴 순서(판단: 명세는 한 턴 안의 순서를 글로 정하지 않아 아래로 해석했다):
     ///  1) 포션: S ≤ S_max − Heal이고 포션이 남았으면 S += Heal을 반복 복용한다(§5.8-2 "오버힐 없이 즉시 자동 순차 복용",
@@ -86,10 +91,11 @@ namespace InfiniteSupplyDungeon.Domain
         /// 원정을 시뮬레이션한다.
         /// population: N(내부에서 ⌊N⌋), atkTotal/defTotal: 총 공격력·방어력, foodRatio: 식량 충족률 = 구매한 식량 / N (0..1로 자름),
         /// heldPotion: 출발 시 보유 포션, eFatigue: 원정 피로도 효과 배율(<see cref="IEffectModifiers.Fatigue"/>),
-        /// potionHeal: 포션 1병당 회복량(R&amp;D 포션 품질 연구 반영값; 생략하면 <c>p.PotionHeal</c>).
+        /// potionHeal: 포션 1병당 회복량(R&amp;D 포션 품질 연구 반영값; 생략하면 <c>p.PotionHeal</c>),
+        /// noise: 전투 노이즈 ε(피로도와 목표 심도에 (1 + ε)를 곱한다, 생략하면 0).
         /// </summary>
         public static ExpeditionResult Simulate(SimulationParameters p, double danger, double population, double atkTotal, double defTotal,
-            double foodRatio, int heldPotion, double eFatigue = 1.0, int? potionHeal = null)
+            double foodRatio, int heldPotion, double eFatigue = 1.0, int? potionHeal = null, double noise = 0)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
             int heal = potionHeal ?? p.PotionHeal;
@@ -99,8 +105,9 @@ namespace InfiniteSupplyDungeon.Domain
             double s = sMax * EngineMath.Clamp01(foodRatio);                 // S_0: 식량 결핍 시 지급 비율만큼 축소
             double vMax = Math.Max(0, atkTotal);
             double def = Math.Max(0, defTotal);
-            double target = Math.Max(1e-9, p.TargetDepthCoef * Math.Max(1.0, danger));
-            double c = sMax * p.EnvFatigueRate * EngineMath.NonNegative(eFatigue);
+            double noiseFactor = 1.0 + noise;
+            double target = Math.Max(1e-9, p.TargetDepthCoef * Math.Max(1.0, danger) * noiseFactor);
+            double c = sMax * p.EnvFatigueRate * EngineMath.NonNegative(eFatigue) * noiseFactor;
             double defBase = p.DefenseCoefPerPop * n;                          // n ≥ 1(PopulationFloor), 계수 > 0(Validate)이라 분모 > 0
             double drainRatio = defBase / (defBase + def);                      // 3.75N / (3.75N + DEF)
             int potions = Math.Max(0, heldPotion);
@@ -130,7 +137,7 @@ namespace InfiniteSupplyDungeon.Domain
                 if (x >= target)
                 {
                     log.Add(new ExpeditionTurn(turn, s, Math.Min(x, target), potionThisTurn));
-                    return new ExpeditionResult(OutcomeGrade.GreatSuccess, x, target, 1.0, turn, potionsUsed, s, sMax, s0, log.AsReadOnly());
+                    return new ExpeditionResult(OutcomeGrade.GreatSuccess, x, target, 1.0, turn, potionsUsed, s, sMax, s0, log.AsReadOnly(), noise);
                 }
 
                 // 4) 기력 소모 → 탈진이면 실패.
@@ -140,25 +147,25 @@ namespace InfiniteSupplyDungeon.Domain
                 // "1일 차 기준선(장비·포션 완비) = 목표 직전 성공"이 성립한다(엄격히 보면 S = -11.8로 실패).
                 // 되돌리려면 이 조건에서 `turn < p.MaxTurns`만 지운다.
                 if (s <= 0 && turn < p.MaxTurns)
-                    return new ExpeditionResult(OutcomeGrade.Fail, x, target, Math.Min(1.0, x / target), turn, potionsUsed, 0, sMax, s0, log.AsReadOnly());
+                    return new ExpeditionResult(OutcomeGrade.Fail, x, target, Math.Min(1.0, x / target), turn, potionsUsed, 0, sMax, s0, log.AsReadOnly(), noise);
             }
 
             // 5) T_max 턴을 S > 0으로 버텼다.
-            return new ExpeditionResult(OutcomeGrade.Success, x, target, Math.Min(1.0, x / target), p.MaxTurns, potionsUsed, Math.Max(0, s), sMax, s0, log.AsReadOnly());
+            return new ExpeditionResult(OutcomeGrade.Success, x, target, Math.Min(1.0, x / target), p.MaxTurns, potionsUsed, Math.Max(0, s), sMax, s0, log.AsReadOnly(), noise);
         }
 
         /// <summary>
         /// 장비 수와 구매 결과로 호출하는 편의 오버로드. ATK_total = 철검 수 × AtkPerSword, DEF_total = 갑옷 수 × DefPerArmor,
-        /// 식량 충족률 = min(1, 식량 구매량 / ⌊N⌋). 장비 수는 ⌊N⌋을 넘지 않는다고 호출자가 보장한다(수요가 N − 보유이므로 자연스럽다).
+        /// 식량 충족률 = min(1, 보유 식량 / ⌊N⌋). 장비 수는 ⌊N⌋을 넘지 않는다고 호출자가 보장한다(수요가 N − 보유이므로 자연스럽다).
         /// atkPerSword / defPerArmor / potionHeal은 R&amp;D 품질 연구가 반영된 값이다(생략하면 <c>p</c>의 기본값).
         /// </summary>
         public static ExpeditionResult SimulateFromEquipment(SimulationParameters p, double danger, double population, int equippedWeapon,
             int equippedArmor, int foodBought, int heldPotion, double eFatigue = 1.0,
-            double? atkPerSword = null, double? defPerArmor = null, int? potionHeal = null)
+            double? atkPerSword = null, double? defPerArmor = null, int? potionHeal = null, double noise = 0)
         {
             int n = EngineMath.PopulationFloor(population);
             return Simulate(p, danger, population, equippedWeapon * (atkPerSword ?? p.AtkPerSword), equippedArmor * (defPerArmor ?? p.DefPerArmor),
-                Math.Min(1.0, (double)Math.Max(0, foodBought) / n), heldPotion, eFatigue, potionHeal);
+                Math.Min(1.0, (double)Math.Max(0, foodBought) / n), heldPotion, eFatigue, potionHeal, noise);
         }
     }
 }

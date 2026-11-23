@@ -140,7 +140,7 @@ namespace InfiniteSupplyDungeon.Tests.App
 
                     // 같은 종류·같은 대상에 효과가 둘 이상 쌓인 날, 그리고 배율 범위.
                     var multipliers = new List<double>();
-                    foreach (var raw in ItemIds.Materials) { multipliers.Add(director.Mining(raw)); multipliers.Add(director.QuotaRatio(raw)); }
+                    foreach (var raw in ItemIds.Materials) { multipliers.Add(director.Mining(raw)); multipliers.Add(director.GuildOutput(raw)); }
                     foreach (var prod in ItemIds.Products) multipliers.Add(director.Inflow(prod));
                     multipliers.Add(director.Break(ItemId.IronSword));
                     multipliers.Add(director.Break(ItemId.LeatherArmor));

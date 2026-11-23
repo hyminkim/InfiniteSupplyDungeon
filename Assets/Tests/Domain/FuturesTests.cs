@@ -6,7 +6,8 @@ using InfiniteSupplyDungeon.Domain;
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
     // 선물 거래 시스템: 계약 거절 사유, 증거금 보관, 레버리지 적립·만기(인도/취소/선택), 리버스 만기·예치, 원장 불변식.
-    // 1일 차 시세는 BasePrice 그대로다: 철광석 150, 철검 450. 위험도 D0 = 250 → 철광석 만기 2일 상한 5개.
+    // 1일 차 시세(수요곡선, 기본 파라미터): 철광석 311, 철검 493. 위험도 D0 = 250 → 철광석 만기 2일 상한 9개.
+    // 길드 원재료 매입은 영업 뒤(플레이어가 사고 남은 물량)이므로 레버리지 적립은 계약한 날 영업 뒤부터 쌓인다.
     [TestFixture]
     public class FuturesTests
     {
@@ -32,29 +33,38 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         static void IdleDay(EconomySimulation sim) => SimBots.IdleDay(sim, () => AssertLedger(sim, "idle day"));
 
-        // 길드 금고를 (예치금만 남기고) 모험가 자금으로 옮긴다: 다음 아침 ③의 길드 예산을 0으로 만든다. 통화 총량은 그대로다.
-        static void DrainGuild(EconomySimulation sim)
+        // 영업 전에 불러 그날 길드의 원재료 매입 예산을 keep(기본 0)으로 만든다: 길드 금고(예치금 제외, keep만 남김)를 모험가 자금으로 옮기고,
+        // 길드 완제품 재고를 비워 판매 수입이 생기지 않게 한다. 통화 총량은 그대로다.
+        static void DrainGuild(EconomySimulation sim, long keep = 0)
         {
-            long amount = sim.Guild.Gold - sim.Futures.Escrow;
-            if (amount <= 0) return;
-            sim.Guild.Spend(amount);
-            sim.Adventurers.Earn(amount);
+            long amount = sim.Guild.Gold - sim.Futures.Escrow - keep;
+            if (amount > 0)
+            {
+                sim.Guild.Spend(amount);
+                sim.Adventurers.Earn(amount);
+            }
+            foreach (var product in ItemIds.Products)
+            {
+                int stock = sim.Guild.ProductStockOf(product);
+                if (stock > 0) sim.Guild.SellProduct(product, stock);
+            }
         }
 
-        // 철광석 선매입 Q=5, 만기 2일 계약을 맺고 길드가 두 번째 아침에 일부(0 < r < 5)만 모은 뒤 다음 아침 만기에 선택 대기가 되는 상황.
+        // 철광석 선매입 Q=5, 만기 2일 계약을 맺고 길드가 첫날 영업 뒤 일부(0 < r < 5)만 모은 뒤, 둘째 날은 예산이 없어 더 못 모아 3일 차 아침 만기에 선택 대기가 되는 상황.
+        // 장비가 없어 매 밤 습격이 나므로(수리비 500G) 플레이어에게 넉넉한 소지금(기본 5,000G)을 준다. 안 그러면 만기 아침의 잔금을 못 내 계약이 취소된다.
         static EconomySimulation AwaitingScenario(out FuturesContract contract, SimulationParameters p = null)
         {
-            var sim = Unlocked(p);
+            var sim = Unlocked(p ?? new SimulationParameters { InitialPlayerGold = 5000 });
             contract = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 5);
-            IdleDay(sim);                       // 1일 차 → 2일 차 아침: 적립 시작
+            DrainGuild(sim, 2000);              // 1일 차: 길드 예산 2000 → 시장 철광석 8 중 일부만 산다
+            IdleDay(sim);                       // 영업 뒤 적립 시작
             int reserved = sim.Futures.ReserveOf(Ore);
-            Assert.Greater(reserved, 0, "2일 차 아침에 적립이 시작돼야 한다");
+            Assert.Greater(reserved, 0, "첫날 영업 뒤 적립이 시작돼야 한다");
             Assert.Less(reserved, 5, "이 시나리오는 Q보다 적게 모인 상태가 필요하다");
 
-            sim.OpenBusiness();
-            DrainGuild(sim);                    // 3일 차 아침 ③에서 길드는 아무것도 못 산다
+            DrainGuild(sim);                    // 2일 차: 길드 예산 0 → 더 못 산다
             AssertLedger(sim, "drain");
-            sim.EndDay();
+            IdleDay(sim);                       // 3일 차 아침 만기
             AssertLedger(sim, "maturity morning");
             return sim;
         }
@@ -114,15 +124,15 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void Open_RejectsQuantityAboveQMax_AndBelowOne()
         {
             var sim = Unlocked();
-            Assert.AreEqual(5, sim.FuturesQMax(FuturesType.Leverage, Ore, 20, 2), "만기 2일 철광석 상한");
+            Assert.AreEqual(9, sim.FuturesQMax(FuturesType.Leverage, Ore, 20, 2), "만기 2일 철광석 상한");
             Assert.AreEqual(DomainError.InvalidQuantity, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 0));
             Assert.AreEqual(DomainError.InvalidQuantity, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, -1));
-            Assert.AreEqual(DomainError.None, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 5));
-            Assert.AreEqual(DomainError.FuturesExceedsLimit, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 6));
+            Assert.AreEqual(DomainError.None, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 9));
+            Assert.AreEqual(DomainError.FuturesExceedsLimit, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 10));
 
-            // 1일 차 ③ 매입 뒤 길드 금고는 10,000G보다 적다: 상한 = ⌊(GuildGold − 0) × 0.3 / 450⌋.
+            // 상한 = ⌊(GuildGold − 0) × 0.3 / 오늘 철검 시세⌋.
             int reverseMax = sim.FuturesQMax(FuturesType.Reverse, Sword, 20, 2);
-            Assert.AreEqual((int)Math.Floor(sim.Guild.Gold * 0.3 / 450), reverseMax);
+            Assert.AreEqual((int)Math.Floor(sim.Guild.Gold * 0.3 / sim.CurrentQuote[Sword].Price), reverseMax);
             Assert.Greater(reverseMax, 0);
             Assert.AreEqual(DomainError.None, sim.CanOpenFutures(FuturesType.Reverse, Sword, 20, 2, reverseMax));
             Assert.AreEqual(DomainError.FuturesExceedsLimit, sim.CanOpenFutures(FuturesType.Reverse, Sword, 20, 2, reverseMax + 1));
@@ -184,16 +194,16 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(FuturesType.Leverage, c.Type);
             Assert.AreEqual(Ore, c.ItemId);
             Assert.AreEqual(4, c.Quantity);
-            Assert.AreEqual(150, c.ContractPrice, "계약가는 오늘 시세");
-            Assert.AreEqual(261, c.Margin, "600 − ⌊600 × 13 / 23⌋ = 600 − 339");
-            Assert.AreEqual(339, c.Remainder);
+            Assert.AreEqual(311, c.ContractPrice, "계약가는 오늘 시세");
+            Assert.AreEqual(541, c.Margin, "1,244 − ⌊1,244 × 13 / 23⌋ = 1,244 − 703");
+            Assert.AreEqual(703, c.Remainder);
             Assert.AreEqual(0, c.Fee);
             Assert.AreEqual(23, c.Leverage10);
             Assert.AreEqual(1, c.StartDay);
             Assert.AreEqual(4, c.MaturityDay);
             Assert.AreEqual(FuturesStatus.Open, c.Status);
-            Assert.AreEqual(gold - 261, sim.Shop.Gold);
-            Assert.AreEqual(261, sim.Futures.MarginHeld);
+            Assert.AreEqual(gold - 541, sim.Shop.Gold);
+            Assert.AreEqual(541, sim.Futures.MarginHeld);
             Assert.AreEqual(guild, sim.Guild.Gold, "선매입은 길드 금고를 건드리지 않는다");
             Assert.AreEqual(0, sim.Futures.Escrow);
             Assert.AreSame(c, sim.Futures.Contracts.Single());
@@ -209,10 +219,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             var c = sim.OpenFutures(FuturesType.Reverse, Sword, 20, 2, 4);
 
-            Assert.AreEqual(450, c.ContractPrice);
-            Assert.AreEqual(900, c.Margin, "1800 / 2배");
-            Assert.AreEqual(gold - 900, sim.Shop.Gold);
-            Assert.AreEqual(1800, sim.Futures.Escrow);
+            Assert.AreEqual(493, c.ContractPrice);
+            Assert.AreEqual(986, c.Margin, "1,972 / 2배");
+            Assert.AreEqual(gold - 986, sim.Shop.Gold);
+            Assert.AreEqual(1972, sim.Futures.Escrow);
             Assert.AreEqual(guild, sim.Guild.Gold, "예치금은 금고 안의 예약액이라 골드가 움직이지 않는다");
             AssertLedger(sim, "open reverse");
         }
@@ -226,23 +236,23 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             var c = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 2);
 
-            Assert.AreEqual(3, c.Fee, "300 × 1%");
-            Assert.AreEqual(150, c.Margin);
-            Assert.AreEqual(gold - 150 - 3, sim.Shop.Gold);
-            Assert.AreEqual(3, sim.Futures.FeeTotal);
-            Assert.AreEqual(expectedBefore - 3, sim.ExpectedTotalGold);
-            Assert.AreEqual(150, sim.Futures.MarginHeld, "수수료는 증거금 보관액에 들어가지 않는다");
+            Assert.AreEqual(7, c.Fee, "622 × 1% = 6.22 → 올림 7");
+            Assert.AreEqual(311, c.Margin);
+            Assert.AreEqual(gold - 311 - 7, sim.Shop.Gold);
+            Assert.AreEqual(7, sim.Futures.FeeTotal);
+            Assert.AreEqual(expectedBefore - 7, sim.ExpectedTotalGold);
+            Assert.AreEqual(311, sim.Futures.MarginHeld, "수수료는 증거금 보관액에 들어가지 않는다");
             AssertLedger(sim, "open with fee");
         }
 
         [Test]
         public void QMax_ShrinksWhenTheFeeRateIsPositive()
         {
-            // 철광석 150G, 2배, 만기 5일, 소지금 1000G: 현금 한도 13개(증거금 975G). 수수료 5%면 13개는 975 + 98 > 1000이라 12개로 줄어든다.
-            var plain = Unlocked(new SimulationParameters { InitialPlayerGold = 1000, FuturesLevCapRatio = 1.0 });
-            var fee = Unlocked(new SimulationParameters { InitialPlayerGold = 1000, FuturesLevCapRatio = 1.0, FuturesFeeRate = 0.05 });
-            Assert.AreEqual(13, plain.FuturesQMax(FuturesType.Leverage, Ore, 20, 5));
-            Assert.AreEqual(12, fee.FuturesQMax(FuturesType.Leverage, Ore, 20, 5));
+            // 철광석 305G(소지금 1700G 세계의 1일 차 시세), 2배, 만기 5일: 현금 한도 11개(증거금 1,678G). 수수료 5%면 11개는 1,678 + 168 > 1700이라 줄어든다.
+            var plain = Unlocked(new SimulationParameters { InitialPlayerGold = 1700, FuturesLevCapRatio = 1.0 });
+            var fee = Unlocked(new SimulationParameters { InitialPlayerGold = 1700, FuturesLevCapRatio = 1.0, FuturesFeeRate = 0.05 });
+            Assert.AreEqual(11, plain.FuturesQMax(FuturesType.Leverage, Ore, 20, 5));
+            Assert.AreEqual(10, fee.FuturesQMax(FuturesType.Leverage, Ore, 20, 5));
         }
 
         #endregion
@@ -255,16 +265,18 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var sim = Unlocked();
             var control = Unlocked();
             sim.OpenFutures(FuturesType.Leverage, Ore, 20, 3, 1);
-            Assert.AreEqual(0, sim.Futures.ReserveOf(Ore), "계약한 날엔 적립이 없다(⑥은 ③ 뒤)");
+            Assert.AreEqual(0, sim.Futures.ReserveOf(Ore), "계약 직후(영업 전)에는 아직 적립이 없다");
 
-            IdleDay(sim);
-            IdleDay(control);
+            sim.OpenBusiness();
+            control.OpenBusiness();
 
-            Assert.AreEqual(1, sim.Futures.ReserveOf(Ore), "Q = 1이라 한 개만 적립");
-            // 나머지 쿼터 매입분은 길드 원재료 재고에 남아 ⑧에서 가공된다: 적립 + 재고 = 계약이 없을 때의 재고.
-            Assert.AreEqual(control.Guild.RawStockOf(Ore), sim.Guild.RawStockOf(Ore) + sim.Futures.ReserveOf(Ore));
-            Assert.Greater(sim.Guild.RawStockOf(Ore), 0, "Q를 넘는 잔량은 가공 대상으로 남는다");
-            AssertLedger(sim, "morning");
+            Assert.AreEqual(1, sim.Futures.ReserveOf(Ore), "길드 매입이 ⑥ 뒤로 옮겨져 계약한 날 영업 뒤부터 적립된다. Q = 1이라 한 개만");
+            // 나머지 매입분은 가공 대상이다: 통제군(계약 없음)이 가공한 철광석 = 계약군이 가공한 철광석 + 적립 1.
+            int input = sim.Recipes.InputCountOf(Ore);
+            Assert.AreEqual(control.LastBusiness.GuildCrafted[Sword] * input, sim.LastBusiness.GuildCrafted[Sword] * input + 2,
+                "철광석 6개 → 3회(철검 3), 적립 1을 빼면 5개 → 2회(철검 2): 가공 철광석이 6 → 4로 준다");
+            Assert.AreEqual(1, sim.Guild.RawStockOf(Ore), "쓰고 남은 철광석 1개는 폐기하지 않고 길드 재고로 남는다");
+            AssertLedger(sim, "business");
         }
 
         [Test]
@@ -273,14 +285,14 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var sim = Unlocked();
             var control = Unlocked();
             sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 5);
-            IdleDay(sim);
-            IdleDay(control);
-            int reserved = sim.Futures.ReserveOf(Ore);
-            Assert.Greater(reserved, 0);
+            int reserved;
 
             sim.OpenBusiness();
             control.OpenBusiness();
+            reserved = sim.Futures.ReserveOf(Ore);
+            Assert.Greater(reserved, 0);
 
+            Assert.AreEqual(5, reserved, "시장 철광석 6 중 Q = 5가 적립된다");
             Assert.AreEqual(reserved, sim.Futures.ReserveOf(Ore), "⑧ 가공이 적립분을 건드리지 않는다");
             int input = sim.Recipes.InputCountOf(Ore);
             Assert.GreaterOrEqual(reserved, input, "이 비교는 적립분이 한 번 가공할 양 이상일 때만 의미가 있다");
@@ -295,17 +307,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void LeverageMaturity_Delivered_PaysTheRemainderAndHandsOverTheOre()
         {
             var sim = Unlocked();
+            int f = sim.CurrentQuote[Ore].Price;            // 계약가(1일 차 시세)
             var c = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 2);
             IdleDay(sim);                                   // 2일 차 아침: 적립 완료
             Assert.AreEqual(2, sim.Futures.ReserveOf(Ore));
             Assert.AreEqual(FuturesStatus.Open, c.Status);
             long gold = sim.Shop.Gold;
-            long guild = sim.Guild.Gold;
 
             IdleDay(sim);                                   // 3일 차 아침 ③-1
 
             Assert.AreEqual(FuturesStatus.Settled, c.Status);
-            Assert.AreEqual(gold - 150, sim.Shop.Gold, "잔금 150G (영업·매입이 없으니 다른 변동 없음)");
+            Assert.AreEqual(gold - f, sim.Shop.Gold, "잔금 = 계약가 × 2 / 2 = F (영업·매입이 없으니 다른 변동 없음)");
             Assert.AreEqual(2, sim.Shop.WarehouseOf(Ore));
             Assert.AreEqual(0, sim.Futures.ReserveOf(Ore));
             Assert.AreEqual(0, sim.Futures.MarginHeld);
@@ -313,9 +325,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(FuturesOutcome.Delivered, record.Outcome);
             Assert.AreEqual(c.Id, record.ContractId);
             Assert.AreEqual(2, record.QuantityDelivered);
-            Assert.AreEqual(150, record.GoldPaid);
+            Assert.AreEqual(f, record.GoldPaid);
             Assert.AreEqual(3, record.Day);
-            Assert.Greater(sim.Guild.Gold, guild - 1, "잔금과 증거금은 길드 금고로 들어간다(매입 지출을 빼도 300G 이상 늘어난 흔적)");
             AssertLedger(sim, "delivered");
         }
 
@@ -337,9 +348,11 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void LeverageMaturity_CancelledNoCash_ForfeitsTheMarginAndReturnsTheReserveToTheGuild()
         {
-            // 소지금 200G: Q=2 증거금 150G를 내면 50G가 남아 잔금 150G를 못 낸다.
-            var sim = Unlocked(new SimulationParameters { InitialPlayerGold = 200 });
+            // 소지금 300G: Q=2 증거금(= 계약가 F, 이 세계에선 278G)을 내면 22G가 남아 잔금 F를 못 낸다.
+            var sim = Unlocked(new SimulationParameters { InitialPlayerGold = 300 });
             var c = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 2);
+            long margin = c.Margin;
+            long leftGold = sim.Shop.Gold;
             IdleDay(sim);
             Assert.AreEqual(2, sim.Futures.ReserveOf(Ore));
             int guildRawBefore = sim.Guild.RawStockOf(Ore);
@@ -354,8 +367,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0, sim.Shop.WarehouseOf(Ore));
             var record = sim.Futures.Settlements.Single();
             Assert.AreEqual(FuturesOutcome.CancelledNoCash, record.Outcome);
-            Assert.AreEqual(150, record.MarginForfeited);
-            Assert.AreEqual(50, sim.Shop.Gold, "증거금만 잃고 남은 돈은 그대로");
+            Assert.AreEqual(margin, record.MarginForfeited);
+            Assert.AreEqual(leftGold, sim.Shop.Gold, "증거금만 잃고 남은 돈은 그대로");
             Assert.AreNotEqual(guildGoldBefore, sim.Guild.Gold);
             Assert.GreaterOrEqual(guildRawBefore, 0);
             AssertLedger(sim, "cancelled no cash");
@@ -387,7 +400,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var sim = AwaitingScenario(out var c);
             int partial = sim.Futures.ReserveOf(Ore);
             long gold = sim.Shop.Gold;
-            long expectedPay = FuturesModel.PartialPayment(150, partial, c.Margin, c.Quantity);
+            long expectedPay = FuturesModel.PartialPayment(c.ContractPrice, partial, c.Margin, c.Quantity);
             long credited = FuturesModel.PartialMarginCredit(c.Margin, partial, c.Quantity);
 
             sim.ChooseFuturesShortfall(c.Id, FuturesShortfallChoice.DeliverPartial);
@@ -402,15 +415,15 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(partial, record.QuantityDelivered);
             Assert.AreEqual(expectedPay, record.GoldPaid);
             Assert.AreEqual(c.Margin - credited, record.MarginForfeited);
-            Assert.AreEqual(DomainError.None, sim.CanBuy(Ore, 1));
+            Assert.AreNotEqual(DomainError.FuturesChoicePending, sim.CanBuy(Ore, 1), "선택을 마쳤으니 영업 준비 명령이 풀린다");
             AssertLedger(sim, "partial");
         }
 
         [Test]
         public void ShortfallChoice_DeliverPartial_CancelsWhenThePlayerCannotPay()
         {
-            var sim = AwaitingScenario(out var c, new SimulationParameters { InitialPlayerGold = 400 });
-            Assert.Less(sim.Shop.Gold, FuturesModel.PartialPayment(150, sim.Futures.ReserveOf(Ore), c.Margin, c.Quantity));
+            var sim = AwaitingScenario(out var c, new SimulationParameters { InitialPlayerGold = 800 });
+            Assert.Less(sim.Shop.Gold, FuturesModel.PartialPayment(c.ContractPrice, sim.Futures.ReserveOf(Ore), c.Margin, c.Quantity));
 
             sim.ChooseFuturesShortfall(c.Id, FuturesShortfallChoice.DeliverPartial);
 
@@ -427,11 +440,11 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var sim = Unlocked();
             var c = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 5);
-            sim.OpenBusiness();
             DrainGuild(sim);
-            sim.EndDay();                                   // 2일 차 아침: 길드 예산 0 → 적립 0
-            sim.OpenBusiness();
+            sim.OpenBusiness();                             // 1일 차: 길드 예산 0 → 적립 0
+            sim.EndDay();
             DrainGuild(sim);
+            sim.OpenBusiness();                             // 2일 차: 길드 예산 0 → 적립 0
             sim.EndDay();                                   // 3일 차 아침: 만기, 여전히 0
             Assert.AreEqual(FuturesStatus.AwaitingChoice, c.Status);
             Assert.AreEqual(0, sim.Futures.ReserveOf(Ore));
@@ -452,6 +465,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(FuturesStatus.Extended, c.Status);
             Assert.AreEqual(FuturesOutcome.Extended, sim.Futures.Settlements.Last().Outcome);
 
+            // 시나리오에서 비워 둔 길드 금고를 채워 준다(통화 총량 그대로): 예산이 있어야 길드가 다시 사들인다.
+            sim.Adventurers.Spend(5000);
+            sim.Guild.Earn(5000);
             for (int guard = 0; guard < 6 && c.Status == FuturesStatus.Extended; guard++) IdleDay(sim);
 
             Assert.AreEqual(FuturesStatus.Settled, c.Status, "길드가 다시 사들이면 다 모인 아침에 인도된다");
@@ -466,8 +482,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var sim = AwaitingScenario(out var c);
             sim.ChooseFuturesShortfall(c.Id, FuturesShortfallChoice.Extend);
-            sim.OpenBusiness();
             DrainGuild(sim);
+            sim.OpenBusiness();                             // 3일 차: 길드 예산 0
             sim.EndDay();                                   // 4일 차 아침: 길드가 또 못 샀다
 
             Assert.AreEqual(FuturesStatus.Extended, c.Status);
@@ -507,14 +523,14 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(FuturesStatus.Settled, c.Status);
             Assert.AreEqual(0, sim.Shop.WarehouseOf(Sword), "창고 3개를 먼저 다 넘긴다");
             Assert.AreEqual(2, sim.Shop.CounterOf(Sword) + sim.LastBusiness.Market.SoldPlayer[(int)Sword], "나머지 1개는 매대에서 — 매대엔 2개가 남아 오늘 팔린다");
-            Assert.AreEqual(gold + 1800 + 900 + sim.LastBusiness.PlayerRevenue, sim.Shop.Gold, "대금 1800 + 증거금 반환 900 + 남은 매대의 일반 판매");
+            Assert.AreEqual(gold + 1972 + 986 + sim.LastBusiness.PlayerRevenue, sim.Shop.Gold, "대금 1972 + 증거금 반환 986 + 남은 매대의 일반 판매");
             Assert.AreEqual(0, sim.Futures.Escrow);
             Assert.AreEqual(0, sim.Futures.MarginHeld);
             var record = sim.Futures.Settlements.Single();
             Assert.AreEqual(FuturesOutcome.Delivered, record.Outcome);
             Assert.AreEqual(4, record.QuantityDelivered);
-            Assert.AreEqual(1800, record.GoldReceived);
-            Assert.AreEqual(900, record.MarginReturned);
+            Assert.AreEqual(1972, record.GoldReceived);
+            Assert.AreEqual(986, record.MarginReturned);
             Assert.AreEqual(3, record.Day);
             Assert.Less(sim.Guild.Gold, guildGold + sim.LastBusiness.Market.GuildRevenue + 1, "길드 금고에서 대금이 나갔다");
             AssertLedger(sim, "reverse delivered");
@@ -544,7 +560,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             sim.Shop.AddToWarehouse(Sword, 2);
             sim.Shop.AddToWarehouse(Sword, 1);
             sim.SetCounter(Sword, 1);                       // 창고 2 + 매대 1 = 3 < 4
-            long guildGold = sim.Guild.Gold;
+            long playerGold = sim.Shop.Gold;
 
             sim.OpenBusiness();
 
@@ -555,27 +571,27 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0, sim.Futures.InboundOf(Sword));
             var record = sim.Futures.Settlements.Single();
             Assert.AreEqual(FuturesOutcome.CancelledShortStock, record.Outcome);
-            Assert.AreEqual(900, record.MarginForfeited);
+            Assert.AreEqual(986, record.MarginForfeited);
             Assert.AreEqual(0, record.QuantityDelivered);
-            Assert.GreaterOrEqual(sim.Guild.Gold, guildGold + 900, "몰수된 증거금은 길드 금고로");
+            Assert.AreEqual(playerGold + sim.LastBusiness.PlayerRevenue, sim.Shop.Gold, "몰수된 증거금은 플레이어에게 돌아오지 않는다(원장은 아래에서 확인)");
             AssertLedger(sim, "reverse short");
         }
 
         [Test]
-        public void Escrow_ReducesTheGuildQuotaBudget_SoTheVaultNeverDropsBelowTheEscrow()
+        public void Escrow_ReducesTheGuildPurchaseBudget_SoTheVaultNeverDropsBelowTheEscrow()
         {
             var sim = Unlocked();
             var c = sim.OpenFutures(FuturesType.Reverse, Sword, 20, 5, 4);
-            sim.OpenBusiness();
-            DrainGuild(sim);                                // 금고 = 예치금(1800)만
-            Assert.AreEqual(1800, sim.Guild.Gold);
+            DrainGuild(sim);                                // 금고 = 예치금(1972)만, 길드 완제품 재고 0(판매 수입 없음)
+            Assert.AreEqual(1972, sim.Guild.Gold);
             long cash = sim.Adventurers.Cash;
+            long manaPayment = 15L * sim.CurrentQuote[ItemId.ManaStone].Price;
 
-            sim.EndDay();                                   // 2일 차 아침 ③: 예산 max(0, 1800 − 1800) = 0
+            sim.OpenBusiness();                             // 영업 뒤 길드 매입: 레시피 원재료 예산 max(0, 1972 − 1972) = 0, 마석만 예산과 무관하게 산다
 
-            Assert.AreEqual(1800, sim.Guild.Gold, "예치금은 쿼터 매입에 쓰이지 않는다");
-            Assert.AreEqual(cash, sim.Adventurers.Cash, "길드 매입 대금이 모험가에게 흘러가지 않았다");
-            Assert.AreEqual(1800, sim.Futures.Escrow);
+            Assert.AreEqual(1972, sim.Guild.Gold, "예치금은 원재료 매입에 쓰이지 않는다(마석은 사는 값 그대로 납품받아 금고가 변하지 않는다)");
+            Assert.AreEqual(cash + manaPayment, sim.Adventurers.Cash, "레시피 원재료 대금은 모험가에게 흘러가지 않았다(마석 대금만 왕국 발행분으로 돈다)");
+            Assert.AreEqual(1972, sim.Futures.Escrow);
             Assert.AreEqual(FuturesStatus.Open, c.Status);
             AssertLedger(sim, "escrow budget");
         }
@@ -652,8 +668,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             AssertLedger(sim, "open lev");
             sim.OpenFutures(FuturesType.Reverse, Sword, 20, 2, 2);
             AssertLedger(sim, "open rev");
-            Assert.AreEqual(3 + 9, sim.Futures.FeeTotal);
-            Assert.AreEqual(sim.InitialTotalGold + sim.MagicIssuedTotal - 12, sim.ExpectedTotalGold, "발행 − 소멸(수수료)이 기대 총량");
+            Assert.AreEqual(7 + 10, sim.Futures.FeeTotal, "철광석 622 × 1% = 6.22 → 7, 철검 986 × 1% = 9.86 → 10");
+            Assert.AreEqual(sim.InitialTotalGold + sim.MagicIssuedTotal - 17, sim.ExpectedTotalGold, "발행 − 소멸(수수료)이 기대 총량");
 
             IdleDay(sim);
             IdleDay(sim);
@@ -663,7 +679,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             AssertLedger(sim, "open business");
             sim.EndDay();
             AssertLedger(sim, "end day");
-            Assert.AreEqual(12, sim.Futures.FeeTotal, "수수료는 만기에 돌려받지 않는다");
+            Assert.AreEqual(17, sim.Futures.FeeTotal, "수수료는 만기에 돌려받지 않는다");
         }
 
         [Test]

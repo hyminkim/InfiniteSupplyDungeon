@@ -7,7 +7,7 @@ namespace InfiniteSupplyDungeon.Session
     // 스냅샷 읽기. 읽을 때마다 새 불변 객체를 만든다(값은 복사본이고 Domain 객체를 품지 않는다) — 이전에 받은 스냅샷은
     // 뒤이은 명령·전이가 있어도 바뀌지 않는다. 8품목·몇 줄 규모라 캐시할 만큼 비싸지 않다.
     //
-    // 스냅샷에 넣는 것은 기획서가 플레이어에게 보여 주기로 한 정보뿐이다(§4.2-5, §6). 그 밖의 값(위험도·인구·모험가 자금·길드 상태·쿼터·이월 물량·확률)은
+    // 스냅샷에 넣는 것은 기획서가 플레이어에게 보여 주기로 한 정보뿐이다(§4.2-5, §6). 그 밖의 값(위험도·인구·모험가 자금·길드 상태·이월 물량·확률)은
     // 이 파일의 어느 타입에도 없고 <see cref="Debug"/>에만 있다.
     public sealed partial class GameSession
     {
@@ -60,6 +60,9 @@ namespace InfiniteSupplyDungeon.Session
 
         /// <summary>선택을 기다리는 레버리지 계약(선물 거래 §6-1) — 지금 이 순간의 목록. 비어 있지 않으면 매입·제작·연구·영업 개시·새 계약이 막혀 있다.</summary>
         public IReadOnlyList<FuturesChoiceView> FuturesPendingChoices => phase == GamePhase.Night ? new FuturesChoiceView[0] : BuildPendingChoices();
+
+        /// <summary>습격 뒤 수리비를 못 내 패배했는가(게임 오버 UI는 아직 없어 명령은 막지 않는다).</summary>
+        public bool IsDefeated => sim.IsDefeated;
 
         /// <summary>★ 개발·밸런싱 전용(<see cref="DebugSnapshot"/>). 출시 UI는 읽지 않는다.</summary>
         public DebugSnapshot Debug => BuildDebug();
@@ -263,7 +266,8 @@ namespace InfiniteSupplyDungeon.Session
                 if (result.Raid.Looted[material] > 0) losses.Add(new ItemAmount(material, result.Raid.Looted[material]));
             foreach (var product in ItemIds.Products)
                 if (result.Raid.Looted[product] > 0) losses.Add(new ItemAmount(product, result.Raid.Looted[product]));
-            var raid = new RaidReport(result.Raided, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged);
+            var raid = new RaidReport(result.Raided, losses.AsReadOnly(), result.Raid.TotalLooted, result.Raid.NewlyDamaged,
+                result.RepairPaid, result.Defeated);
 
             return new MorningReport(sim.Day, result.Grade, raid, today, previous.AsReadOnly(),
                 business != null ? business.TotalRevenue : 0, BuildFuturesMorningNotice());

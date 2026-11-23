@@ -13,28 +13,26 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly int[] Total;
         /// <summary>Qty_avail,i = Total + Backlog — 모험가 전체 물량.</summary>
         public readonly int[] Avail;
-        /// <summary>Qty_quota,i — 길드 선배정 쿼터.</summary>
-        public readonly int[] Quota;
-        /// <summary>Qty_market,i = Avail - Quota — 플레이어 상점 시장 공급 물량(AvailableRawSupply).</summary>
+        /// <summary>Qty_market,i = Avail — 플레이어 상점 시장 공급 물량(AvailableRawSupply). 쿼터 폐지로 전량이 먼저 시장에 나온다.</summary>
         public readonly int[] Market;
 
-        public MiningResult(double supplyValue, int[] total, int[] avail, int[] quota, int[] market)
+        public MiningResult(double supplyValue, int[] total, int[] avail, int[] market)
         {
             SupplyValue = supplyValue;
             Total = total;
             Avail = avail;
-            Quota = quota;
             Market = market;
         }
     }
 
     /// <summary>
     /// ① 채굴 입고(명세 v1.1 §5.1): 전날 밤 원정 결과로 Supply_value를 산출하고, 5종 원재료 수량을 배분하고,
-    /// 전날 이월분을 더해 길드 쿼터를 분리한다.
+    /// 전날 이월분(길드가 못 산 원재료)을 더해 전량을 시장에 내놓는다.
     ///
     /// 정적 순수 계산이다 — 상태 클래스를 모르고 입력 배열(ItemId 인덱스)과 파라미터만 받는다.
-    /// 반올림·클램프(§5.1): Qty_total과 Qty_quota는 내림, Qty_market은 정수 뺄셈, 수량은 항상 0 이상(§6).
-    /// 이 모델에는 E 훅이 둘 있다 — E^mine(채굴량)과 E^quota(쿼터 비율), <see cref="IEffectModifiers"/>로 읽는다.
+    /// 반올림·클램프(§5.1): Qty_total은 내림, 수량은 항상 0 이상(§6).
+    /// E 훅은 E^mine(채굴량) 하나다 — <see cref="IEffectModifiers"/>로 읽는다. 길드는 선배정 없이
+    /// 플레이어가 사고 남은 물량만 영업 후에 산다(<see cref="GuildPurchaseModel"/>).
     /// </summary>
     public static class MiningModel
     {
@@ -49,17 +47,16 @@ namespace InfiniteSupplyDungeon.Domain
         public static double SupplyValue(double alpha, double danger)
             => alpha * Math.Max(1.0, danger);
 
-        /// <summary>1일 차 특례(§2.3): α × D0 = 30.0 × 250.0 = 7,500 G.</summary>
+        /// <summary>1일 차 특례(§2.3): α × D0 = 20.0 × 250.0 = 5,000 G.</summary>
         public static double Day1SupplyValue(SimulationParameters p)
             => SupplyValue(p.SupplyValueAlpha, p.InitialDanger);
 
         /// <summary>
-        /// ★ Formula §5.1-2/3: 품목별 수량 산출과 길드 쿼터 분리.
+        /// ★ Formula §5.1-2/3: 품목별 수량 산출(쿼터 분리 없음).
         ///   Qty_total,i = ⌊Supply × Ratio_i / BasePrice_i × E^mine_i⌋
         ///   Qty_avail,i = Qty_total,i + Backlog_i
-        ///   Qty_quota,i = min(Qty_avail,i, ⌊Qty_avail,i × GuildQuotaRatio × E^quota_i⌋)
-        ///   Qty_market,i = Qty_avail,i - Qty_quota,i
-        /// backlog는 <see cref="GuildPurchaseModel"/>이 남긴 미매입 이월분(ItemId 인덱스, null이면 0). effects가 null이면 효과 없음.
+        ///   Qty_market,i = Qty_avail,i
+        /// backlog는 <see cref="GuildPurchaseModel"/>이 남긴 "어제 길드가 못 산 원재료"(ItemId 인덱스, null이면 0) — 오늘 시장에 다시 나온다. effects가 null이면 효과 없음.
         /// 마석도 같은 식을 쓴다(5종 모두).
         /// </summary>
         public static MiningResult Compute(double supplyValue, SimulationParameters p, int[] backlog, IEffectModifiers effects)
@@ -69,26 +66,22 @@ namespace InfiniteSupplyDungeon.Domain
 
             var total = new int[ItemIds.Count];
             var avail = new int[ItemIds.Count];
-            var quota = new int[ItemIds.Count];
             var market = new int[ItemIds.Count];
 
             foreach (var raw in ItemIds.Materials)
             {
                 int i = (int)raw;
                 double eMine = EngineMath.NonNegative(effects.Mining(raw));
-                double eQuota = EngineMath.NonNegative(effects.QuotaRatio(raw));
 
                 total[i] = EngineMath.FloorQty(supplyValue * p.MaterialRatio[i] / p.BaseBuyPrice[i] * eMine);
 
                 long carried = backlog == null ? 0 : Math.Max(0, backlog[i]);
                 avail[i] = (int)Math.Min(int.MaxValue, total[i] + carried);
 
-                // 쿼터는 전체 물량을 넘을 수 없다(§5.12: Qty_quota ≤ Qty_avail). 효과 배율이 2.0을 넘겨도 min이 막는다.
-                quota[i] = Math.Min(avail[i], EngineMath.FloorQty(avail[i] * p.GuildQuotaRatio * eQuota));
-                market[i] = avail[i] - quota[i];
+                market[i] = avail[i];
             }
 
-            return new MiningResult(supplyValue, total, avail, quota, market);
+            return new MiningResult(supplyValue, total, avail, market);
         }
     }
 }

@@ -346,7 +346,7 @@ namespace InfiniteSupplyDungeon.Presentation
             foreach (var line in buyDraft.Lines)
             {
                 var material = line.Material;
-                Line($"{NameOf(material)} — 단가 {Money(line.Price)} · 수량 {line.Quantity}/{line.MaxQuantity} (배정 {line.AvailableToBuy}) · 비용 {Money(line.Cost)}");
+                Line($"{NameOf(material)} — 단가 {Money(line.Price)} · 수량 {line.Quantity}/{line.MaxQuantity} (시장 {line.AvailableToBuy}) · 비용 {Money(line.Cost)}");
                 GUILayout.BeginHorizontal();
                 int quantity = line.Quantity;
                 Cmd("0", () => session.SetBuy(material, 0), small: true);

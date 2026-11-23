@@ -307,33 +307,38 @@ namespace InfiniteSupplyDungeon.Tests.Session
 
         // ── 선택 대기 ────────────────────────────────────────────
 
-        // 철광석 선매입 Q=5, 만기 2일 계약을 맺고 둘째 날 길드를 말려 셋째 날 아침에 선택 대기가 되게 한다. 셋째 날 아침 ShopOps에서 돌려준다.
+        // 철광석 선매입 Q=5, 만기 2일 계약을 맺고 첫날 길드 예산을 빠듯하게, 둘째 날은 0으로 해서 3일 차 아침에 선택 대기가 되게 한다. 3일 차 아침 ShopOps에서 돌려준다.
+        // 장비가 없어 매 밤 습격이 나므로(수리비 500G) 소지금을 넉넉히(5,000G) 주어 만기 아침의 부분 대금을 낼 수 있게 한다.
         static Rig AwaitingRig()
         {
-            var rig = Unlocked();
+            var rig = Unlocked(new SimulationParameters { InitialPlayerGold = 5000, CombatNoise = 0, RumourFalseRate = 0 });
             var s = rig.Session;
             Open(s, Ore, 20, 2, 5);
-            SessionTestFactory.FinishDay(s); // 2일 차 아침: 적립 시작
+            DrainGuild(rig, 2000);           // 1일 차: 길드 원재료 매입 예산 2000(영업 뒤 매입)
+            SessionTestFactory.FinishDay(s); // 2일 차 아침: 첫날 영업 뒤 적립이 시작돼 있다
             Assert.Greater(rig.Sim.Futures.ReserveOf(Ore), 0);
             Assert.Less(rig.Sim.Futures.ReserveOf(Ore), 5);
 
-            FinishDayDrainingGuild(rig); // 3일 차 아침: 만기 → 선택 대기
+            DrainGuild(rig);                 // 2일 차: 길드 예산 0 → 더 못 산다
+            SessionTestFactory.FinishDay(s); // 3일 차 아침: 만기 → 선택 대기
             return rig;
         }
 
-        // 영업 개시 뒤(⑨ 길드 수입이 끝난 뒤) 길드 금고를 말려 다음 아침 ③에서 아무것도 못 사게 하고 하루를 마친다.
-        static void FinishDayDrainingGuild(Rig rig)
+        // 영업 전에 불러 그날 길드의 원재료 매입 예산을 keep(기본 0)으로 만든다: 길드 금고(예치금 제외)를 모험가 자금으로 옮기고
+        // 길드 완제품 재고를 비워 판매 수입이 생기지 않게 한다. 통화 총량은 그대로다.
+        static void DrainGuild(Rig rig, long keep = 0)
         {
-            var s = rig.Session;
-            SessionTestFactory.ClearOverflow(s);
-            Assert.IsTrue(s.OpenBusiness().Ok);
-            long drain = rig.Sim.Guild.Gold - rig.Sim.Futures.Escrow;
-            rig.Sim.Guild.Spend(drain);
-            rig.Sim.Adventurers.Earn(drain);
-            Assert.IsTrue(s.Continue().Ok);
-            SessionTestFactory.ClearOverflow(s);
-            Assert.IsTrue(s.Continue().Ok);
-            Assert.IsTrue(s.Continue().Ok);
+            long drain = rig.Sim.Guild.Gold - rig.Sim.Futures.Escrow - keep;
+            if (drain > 0)
+            {
+                rig.Sim.Guild.Spend(drain);
+                rig.Sim.Adventurers.Earn(drain);
+            }
+            foreach (var product in ItemIds.Products)
+            {
+                int stock = rig.Sim.Guild.ProductStockOf(product);
+                if (stock > 0) rig.Sim.Guild.SellProduct(product, stock);
+            }
         }
 
         [Test]
@@ -406,12 +411,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
             var rig = Unlocked();
             var s = rig.Session;
             Open(s, Ore, 20, 2, 5);
+            DrainGuild(rig, 2000);
             SessionTestFactory.FinishDay(s);
             SessionTestFactory.ClearOverflow(s);
+            DrainGuild(rig);
             Assert.IsTrue(s.OpenBusiness().Ok);
-            long drain = rig.Sim.Guild.Gold - rig.Sim.Futures.Escrow;
-            rig.Sim.Guild.Spend(drain);
-            rig.Sim.Adventurers.Earn(drain);
             Assert.IsTrue(s.Continue().Ok);
             SessionTestFactory.ClearOverflow(s);
             Assert.IsTrue(s.Continue().Ok);
@@ -539,7 +543,7 @@ namespace InfiniteSupplyDungeon.Tests.Session
                 // 마석은 하루에 몇 개씩만 풀리므로 5개가 모일 때까지 사 모은 뒤 해금하고 두 건을 맺는다.
                 for (int day = 0; day < 12 && s.Shop.ItemOf(ItemId.ManaStone).InWarehouse < 5; day++)
                 {
-                    int available = s.Quote.RowOf(ItemId.ManaStone).AvailableToBuy;
+                    int available = Math.Min(s.Quote.RowOf(ItemId.ManaStone).AvailableToBuy, 5 - s.Shop.ItemOf(ItemId.ManaStone).InWarehouse);
                     if (available > 0)
                     {
                         Assert.IsTrue(s.SetBuy(ItemId.ManaStone, available).Ok);

@@ -32,7 +32,7 @@ namespace InfiniteSupplyDungeon.Session
         }
 
         /// <summary>
-        /// 이 재료를 살 수 있는 만큼 채운다: min(오늘 할당 잔여, 다른 줄의 비용을 빼고 남은 골드로 살 수 있는 수량,
+        /// 이 재료를 살 수 있는 만큼 채운다: min(오늘 시장 잔여 물량, 다른 줄의 비용을 빼고 남은 골드로 살 수 있는 수량,
         /// 다른 줄의 수량을 빼고 남은 창고 빈 자리). 매입은 전부 창고로 들어오므로 창고 빈 자리를 넘지 못한다.
         /// </summary>
         public CommandResult SetBuyMax(ItemId material)
@@ -53,7 +53,7 @@ namespace InfiniteSupplyDungeon.Session
         }
 
         /// <summary>
-        /// 매입 초안을 한 번에 산다. 먼저 전체를 검증하고(총비용 ≤ 골드, 줄마다 ≤ 할당 잔여) 하나라도 어긋나면 아무것도 사지 않는다.
+        /// 매입 초안을 한 번에 산다. 먼저 전체를 검증하고(총비용 ≤ 골드, 줄마다 ≤ 시장 잔여 물량) 하나라도 어긋나면 아무것도 사지 않는다.
         /// 성공하면 재료 순서(<see cref="ItemIds.Materials"/>)로 적용하고 초안을 0으로 되돌린다. 산 재료는 전부 창고로 간다.
         /// </summary>
         public CommandResult ConfirmBuy()
@@ -119,7 +119,7 @@ namespace InfiniteSupplyDungeon.Session
                 if (quantity == 0) continue;
                 any = true;
 
-                if (quantity > sim.RemainingMarketSupplyOf(material)) return CommandResult.Fail(DomainError.QuotaExceeded);
+                if (quantity > sim.RemainingMarketSupplyOf(material)) return CommandResult.Fail(DomainError.MarketSupplyExceeded);
                 // 줄 하나씩의 골드·창고 검사는 여기서 하지 않는다 — 합계를 아래에서 본다.
                 var error = sim.CanBuy(material, quantity);
                 if (error != DomainError.None && error != DomainError.NotEnoughGold && error != DomainError.WouldOverflow)

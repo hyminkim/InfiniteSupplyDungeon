@@ -76,12 +76,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void LevCap_FollowsTheSpecFormula()
         {
-            // n × α × D × M_exp × Ratio / BasePrice × QuotaRatio × capRatio, 철광석: 30 × 250 × 0.85 × 0.15 / 150 × 0.5 × 0.8 = 2.55 / 일.
-            Assert.AreEqual(5, FuturesModel.LevCap(P, ItemId.IronOre, 2, 250));
-            Assert.AreEqual(7, FuturesModel.LevCap(P, ItemId.IronOre, 3, 250));
-            Assert.AreEqual(12, FuturesModel.LevCap(P, ItemId.IronOre, 5, 250));
-            // 약초: 30 × 250 × 0.85 × 0.35 / 100 × 0.4 = 8.925 / 일.
-            Assert.AreEqual(17, FuturesModel.LevCap(P, ItemId.Herb, 2, 250));
+            // n × α × D × M_exp × Ratio / BasePrice × capRatio, 철광석: 20 × 250 × 0.85 × 0.20 / 150 × 0.8 = 4.533 / 일.
+            Assert.AreEqual(9, FuturesModel.LevCap(P, ItemId.IronOre, 2, 250));
+            Assert.AreEqual(13, FuturesModel.LevCap(P, ItemId.IronOre, 3, 250));
+            Assert.AreEqual(22, FuturesModel.LevCap(P, ItemId.IronOre, 5, 250));
+            // 약초: 20 × 250 × 0.85 × 0.20 / 100 × 0.8 = 6.8 / 일.
+            Assert.AreEqual(13, FuturesModel.LevCap(P, ItemId.Herb, 2, 250));
         }
 
         [Test]
@@ -92,7 +92,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0, FuturesModel.LevCap(P, ItemId.IronOre, 0, 250));
 
             var tight = new SimulationParameters { FuturesLevCapRatio = 0.4 };
-            Assert.AreEqual(2, FuturesModel.LevCap(tight, ItemId.IronOre, 2, 250), "상한 비율이 절반이면 5.1 → 2.55 → 2");
+            Assert.AreEqual(4, FuturesModel.LevCap(tight, ItemId.IronOre, 2, 250), "상한 비율이 절반이면 9.07 → 4.53 → 4");
         }
 
         [Test]

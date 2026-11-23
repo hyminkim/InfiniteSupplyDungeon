@@ -29,11 +29,26 @@ namespace InfiniteSupplyDungeon.Tests.Session
         public static readonly ItemId[] AllItems = (ItemId[])Enum.GetValues(typeof(ItemId));
 
         // 세션은 1일차 ShopOps에서 바로 시작한다(아침 보고·시세표는 ShopOps 안에서 읽는다).
-        public static Rig NewRig(int seed = 1, SimulationParameters p = null, int presentationSeed = 0)
+        public static Rig NewRig(int seed = 1, SimulationParameters p = null, int presentationSeed = 0, bool keepStartStock = false)
         {
-            var sim = new EconomySimulation(p ?? SimulationParameters.Default, new Random(seed));
+            var sim = new EconomySimulation(p ?? NoiseFree(), new Random(seed));
+            sim.Initialize();
+            if (!keepStartStock) DomainClearStartStock(sim);
             var session = new GameSession(sim, presentationSeed);
             return new Rig(session, sim);
+        }
+
+        // 기본 파라미터에서 전투 노이즈·거짓 소문만 끈 것 — 옛 검증은 "정해진 입력 → 정해진 결과"를 전제로 쓰였다.
+        public static SimulationParameters NoiseFree() => new SimulationParameters { CombatNoise = 0, RumourFalseRate = 0 };
+
+        // 플레이어 시작 재고를 버려 빈 창고에서 시작하게 한다(통화는 움직이지 않는다).
+        static void DomainClearStartStock(EconomySimulation sim)
+        {
+            foreach (var product in ItemIds.Products)
+            {
+                int held = sim.Shop.WarehouseOf(product);
+                if (held > 0) sim.Discard(product, held);
+            }
         }
 
         // 사건·소문 픽스처: 1일차는 EVT-000/RUM-000, 2일차부터는 매일 정확히 사건 E1 하나가 터지고(기간 1일이라 매일 다시 후보가 된다) 그 소문 R1이 올라온다.
@@ -63,7 +78,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // 사건 레이어가 붙은 세션. 사건 픽스처는 FixtureDirector.
         public static Rig NewEventRig(int seed = 1, string villageName = null, string shopName = null)
         {
-            var sim = new EconomySimulation(SimulationParameters.Default, new Random(seed), null, null, FixtureDirector());
+            var sim = new EconomySimulation(NoiseFree(), new Random(seed), null, null, FixtureDirector());
+            sim.Initialize();
+            DomainClearStartStock(sim);
             var session = new GameSession(sim, 0, villageName, shopName);
             return new Rig(session, sim);
         }
@@ -71,11 +88,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // 매일 원정이 실패하고 습격이 나는 세계(P_raid 기본 1.0). 위험도만 키우면 목표 심도만 멀어질 뿐 20턴을 버티면 성공이라
         // (새 밸런스: 환경 피로도 0.04, 방어 흡수 3.75N/(3.75N+DEF)) 환경 피로도를 키워 기력이 바닥나게 한다.
         public static SimulationParameters Hostile(long playerGold = 2000) =>
-            new SimulationParameters { InitialDanger = 100000, EnvFatigueRate = 0.2, InitialPlayerGold = playerGold };
+            new SimulationParameters { InitialDanger = 100000, EnvFatigueRate = 0.2, InitialPlayerGold = playerGold, CombatNoise = 0, RumourFalseRate = 0 };
 
         // 위험도는 기본값 그대로 두고 환경 피로도만 키워 1일 차 원정이 기력 탈진으로 실패하고 습격이 나는 세계. 시세·물량은 기본 세계와 같은 규모다.
         public static SimulationParameters Raided(long playerGold = 2000) =>
-            new SimulationParameters { EnvFatigueRate = 0.2, InitialPlayerGold = playerGold };
+            new SimulationParameters { EnvFatigueRate = 0.2, InitialPlayerGold = playerGold, CombatNoise = 0, RumourFalseRate = 0 };
 
         // 창고 과적이 풀릴 때까지 아무 품목이나 버린다(정확히 필요한 만큼만).
         public static void ClearOverflow(GameSession session)

@@ -3,110 +3,71 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
-    // 명세 v1.1 §5.4 완제품 시세. 2일 차 기준: 원재료 시세는 RawPriceModelTests의 CR 0.5 결과
-    // (철광석 175 / 가죽 117 / 약초 117 / 고기 117), D = 250, N = 20, MarketCash = 10,000.
+    // 경제 개편 완제품 시세(수요곡선): P_j = RoundPrice(B_j × I_adv × exp(−k × (S_j / max(1, N_j) − 1))), k = 0.7.
     [TestFixture]
     public class ProductPriceModelTests
     {
         static readonly SimulationParameters P = SimulationParameters.Default;
-        static readonly RecipeBook Recipes = RecipeBook.Default;
 
-        static int[] RawPrices() => Arr.Ints(
-            (ItemId.IronOre, 175), (ItemId.Leather, 117), (ItemId.Herb, 117), (ItemId.Foodstuff, 117), (ItemId.ManaStone, 183));
-
-        [Test]
-        public void Day1Prices_AreBasePrices()
+        [TestCase(0.0, 2.0138)]
+        [TestCase(0.5, 1.4191)]
+        [TestCase(1.0, 1.0)]
+        [TestCase(2.0, 0.4966)]
+        [TestCase(3.0, 0.2466)]
+        public void Multiplier_FollowsTheCurve(double supplyOverNeed, double expected)
         {
-            var prices = ProductPriceModel.Day1Prices(P);
-
-            Assert.AreEqual(450, prices[(int)ItemId.IronSword]);
-            Assert.AreEqual(450, prices[(int)ItemId.LeatherArmor]);
-            Assert.AreEqual(75, prices[(int)ItemId.Potion]);
-            Assert.AreEqual(50, prices[(int)ItemId.Rations]);
+            Assert.AreEqual(expected, ProductPriceModel.Multiplier(0.7, supplyOverNeed * 10, 10), 1e-3);
         }
 
         [Test]
-        public void GuildFloor_IsRawPriceTimesRecipeRatio()
+        public void Multiplier_TreatsNeedBelowOneAsOne_AndNegativeSupplyAsZero()
         {
-            var pmin = ProductPriceModel.GuildFloors(Recipes, RawPrices());
-
-            Assert.AreEqual(350.0, pmin[(int)ItemId.IronSword], 1e-9, "175 × 2");
-            Assert.AreEqual(351.0, pmin[(int)ItemId.LeatherArmor], 1e-9, "117 × 3");
-            Assert.AreEqual(58.5, pmin[(int)ItemId.Potion], 1e-9, "117 × 1/2");
-            Assert.AreEqual(39.0, pmin[(int)ItemId.Rations], 1e-9, "117 × 1/3");
+            Assert.AreEqual(ProductPriceModel.Multiplier(0.7, 3, 1), ProductPriceModel.Multiplier(0.7, 3, 0), 1e-12, "N=0 → 1");
+            Assert.AreEqual(ProductPriceModel.Multiplier(0.7, 0, 5), ProductPriceModel.Multiplier(0.7, -4, 5), 1e-12, "음수 공급 → 0");
+            Assert.AreEqual(1.0, ProductPriceModel.Multiplier(0.0, 100, 5), 1e-12, "k=0이면 수급과 무관");
         }
 
         [Test]
-        public void AdventurerCeiling_IsTheSmallerOfDangerCapAndPerCapitaCash()
+        public void AdventurerIndex_IsPerCapitaCashOverTheShareOfT0_WithoutClamping()
         {
-            var pmax = ProductPriceModel.AdventurerCeilings(P, 250, 10000, 20);
-
-            // 위험도 상한: Base × (1 + 150/200) × 2 = Base × 3.5, 1인당 현금 = 500
-            Assert.AreEqual(500.0, pmax[(int)ItemId.IronSword], 1e-9, "1575 vs 500 → 500");
-            Assert.AreEqual(500.0, pmax[(int)ItemId.LeatherArmor], 1e-9);
-            Assert.AreEqual(262.5, pmax[(int)ItemId.Potion], 1e-9, "262.5 vs 500 → 262.5");
-            Assert.AreEqual(175.0, pmax[(int)ItemId.Rations], 1e-9);
+            // (30,000 / 20) / (0.75 × 2,100) = 1,500 / 1,575
+            Assert.AreEqual(1500.0 / 1575.0, ProductPriceModel.AdventurerIndex(30000, 20, 2100, 0.75), 1e-12);
+            Assert.AreEqual(20.0, ProductPriceModel.AdventurerIndex(630000, 20, 2100, 0.75), 1e-9, "상한 없음");
+            Assert.AreEqual(0.0, ProductPriceModel.AdventurerIndex(0, 20, 2100, 0.75), 1e-12);
+            Assert.AreEqual(ProductPriceModel.AdventurerIndex(1000, 1, 2100, 0.75), ProductPriceModel.AdventurerIndex(1000, 0.3, 2100, 0.75), 1e-12, "N은 최소 1");
         }
 
         [Test]
-        public void HalfConsumption_PricesSitMidway()
+        public void Compute_MultipliesBaseIndexAndCurve_ThenRoundsHalfUp()
         {
-            var prices = ProductPriceModel.Compute(P, Recipes, RawPrices(), Arr.Doubles(0.5), 250, 10000, 20);
+            var baseValue = Arr.Ints((ItemId.IronSword, 450), (ItemId.LeatherArmor, 450), (ItemId.Potion, 75), (ItemId.Rations, 50));
+            var need = Arr.Ints((ItemId.IronSword, 20), (ItemId.LeatherArmor, 20), (ItemId.Potion, 20), (ItemId.Rations, 40));
+            var stock = Arr.Ints((ItemId.IronSword, 20), (ItemId.LeatherArmor, 40), (ItemId.Potion, 0), (ItemId.Rations, 40));
 
-            Assert.AreEqual(425, prices[(int)ItemId.IronSword], "350 + 0.5 × 150");
-            Assert.AreEqual(426, prices[(int)ItemId.LeatherArmor], "351 + 0.5 × 149 = 425.5 → 0.5 올림");
-            Assert.AreEqual(161, prices[(int)ItemId.Potion], "58.5 + 0.5 × 204 = 160.5 → 161");
-            Assert.AreEqual(107, prices[(int)ItemId.Rations], "39 + 0.5 × 136");
-        }
+            var prices = ProductPriceModel.Compute(P, baseValue, need, stock, 2.0);
 
-        [Test]
-        public void ZeroConsumption_IsCostLiquidation_FullConsumption_IsTheBuyerCeiling()
-        {
-            var zero = ProductPriceModel.Compute(P, Recipes, RawPrices(), Arr.Doubles(0.0), 250, 10000, 20);
-            var full = ProductPriceModel.Compute(P, Recipes, RawPrices(), Arr.Doubles(1.0), 250, 10000, 20);
-
-            Assert.AreEqual(350, zero[(int)ItemId.IronSword]);
-            Assert.AreEqual(500, full[(int)ItemId.IronSword]);
-            Assert.AreEqual(39, zero[(int)ItemId.Rations]);
-            Assert.AreEqual(175, full[(int)ItemId.Rations]);
-        }
-
-        [Test]
-        public void BrokeAdventurers_InvertTheZopa_AndTheSameFormulaHandlesIt()
-        {
-            // MarketCash 2,000 / N 20 = 100 → 철검 P_max = 100 < P_min = 350. P_low = 100, P_high = 350.
-            var prices = ProductPriceModel.Compute(P, Recipes, RawPrices(), Arr.Doubles(0.5), 250, 2000, 20);
-
-            Assert.AreEqual(225, prices[(int)ItemId.IronSword], "100 + 0.5 × 250");
-        }
-
-        [Test]
-        public void DangerIsClampedToOne_AndPopulationToOne()
-        {
-            var lowD = ProductPriceModel.AdventurerCeilings(P, -50, 100000, 20);
-            Assert.AreEqual(454.5, lowD[(int)ItemId.IronSword], 1e-9, "450 × (1 + (1−100)/200) × 2 — 1인당 5000이라 위험도 상한이 이긴다");
-
-            var tinyN = ProductPriceModel.AdventurerCeilings(P, 250, 300, 0.4);
-            Assert.AreEqual(300.0, tinyN[(int)ItemId.IronSword], 1e-9, "N = max(1, ⌊0.4⌋) = 1");
-        }
-
-        [Test]
-        public void ProductCR_IsSoldOverSupply_AndKeepsYesterdayWhenNothingWasOffered()
-        {
-            Assert.AreEqual(0.5, ProductPriceModel.ProductCR(5, 10, 0.3), 1e-12);
-            Assert.AreEqual(0.3, ProductPriceModel.ProductCR(0, 0, 0.3), "공급 0 → 전날 값(판단)");
-            Assert.AreEqual(1.0, ProductPriceModel.ProductCR(12, 10, 0.3), "상한 1.0");
+            Assert.AreEqual(900, prices[(int)ItemId.IronSword], "S = N → 배율 1 → 450 × 2");
+            Assert.AreEqual(447, prices[(int)ItemId.LeatherArmor], "S = 2N → 배율 0.4966 → 446.9");
+            Assert.AreEqual(302, prices[(int)ItemId.Potion], "S = 0 → 배율 2.0138 → 302.07");
+            Assert.AreEqual(100, prices[(int)ItemId.Rations]);
         }
 
         [Test]
         public void PricesNeverDropBelowOne()
         {
-            var raw = Arr.Ints((ItemId.IronOre, 1), (ItemId.Leather, 1), (ItemId.Herb, 1), (ItemId.Foodstuff, 1), (ItemId.ManaStone, 1));
+            var baseValue = Arr.Ints((ItemId.IronSword, 450), (ItemId.LeatherArmor, 450), (ItemId.Potion, 75), (ItemId.Rations, 50));
 
-            var prices = ProductPriceModel.Compute(P, Recipes, raw, Arr.Doubles(0.0), 250, 10000, 20);
+            var prices = ProductPriceModel.Compute(P, baseValue, new int[ItemIds.Count], new int[ItemIds.Count], 0.0);
 
-            Assert.GreaterOrEqual(prices[(int)ItemId.Rations], 1);
-            Assert.AreEqual(1, prices[(int)ItemId.Rations], "1/3 → 반올림 0 → max(1)");
+            foreach (var product in ItemIds.Products) Assert.AreEqual(1, prices[(int)product]);
+        }
+
+        [Test]
+        public void ProductCR_IsSoldOverSupply_AndHoldsYesterdayWhenNothingWasOffered()
+        {
+            Assert.AreEqual(0.5, ProductPriceModel.ProductCR(5, 10, 0.3), 1e-12);
+            Assert.AreEqual(0.3, ProductPriceModel.ProductCR(0, 0, 0.3), "공급 0 → 전날 값(판단)");
+            Assert.AreEqual(1.0, ProductPriceModel.ProductCR(12, 10, 0.3), "상한 1.0");
         }
     }
 }

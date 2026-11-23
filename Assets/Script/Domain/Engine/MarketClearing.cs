@@ -46,14 +46,13 @@ namespace InfiniteSupplyDungeon.Domain
     }
 
     /// <summary>
-    /// ⑦ 모험가 구매와 판매 정산(명세 v1.1 §5.6 비례 시장 소화 모델).
+    /// ⑦ 모험가 구매와 판매 정산(명세 v1.1 §5.6, 경제 개편으로 플레이어 우선 소화).
     ///
-    /// 플레이어 매대와 길드 매장은 하나의 공동 시장을 이루고, 수요와 공급 비율에 따라 판매가 비례 배분된다.
+    /// 플레이어 매대와 길드 매장은 하나의 공동 시장을 이루되, 실효 수요는 **플레이어 재고부터** 채우고 남는 분만 길드가 판다.
     /// 흐름: 수요 D_demand → Want = min(D, S_total) → 예산(MarketCash) 제약의 가중 충족률 배분 → D_eff = ⌊Want × f⌋ →
-    /// AbsorptionRate → Qty_sold,player/guild = ⌊S × AbsorptionRate⌋ → 대금은 각자 판매 수량에 비례.
+    /// effective = min(D_eff, S_total) → soldPlayer = min(S_player, effective), soldGuild = min(S_guild, effective − soldPlayer).
     ///
-    /// 정수 처리: ⌊S × (D_eff / S_total)⌋를 부동소수가 아니라 정수 연산 ⌊S × D_eff / S_total⌋로 계산해 오차로 한 개를
-    /// 잃지 않는다(수학적으로 같다). 합계 판매 대금은 D_eff × price ≤ MarketCash이므로 MarketCash를 넘지 않는다.
+    /// 합계 판매 대금은 D_eff × price ≤ MarketCash이므로 MarketCash를 넘지 않는다.
     /// 구매 우선순위 효과 E^weight는 이번 빌드에 구현하지 않아 기본 1.0이다(§5.12).
     /// 정적 순수 계산이다 — 상태 클래스를 모르고 ItemId 인덱스 배열만 받는다.
     /// </summary>
@@ -62,12 +61,13 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>
         /// ★ Formula §5.6-1 D_demand: 식량 = N, 철검 = max(0, N − EquippedWeapon), 갑옷 = max(0, N − EquippedArmor),
         /// 포션 = max(0, N − HeldPotion). N은 ⌊N⌋(최소 1). 사건 효과는 수요에 직접 곱하지 않는다.
+        /// 경제 개편: 식량 = max(0, N × rationStockDays − HeldRations) — 모험가가 며칠 치를 쌓아 두려 한다.
         /// </summary>
-        public static int[] Demands(double population, int equippedWeapon, int equippedArmor, int heldPotion)
+        public static int[] Demands(double population, int equippedWeapon, int equippedArmor, int heldPotion, int heldRations, int rationStockDays)
         {
             int n = EngineMath.PopulationFloor(population);
             var d = new int[ItemIds.Count];
-            d[(int)ItemId.Rations] = n;
+            d[(int)ItemId.Rations] = Math.Max(0, n * Math.Max(1, rationStockDays) - heldRations);
             d[(int)ItemId.IronSword] = Math.Max(0, n - equippedWeapon);
             d[(int)ItemId.LeatherArmor] = Math.Max(0, n - equippedArmor);
             d[(int)ItemId.Potion] = Math.Max(0, n - heldPotion);
@@ -80,12 +80,12 @@ namespace InfiniteSupplyDungeon.Domain
         /// eWeight는 구매 우선순위 효과 배율(ItemId 인덱스, null이면 전부 1.0).
         /// </summary>
         public static MarketClearingResult Clear(SimulationParameters p, double population, int equippedWeapon, int equippedArmor,
-            int heldPotion, long marketCash, int[] productPrice, int[] playerSupply, int[] guildSupply,
+            int heldPotion, int heldRations, long marketCash, int[] productPrice, int[] playerSupply, int[] guildSupply,
             double[] prevProductCR, double[] eWeight = null)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
 
-            var demand = Demands(population, equippedWeapon, equippedArmor, heldPotion);
+            var demand = Demands(population, equippedWeapon, equippedArmor, heldPotion, heldRations, p.RationStockDays);
 
             var want = new int[ItemIds.Count];
             var unitPrice = new long[ItemIds.Count];
@@ -118,10 +118,10 @@ namespace InfiniteSupplyDungeon.Domain
 
                 absorption[j] = Math.Min(1.0, (double)dEff[j] / safeTotal);
 
-                // ⌊S × D_eff / S_total⌋, D_eff ≤ S_total이므로 AbsorptionRate ≤ 1.
-                int effective = Math.Min(dEff[j], safeTotal);
-                soldPlayer[j] = (int)((long)sp * effective / safeTotal);
-                soldGuild[j] = (int)((long)sg * effective / safeTotal);
+                // 플레이어 우선: 실효 수요를 플레이어 재고부터 채우고 남는 분만 길드가 판다.
+                int effective = Math.Min(dEff[j], sTotal);
+                soldPlayer[j] = Math.Min(sp, effective);
+                soldGuild[j] = Math.Min(sg, effective - soldPlayer[j]);
 
                 playerRevenue += (long)soldPlayer[j] * unitPrice[j];
                 guildRevenue += (long)soldGuild[j] * unitPrice[j];

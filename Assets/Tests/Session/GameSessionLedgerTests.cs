@@ -170,32 +170,55 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         [Test]
+        public void The_raid_is_repaired_automatically_when_the_player_can_pay_and_the_fee_is_reported()
+        {
+            // 첫날 밤에 반드시 습격당하는 세계(소지금 2000): 수리비 500G가 밤에 자동으로 나가 둘째 날 아침 창고는 멀쩡하다.
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
+            var s = rig.Session;
+            SessionTestFactory.FinishDay(s);
+
+            Assert.IsTrue(s.Morning.Raid.Occurred);
+            Assert.IsTrue(s.Morning.Raid.WarehouseNewlyDamaged);
+            Assert.AreEqual(500, s.Morning.Raid.RepairPaid);
+            Assert.IsFalse(s.Morning.Raid.Defeated);
+            Assert.IsFalse(s.IsDefeated);
+            Assert.IsFalse(s.Shop.Warehouse.Damaged);
+            Assert.AreEqual(1500, s.Shop.Gold);
+            Assert.AreEqual(500, rig.Sim.RepairSpentTotal);
+            Assert.AreEqual(s.Debug.ExpectedTotalGold, s.Debug.TotalGold);
+        }
+
+        [Test]
         public void Repair_is_immediate_and_its_cost_shows_up_as_OtherCost_in_the_settlement()
         {
-            // 첫날 밤에 반드시 습격당하는 세계에서 둘째 날 아침: 창고가 손상돼 있다.
-            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided());
+            // 수리비를 못 내 패배한 채 둘째 날 아침을 맞고(창고 손상), 이후 돈이 생겨 수동으로 수리하는 경로.
+            var rig = SessionTestFactory.NewRig(p: SessionTestFactory.Raided(300));
             var s = rig.Session;
             SessionTestFactory.FinishDay(s);
             Assert.IsTrue(s.Shop.Warehouse.Damaged);
             Assert.IsTrue(s.Morning.Raid.Occurred);
             Assert.IsTrue(s.Morning.Raid.WarehouseNewlyDamaged);
-            Assert.AreEqual(200, s.Upgrades.Repair.Cost);
+            Assert.IsTrue(s.Morning.Raid.Defeated);
+            Assert.IsTrue(s.IsDefeated);
+            Assert.AreEqual(500, s.Upgrades.Repair.Cost);
+            Assert.IsFalse(s.Upgrades.Repair.CanAfford);
+            rig.Sim.Shop.Earn(2400); // 테스트 설정: 외부에서 돈이 생겼다(원장은 아래에서 보정한다)
             Assert.IsTrue(s.Upgrades.Repair.CanAfford);
             long gold = s.Shop.Gold;
             long spentBefore = rig.Sim.RepairSpentTotal;
 
             Assert.IsTrue(s.RepairWarehouse().Ok);
             Assert.IsFalse(s.Shop.Warehouse.Damaged, "수리는 즉시 반영된다(예약 없음)");
-            Assert.AreEqual(gold - 200, s.Shop.Gold);
-            Assert.AreEqual(spentBefore + 200, rig.Sim.RepairSpentTotal);
+            Assert.AreEqual(gold - 500, s.Shop.Gold);
+            Assert.AreEqual(spentBefore + 500, rig.Sim.RepairSpentTotal);
             Assert.AreEqual(DomainError.NothingToRepair, s.RepairWarehouse().Error);
-            Assert.AreEqual(s.Debug.ExpectedTotalGold, s.Debug.TotalGold);
+            Assert.AreEqual(s.Debug.ExpectedTotalGold + 2400, s.Debug.TotalGold, "외부 보충 2400을 빼면 원장이 맞는다");
 
             Assert.IsTrue(s.OpenBusiness().Ok);
             Assert.IsTrue(s.Continue().Ok);
             var report = s.Settlement;
-            Assert.AreEqual(200, report.OtherCost);
-            Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid - 200, report.NetProfit);
+            Assert.AreEqual(500, report.OtherCost);
+            Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid - 500, report.NetProfit);
             Assert.AreEqual(gold + report.NetProfit, report.GoldNow);
         }
 
@@ -237,6 +260,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.Greater(second, 0);
             Assert.AreNotEqual(p1, p2, "둘째 날 시세가 달라야 가중 평균이 의미가 있다");
             Assert.IsTrue(s.SetBuy(ItemId.IronOre, second).Ok);
+            second = s.BuyDraft.LineOf(ItemId.IronOre).Quantity; // 소지금이 매물보다 먼저 걸리면 초안이 줄어든다
+            Assert.Greater(second, 0);
             Assert.IsTrue(s.ConfirmBuy().Ok);
 
             double expected = (p1 * (double)held + p2 * (double)second) / (held + second);

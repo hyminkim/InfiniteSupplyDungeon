@@ -101,7 +101,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void NextDanger_FollowsSpecSection59()
         {
-            Assert.AreEqual(220.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.GreatSuccess, 1.0), 1e-9, "250 + 10 − 40");
+            Assert.AreEqual(240.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.GreatSuccess, 1.0), 1e-9, "250 + 10 − 20");
             Assert.AreEqual(272.5, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 0.5), 1e-9, "250 + 10 + (10 + 5 × 0.5)");
             Assert.AreEqual(270.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0), 1e-9, "목표 직전까지 밀어도 회복 10 + 기저 10");
             Assert.AreEqual(273.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Fail, 0.4), 1e-9, "250 + 10 + (10 + 5 × 0.6)");
@@ -110,7 +110,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void NextDanger_ClampsToOne_AndHonoursRegenParameters()
         {
-            Assert.AreEqual(1.0, PostExpedition.NextDanger(P, 5, OutcomeGrade.GreatSuccess, 1.0), 1e-12, "5 + 10 − 40 < 1");
+            Assert.AreEqual(1.0, PostExpedition.NextDanger(P, 5, OutcomeGrade.GreatSuccess, 1.0), 1e-12, "5 + 10 − 20 < 1");
 
             var p = new SimulationParameters { BaseRegen = 10, RegenAcceleration = 2.0 };
             Assert.AreEqual(280.0, PostExpedition.NextDanger(p, 250, OutcomeGrade.Success, 1.0), 1e-9, "250 + 10 × 2 + 10");

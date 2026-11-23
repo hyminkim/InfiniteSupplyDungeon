@@ -4,13 +4,13 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Tests.Domain
 {
-    // 명세 v1.1 §5.8 야간 원정 진격. 1일 차 기준: D = 250 → D_target = 2,500, N = 20 → S_max = 2,000, C = 80,
+    // 명세 v1.1 §5.8 야간 원정 진격. 1일 차 기준(경제 개편: k = 13, 환경 피로도 4.75%): D = 250 → D_target = 3,250, N = 20 → S_max = 2,000, C = 95,
     // 철검 20자루 → v_max = 200, 갑옷 20벌 → DEF = 300 → 3.75N/(3.75N+DEF) = 75/375 = 1/5.
     //
     // ★ 명세 대조: §5.8 설계 의도는 1일 차 기준선(장비 완비)을 "20턴을 버텼지만 목표에 살짝 못 미치는 성공"이라고 쓴다.
     //   명세 그대로(포션을 S ≤ S_max − Heal일 때 계속 복용, 이동 → 대성공 판정 → 기력 소모 → S ≤ 0이면 실패) 구현하면
-    //   포션 20개 + 식량 완비 기준선은 20턴째 기력 소모 직후 S = −11.8 이라 '실패'(x = 2,435.5, p = 0.974)가 된다. 수식은 조정하지 않았고
-    //   아래 BaselineNumbers 테스트가 그 값을 못 박아 둔다 (보고서 참고).
+    //   포션 20개 + 식량 완비 기준선이 '실패'가 될 수 있다. 경제 개편의 새 수치(k = 13, 4.75%)에서는 20턴을 버티는 '성공'(x = 2,844.6, p = 0.875)이다.
+    //   수식은 조정하지 않았고 아래 BaselineNumbers 테스트가 그 값을 못 박아 둔다.
     [TestFixture]
     public class ExpeditionSimulatorTests
     {
@@ -25,10 +25,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = Baseline(0);
 
             Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
-            Assert.AreEqual(16, r.Turns, "S_{t+1} = (29/30)S − 100 → 16턴째 탈진 (명세 §5.8 설계 의도의 '16~19턴 중도 탈진'과 같은 대역)");
-            Assert.AreEqual(1479.9, r.Depth, 0.1);
-            Assert.AreEqual(2500.0, r.TargetDepth, 1e-9);
-            Assert.AreEqual(1479.9 / 2500.0, r.Progress, 1e-4);
+            Assert.AreEqual(18, r.Turns, "S_{t+1} = (29/30)S − 95 → 18턴째 탈진 (명세 §5.8 설계 의도의 '16~19턴 중도 탈진'과 같은 대역)");
+            Assert.AreEqual(1739.2, r.Depth, 0.1);
+            Assert.AreEqual(3250.0, r.TargetDepth, 1e-9);
+            Assert.AreEqual(1739.2 / 3250.0, r.Progress, 1e-4);
             Assert.AreEqual(0, r.PotionsUsed);
             Assert.AreEqual(0.0, r.FinalStamina);
             Assert.AreEqual(2000.0, r.MaxStamina);
@@ -40,8 +40,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = Baseline(20);
 
             Assert.AreEqual(20, r.Turns, "즉시 실패가 아니라 20턴째까지 간다");
-            Assert.AreEqual(2435.5, r.Depth, 0.1, "목표 2,500에 97.4%");
-            Assert.AreEqual(0.974, r.Progress, 0.001);
+            Assert.AreEqual(2844.6, r.Depth, 0.1, "목표 3,250에 87.5%");
+            Assert.AreEqual(0.875, r.Progress, 0.001);
             Assert.AreEqual(20, r.PotionsUsed);
             Assert.AreEqual(OutcomeGrade.Success, r.Grade, "명세 §5.8: 1일 차 기준선은 목표 직전 성공(마지막 턴 소모는 탈진 판정 제외)");
         }
@@ -56,12 +56,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void StrongParty_BreaksThroughToTheBoss_GreatSuccess()
         {
-            // ATK 400: 7턴째 x = 2,768.0 ≥ 2,500
+            // ATK 400: 9턴째 x = 3,327.9 ≥ 3,250
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 400, defTotal: 300, foodRatio: 1.0, heldPotion: 20);
 
             Assert.AreEqual(OutcomeGrade.GreatSuccess, r.Grade);
-            Assert.AreEqual(7, r.Turns);
-            Assert.AreEqual(2768.0, r.Depth, 0.1);
+            Assert.AreEqual(9, r.Turns);
+            Assert.AreEqual(3327.9, r.Depth, 0.1);
             Assert.AreEqual(1.0, r.Progress, "p는 1로 클램프");
             Assert.Greater(r.FinalStamina, 0);
         }
@@ -76,13 +76,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0.0, r.Depth);
             Assert.AreEqual(0.0, r.Progress);
             Assert.AreEqual(20, r.Turns);
-            Assert.AreEqual(1200.0, r.FinalStamina, 1e-6, "S_0 2,000 + 포션 800 − C 80 × 20턴");
+            Assert.AreEqual(900.0, r.FinalStamina, 1e-6, "S_0 2,000 + 포션 800 − C 95 × 20턴");
         }
 
         [Test]
         public void NoWeaponsAndNoPotions_SurviveTwentyTurnsWithoutProgress()
         {
-            // C = 80 × 20턴 = 1,600 < S_0 2,000 → 20턴째 소모 후에도 S = 400 > 0 → 심도 0의 성공
+            // C = 95 × 20턴 = 1,900 < S_0 2,000 → 20턴째 소모 후에도 S = 100 > 0 → 심도 0의 성공
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 1.0, heldPotion: 0);
 
             Assert.AreEqual(OutcomeGrade.Success, r.Grade);
@@ -96,7 +96,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 300, foodRatio: 0.5, heldPotion: 0);
 
             Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
-            Assert.AreEqual(13, r.Turns, "S_0 1,000 / C 80 = 12.5 → 13턴째 탈진");
+            Assert.AreEqual(11, r.Turns, "S_0 1,000 / C 95 = 10.5 → 11턴째 탈진");
         }
 
         [Test]
@@ -105,8 +105,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var r = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 0.5, heldPotion: 20);
 
             Assert.AreEqual(OutcomeGrade.Fail, r.Grade);
-            Assert.AreEqual(19, r.Turns);
-            Assert.AreEqual(1644.3, r.Depth, 0.1);
+            Assert.AreEqual(16, r.Turns);
+            Assert.AreEqual(1445.6, r.Depth, 0.1);
         }
 
         [Test]
@@ -116,10 +116,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var harsh = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 2.0);
             var gentle = ExpeditionSimulator.Simulate(P, 250, 20, 200, 300, 1.0, 0, eFatigue: 0.5);
 
-            // 새 수치에서 calm은 20턴 성공(S = 5.6 남음), gentle은 19턴째 대성공이라 턴 수로는 비교할 수 없다 → 심도·등급으로 비교한다.
-            Assert.AreEqual(OutcomeGrade.Success, calm.Grade);
+            // 경제 개편 수치(C = 95)에서 포션 없는 calm은 18턴째 탈진 실패, harsh는 10턴째 탈진, gentle은 20턴을 버텨 성공한다 — 피로가 클수록 나쁜 순서는 그대로다.
+            Assert.AreEqual(OutcomeGrade.Fail, calm.Grade);
             Assert.AreEqual(OutcomeGrade.Fail, harsh.Grade);
-            Assert.AreEqual(OutcomeGrade.GreatSuccess, gentle.Grade);
+            Assert.AreEqual(OutcomeGrade.Success, gentle.Grade);
             Assert.Less(harsh.Turns, calm.Turns);
             Assert.Less(harsh.Depth, calm.Depth);
             Assert.Greater(gentle.Depth, calm.Depth);
@@ -155,7 +155,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(viaTotals.Turns, viaCounts.Turns);
 
             var halfFood = ExpeditionSimulator.SimulateFromEquipment(P, 250, 20, 20, 20, 10, 20);
-            Assert.AreEqual(19, halfFood.Turns, "식량 10/20 = 0.5");
+            Assert.AreEqual(16, halfFood.Turns, "식량 10/20 = 0.5");
         }
 
         [Test]
@@ -262,6 +262,33 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             Assert.AreEqual(OutcomeGrade.GreatSuccess, r.Grade);
             Assert.AreEqual(r.TargetDepth, r.TurnLog[r.TurnLog.Count - 1].Depth, 1e-9);
+        }
+
+        [Test]
+        public void Noise_MultipliesBothTheFatigueAndTheTargetDepth()
+        {
+            var plain = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 1.0, heldPotion: 20);
+            var noisy = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 1.0, heldPotion: 20, noise: 0.2);
+
+            Assert.AreEqual(0.0, plain.Noise);
+            Assert.AreEqual(0.2, noisy.Noise);
+            Assert.AreEqual(plain.TargetDepth * 1.2, noisy.TargetDepth, 1e-9, "D_target × (1 + ε)");
+
+            // 피로도 C도 (1 + ε)배: 장비 없이(이동 0) 첫 턴 기력 소모로 확인한다.
+            var noGearPlain = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 0, foodRatio: 1.0, heldPotion: 0);
+            var noGearNoisy = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 0, defTotal: 0, foodRatio: 1.0, heldPotion: 0, noise: 0.2);
+            Assert.AreEqual(2000.0 - 95.0, noGearPlain.TurnLog[0].Stamina, 1e-9, "C = 2000 × 0.0475");
+            Assert.AreEqual(2000.0 - 95.0 * 1.2, noGearNoisy.TurnLog[0].Stamina, 1e-9, "C × 1.2");
+        }
+
+        [Test]
+        public void Noise_FromEquipmentOverload_IsForwarded()
+        {
+            var plain = ExpeditionSimulator.SimulateFromEquipment(P, 250, 20, 20, 20, 20, 20);
+            var noisy = ExpeditionSimulator.SimulateFromEquipment(P, 250, 20, 20, 20, 20, 20, noise: -0.25);
+
+            Assert.AreEqual(-0.25, noisy.Noise);
+            Assert.AreEqual(plain.TargetDepth * 0.75, noisy.TargetDepth, 1e-9);
         }
     }
 }

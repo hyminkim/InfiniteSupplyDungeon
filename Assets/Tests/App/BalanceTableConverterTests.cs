@@ -151,6 +151,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             var products = RowList<ProductBalance>(table, "products");
             products.Single(p => p.id == ItemId.Potion).baseValue = 33;
             products.Single(p => p.id == ItemId.Rations).initialGuildStock = 9;
+            products.Single(p => p.id == ItemId.Potion).initialPlayerStock = 6;
             products.Single(p => p.id == ItemId.IronSword).buyWeight = 2.5;
 
             var result = BalanceTableConverter.ToParameters(table);
@@ -161,14 +162,18 @@ namespace InfiniteSupplyDungeon.Tests.App
             Assert.AreEqual(150, result.BaseBuyPrice[(int)ItemId.IronOre]);
             Assert.AreEqual(0, result.BaseBuyPrice[(int)ItemId.IronSword], "완제품 칸의 매입가는 0이다.");
             Assert.AreEqual(0.5, result.MaterialRatio[(int)ItemId.Leather]);
-            Assert.AreEqual(0.15, result.MaterialRatio[(int)ItemId.IronOre]);
-            Assert.AreEqual(0.15, result.MaterialRatio[(int)ItemId.ManaStone]);
+            Assert.AreEqual(0.20, result.MaterialRatio[(int)ItemId.IronOre]);
+            Assert.AreEqual(0.60, result.MaterialRatio[(int)ItemId.ManaStone]);
             Assert.AreEqual(0.0, result.MaterialRatio[(int)ItemId.Potion], "원재료가 아닌 칸의 배분율은 0이다.");
             Assert.AreEqual(33, result.BaseValue[(int)ItemId.Potion]);
             Assert.AreEqual(0, result.BaseValue[(int)ItemId.IronOre], "원재료 칸의 가치는 0이다.");
             Assert.AreEqual(9, result.InitialGuildProductStock[(int)ItemId.Rations]);
-            Assert.AreEqual(16, result.InitialGuildProductStock[(int)ItemId.IronSword]);
+            Assert.AreEqual(12, result.InitialGuildProductStock[(int)ItemId.IronSword]);
             Assert.AreEqual(0, result.InitialGuildProductStock[(int)ItemId.IronOre]);
+            Assert.AreEqual(6, result.InitialPlayerStock[(int)ItemId.Potion]);
+            Assert.AreEqual(8, result.InitialPlayerStock[(int)ItemId.Rations]);
+            Assert.AreEqual(4, result.InitialPlayerStock[(int)ItemId.IronSword]);
+            Assert.AreEqual(0, result.InitialPlayerStock[(int)ItemId.IronOre], "원재료 칸의 플레이어 시작 재고는 0이다.");
             Assert.AreEqual(2.5, result.BuyWeight[(int)ItemId.IronSword]);
             Assert.AreEqual(4.0, result.BuyWeight[(int)ItemId.Rations]);
             Assert.AreEqual(0.0, result.BuyWeight[(int)ItemId.Herb], "원재료 칸의 구매 가중치는 0이다.");

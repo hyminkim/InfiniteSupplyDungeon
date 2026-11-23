@@ -47,7 +47,7 @@ namespace InfiniteSupplyDungeon.App
         {
             EffectKind.None,
             EffectKind.MiningYield,
-            EffectKind.GuildQuotaRatio,
+            EffectKind.GuildOutput,
             EffectKind.EquipmentBreakRate,
             EffectKind.ExpeditionFatigue,
             EffectKind.ProductInflow,
@@ -123,7 +123,8 @@ namespace InfiniteSupplyDungeon.App
             {
                 case "없음": return EffectKind.None;
                 case "채굴량": return EffectKind.MiningYield;
-                case "길드 쿼터 비율": return EffectKind.GuildQuotaRatio;
+                case "길드 생산량":
+                case "길드 쿼터 비율": return EffectKind.GuildOutput; // 옛 이름도 받는다(구 데이터 호환)
                 case "장비 파손율": return EffectKind.EquipmentBreakRate;
                 case "원정 피로도": return EffectKind.ExpeditionFatigue;
                 case "완제품 유입량": return EffectKind.ProductInflow;

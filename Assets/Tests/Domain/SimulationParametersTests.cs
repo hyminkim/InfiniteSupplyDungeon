@@ -19,20 +19,21 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(250.0, p.InitialDanger);
             Assert.AreEqual(10.0, p.BaseRegen);
             Assert.AreEqual(1.0, p.RegenAcceleration);
-            Assert.AreEqual(30.0, p.SupplyValueAlpha);
-            Assert.AreEqual(-40.0, p.DangerDeltaGreat);
+            Assert.AreEqual(20.0, p.SupplyValueAlpha);
+            Assert.AreEqual(-20.0, p.DangerDeltaGreat);
             Assert.AreEqual(10.0, p.DangerDeltaBase);
             Assert.AreEqual(5.0, p.DangerDeltaProgressCoef);
             Assert.AreEqual(0.08, p.BreakRateWeapon);
             Assert.AreEqual(0.05, p.BreakRateArmor);
             Assert.AreEqual(1.0, p.RaidChanceOnFail);
-            Assert.AreEqual(10.0, p.TargetDepthCoef);
+            Assert.AreEqual(13.0, p.TargetDepthCoef);
             Assert.AreEqual(3.75, p.DefenseCoefPerPop);
-            Assert.AreEqual(0.04, p.EnvFatigueRate);
+            Assert.AreEqual(0.0475, p.EnvFatigueRate);
             Assert.AreEqual(40, p.PotionHeal);
             Assert.AreEqual(20, p.MaxTurns);
             Assert.AreEqual(0.1, p.GuildWeightFloor);
-            Assert.AreEqual(0.5, p.GuildQuotaRatio);
+            Assert.AreEqual(1.0, p.GuildStockRatio);
+            Assert.AreEqual(2, p.RationStockDays);
             Assert.AreEqual(200, p.MagicPegValue);
             Assert.AreEqual(25, p.MLife);
             Assert.AreEqual(2000, p.InitialPlayerGold);
@@ -41,7 +42,10 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(50, p.InitialCapWarehouse);
             Assert.AreEqual(20, p.InitialCapCraft);
             Assert.AreEqual(20, p.InitialCapCounter);
-            Assert.AreEqual(200, p.RepairFeeBase);
+            Assert.AreEqual(10, p.RepairFeeBase);
+            Assert.AreEqual(0.7, p.PriceCurveK);
+            Assert.AreEqual(0.75, p.AdventurerMoneyShare);
+            Assert.AreEqual(0.5, p.ManaStonePerCapita);
             Assert.AreEqual(0, p.MaintBase);
             Assert.AreEqual(0, p.MaintPerSlot);
             Assert.AreEqual(0.30, p.RaidLossRate);
@@ -64,18 +68,21 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(75, p.BaseValueOf(ItemId.Potion));
             Assert.AreEqual(50, p.BaseValueOf(ItemId.Rations));
 
-            Assert.AreEqual(0.15, p.RatioOf(ItemId.ManaStone));
-            Assert.AreEqual(0.25, p.RatioOf(ItemId.Foodstuff));
-            Assert.AreEqual(0.35, p.RatioOf(ItemId.Herb));
-            Assert.AreEqual(0.15, p.RatioOf(ItemId.IronOre));
-            Assert.AreEqual(0.10, p.RatioOf(ItemId.Leather));
+            Assert.AreEqual(0.60, p.RatioOf(ItemId.ManaStone));
+            Assert.AreEqual(0.15, p.RatioOf(ItemId.Foodstuff));
+            Assert.AreEqual(0.20, p.RatioOf(ItemId.Herb));
+            Assert.AreEqual(0.20, p.RatioOf(ItemId.IronOre));
+            Assert.AreEqual(0.15, p.RatioOf(ItemId.Leather));
 
             Assert.AreEqual(4, p.BuyWeight[(int)ItemId.Rations]);
             Assert.AreEqual(3, p.BuyWeight[(int)ItemId.IronSword]);
             Assert.AreEqual(3, p.BuyWeight[(int)ItemId.LeatherArmor]);
             Assert.AreEqual(1, p.BuyWeight[(int)ItemId.Potion]);
             foreach (var product in ItemIds.Products)
-                Assert.AreEqual(16, p.InitialGuildProductStock[(int)product]);
+            {
+                Assert.AreEqual(product == ItemId.Rations ? 8 : 12, p.InitialGuildProductStock[(int)product], product.ToString());
+                Assert.AreEqual(product == ItemId.Rations ? 8 : 4, p.InitialPlayerStock[(int)product], product.ToString());
+            }
         }
 
         [Test]
@@ -92,9 +99,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var p = SimulationParameters.Default;
 
-            Assert.AreEqual(7500.0, MiningModel.SupplyValue(250.0, p), 1e-9, "30 · 250 — 대성공/성공/실패 구분 없음(§5.1)");
-            Assert.AreEqual(7500.0, MiningModel.Day1SupplyValue(p), 1e-9);
-            Assert.AreEqual(30.0, MiningModel.SupplyValue(0.2, p), 1e-9, "D는 최소 1로 올려 쓴다(§6)");
+            Assert.AreEqual(5000.0, MiningModel.SupplyValue(250.0, p), 1e-9, "20 · 250 — 대성공/성공/실패 구분 없음(§5.1)");
+            Assert.AreEqual(5000.0, MiningModel.Day1SupplyValue(p), 1e-9);
+            Assert.AreEqual(20.0, MiningModel.SupplyValue(0.2, p), 1e-9, "D는 최소 1로 올려 쓴다(§6)");
         }
 
         [Test]
@@ -102,7 +109,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             var p = SimulationParameters.Default;
 
-            Assert.AreEqual(-40, p.DangerDeltaOf(OutcomeGrade.GreatSuccess, 1.0), 1e-12);
+            Assert.AreEqual(-20, p.DangerDeltaOf(OutcomeGrade.GreatSuccess, 1.0), 1e-12);
             Assert.AreEqual(13.5, p.DangerDeltaOf(OutcomeGrade.Fail, 0.3), 1e-12, "10 + 5 · (1 - 0.3)");
             Assert.AreEqual(12.5, p.DangerDeltaOf(OutcomeGrade.Success, 0.5), 1e-12, "10 + 5 · (1 - 0.5)");
             Assert.AreEqual(10, p.DangerDeltaOf(OutcomeGrade.Success, 1.0), 1e-12, "목표 직전까지 밀어도 기저 +10");
@@ -112,10 +119,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void Validate_RejectsRatiosThatDoNotSumToOne()
+        public void Validate_AllowsRatiosThatDoNotSumToOne_ButRejectsNegativeOnes()
         {
+            Assert.DoesNotThrow(() => SimulationParameters.Default.Validate(), "기본값의 합은 1.3이다");
+
             var ratio = SimulationParameters.Default.MaterialRatio;
-            ratio[(int)ItemId.ManaStone] = 0.20;
+            ratio[(int)ItemId.ManaStone] = -0.1;
 
             Assert.Throws<ArgumentException>(() => new SimulationParameters { MaterialRatio = ratio }.Validate());
         }
@@ -127,6 +136,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.Throws<ArgumentException>(() => new SimulationParameters { EventCountWeights = new[] { 0.5, 0.5, 0.5, 0.5 } }.Validate());
             Assert.Throws<ArgumentException>(() => new SimulationParameters { RaidChanceOnFail = 1.5 }.Validate());
             Assert.Throws<ArgumentException>(() => new SimulationParameters { MaxTurns = 0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { GuildStockRatio = -0.1 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { RationStockDays = 0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { PriceCurveK = -0.1 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { PriceCurveK = double.NaN }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { AdventurerMoneyShare = 0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { AdventurerMoneyShare = 1.0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { ManaStonePerCapita = 0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { CombatNoise = 1.0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { CombatNoise = -0.1 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { RumourFalseRate = 1.5 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { InitialPlayerStock = new int[3] }.Validate(), "길이 오류");
             Assert.Throws<ArgumentException>(() => new SimulationParameters { BaseBuyPrice = new int[ItemIds.Count] }.Validate());
         }
 

@@ -85,7 +85,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             Assert.AreEqual(EffectScope.Item, f.Target.Scope);
             Assert.AreEqual(ItemId.IronOre, f.Target.Item);
             Assert.AreEqual(EffectDirection.Decrease, f.Direction);
-            Assert.AreEqual(-0.10f, f.Value, 1e-6f);
+            Assert.AreEqual(-0.50f, f.Value, 1e-6f); // 기간형 효과 크기는 ±0.5로 통일(경제 개편)
             Assert.AreEqual(2, f.DurationDays);
         }
 
@@ -106,9 +106,9 @@ namespace InfiniteSupplyDungeon.Tests.App
             var mana = specs.Effects.Where(f => f.Target.IsItem && f.Target.Item == ItemId.ManaStone).ToList();
 
             Assert.AreEqual(20, mana.Count, "남은 마석 효과 행");
-            Assert.IsTrue(mana.All(f => f.Kind == EffectKind.MiningYield || f.Kind == EffectKind.GuildQuotaRatio));
+            Assert.IsTrue(mana.All(f => f.Kind == EffectKind.MiningYield || f.Kind == EffectKind.GuildOutput));
             Assert.IsTrue(mana.Any(f => f.Kind == EffectKind.MiningYield));
-            Assert.IsTrue(mana.Any(f => f.Kind == EffectKind.GuildQuotaRatio));
+            Assert.IsTrue(mana.Any(f => f.Kind == EffectKind.GuildOutput));
         }
 
         [Test]

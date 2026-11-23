@@ -29,11 +29,13 @@ namespace InfiniteSupplyDungeon.App
 
             var baseValue = new int[ItemIds.Count];
             var guildStock = new int[ItemIds.Count];
+            var playerStock = new int[ItemIds.Count];
             var buyWeight = new double[ItemIds.Count];
             FillRows(t.Products, ItemIds.Products, "products", "완제품", row => row?.id, (row, id) =>
             {
                 baseValue[(int)id] = row.baseValue;
                 guildStock[(int)id] = row.initialGuildStock;
+                playerStock[(int)id] = row.initialPlayerStock;
                 buyWeight[(int)id] = row.buyWeight;
             });
 
@@ -46,6 +48,7 @@ namespace InfiniteSupplyDungeon.App
                 MaterialRatio = materialRatio,
                 BaseValue = baseValue,
                 InitialGuildProductStock = guildStock,
+                InitialPlayerStock = playerStock,
                 BuyWeight = buyWeight,
                 EventCountWeights = eventCountWeights,
 
@@ -74,7 +77,6 @@ namespace InfiniteSupplyDungeon.App
                 EnvFatigueRate = t.EnvFatigueRate,
                 // 길드·시장
                 GuildWeightFloor = t.GuildWeightFloor,
-                GuildQuotaRatio = t.GuildQuotaRatio,
                 MagicPegValue = t.MagicPegValue,
                 MLife = t.MLife,
                 // 초기 상태
@@ -92,6 +94,14 @@ namespace InfiniteSupplyDungeon.App
                 DamagedWarehouseRate = t.DamagedWarehouseRate,
                 // 기타
                 InitialConsumptionRate = t.InitialConsumptionRate,
+                // 경제 개편
+                GuildStockRatio = t.GuildStockRatio,
+                RationStockDays = t.RationStockDays,
+                PriceCurveK = t.PriceCurveK,
+                AdventurerMoneyShare = t.AdventurerMoneyShare,
+                ManaStonePerCapita = t.ManaStonePerCapita,
+                CombatNoise = t.CombatNoise,
+                RumourFalseRate = t.RumourFalseRate,
                 // R&D 연구소
                 RndWarehouseBaseCost = t.RndWarehouseBaseCost,
                 RndWarehouseCostStep = t.RndWarehouseCostStep,

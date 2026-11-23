@@ -3,60 +3,41 @@ using System;
 namespace InfiniteSupplyDungeon.Domain
 {
     /// <summary>
-    /// ④ 완제품 시세(명세 v1.1 §5.4): 길드의 생산 원가 하한 P_min과 모험가의 지불 상한 P_max 사이에서
-    /// 전날 완제품 소화율 ProductCR이 체결 위치를 정한다. 원재료 시세(<see cref="RawPriceModel"/>)와 같은 ZOPA 꼴이다.
+    /// ④ 완제품 시세(경제 개편: 수요곡선 시세): 가격 = 기초가 × 모험가 구매력 지수 × 수급 배율.
     ///
-    /// 시차 체인(§2.4): 이 모델은 **당일** 원재료 시세(순서 ②에서 확정)와 전날 소화율을 읽는다.
-    /// 반올림·클램프(§5.4): 단가 max(1, 가격)과 0.5 올림(명세 공백, 판단), N은 max(1, ⌊N⌋), D는 max(1.0, D), ProductCR은 [0,1].
-    /// 정적 순수 계산이다 — 상태 클래스를 모른다.
+    /// 수급 배율은 <see cref="Multiplier"/>(공급 ÷ 필요량이 1이면 1.0, 많으면 싸고 적으면 비싸다), 구매력 지수는 <see cref="AdventurerIndex"/>
+    /// (모험가 1인당 현금이 기준 몫의 몇 배인가)다. 지수는 클램프하지 않는다 — 돈이 쏠리면 시세가 그대로 따라간다.
+    /// 반올림은 0.5 올림 후 최소 1(<see cref="EngineMath.RoundPrice"/>, 판단). 정적 순수 계산이다 — 상태 클래스를 모른다.
+    /// 소화율(<see cref="ProductCR"/>)은 시세에는 쓰지 않고 길드 매입 가중치용 기록으로만 남는다.
     /// </summary>
     public static class ProductPriceModel
     {
         /// <summary>
-        /// 1일 차 특례(§2.3): 완제품 시세는 전부 BasePrice다. 2일 차 계산의 PrevProductPrice도 이 값이다.
-        /// baseValue는 R&amp;D 품질 연구가 반영된 유효 기초가(ItemId 인덱스; 생략하면 <c>p.BaseValue</c>).
+        /// 수급 배율 exp(−k × (max(0, 공급) / max(1, 필요량) − 1)). 공급 = 필요량이면 1.0.
+        /// 원재료·마석 시세(<see cref="RawPriceModel"/>)도 이 한 곳을 쓴다.
         /// </summary>
-        public static int[] Day1Prices(SimulationParameters p, int[] baseValue = null)
+        public static double Multiplier(double k, double supply, double need)
+            => Math.Exp(-k * (Math.Max(0.0, supply) / Math.Max(1.0, need) - 1.0));
+
+        /// <summary>모험가 구매력 지수 = (현금 / N) / (몫 × T0). T0는 개시 시점의 1인당 전체 통화(<see cref="EconomySimulation.PurchasingPowerBase"/>). 클램프 없음.</summary>
+        public static double AdventurerIndex(long cash, double population, double t0, double share)
+            => (cash / (double)EngineMath.PopulationFloor(population)) / (share * t0);
+
+        /// <summary>
+        /// ★ 완제품 시세 P_j = RoundPrice(B_j × I_adv × Multiplier(k, S_j, N_j)). ItemId 인덱스 int[](완제품 칸만 값).
+        /// baseValue는 R&amp;D 품질 연구가 반영된 오늘의 유효 기초가, need는 오늘 수요(<see cref="MarketClearing.Demands"/>),
+        /// merchantStock은 길드 재고 + 플레이어 창고 + 매대의 합계다.
+        /// </summary>
+        public static int[] Compute(SimulationParameters p, int[] baseValue, int[] need, int[] merchantStock, double adventurerIndex)
         {
-            baseValue ??= p.BaseValue;
+            if (p == null) throw new ArgumentNullException(nameof(p));
             var prices = new int[ItemIds.Count];
-            foreach (var product in ItemIds.Products) prices[(int)product] = baseValue[(int)product];
+            foreach (var product in ItemIds.Products)
+            {
+                int j = (int)product;
+                prices[j] = EngineMath.RoundPrice(baseValue[j] * adventurerIndex * Multiplier(p.PriceCurveK, merchantStock[j], need[j]));
+            }
             return prices;
-        }
-
-        /// <summary>
-        /// ★ Formula §5.4-1 P_min,j = RawPrice_i × (In_raw,i / Out_product,j) — 길드는 쿼터를 당일 전량 가공하므로 당일 원재료 매입가에 레시피 비율을 곱한 생산 원가.
-        /// ItemId 인덱스 double[](완제품 칸만 값).
-        /// </summary>
-        public static double[] GuildFloors(RecipeBook recipes, int[] rawPrice)
-        {
-            var pmin = new double[ItemIds.Count];
-            foreach (var product in ItemIds.Products)
-            {
-                var r = recipes.OfProduct(product);
-                pmin[(int)product] = rawPrice[(int)r.Material] * ((double)r.InputCount / r.OutputCount);
-            }
-            return pmin;
-        }
-
-        /// <summary>
-        /// ★ Formula §5.4-2 P_max,j = min(BasePrice_j × (1.0 + (D − 100)/200) × 2.0, MarketCash / N).
-        /// 앞 항은 위험도에 따른 최고 수용가, 뒤 항은 1인당 가용 전 재산이다.
-        /// </summary>
-        public static double[] AdventurerCeilings(SimulationParameters p, double danger, long marketCash, double population, int[] baseValue = null)
-        {
-            baseValue ??= p.BaseValue; // R&D 품질 연구가 반영된 유효 기초가(생략하면 파라미터 기본값)
-            double d = Math.Max(1.0, danger);
-            int n = EngineMath.PopulationFloor(population);
-            double perCapita = Math.Max(0, marketCash) / (double)n;
-
-            var pmax = new double[ItemIds.Count];
-            foreach (var product in ItemIds.Products)
-            {
-                double dangerCap = baseValue[(int)product] * (1.0 + (d - 100.0) / 200.0) * 2.0;
-                pmax[(int)product] = Math.Min(dangerCap, perCapita);
-            }
-            return pmax;
         }
 
         /// <summary>
@@ -67,35 +48,6 @@ namespace InfiniteSupplyDungeon.Domain
         {
             if (supplyTotal <= 0) return previous;
             return EngineMath.Clamp01((double)qtySold / supplyTotal);
-        }
-
-        /// <summary>
-        /// ★ Formula §5.4-4 완제품 시세: P_low = min(P_min, P_max), P_high = max(P_min, P_max),
-        /// price = P_low + ProductCR × (P_high − P_low). 0.5 올림 후 max(1, ·).
-        /// </summary>
-        public static int Zopa(double pMin, double pMax, double cr) => RawPriceModel.Zopa(pMin, pMax, cr);
-
-        /// <summary>
-        /// 완제품 4종의 당일 시세를 구한다(ItemId 인덱스 int[], 완제품 칸만 값).
-        /// rawPrice는 오늘 확정된 원재료 시세, prevProductCR은 ItemId 인덱스 double[](완제품 칸만 읽음),
-        /// marketCash는 ③ 길드 매입 대금이 반영된 값이다.
-        /// </summary>
-        public static int[] Compute(SimulationParameters p, RecipeBook recipes, int[] rawPrice, double[] prevProductCR,
-            double danger, long marketCash, double population, int[] baseValue = null)
-        {
-            if (p == null) throw new ArgumentNullException(nameof(p));
-            if (recipes == null) throw new ArgumentNullException(nameof(recipes));
-
-            var pmin = GuildFloors(recipes, rawPrice);
-            var pmax = AdventurerCeilings(p, danger, marketCash, population, baseValue);
-
-            var prices = new int[ItemIds.Count];
-            foreach (var product in ItemIds.Products)
-            {
-                int j = (int)product;
-                prices[j] = Zopa(pmin[j], pmax[j], prevProductCR[j]);
-            }
-            return prices;
         }
     }
 }
