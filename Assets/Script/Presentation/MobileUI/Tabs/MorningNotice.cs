@@ -7,8 +7,8 @@ using InfiniteSupplyDungeon.Session;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업 세 장의 문구. 순수 C#이다.
-    /// 던전 공략 결과(등급만) → 습격(습격이 있던 날만: 방어 실패 + 창고·매대 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만).
+    /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업들의 문구. 순수 C#이다.
+    /// 던전 공략 결과(등급만) → 습격(습격이 있던 날만: 방어 실패 + 창고·매대 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만) → 오늘의 시세.
     /// 가운데 정렬·큰 글씨는 TMP 리치 텍스트 태그로 한다(팝업 본문 기본 정렬은 왼쪽 위).
     /// </summary>
     public static class MorningNotice
@@ -16,6 +16,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string GradeTitle = "던전 공략";
         public const string RaidTitle = "습격";
         public const string RumourTitle = "오늘의 소문";
+        public const string QuoteTitle = "오늘의 시세";
 
         public static string GradeLabel(OutcomeGrade grade)
         {
@@ -61,6 +62,26 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 if (i > 0) sb.Append('\n');
                 sb.Append("· ").Append(rumours[i].Text);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 오늘의 시세 팝업 본문: 품목당 한 줄 "이름  120 G ▲5" / "▼3" / 등락이 없으면 "-". 재료와 완제품 사이는 한 줄 비운다.
+        /// 행이 없으면 null(팝업을 건너뛴다).
+        /// </summary>
+        public static string QuoteBody(QuoteBoard quote, Func<ItemId, string> nameOf)
+        {
+            if (quote == null || quote.Rows == null || quote.Rows.Count == 0) return null;
+            var sb = new StringBuilder();
+            bool? lastMaterial = null;
+            foreach (var row in quote.Rows)
+            {
+                if (sb.Length > 0) sb.Append(lastMaterial != row.IsMaterial ? "\n\n" : "\n");
+                lastMaterial = row.IsMaterial;
+                string name = nameOf != null ? nameOf(row.Item) : row.Item.ToString();
+                string change = row.Delta > 0 ? "▲" + row.Delta : row.Delta < 0 ? "▼" + -row.Delta : "-";
+                sb.Append(name).Append("  ").Append(UiText.Gold(row.Price).Replace("G", " G")).Append(' ').Append(change);
             }
             return sb.ToString();
         }

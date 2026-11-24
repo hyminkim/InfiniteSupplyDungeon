@@ -36,14 +36,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override float IllustrationFocusY => 0.8f;
 
-        // 중·앞 레이어를 좌하단에 붙여 불투명 내용이 영역 왼쪽·아래에 닿게 한다.
-        // contentMin은 illust_workshop_mid/fore.png(941x1672)의 알파 바운딩 박스에서 구했다:
-        // mid는 내용 아래 여백 122px·왼쪽 0, fore는 50px·0.
+        // 중·앞 레이어를 좌하단에 붙인다. 두 스프라이트 모두 알파 바운딩 박스가 바닥·왼쪽에 닿아(mid 불투명 행 65..1672 / 1672, fore 39..757 / 757) 아래 여백이 없으므로 contentMin은 두지 않는다.
+        // 정보·거래 캐릭터만큼 크게 보이도록 둘 다 1.6배(작업대는 원래 캐릭터 대비 2.7배 비율 유지 → 4.32).
+        // 그대로 키우면 머리가 상단 바 뒤로 잘리므로 둘을 같이 아래로 내린다 — 다리는 패널 뒤로 가고 작업대가 허리 아래를 가린다.
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
             new LayerAdjust(),
-            new LayerAdjust { pinBottomLeft = true, contentMin = new Vector2(0f, 122f / 1672f) },
-            new LayerAdjust { scale = 2.7f, scaleX = 20/27f, pinBottomLeft = true, contentMin = new Vector2(0f, 50f / 1672f), offset = new Vector2(0, -0.05f) }, // 영역 높이의 5%만큼 아래로
+            new LayerAdjust { scale = 1.6f, pinBottomLeft = true, offset = new Vector2(0f, -0.3f) },
+            new LayerAdjust { scale = 4.32f, scaleX = 20 / 27f, pinBottomLeft = true, offset = new Vector2(0f, -0.3f) },
         };
 
         void Awake() => Wire();
@@ -125,7 +125,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 card.SetCaption(queued > 0 ? "가공 수량 (확정 " + queued + ")" : "가공 수량");
                 card.SetRange(line.InWarehouse / line.InputCount, 1);
                 card.SetValue(line.Quantity / line.InputCount); // 카드 단위 = 가공 횟수(추가분만)
-                card.SetFooter("소모 원자재", NameOf(items, line.Material) + " " + (line.InWorkshop + line.Quantity) + "개");
+                card.HideFooter();
             }
 
             if (summary != null)

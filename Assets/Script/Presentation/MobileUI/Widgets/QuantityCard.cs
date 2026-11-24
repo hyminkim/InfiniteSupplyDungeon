@@ -220,8 +220,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public void SetFooter(string captionText, string valueString)
         {
-            if (footerCaption != null) footerCaption.text = captionText;
-            if (footerValue != null) footerValue.text = valueString;
+            if (footerCaption != null) { footerCaption.gameObject.SetActive(true); footerCaption.text = captionText; }
+            if (footerValue != null) { footerValue.gameObject.SetActive(true); footerValue.text = valueString; }
+        }
+
+        /// <summary>하단 정보 줄이 필요 없는 카드용. 다음 <see cref="SetFooter"/>가 다시 보인다.</summary>
+        public void HideFooter()
+        {
+            if (footerCaption != null) footerCaption.gameObject.SetActive(false);
+            if (footerValue != null) footerValue.gameObject.SetActive(false);
         }
 
         /// <summary>

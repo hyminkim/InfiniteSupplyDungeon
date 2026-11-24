@@ -70,25 +70,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 콘텐츠 열
             var column = NewRect("Column", root);
             Stretch(column);
-            column.gameObject.AddComponent<ContentColumn>();
+            SetFloat(column.gameObject.AddComponent<ContentColumn>(), "maxWidth", 0f); // 폭 상한 없음(화면 전체 폭)
 
-            // 머리글: DAY n | NIGHT + 달
+            // 머리글: DAY n
             var header = NewRect("Header", column);
             header.anchorMin = header.anchorMax = new Vector2(0.5f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
             header.anchoredPosition = new Vector2(0f, -24f);
             header.sizeDelta = new Vector2(720f, 130f);
             AddImage(header, SkinKeys.NightHeader, true);
+            // 달·NIGHT 글자는 뺐다: 헤더 안에는 DAY n만 가운데에 둔다.
             var dayRect = NewRect("Day", header);
-            Anchor(dayRect, 0.12f, 0.15f, 0.48f, 0.85f);
+            Anchor(dayRect, 0.12f, 0.15f, 0.88f, 0.85f);
             var dayText = AddText(dayRect, "DAY 1", 52, Bright, TextAlignmentOptions.Midline, true);
-            var nightRect = NewRect("Night", header);
-            Anchor(nightRect, 0.50f, 0.15f, 0.78f, 0.85f);
-            AddText(nightRect, "NIGHT", 52, Bright, TextAlignmentOptions.Midline, true);
-            var moon = NewRect("Moon", header);
-            moon.anchorMin = moon.anchorMax = new Vector2(0.85f, 0.5f);
-            moon.sizeDelta = new Vector2(46f, 56f);
-            AddImage(moon, SkinKeys.IconMoon, false).preserveAspect = true;
 
             // 건너뛰기(머리글 아래 오른쪽)
             var skip = NewRect("SkipButton", column);

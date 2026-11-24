@@ -67,30 +67,35 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustTrade;
 
-        // 길드 배경 / 위쪽 조명 띠(스크린 혼합) / NPC. NPC는 무대 아래 가운데에 서고, 그날의 포즈 하나가 날짜로 정해진다(1프레임 포즈라 깜빡이지 않는다).
-        public override string[] IllustrationLayerKeys { get; } =
-            new[] { SkinKeys.IllustTradeBack, SkinKeys.IllustTradeLight, SkinKeys.IllustTradeNpc[0] };
+        const int CustomerSalt = 104729; // 손님 고르기용 salt(배우 포즈 salt와 겹치지 않게)
+        int customerIndex; // 오늘 나올 손님(DailyPick)
 
-        static readonly LayerActor[] NpcActors =
+        // 시세 장면(배경 / 점원 / 카운터 전경 / 손님). 점원 키는 기본(시작) 포즈의 0번 프레임이고, 이후는 LayerAnimator가 바꾼다.
+        // 손님은 날짜로 하루 한 명 정해진다(DailyPick, 같은 날엔 그대로).
+        public override string[] IllustrationLayerKeys =>
+            new[] { SkinKeys.IllustInfoBack, ClerkPoses[0][0], SkinKeys.IllustInfoFore, SkinKeys.IllustInfoCustomer[customerIndex] };
+
+        // 점원 포즈: B = 턱 괴기(3프레임), A(2프레임). 하루 한 포즈가 날짜로 정해진다(LayerAnimator.SetDay).
+        static readonly string[][] ClerkPoses = { SkinKeys.IllustInfoClerkB, SkinKeys.IllustInfoClerkA };
+
+        static readonly LayerActor[] ClerkActors =
         {
-            new LayerActor
-            {
-                layer = 2,
-                mode = LayerActorMode.Blink,
-                poses = System.Array.ConvertAll(SkinKeys.IllustTradeNpc, key => new[] { key }), // NPC 한 명 = 포즈 하나(키만 덧붙이면 늘어난다)
-            },
+            new LayerActor { layer = 1, poses = ClerkPoses, mode = LayerActorMode.Blink },
         };
 
-        public override LayerActor[] IllustrationActors => NpcActors;
+        public override LayerActor[] IllustrationActors => ClerkActors;
 
-        // 자리값은 디자이너 예시(MerchantGuild_예시.png)에서 잰 값이다. 배경은 화면 폭의 1.4배(예시와 같은 틀)이고 거의 맨 위를 보인다.
-        // 1 = 천장 불빛(배경 맨 위에 붙임, 스크린 혼합), 2 = NPC(발밑 가운데).
+        // 자리값은 디자이너 예시(information_예시.png)에서 스프라이트를 찾아 잰 값이다(배경 1500x1042 기준, 아래-왼쪽 원점).
+        // 0 = 배경(화면 폭의 1.4배로 확대, 예시와 같은 틀), 1 = 점원(발밑 가운데), 2 = 카운터 전경(오른쪽 아래 모서리), 3 = 손님(발밑 가운데, 아래는 잘린다).
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
-            new LayerAdjust { coverStage = true, stageFocusY = 0.99f, scale = 1.4f },
-            new LayerAdjust { onStage = true, stagePos = new Vector2(0.5f, 1f), stagePivot = new Vector2(0.5f, 1f), screenBlend = true },
-            new LayerAdjust { onStage = true, stagePos = new Vector2(0.508f, 0.438f), stagePivot = new Vector2(0.5f, 0f) },
+            new LayerAdjust { coverStage = true, stageFocusY = 0.70f, scale = 1.4f },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.649f, 0.238f), stagePivot = new Vector2(0.5f, 0f) },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(1f, 0.26f), stagePivot = new Vector2(1f, 0f) },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.279f, 0.034f), stagePivot = new Vector2(0.5f, 0f) },
         };
+
+        public override float IllustrationFocusY => 0.85f;
 
         void Awake() => Wire();
 
@@ -246,6 +251,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Wire();
             session = s;
             items = itemTable;
+            if (s != null)
+            {
+                int index = DailyPick.Index(s.Day, CustomerSalt, SkinKeys.IllustInfoCustomer.Length);
+                if (index != customerIndex)
+                {
+                    customerIndex = index;
+                    RaiseIllustrationChanged(); // 날이 바뀌면 손님 키가 달라지므로 화면이 키를 다시 적용한다
+                }
+            }
             Redraw();
         }
 
@@ -271,7 +285,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 card.SetCaption(line.Confirmed > 0 ? "매입 수량 (확정 " + line.Confirmed + ")" : "매입 수량");
                 card.SetRange(line.AvailableToBuy, 1);
                 card.SetValue(line.Quantity);
-                card.SetFooter("매입 비용", UiText.Gold(line.Cost));
+                card.HideFooter();
             }
 
             if (summary != null)

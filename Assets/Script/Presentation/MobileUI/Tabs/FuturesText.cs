@@ -88,7 +88,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             sb.Append("\n\n<size=80%><color=#B8A684>");
             sb.Append(Name(itemName, type)).Append(" · ").Append(Leverage(leverage10)).Append('\n');
             sb.Append("수량 ").Append(quantity).Append("개 · 계약가 ").Append(UiText.Gold(price))
-              .Append(" · 만기 ").Append(today + term).Append("일차(").Append(term).Append("일 뒤)\n");
+              .Append(" · 만기 DAY ").Append(today + term).Append(" (").Append(term).Append("일 뒤)\n");
             sb.Append("증거금 ").Append(UiText.Gold(margin));
             if (type == FuturesType.Leverage) sb.Append(" · 잔금 ").Append(UiText.Gold(remainder));
             else sb.Append(" · 계약 금액 ").Append(UiText.Gold(contractAmount));

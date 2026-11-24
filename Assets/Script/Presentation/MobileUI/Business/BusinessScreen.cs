@@ -129,7 +129,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             session = s;
             items = itemTable;
-            if (subText != null) subText.text = s.Day + "일차 - 오후";
+            if (subText != null) subText.text = "DAY " + s.Day;
         }
 
         void ReadNumbers()
@@ -207,8 +207,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (i < plan.Units.Count)
                 {
                     var product = plan.Units[i];
-                    StartCoroutine(PopCoin(bubbleSeconds));
-                    StartCoroutine(PopItem(product, bubbleSeconds));
+                    StartCoroutine(PopCoin());
+                    StartCoroutine(PopItem(product));
                     Reduce(product, 1);
                 }
 
@@ -282,26 +282,29 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (bubble != null) bubble.gameObject.SetActive(false);
         }
 
-        IEnumerator PopCoin(float seconds)
+        // 팝 연출은 말풍선 길이(seconds)와 무관하게 자기 길이만큼 가고, 별도 코루틴이라 영업 전체 시간(BusinessPlan)을 늘리지 않는다.
+        // 끝날 때 남은 팝은 StopAnimation/OnDisable이 지운다.
+        IEnumerator PopCoin()
         {
             var coin = Spawn(coinTemplate, queueAnchor, null);
             if (coin == null) yield break;
             var group = coin.GetComponent<CanvasGroup>();
             var rect = (RectTransform)coin.transform;
-            float life = Mathf.Min(1.1f, seconds * 0.9f);
             Vector2 start = new Vector2(0f, 20f);
-            yield return UiTween.Run(life, t =>
+            // 풍선처럼 느리게 떠올라(감속) 좌우로 살랑이며, 알파는 내내 일정하게 줄어든다.
+            yield return UiTween.Run(1.2f, t =>
             {
                 if (rect == null) return;
-                rect.anchoredPosition = start + new Vector2(0f, 150f * UiTween.EaseOutCubic(t));
-                float scale = Mathf.Lerp(0.4f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 3f)));
+                float sway = 12f * Mathf.Sin(t * 1.5f * 2f * Mathf.PI);
+                rect.anchoredPosition = start + new Vector2(sway, 300f * UiTween.EaseOutCubic(t));
+                float scale = Mathf.Lerp(0.4f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 6f)));
                 rect.localScale = new Vector3(scale, scale, 1f);
-                group.alpha = t < 0.5f ? 1f : 1f - (t - 0.5f) * 2f;
+                group.alpha = 1f - t;
             });
             Despawn(coin);
         }
 
-        IEnumerator PopItem(ItemId product, float seconds)
+        IEnumerator PopItem(ItemId product)
         {
             var icon = Spawn(itemTemplate, counterAnchor, SkinKeys.Icon(product));
             if (icon == null) yield break;
@@ -309,16 +312,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             rect.anchoredPosition = Vector2.zero;
             var group = icon.GetComponent<CanvasGroup>();
 
-            float life = Mathf.Min(1.3f, seconds * 0.95f);
-            yield return UiTween.Run(life, t =>
+            // 매대에서 팔려 아래로 내려가며 선형으로 사라진다.
+            yield return UiTween.Run(1.0f, t =>
             {
                 if (rect == null) return;
                 float scale = Mathf.Lerp(0.3f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 4f)));
                 rect.localScale = new Vector3(scale, scale, 1f);
-                var pos = rect.anchoredPosition;
-                pos.y = 36f * UiTween.EaseOutCubic(t);
-                rect.anchoredPosition = pos;
-                group.alpha = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
+                rect.anchoredPosition = new Vector2(0f, -150f * t);
+                group.alpha = 1f - t;
             });
             Despawn(icon);
         }

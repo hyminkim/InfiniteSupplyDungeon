@@ -55,7 +55,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             StringAssert.Contains("철광석 30개를 개당 150G에 잡아 두지요. 3일 뒤 아침에 가져다드리겠습니다.", text);
             StringAssert.Contains("계약금 2,250G는 지금 받고, 남은 2,250G는 그날 아침에 준비해 두십시오.", text);
             StringAssert.Contains("계약금은 돌려드릴 수 없습니다", text);
-            StringAssert.Contains("수량 30개 · 계약가 150G · 만기 8일차(3일 뒤)", text);
+            StringAssert.Contains("수량 30개 · 계약가 150G · 만기 DAY 8 (3일 뒤)", text);
             StringAssert.Contains("증거금 2,250G · 잔금 2,250G", text);
             StringAssert.DoesNotContain("수수료", text);
         }

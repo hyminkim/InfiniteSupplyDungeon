@@ -40,9 +40,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public void SetLeft(string caption, string value, bool showIcon)
         {
-            if (leftCaption != null) leftCaption.text = caption;
-            if (leftValue != null) leftValue.text = value;
+            if (leftCaption != null) { leftCaption.gameObject.SetActive(true); leftCaption.text = caption; }
+            if (leftValue != null) { leftValue.gameObject.SetActive(true); leftValue.text = value; }
             if (leftIcon != null) leftIcon.SetActive(showIcon);
+        }
+
+        /// <summary>왼쪽 블록(캡션·아이콘·값)을 숨긴다. 다음 <see cref="SetLeft"/>가 다시 보인다.</summary>
+        public void HideLeft()
+        {
+            if (leftCaption != null) leftCaption.gameObject.SetActive(false);
+            if (leftValue != null) leftValue.gameObject.SetActive(false);
+            if (leftIcon != null) leftIcon.SetActive(false);
         }
 
         /// <summary>가운데 블록. <paramref name="fill"/>이 음수면 게이지를, 값 글자가 비면 값을 숨긴다.</summary>

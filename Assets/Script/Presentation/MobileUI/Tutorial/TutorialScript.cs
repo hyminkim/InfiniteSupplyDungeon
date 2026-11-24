@@ -21,7 +21,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 1 소문 팝업(1일차)
             new TutorialStep(Adv, "어서 오세요, 새내기 상인님! 저는 모험가 길드장이에요. 이 소문 팝업은 그날 생긴 소문을 보여 줘요. 오늘 나온 첫 소문도 한번 읽어 보세요.",
                 TutorialTarget.RumourPopup),
-            // 2 시세(정보 탭의 시장 가격 공시)
+            // 2 시세(정보 탭의 오늘의 시세)
             new TutorialStep(Mer, "물건 가격은 상인 길드가 정해요. 여기서 오늘 가격을 확인할 수 있어요.",
                 TutorialTarget.InfoQuotePanel),
             // 3~7 원재료 매입

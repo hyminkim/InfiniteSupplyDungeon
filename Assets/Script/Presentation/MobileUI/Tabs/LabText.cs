@@ -73,6 +73,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case ResearchId.Armor: return SkinKeys.IconRndArmor;
                 case ResearchId.Potion: return SkinKeys.IconRndPotion;
                 case ResearchId.FuturesUnlock: return SkinKeys.IconRndFutures;
+                case ResearchId.FuturesLeverage: return SkinKeys.IconNavInfo; // 레버리지 계약은 정보 탭(계약)에서 열리므로 정보 탭 아이콘을 쓴다.
                 default: return SkinKeys.IconRndLeverage;
             }
         }

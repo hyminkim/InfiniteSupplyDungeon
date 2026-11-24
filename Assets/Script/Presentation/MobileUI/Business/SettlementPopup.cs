@@ -125,7 +125,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var report = session.Settlement;
             if (report == null) return;
 
-            if (dayText != null) dayText.text = report.Day + "일차";
+            if (dayText != null) dayText.text = "DAY " + report.Day;
             if (page1 != null) page1.SetActive(page == 0);
             if (page2 != null) page2.SetActive(page == 1);
 

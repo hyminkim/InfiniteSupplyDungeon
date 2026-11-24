@@ -42,6 +42,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("현황 상자 아래 [창고 수리 (수리비 N G)] — 창고가 손상됐을 때만 보인다")]
         [SerializeField] Button repairButton;
         [SerializeField] TMP_Text repairLabel;
+        [Tooltip("수리 버튼 자리에 손상되지 않았을 때 대신 보이는 고양이(같은 칸)")]
+        [SerializeField] GameObject repairCat;
+        [SerializeField] SkinFrameLoop repairCatLoop;
 
         [Header("요약 줄")]
         [SerializeField] SummaryBar summary;
@@ -65,6 +68,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public override string[] IllustrationLayerKeys { get; } =
             new[] { SkinKeys.IllustWarehouseBack, SkinKeys.IllustWarehouseCat[0] };
 
+        // 배경 위 고양이와 수리 칸의 고양이가 같은 프레임 시간을 쓴다.
+        static readonly float[] CatFrameSeconds = { 0.25f, 0.2f, 0.16f, 0.16f, 0.18f, 0.16f, 0.18f, 0.25f };
+
         static readonly LayerActor[] CatActors =
         {
             new LayerActor
@@ -72,7 +78,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 layer = 1,
                 mode = LayerActorMode.Loop,
                 poses = new[] { SkinKeys.IllustWarehouseCat },
-                frameSeconds = new[] { 0.25f, 0.2f, 0.16f, 0.16f, 0.18f, 0.16f, 0.18f, 0.25f },
+                frameSeconds = CatFrameSeconds,
             },
         };
 
@@ -94,6 +100,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             wired = true;
             if (cleanupButton != null) cleanupButton.onClick.AddListener(OnCleanup);
             if (repairButton != null) repairButton.onClick.AddListener(OnRepair);
+            if (repairCatLoop != null) repairCatLoop.Setup(SkinKeys.IllustWarehouseCat, CatFrameSeconds);
         }
 
         // 수리: 확인 창 → RepairWarehouse. 골드가 모자라면 세션이 거절하고 사유를 토스트로 보인다.
@@ -149,6 +156,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
 
             if (repairButton != null) repairButton.gameObject.SetActive(warehouse.Damaged);
+            if (repairCat != null) repairCat.SetActive(!warehouse.Damaged); // 같은 칸을 번갈아 쓴다: 멀쩡하면 고양이, 손상되면 수리 버튼
             if (repairLabel != null && warehouse.Damaged) repairLabel.text = "창고 수리 (수리비 " + UiText.Gold(warehouse.RepairCost).Replace("G", " G") + ")";
 
             RefreshSummary(shop, warehouse, fill, red);

@@ -95,7 +95,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 콘텐츠 열(머리글·판·건너뛰기)
             var column = NewRect("Column", root);
             Stretch(column);
-            column.gameObject.AddComponent<ContentColumn>();
+            SetFloat(column.gameObject.AddComponent<ContentColumn>(), "maxWidth", 0f); // 폭 상한 없음(화면 전체 폭)
 
             // 머리글: BannerPlate(어두운 판, 양 끝 금색 뾰족) + 위·아래 가장자리 중앙의 다이아몬드 장식.
             // 제목과 "N일차 - 오후"는 판 안쪽 가운데에 두고, 글자는 자동 크기(최대값 제한)라 넘치지 않는다.
@@ -115,7 +115,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             titleText.fontSizeMin = 28f;
             var subRect = NewRect("Sub", header);
             Anchor(subRect, 0.2f, 0.14f, 0.8f, 0.44f);
-            var subText = AddText(subRect, "1일차 - 오후", 36, Cream, TextAlignmentOptions.Midline, true);
+            var subText = AddText(subRect, "DAY 1", 36, Cream, TextAlignmentOptions.Midline, true);
             subText.enableAutoSizing = true;
             subText.fontSizeMax = 36f;
             subText.fontSizeMin = 20f;
@@ -265,10 +265,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(pill, SkinKeys.BtnBlank, true);
             var pillLabel = NewRect("Label", pill);
             Stretch(pillLabel);
-            var dayText = AddText(pillLabel, "1일차", 26, UiColors.Cream, TextAlignmentOptions.Midline, true);
-
-            // 도움말 [?]: 틀 오른쪽 위 안쪽(제목판 오른쪽, 겹치지 않음)
-            AddHelpButton(frame, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), HelpTopic.Settlement);
+            var dayText = AddText(pillLabel, "DAY 1", 26, UiColors.Cream, TextAlignmentOptions.Midline, true);
 
             var pages = NewRect("Pages", frame);
             Stretch(pages, 48f, 200f, 48f, 190f);

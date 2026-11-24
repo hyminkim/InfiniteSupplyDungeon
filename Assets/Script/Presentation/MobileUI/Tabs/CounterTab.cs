@@ -107,20 +107,22 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 card.SetCaption("진열 수량");
                 card.SetRange(owned, 1);
                 card.SetValue(line.Target);
-                card.SetFooter("매대 최대", line.MaxTarget.ToString());
+                card.HideFooter();
             }
 
             if (summary != null)
             {
-                summary.SetLeft("선택된 진열 수량", draft.CounterUsedAfter + " / " + draft.CounterCapacity, false);
+                summary.HideLeft(); // 진열 수량은 가운데 게이지가 대신 보여 준다.
 
                 var shop = session.Shop;
                 if (shop.Warehouse.Overflow > 0)
                     summary.SetMiddle(SkinKeys.IconWarning, "창고 초과분을 먼저 정리하세요", "", -1f, false);
-                else if (draft.CounterCapacity > 0 && draft.CounterUsedAfter >= draft.CounterCapacity)
-                    summary.SetMiddle(SkinKeys.IconWarning, "매대가 가득 찼습니다", "", -1f, false);
                 else
-                    summary.HideMiddle();
+                {
+                    int used = draft.CounterUsedAfter, cap = draft.CounterCapacity;
+                    float fill = cap > 0 ? Mathf.Clamp01(used / (float)cap) : 0f;
+                    summary.SetMiddle(SkinKeys.IconNavCounter, "진열 수량", used + " / " + cap, fill, used > cap);
+                }
 
                 summary.SetCta("영업 개시 →");
                 summary.SetCtaInteractable(shop.Warehouse.Overflow > 0 || session.CanOpenBusiness().Ok);
@@ -153,20 +155,25 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (popup != null && session != null) popup.Open(session, items);
         }
 
-        // 영업 개시 확인 창의 본문: 지금 창고·공방·매대와, 버려질 초안에 대한 안내.
+        // 영업 개시 확인 창의 본문: 매대 한 곳만 보여 준다(창고·공방은 이 시점에 결정할 것이 없다). 바뀌는 품목은 "지금 → 영업 중 진열"로 적는다.
         string BuildSummary()
         {
             var shop = session.Shop;
+            var draft = session.DisplayDraft;
             var sb = new StringBuilder();
 
-            sb.Append("<b>창고</b>  ").Append(shop.Warehouse.Used).Append(" / ").Append(shop.Warehouse.EffectiveCapacity).Append('\n');
-            AppendList(sb, shop.Items, row => row.InWarehouse);
-
-            sb.Append("\n<b>공방</b>  ").Append(shop.Workshop.Used).Append(" / ").Append(shop.Workshop.Capacity).Append('\n');
-            AppendList(sb, shop.Items, row => row.InWorkshop);
-
-            sb.Append("\n<b>매대</b>  ").Append(shop.Counter.Used).Append(" / ").Append(shop.Counter.Capacity).Append('\n');
-            AppendList(sb, shop.Items, row => row.OnCounter);
+            sb.Append("<b>매대</b>  ").Append(draft.CounterUsedAfter).Append(" / ").Append(draft.CounterCapacity).Append('\n');
+            var changes = new List<string>();
+            foreach (var product in ItemIds.Products)
+            {
+                var line = draft.LineOf(product);
+                if (line.Target != line.OnCounter)
+                    changes.Add(NameOf(items, product) + "  " + line.OnCounter + " → " + line.Target);
+            }
+            if (changes.Count > 0)
+                sb.Append(string.Join("\n", changes)).Append('\n');
+            else
+                AppendList(sb, shop.Items, row => row.OnCounter);
 
             if (HasUnconfirmedBuyOrCraft())
                 sb.Append("\n확정하지 않은 매입·가공 수량은 취소됩니다.");

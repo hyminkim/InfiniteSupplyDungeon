@@ -234,7 +234,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 콘텐츠 열
             var column = NewRect("Column", root);
             Stretch(column);
-            column.gameObject.AddComponent<ContentColumn>();
+            SetFloat(column.gameObject.AddComponent<ContentColumn>(), "maxWidth", 0f); // 폭 상한 없음(화면 전체 폭)
 
             var topBar = BuildTopBar(column);
 
@@ -247,8 +247,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             BuildToast(panel);
 
-            // 도움말 [?]: 패널 프레임 윗변 오른쪽에 걸친 배지(탭 내용·하위 탭 바를 가리지 않는다). 주제는 ShopOpsScreen이 현재 탭으로 정한다.
-            var panelHelp = AddHelpButton(panel, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-60f, 0f), null);
+            // 도움말 [?]: 일러스트 영역 오른쪽 위(상단 바 150 아래 20). 주제는 ShopOpsScreen이 현재 탭으로 정한다. 콘텐츠 열이 일러스트 형제보다 뒤에 있어 그림 위에 그려지고, 열 자체는 레이캐스트를 막지 않는다.
+            var panelHelp = AddHelpButton(column, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -(150f + 20f)), null);
 
             var nav = BuildBottomNav(column);
 

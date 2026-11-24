@@ -223,7 +223,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
                 case OutcomeGrade.Success:
                     yield return Crossfade(SkinKeys.CombatStandoff, Color.white);
-                    StartCoroutine(PopBanner("성공 — 날이 밝았다"));
+                    StartCoroutine(PopBanner("성공"));
                     yield return UiTween.Run(dawnSeconds, t => artFront.color = Color.Lerp(Color.white, DawnTint, t));
                     break;
                 default:
@@ -419,7 +419,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
                 case OutcomeGrade.Success:
                     SetFront(SkinKeys.CombatStandoff, DawnTint);
-                    label = "성공 — 날이 밝았다";
+                    label = "성공";
                     break;
                 default:
                     SetFront(SkinKeys.CombatLose, Color.white);

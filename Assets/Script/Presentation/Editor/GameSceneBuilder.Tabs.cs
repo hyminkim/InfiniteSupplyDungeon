@@ -588,9 +588,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             TL(icon, 34f, 26f, 60f, 64f);
             AddImage(icon, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
             Label(box, "Title", 112f, 28f, 400f, 44f, "창고 현황", 32, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            // 사용량 글자와 게이지는 상자 폭을 따라간다(가로 늘림 앵커, 위쪽 기준). 오른쪽 안쪽 여백 48.
             var usage = Label(box, "Usage", 600f, 28f, 380f, 44f, "0 / 0", 32, UiColors.Bright, TextAlignmentOptions.MidlineRight, false);
+            usage.rectTransform.anchorMin = new Vector2(0f, 1f);
+            usage.rectTransform.anchorMax = new Vector2(1f, 1f);
+            usage.rectTransform.pivot = new Vector2(1f, 1f);
+            usage.rectTransform.offsetMin = new Vector2(600f, -72f);
+            usage.rectTransform.offsetMax = new Vector2(-48f, -28f);
             var gauge = NewRect("Gauge", box);
-            TL(gauge, 112f, 78f, 868f, 24f);
+            gauge.anchorMin = new Vector2(0f, 1f);
+            gauge.anchorMax = new Vector2(1f, 1f);
+            gauge.pivot = new Vector2(0.5f, 1f);
+            gauge.offsetMin = new Vector2(112f, -102f);
+            gauge.offsetMax = new Vector2(-48f, -78f);
             var track = NewRect("Track", gauge);
             Stretch(track);
             AddImage(track, SkinKeys.GaugeTrack, true);
@@ -612,6 +622,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(repairLabelRect, 20f, 6f, 20f, 6f);
             var repairLabel = AddText(repairLabelRect, "창고 수리", 34, UiColors.Bright, TextAlignmentOptions.Midline, true);
             repairRect.gameObject.SetActive(false);
+
+            // 고양이 칸: 멀쩡할 때 수리 버튼 자리를 대신 채운다(같은 높이 84, 오른쪽 정렬). 프레임 순환은 SkinFrameLoop가 한다.
+            var catSlot = NewRect("RepairCat", stack);
+            catSlot.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
+            var catImageRect = NewRect("Image", catSlot);
+            catImageRect.anchorMin = catImageRect.anchorMax = new Vector2(1f, 0.5f);
+            catImageRect.pivot = new Vector2(1f, 0.5f);
+            catImageRect.anchoredPosition = new Vector2(-24f, 0f);
+            catImageRect.sizeDelta = new Vector2(84f, 84f);
+            var catImage = AddImage(catImageRect, SkinKeys.IllustWarehouseCat[0], false);
+            catImage.preserveAspect = true;
+            catImage.raycastTarget = false;
+            var catLoop = catImageRect.gameObject.AddComponent<SkinFrameLoop>();
 
             var overflow = NoticeLine(stack, "OverflowText", true);
             overflow.GetComponent<LayoutElement>().preferredHeight = 56f;
@@ -689,7 +712,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Refs(component,
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fill.GetComponent<SkinImage>()),
                 ("overflowText", overflow), ("damagedText", damaged), ("cleanupButton", cleanupButton),
-                ("repairButton", repairButton), ("repairLabel", repairLabel), ("tableRect", table));
+                ("repairButton", repairButton), ("repairLabel", repairLabel), ("tableRect", table),
+                ("repairCat", catSlot.gameObject), ("repairCatLoop", catLoop));
             var summaryObject = AddSummaryBar(tab, summaryPrefab);
             SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
             SetArraySize(component, "rows", totalRows);
@@ -748,7 +772,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var component = tab.gameObject.AddComponent<InfoTab>();
 
             // 하위 탭 바(시세 | 게시판 | 계약). 계약 버튼을 해금 전에 끄면 나머지 둘이 폭을 채운다.
-            string[] labels = { "시장 가격 공시", "길드 게시판", "계약" };
+            string[] labels = { "오늘의 시세", "길드 게시판", "계약" };
             var buttons = new Button[3];
             var images = new SkinImage[3];
             var texts = new TMP_Text[3];
@@ -813,10 +837,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.TitlePlate, true);
             var plateLabel = NewRect("Label", plate);
             Stretch(plateLabel, 50f, 6f, 50f, 6f);
-            AddText(plateLabel, "시장 가격 공시", 36, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(plateLabel, "오늘의 시세", 36, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
             var table = NewRect("Table", root);
-            TL(table, 0f, 100f, 1012f, 616f + 54f); // 행 9줄(재료 5 + 완제품 4)
+            // 행 9줄(재료 5 + 완제품 4). 열 위치가 절대값인 표라 폭은 고정하되, 넓은 화면에서는 가운데에 둔다.
+            table.anchorMin = table.anchorMax = new Vector2(0.5f, 1f);
+            table.pivot = new Vector2(0.5f, 1f);
+            table.anchoredPosition = new Vector2(0f, -100f);
+            table.sizeDelta = new Vector2(1012f, 616f + 54f);
             AddImage(table, SkinKeys.TableFrame, true);
             var inner = NewRect("Inner", table);
             Stretch(inner, 40f, 36f, 40f, 36f); // 안쪽 폭 932

@@ -15,7 +15,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         None,
         /// <summary>아침 팝업(오늘의 소문)의 틀.</summary>
         RumourPopup,
-        /// <summary>정보 탭의 시장 가격 공시 표.</summary>
+        /// <summary>정보 탭의 오늘의 시세 표.</summary>
         InfoQuotePanel,
         NavInfo,
         TradeCardList,

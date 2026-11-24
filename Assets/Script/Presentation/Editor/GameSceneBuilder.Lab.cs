@@ -26,11 +26,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var buttons = new Button[3];
             var images = new SkinImage[3];
             var texts = new TMP_Text[3];
-            float tabWidth = (1012f - 2f * SubTabInsetX - 2f * SubTabSpacing) / 3f; // 세 탭 같은 폭, 사이 간격 일정
             for (int i = 0; i < 3; i++)
             {
+                // 세 탭 같은 폭, 사이 간격 일정. 폭이 고정이 아니라 부모 폭을 3등분하는 앵커(i/3 ~ (i+1)/3)에 안쪽 여백을 더해, 화면 폭이 달라도 따라간다.
                 var rect = NewRect("SubTab_" + i, tab);
-                TL(rect, SubTabInsetX + i * (tabWidth + SubTabSpacing), SubTabInsetTop, tabWidth, 62f);
+                rect.anchorMin = new Vector2(i / 3f, 1f);
+                rect.anchorMax = new Vector2((i + 1) / 3f, 1f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                float left = SubTabInsetX * (1f - 2f * i / 3f) + i * SubTabSpacing / 3f;
+                float right = left - (2f * SubTabInsetX + 2f * SubTabSpacing) / 3f;
+                rect.offsetMin = new Vector2(left, -SubTabInsetTop - 62f);
+                rect.offsetMax = new Vector2(right, -SubTabInsetTop);
                 var image = AddImage(rect, SkinKeys.Subtab, true);
                 image.raycastTarget = true;
                 var button = rect.gameObject.AddComponent<Button>();
@@ -47,7 +53,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 보유 마석 줄: 카드가 적을 때 눈에 띄도록 머리띠처럼 크게(아이콘 + 큰 숫자). 글은 LabTab이 "보유 마석 <size>n</size>개"로 채운다.
             float manaTop = SubTabInsetTop + 62f + 10f;
             var manaRow = NewRect("ManaRow", tab);
-            TL(manaRow, 0f, manaTop, 1012f, ManaRowHeight);
+            manaRow.anchorMin = new Vector2(0f, 1f); // 부모 폭을 따라 늘어난다
+            manaRow.anchorMax = new Vector2(1f, 1f);
+            manaRow.pivot = new Vector2(0.5f, 1f);
+            manaRow.offsetMin = new Vector2(0f, -manaTop - ManaRowHeight);
+            manaRow.offsetMax = new Vector2(0f, -manaTop);
             AddImage(manaRow, SkinKeys.InfoboxFrame, true);
             var manaIconRect = NewRect("Icon", manaRow);
             TL(manaIconRect, 40f, (ManaRowHeight - 76f) * 0.5f, 76f, 76f);

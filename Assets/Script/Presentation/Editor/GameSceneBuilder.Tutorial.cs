@@ -59,7 +59,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 대사창: 콘텐츠 열 안, 폭 = 열 폭 − 48. 위치(아래/위)는 TutorialOverlay가 정한다.
             var column = NewRect("Column", content);
             Stretch(column);
-            column.gameObject.AddComponent<ContentColumn>();
+            SetFloat(column.gameObject.AddComponent<ContentColumn>(), "maxWidth", 0f); // 폭 상한 없음(화면 전체 폭)
 
             var dialogue = NewRect("Dialogue", column);
             dialogue.anchorMin = new Vector2(0f, 0f);

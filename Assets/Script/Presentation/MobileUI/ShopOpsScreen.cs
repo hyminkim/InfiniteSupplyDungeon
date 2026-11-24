@@ -126,7 +126,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             Wire();
             pendingDayStart = true;
-            SetTab(ShopTab.Info);
+            SetTab(ShopTab.Counter); // 하루는 매대에서 시작한다. 시세는 아침 팝업(오늘의 시세)으로 먼저 보여 준다.
         }
 
         public void Refresh(GameSession session, ItemTable items)
@@ -140,7 +140,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (topBar != null) topBar.Refresh(session);
 
-            // 새 하루: 시장 가격 공시를 열고, 지난 밤 결과 팝업을 띄운다.
+            // 새 하루: 정보 탭의 하위 탭은 시세로 맞춰 두고(탭 자체는 바꾸지 않는다), 지난 밤 결과 팝업을 띄운다.
             if (pendingDayStart)
             {
                 pendingDayStart = false;
@@ -150,7 +150,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     info.SelectSubTab(InfoSubTab.Quote);
                 }
 
-                // 오늘 아침 팝업 순서: 던전 공략 결과 → 습격 → 오늘의 소문 → 선물 → 선택 대기 계약.
+                // 오늘 아침 팝업 순서: 던전 공략 결과 → 습격 → 오늘의 소문 → 오늘의 시세 → 선물 → 선택 대기 계약.
                 // 1일차에는 지난 밤이 없으므로 환영 소문(오늘의 소문)만 띄운다. 튜토리얼이 연쇄를 미루게 할 수 있다.
                 var capturedSession = session;
                 var capturedItems = items;
@@ -185,12 +185,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (body != null)
                 {
                     morningChain = true;
-                    popup.Show(MorningNotice.RumourTitle, body, () => ShowFuturesMorning(session, items, null), "확인", false);
-                    popup.SetHelp(HelpTopic.Rumour);
+                    popup.Show(MorningNotice.RumourTitle, body, () => ShowQuotePopup(session, items, null), "확인", false);
                     return;
                 }
             }
-            ShowFuturesMorning(session, items, morning);
+            ShowQuotePopup(session, items, morning);
         }
 
         static System.Collections.Generic.IReadOnlyList<RumourView> RumoursOfDay(GameSession session, int day)
@@ -246,9 +245,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var popup = ConfirmPopup.Instance;
             string body = MorningNotice.RumourBody(morning.Rumours);
-            if (popup == null || body == null) { ShowFuturesMorning(session, items, morning); return; }
-            popup.Show(MorningNotice.RumourTitle, body, () => ShowFuturesMorning(session, items, morning), "확인", false);
-            popup.SetHelp(HelpTopic.Rumour);
+            if (popup == null || body == null) { ShowQuotePopup(session, items, morning); return; }
+            popup.Show(MorningNotice.RumourTitle, body, () => ShowQuotePopup(session, items, morning), "확인", false);
+        }
+
+        // 소문 다음, 선물 앞: 오늘의 시세를 한 장에 보여 준다(시세 행이 없으면 건너뛴다).
+        void ShowQuotePopup(GameSession session, ItemTable items, MorningReport morning)
+        {
+            var popup = ConfirmPopup.Instance;
+            // 튜토리얼 중에는 2단계가 정보 탭의 시세 표로 같은 내용을 가르치므로, 두 번 보여 주지 않고 건너뛴다.
+            bool skip = TutorialDirector.Running;
+            string body = popup != null && session != null && !skip ? MorningNotice.QuoteBody(session.Quote, id => NameOfItem(items, id)) : null;
+            if (body == null) { ShowFuturesMorning(session, items, morning); return; }
+            popup.Show(MorningNotice.QuoteTitle, body, () => ShowFuturesMorning(session, items, morning), "확인", false);
         }
 
         // ── 선물 거래: 아침 흐름 ────────────────────────────────

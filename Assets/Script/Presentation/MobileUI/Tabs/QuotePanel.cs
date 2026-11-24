@@ -8,7 +8,7 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 시장 가격 공시: 재료(매입가) 5줄(마석은 마지막) + 완제품(판매가) 4줄의 표. 마석은 거래 탭에서는 숨기지만 길드 환전가가 경제의 일부라 여기엔 보인다. 오늘 가격·전일 대비 등락·어제/그제 가격을 보여 준다.
+    /// 오늘의 시세: 재료(매입가) 5줄(마석은 마지막) + 완제품(판매가) 4줄의 표. 마석은 거래 탭에서는 숨기지만 길드 환전가가 경제의 일부라 여기엔 보인다. 오늘 가격·전일 대비 등락·어제/그제 가격을 보여 준다.
     /// 기록(<c>QuoteHistory</c>)의 인덱스 0 = 오늘, 1 = 어제, 2 = 그제 — 없는 날은 "-".
     /// </summary>
     public sealed class QuotePanel : InfoPanel
