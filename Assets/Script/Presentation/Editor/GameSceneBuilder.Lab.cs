@@ -13,6 +13,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         const float SubTabInsetX = 12f;     // 하위 탭 바를 패널 틀 안쪽으로 들이는 여백(탭 호스트 기준)
         const float SubTabInsetTop = 10f;
         const float SubTabSpacing = 10f;
+        const float SubTabHeight = 84f;     // 하위 탭 높이(터치하기 쉽게). 정보·연구소 공통
         const float ManaRowHeight = 112f;
 
         static GameObject BuildLabTab(RectTransform tabHost, GameObject researchCardPrefab)
@@ -35,7 +36,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 rect.pivot = new Vector2(0.5f, 1f);
                 float left = SubTabInsetX * (1f - 2f * i / 3f) + i * SubTabSpacing / 3f;
                 float right = left - (2f * SubTabInsetX + 2f * SubTabSpacing) / 3f;
-                rect.offsetMin = new Vector2(left, -SubTabInsetTop - 62f);
+                rect.offsetMin = new Vector2(left, -SubTabInsetTop - SubTabHeight);
                 rect.offsetMax = new Vector2(right, -SubTabInsetTop);
                 var image = AddImage(rect, SkinKeys.Subtab, true);
                 image.raycastTarget = true;
@@ -51,7 +52,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             }
 
             // 보유 마석 줄: 카드가 적을 때 눈에 띄도록 머리띠처럼 크게(아이콘 + 큰 숫자). 글은 LabTab이 "보유 마석 <size>n</size>개"로 채운다.
-            float manaTop = SubTabInsetTop + 62f + 10f;
+            float manaTop = SubTabInsetTop + SubTabHeight + 10f;
             var manaRow = NewRect("ManaRow", tab);
             manaRow.anchorMin = new Vector2(0f, 1f); // 부모 폭을 따라 늘어난다
             manaRow.anchorMax = new Vector2(1f, 1f);

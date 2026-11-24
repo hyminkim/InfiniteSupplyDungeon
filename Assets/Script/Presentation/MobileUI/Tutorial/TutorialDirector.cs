@@ -266,8 +266,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         bool HasUiHole() => targets.Count > 0;
 
-        /// <summary>[건너뛰기]: 튜토리얼을 끝내고 일반 진행으로 돌아간다.</summary>
-        public void Skip() => Finish();
+        /// <summary>[건너뛰기]: 확인 후 튜토리얼을 끝내고 일반 진행으로 돌아간다. 확인 창은 오버레이 뒤에 깔리므로 묻는 동안 오버레이를 잠시 숨긴다.</summary>
+        public void Skip()
+        {
+            if (!active) return;
+            var popup = ConfirmPopup.Instance;
+            if (popup == null) { Finish(); return; }
+            bool wasVisible = overlay != null && overlay.IsVisible;
+            if (wasVisible) overlay.SetVisible(false);
+            popup.Show(TutorialText.SkipConfirmTitle, TutorialText.SkipConfirmBody, Finish, "건너뛰기", true,
+                onCancelAction: () => { if (active && wasVisible && overlay != null) overlay.SetVisible(true); });
+        }
 
         void Finish()
         {

@@ -32,7 +32,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         // 빌더의 BodyScroll 위·아래 여백(110 / 190)과 같아야 한다.
         const float FrameChrome = 110f + 190f;
         const float MinBodyHeight = 100f;
-        const float MaxBodyHeight = 400f;
+        const float MaxBodyHeight = 560f; // 매입 품목이 많아도 마지막 줄("되돌릴 수 없습니다")이 잘리지 않게
         // 버튼 폭(빌더와 같다)과 둘 사이 간격. 한 쌍으로 가운데 정렬하는 데 쓴다.
         const float CancelWidth = 320f;
         const float ConfirmWidth = 380f;

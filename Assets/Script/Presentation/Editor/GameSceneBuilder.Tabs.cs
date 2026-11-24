@@ -41,7 +41,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, compactCardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _, 8f);
             AddFuturesToTradeTab(trade, BuildFuturesCardPrefab());
             var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, workshopCardPrefab, summaryPrefab, ShopCatalog.CraftMaterials.Count, out _);
-            var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, cardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
+            var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, compactCardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
             var warehouse = BuildWarehouseTab(tabHost, summaryPrefab);
 
             var lab = BuildLabTab(tabHost, BuildResearchCardPrefab());
@@ -129,7 +129,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         static GameObject BuildQuantityCardPrefab(string prefabName, bool compact, bool workshop = false)
         {
-            float h = compact ? CompactCardHeight : CardHeight;
+            float h = compact || workshop ? CompactCardHeight : CardHeight; // 공방도 매대(compact)와 같은 카드 크기
             var root = NewRect(prefabName, null);
             root.sizeDelta = new Vector2(980f, h);
             // 거래(compact)·매대·공방 카드 모두 가로형 아이템 카드 아트를 쓴다.
@@ -141,39 +141,38 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 왼쪽: 아이콘 칸 + 제목
             var slot = NewRect("IconSlot", root);
-            if (workshop) TL(slot, 14f, 24f, 140f, 148f); // SliderCardSlot(94x88)의 비율
-            else if (compact) TL(slot, 22f, 16f, 120f, 120f); else TL(slot, 14f, 24f, 140f, 148f);
+            if (compact || workshop) TL(slot, 22f, 35f, 120f, 120f); else TL(slot, 14f, 24f, 140f, 148f);
             AddImage(slot, SkinKeys.SliderCardSlot, true);
             var tileRect = NewRect("Tile", slot);
             Stretch(tileRect, 8f, 8f, 8f, 8f);
             var tile = AddImage(tileRect, SkinKeys.Tile(ItemId.IronOre), false);
             tile.preserveAspect = true;
 
-            var title = Label(root, "Title", 172f, workshop ? 12f : compact ? 8f : 14f, 400f, workshop ? 54f : compact ? 42f : 46f, "", workshop ? 42 : compact ? 32 : 42, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var title = Label(root, "Title", 172f, workshop ? 10f : compact ? 34f : 14f, 400f, workshop ? 44f : compact ? 42f : 46f, "", workshop ? 38 : compact ? 32 : 42, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
             if (workshop) // 이름은 카드에서 가장 크게. 긴 이름은 줄여서 들어가게 한다.
             {
                 title.enableAutoSizing = true;
                 title.fontSizeMin = 28f;
-                title.fontSizeMax = 42f;
+                title.fontSizeMax = 38f;
                 title.overflowMode = TextOverflowModes.Ellipsis;
             }
 
             // 정보 줄 모드(거래)
             var infoGroup = NewRect("InfoGroup", root);
             Stretch(infoGroup);
-            var info1Label = Label(infoGroup, "Info1Label", 172f, compact ? 56f : 74f, 130f, compact ? 34f : 36f, "시장가", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var info1Value = Label(infoGroup, "Info1Value", 288f, compact ? 56f : 74f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var info1Label = Label(infoGroup, "Info1Label", 172f, compact ? 82f : 74f, 130f, compact ? 34f : 36f, "시장가", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var info1Value = Label(infoGroup, "Info1Value", 288f, compact ? 82f : 74f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
             var arrowRect = NewRect("DeltaArrow", infoGroup);
-            if (compact) TL(arrowRect, 404f, 61f, 28f, 24f); else TL(arrowRect, 404f, 79f, 28f, 26f);
+            if (compact) TL(arrowRect, 404f, 87f, 28f, 24f); else TL(arrowRect, 404f, 79f, 28f, 26f);
             AddImage(arrowRect, SkinKeys.ArrowUp, false).preserveAspect = true;
-            var deltaText = Label(infoGroup, "DeltaText", 438f, compact ? 56f : 74f, 100f, compact ? 34f : 36f, "", 28, UiColors.Rise, TextAlignmentOptions.MidlineLeft, true);
-            var info2Label = Label(infoGroup, "Info2Label", 172f, compact ? 96f : 116f, 130f, compact ? 34f : 36f, "남은 물량", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var info2Value = Label(infoGroup, "Info2Value", 288f, compact ? 96f : 116f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var deltaText = Label(infoGroup, "DeltaText", 438f, compact ? 82f : 74f, 100f, compact ? 34f : 36f, "", 28, UiColors.Rise, TextAlignmentOptions.MidlineLeft, true);
+            var info2Label = Label(infoGroup, "Info2Label", 172f, compact ? 122f : 116f, 130f, compact ? 34f : 36f, "남은 물량", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var info2Value = Label(infoGroup, "Info2Value", 288f, compact ? 122f : 116f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
 
             // 설명 모드(가공·진열): 두 줄 말줄임
             var descRect = NewRect("Description", root);
-            if (workshop) TL(descRect, 172f, 68f, 400f, 60f); // 설명은 두 줄까지, 이름보다 작고 흐리게
-            else if (compact) TL(descRect, 172f, 54f, 232f, 90f); else TL(descRect, 172f, 66f, 232f, 100f);
+            if (workshop) TL(descRect, 172f, 54f, 400f, 44f); // 설명은 두 줄까지, 이름보다 작고 흐리게
+            else if (compact) TL(descRect, 172f, 80f, 232f, 84f); else TL(descRect, 172f, 66f, 232f, 100f);
             var description = AddText(descRect, "", 22, InkSoft, TextAlignmentOptions.TopLeft, false);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Ellipsis;
@@ -187,30 +186,30 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var middle = NewRect("MiddleGroup", root);
             Stretch(middle);
             var middleIconRect = NewRect("Icon", middle);
-            if (workshop) TL(middleIconRect, 172f, 134f, 50f, 50f); // 공방은 아이콘 없이 왼쪽 열(172~572)에 두 줄만 쓴다(SetMiddle(null, ...))
-            else if (compact) TL(middleIconRect, 404f, 20f, 50f, 52f); else TL(middleIconRect, 404f, 26f, 56f, 60f);
+            if (workshop) TL(middleIconRect, 172f, 100f, 50f, 50f); // 공방은 아이콘 없이 왼쪽 열(172~572)에 두 줄만 쓴다(SetMiddle(null, ...))
+            else if (compact) TL(middleIconRect, 404f, 45f, 50f, 52f); else TL(middleIconRect, 404f, 26f, 56f, 60f);
             AddImage(middleIconRect, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
             TMP_Text middleLine1, middleLine2;
             if (workshop)
             {
                 // 크기 위계: 이름(42) > 제품 보유(28 굵게) > 설명(22)·재료 보유(24, 흐림). 두 줄 모두 왼쪽 정렬.
-                middleLine1 = Label(middle, "Line1", 172f, 132f, 400f, 38f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-                middleLine2 = Label(middle, "Line2", 172f, 174f, 400f, 34f, "", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+                middleLine1 = Label(middle, "Line1", 172f, 100f, 400f, 38f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+                middleLine2 = Label(middle, "Line2", 172f, 140f, 400f, 34f, "", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
             }
             else
             {
-                middleLine1 = Label(middle, "Line1", compact ? 460f : 466f, compact ? 28f : 38f, 116f, compact ? 36f : 40f, "", 22, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-                middleLine2 = Label(middle, "Line2", 400f, compact ? 84f : 104f, 172f, compact ? 36f : 40f, "", 20, UiColors.Ink, TextAlignmentOptions.Midline, false);
+                middleLine1 = Label(middle, "Line1", compact ? 460f : 466f, compact ? 53f : 38f, 116f, compact ? 36f : 40f, "", 22, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+                middleLine2 = Label(middle, "Line2", 400f, compact ? 109f : 104f, 172f, compact ? 36f : 40f, "", 20, UiColors.Ink, TextAlignmentOptions.Midline, false);
             }
             middle.gameObject.SetActive(false);
 
             // 오른쪽: 수량 조작
             var controls = NewRect("Controls", root);
-            if (workshop) TR(controls, 18f, 6f, 380f, 228f);
+            if (workshop) TR(controls, 18f, 6f, 380f, 190f);
             else if (compact) TR(controls, 18f, 6f, 380f, 190f); else TR(controls, 18f, 8f, 380f, 240f);
-            float by = workshop ? 32f : compact ? 26f : 34f, bh = workshop ? 76f : compact ? 68f : 84f;
+            float by = workshop ? 40f : compact ? 36f : 34f, bh = workshop ? 52f : compact ? 52f : 84f;
 
-            var caption = Label(controls, "Caption", 0f, 0f, 380f, compact ? 26f : 30f, "", compact ? 22 : 24, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
+            var caption = Label(controls, "Caption", 0f, workshop ? 2f : compact ? 4f : 0f, 380f, workshop ? 36f : 30f, "", workshop ? 31 : compact ? 26 : 24, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
 
             var zero = BuildBlankButton(controls, "Zero", 0f, by, 50f, bh, "0");
             var minus = BuildRepeatButton(controls, "Minus", SkinKeys.BtnMinus, 56f, by, 56f, bh);
@@ -225,19 +224,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // MAX 글자가 박힌 버튼 그림은 가로로 긴 9-슬라이스라, 84×54 칸에 늘리면 글자가 찌그러진다 → 빈 버튼 + 글자로 만든다.
             var maxButton = BuildBlankButton(controls, "Max", 296f, by, 84f, bh, "MAX");
 
-            var slider = workshop ? BuildSlider(controls, 0f, 112f, 380f, 64f, 34f) : compact ? BuildSlider(controls, 0f, 98f, 380f, 58f, 34f) : BuildSlider(controls, 0f, 126f, 380f, 80f, 34f);
+            var slider = workshop ? BuildSlider(controls, 0f, 98f, 380f, 46f, 20f) : compact ? BuildSlider(controls, 0f, 94f, 380f, 46f, 20f) : BuildSlider(controls, 0f, 126f, 380f, 80f, 34f);
 
             TMP_Text footerCaption, footerValue;
             if (workshop)
             {
                 // 같은 높이·같은 줄 칸에 중앙 정렬로 두어 글자 기준선이 맞는다(라벨 24 흐림 / 값 28 굵게).
-                footerCaption = Label(controls, "FooterCaption", 0f, 190f, 170f, 36f, "", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-                footerValue = Label(controls, "FooterValue", 170f, 190f, 210f, 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+                footerCaption = Label(controls, "FooterCaption", 0f, 146f, 190f, 38f, "", 29, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+                footerValue = Label(controls, "FooterValue", 190f, 146f, 190f, 38f, "", 29, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
             }
             else
             {
-                footerCaption = Label(controls, "FooterCaption", 0f, compact ? 158f : 208f, 190f, compact ? 16f : 0f, "", compact ? 20 : 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-                footerValue = Label(controls, "FooterValue", 180f, compact ? 156f : 204f, 200f, compact ? 8f : 8f, "", compact ? 26 : 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+                footerCaption = Label(controls, "FooterCaption", 0f, compact ? 146f : 208f, 190f, compact ? 34f : 0f, "", compact ? 24 : 22, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+                footerValue = Label(controls, "FooterValue", 180f, compact ? 146f : 204f, 200f, compact ? 34f : 8f, "", compact ? 28 : 30, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
             }
 
             Refs(card,
@@ -402,7 +401,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             TL(leftArea, 24f, 8f, 316f, 124f);
             var leftCaption = Label(root, "LeftCaption", 36f, 14f, 300f, 30f, "", 24, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
             var row = NewRect("LeftRow", root);
-            TL(row, 36f, 52f, 300f, 70f);
+            TL(row, 36f, 46f, 300f, 60f); // 값 줄 중심 y=76: 가운데 블록 값 글자와 같은 높이
             var hlg = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
@@ -428,12 +427,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var middle = NewRect("MiddleGroup", root);
             TL(middle, 360f, 8f, 322f, 124f);
             var middleIconRect = NewRect("Icon", middle);
-            TL(middleIconRect, 0f, 30f, 62f, 66f);
+            TL(middleIconRect, 0f, 36f, 62f, 66f);
             AddImage(middleIconRect, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
             var middleCaption = Label(middle, "Caption", 74f, 14f, 248f, 32f, "", 22, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
-            var middleValue = Label(middle, "Value", 74f, 46f, 248f, 32f, "", 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            var middleValue = Label(middle, "Value", 74f, 60f, 248f, 32f, "", 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
             var gauge = NewRect("Gauge", middle);
-            TL(gauge, 74f, 86f, 240f, 22f);
+            TL(gauge, 74f, 102f, 240f, 22f);
             var track = NewRect("Track", gauge);
             Stretch(track);
             AddImage(track, SkinKeys.GaugeTrack, true);
@@ -781,7 +780,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             bar.anchorMin = new Vector2(0f, 1f);
             bar.anchorMax = new Vector2(1f, 1f);
             bar.pivot = new Vector2(0.5f, 1f);
-            bar.offsetMin = new Vector2(SubTabInsetX, -SubTabInsetTop - 62f);
+            bar.offsetMin = new Vector2(SubTabInsetX, -SubTabInsetTop - SubTabHeight);
             bar.offsetMax = new Vector2(-SubTabInsetX, -SubTabInsetTop);
             var barLayout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
             barLayout.spacing = SubTabSpacing;
@@ -810,7 +809,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             buttons[2].gameObject.SetActive(false); // 선물 거래 해금 전에는 숨긴다(InfoTab.Refresh가 켠다).
 
             var area = NewRect("Panels", tab);
-            Stretch(area, 0f, 0f, 0f, SubTabInsetTop + 62f + 10f);
+            Stretch(area, 0f, 0f, 0f, SubTabInsetTop + SubTabHeight + 10f);
 
             var quote = BuildQuotePanel(area);
             var board = BuildBoardPanel(area, dayBannerPrefab, rumourCardPrefab);
@@ -860,10 +859,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 var headerRow = NewRect(material ? "MaterialHeader" : "ProductHeader", inner);
                 TL(headerRow, 0f, y, 932f, 58f);
                 var tag = NewRect("Tag", headerRow);
-                TL(tag, 0f, 2f, 330f, 54f);
+                TL(tag, 0f, 2f, 270f, 54f);
                 AddImage(tag, material ? SkinKeys.SectionHeaderGreen : SkinKeys.SectionHeaderBlue, true);
                 var tagLabel = NewRect("Label", tag);
-                Stretch(tagLabel, 36f, 4f, 30f, 4f);
+                Stretch(tagLabel, 30f, 4f, 22f, 4f);
                 AddText(tagLabel, material ? "매입가 (원재료)" : "판매가 (가공품)", 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
                 Label(headerRow, "PriceHeader", 340f, 0f, 160f, 58f, "현재가", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
                 Label(headerRow, "DeltaHeader", 520f, 0f, 170f, 58f, "변동", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
@@ -922,7 +921,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var content = BuildScroll(root, "Scroll", 0f, 0f, 0f, 0f, out var scroll); // 오른쪽 여백은 ScrollRect가 스크롤바가 보일 때만 뷰포트를 줄여 만든다
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 8f;
+            vlg.spacing = 14f;
             vlg.padding = new RectOffset(8, 8, 8, 8);
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -930,29 +929,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             vlg.childForceExpandHeight = false;
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            // 스크롤바
-            var barRect = NewRect("Scrollbar", root);
-            barRect.anchorMin = new Vector2(1f, 0f);
-            barRect.anchorMax = new Vector2(1f, 1f);
-            barRect.pivot = new Vector2(1f, 0.5f);
-            barRect.sizeDelta = new Vector2(24f, 0f);
-            barRect.anchoredPosition = Vector2.zero;
-            var trackImage = AddImage(barRect, SkinKeys.ScrollbarTrack, true);
-            trackImage.raycastTarget = true;
-            var scrollbar = barRect.gameObject.AddComponent<Scrollbar>();
-            var slidingArea = NewRect("Sliding Area", barRect);
-            Stretch(slidingArea, 0f, 8f, 0f, 8f);
-            var handle = NewRect("Handle", slidingArea);
-            Stretch(handle);
-            var handleImage = AddImage(handle, SkinKeys.ScrollbarThumb, true);
-            handleImage.raycastTarget = true;
-            scrollbar.handleRect = handle;
-            scrollbar.targetGraphic = handleImage;
-            scrollbar.direction = Scrollbar.Direction.BottomToTop;
-            scroll.verticalScrollbar = scrollbar;
-            // 내용이 넘칠 때만 스크롤바를 보이고, 그때만 뷰포트를 스크롤바 폭만큼 줄인다.
-            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
-            scroll.verticalScrollbarSpacing = 10f;
+            // 스크롤바는 두지 않는다: 손가락으로 끌어 위/아래로 넘긴다(슬라이더 오류 제거).
+            // 카드·배너는 전부 raycastTarget이 꺼져 있어 마우스로 누르면 아무것도 맞지 않는다 — 뷰포트에 투명 판을 깔아 끌기가 ScrollRect로 가게 한다.
+            var dragSurface = scroll.viewport.gameObject.AddComponent<Image>();
+            dragSurface.color = new Color(0f, 0f, 0f, 0f);
+            dragSurface.raycastTarget = true;
 
             var emptyRect = NewRect("Empty", root);
             Stretch(emptyRect, 0f, 300f, 0f, 300f);

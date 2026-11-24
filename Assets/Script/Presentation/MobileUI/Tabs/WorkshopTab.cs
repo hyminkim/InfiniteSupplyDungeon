@@ -42,8 +42,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
             new LayerAdjust(),
-            new LayerAdjust { scale = 1.6f, pinBottomLeft = true, offset = new Vector2(0f, -0.3f) },
-            new LayerAdjust { scale = 4.32f, scaleX = 20 / 27f, pinBottomLeft = true, offset = new Vector2(0f, -0.3f) },
+            new LayerAdjust { scale = 1.6f, pinBottomLeft = true, offset = new Vector2(0.37f, -0.3f) },
+            new LayerAdjust { scale = 4.32f, scaleX = 20 / 27f, pinBottomLeft = true, offset = new Vector2(0.25f, -0.3f) },
         };
 
         void Awake() => Wire();

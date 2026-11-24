@@ -77,7 +77,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var nameText = AddText(plateLabel, TutorialText.MerchantName, 32, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
             var portraitRect = NewRect("Portrait", dialogue);
-            TL(portraitRect, 36f, 96f, 210f, 230f);
+            TL(portraitRect, 36f, 120f, 210f, 220f);
             // 키는 비워 둔다(스프라이트가 아직 없어 경고가 나지 않게). TutorialOverlay가 스킨에 있을 때만 화자 키를 넣고 보인다.
             var portraitImage = portraitRect.gameObject.AddComponent<Image>();
             portraitImage.raycastTarget = false;
@@ -86,7 +86,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             portraitRect.gameObject.SetActive(false); // 스프라이트가 없으면 숨겨 둔다(TutorialOverlay가 정한다).
 
             var body = NewRect("Body", dialogue);
-            Stretch(body, 48f, 112f, 48f, 96f);
+            Stretch(body, 48f, 112f, 48f, 124f);
             var bodyText = AddText(body, "", 36, UiColors.Cream, TextAlignmentOptions.TopLeft, false);
             bodyText.textWrappingMode = TextWrappingModes.Normal;
             bodyText.lineSpacing = 6f;
@@ -107,16 +107,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(nextLabelRect, 16f, 6f, 16f, 6f);
             var nextLabel = AddText(nextLabelRect, TutorialText.NextLabel, 38, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
-            // [건너뛰기]: 대사창의 오른쪽 위(대사창은 언제나 보이므로 어느 단계에서든 눌린다).
-            var skipRect = NewRect("SkipButton", dialogue);
-            TR(skipRect, 48f, 22f, 210f, 60f);
-            var skipImage = AddImage(skipRect, SkinKeys.BtnGray, true);
+            // [>> 건너뛰기]: 화면 오른쪽 위에 고정한 글자 버튼(대사창이 어디로 가든 같은 자리). 블록 없이 글자만 보인다.
+            var skipRect = NewRect("SkipButton", content);
+            skipRect.anchorMin = skipRect.anchorMax = new Vector2(1f, 1f);
+            skipRect.pivot = new Vector2(1f, 1f);
+            skipRect.anchoredPosition = new Vector2(-28f, -28f);
+            skipRect.sizeDelta = new Vector2(280f, 88f);
+            var skipImage = skipRect.gameObject.AddComponent<Image>();
+            skipImage.color = new Color(0f, 0f, 0f, 0f); // 보이지 않는 터치 영역
             skipImage.raycastTarget = true;
             var skipButton = skipRect.gameObject.AddComponent<Button>();
             skipButton.targetGraphic = skipImage;
             var skipLabelRect = NewRect("Label", skipRect);
-            Stretch(skipLabelRect, 10f, 4f, 10f, 4f);
-            var skipLabel = AddText(skipLabelRect, TutorialText.SkipLabel, 28, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            Stretch(skipLabelRect, 8f, 4f, 8f, 4f);
+            var skipLabel = AddText(skipLabelRect, TutorialText.SkipLabel, 34, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
 
             Refs(overlay,
                 ("content", content.gameObject), ("dimRoot", dimRoot), ("dimTemplate", dimImage),

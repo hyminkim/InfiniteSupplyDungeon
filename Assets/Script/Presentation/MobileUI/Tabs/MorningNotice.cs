@@ -60,7 +60,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var sb = new StringBuilder();
             for (int i = 0; i < rumours.Count; i++)
             {
-                if (i > 0) sb.Append('\n');
+                if (i > 0) sb.Append("\n\n"); // 소문 사이를 한 줄 비워 구분한다
                 sb.Append("· ").Append(rumours[i].Text);
             }
             return sb.ToString();
