@@ -8,13 +8,13 @@ using InfiniteSupplyDungeon.Session;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 선물 거래 화면의 문구·서식을 만드는 순수 도우미(UnityEngine 없음). 화면 문구는 "레버리지·리버스" 대신 "선매입·선매도"를 쓴다.
+    /// 선물 거래 화면의 문구·서식을 만드는 순수 도우미(UnityEngine 없음). 화면 문구는 "레버리지·리버스" 대신 "매입·매도"를 쓴다.
     /// 품목 이름은 호출자가 ItemTable에서 찾아 <c>Func&lt;ItemId, string&gt;</c>(또는 문자열)로 넘긴다.
     /// </summary>
     public static class FuturesText
     {
-        public const string BuyHeader = "선매입";
-        public const string SellHeader = "선매도";
+        public const string BuyHeader = "매입";
+        public const string SellHeader = "매도";
         public const string ConfirmTitle = "계약 확인";
         public const string SignText = "서명한다";
         public const string DeclineText = "그만둔다";
@@ -24,9 +24,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string ExtendText = "만기를 연장한다";
         public const string EmptyContracts = "진행 중인 계약이 없습니다";
 
-        public static string TypeLabel(FuturesType type) => type == FuturesType.Leverage ? "선매입" : "선매도";
+        public static string TypeLabel(FuturesType type) => type == FuturesType.Leverage ? "매입" : "매도";
 
-        /// <summary>"철광석 선매입" / "철검 선매도".</summary>
+        /// <summary>"철광석 매입" / "철검 매도".</summary>
         public static string Name(string itemName, FuturesType type) => itemName + " " + TypeLabel(type);
 
         /// <summary>배율 × 10 → "2.3배".</summary>

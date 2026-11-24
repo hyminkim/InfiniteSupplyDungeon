@@ -11,9 +11,9 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 창고 탭: 위쪽 "창고 현황" 상자(게이지·초과·손상 안내)와 품목 표(전체/창고/매대/공방/평단가/비고), 아래 요약 줄.
+    /// 창고 탭: 위쪽 초과·손상 안내 줄과 품목 표(전체/창고/매대/공방/평단가), 아래 요약 줄.
     /// 표의 행은 재료 4종 → 완제품 4종 순서이고, 재료는 매대 "-", 완제품은 공방 "-"로 보여 준다.
-    /// 요약 줄에는 CTA가 없다 — 영업 개시는 매대 탭이 맡는다. 창고가 넘치면 현황 상자의 [정리하기]로 창고 정리 창을 연다.
+    /// 요약 줄: 왼쪽 수리비 · 가운데 사용량 게이지 · CTA [창고 수리](손상됐을 때만). 창고가 넘치면 초과 안내 줄의 [정리하기]로 창고 정리 창을 연다.
     /// </summary>
     public sealed class WarehouseTab : ShopTabView
     {
@@ -27,27 +27,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             public TMP_Text counter;
             public TMP_Text workshop;
             public TMP_Text averageCost;
-            public TMP_Text note;
         }
 
-        [Header("현황 상자")]
-        [SerializeField] TMP_Text usageText;
-        [SerializeField] Image gaugeFill;
-        [SerializeField] SkinImage gaugeFillSkin;
+        [Header("안내 줄")]
         [SerializeField] TMP_Text overflowText;
         [SerializeField] TMP_Text damagedText;
         [Tooltip("초과 안내 줄 오른쪽의 [정리하기] — 창고 정리 창을 연다")]
         [SerializeField] Button cleanupButton;
 
-        [Tooltip("현황 상자 아래 [창고 수리 (수리비 N G)] — 창고가 손상됐을 때만 보인다")]
-        [SerializeField] Button repairButton;
-        [SerializeField] TMP_Text repairLabel;
-        [Tooltip("수리 버튼 자리에 손상되지 않았을 때 대신 보이는 고양이(같은 칸)")]
+        [Header("요약 줄(왼쪽 수리비 · 가운데 사용량 · CTA [창고 수리])")]
+        [SerializeField] SummaryBar summary;
+        [Tooltip("요약 줄 CTA 칸의 고양이 — 수리가 필요 없을 때만 보이고, 손상되면 [창고 수리]에 자리를 내준다")]
         [SerializeField] GameObject repairCat;
         [SerializeField] SkinFrameLoop repairCatLoop;
-
-        [Header("요약 줄")]
-        [SerializeField] SummaryBar summary;
 
         [Tooltip("품목 표 틀(튜토리얼 하이라이트용)")]
         [SerializeField] RectTransform tableRect;
@@ -99,7 +91,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (wired) return;
             wired = true;
             if (cleanupButton != null) cleanupButton.onClick.AddListener(OnCleanup);
-            if (repairButton != null) repairButton.onClick.AddListener(OnRepair);
+            if (summary != null) summary.CtaButton.onClick.AddListener(OnRepair);
             if (repairCatLoop != null) repairCatLoop.Setup(SkinKeys.IllustWarehouseCat, CatFrameSeconds);
         }
 
@@ -134,11 +126,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var shop = session.Shop;
             var warehouse = shop.Warehouse;
 
-            if (usageText != null) usageText.text = warehouse.Used + " / " + warehouse.EffectiveCapacity;
             float fill = warehouse.EffectiveCapacity > 0 ? warehouse.Used / (float)warehouse.EffectiveCapacity : 0f;
             bool red = warehouse.Overflow > 0 || fill >= 0.9f;
-            if (gaugeFill != null) gaugeFill.fillAmount = Mathf.Clamp01(fill);
-            if (gaugeFillSkin != null) gaugeFillSkin.SetKey(red ? SkinKeys.GaugeFillRed : SkinKeys.GaugeFillYellow);
 
             if (overflowText != null)
             {
@@ -154,10 +143,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     damagedText.text = "습격으로 손상됨: 용량 " + percent + "%";
                 }
             }
-
-            if (repairButton != null) repairButton.gameObject.SetActive(warehouse.Damaged);
-            if (repairCat != null) repairCat.SetActive(!warehouse.Damaged); // 같은 칸을 번갈아 쓴다: 멀쩡하면 고양이, 손상되면 수리 버튼
-            if (repairLabel != null && warehouse.Damaged) repairLabel.text = "창고 수리 (수리비 " + UiText.Gold(warehouse.RepairCost).Replace("G", " G") + ")";
 
             RefreshSummary(shop, warehouse, fill, red);
 
@@ -176,16 +161,27 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 Set(row.counter, material ? "-" : data.OnCounter.ToString());
                 Set(row.workshop, material ? data.InWorkshop.ToString() : "-");
                 Set(row.averageCost, held > 0 ? data.AverageCost + "G" : "-");
-                Set(row.note, material ? "원재료" : "제품");
             }
         }
 
         void RefreshSummary(ShopSnapshot shop, WarehouseView warehouse, float fill, bool red)
         {
             if (summary == null) return;
-            summary.SetLeft("매대 진열", shop.Counter.Used + " / " + shop.Counter.Capacity, false);
             summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "창고 사용량", warehouse.Used + " / " + warehouse.EffectiveCapacity, fill, red);
-            summary.HideCta(); // 영업 개시는 매대 탭의 CTA가 맡는다
+            // 수리비·[창고 수리]는 손상됐을 때만 보인다. 골드 부족은 누른 뒤 세션이 거절하고 토스트로 알린다.
+            // CTA 칸은 번갈아 쓴다: 멀쩡하면 고양이, 손상되면 수리 버튼.
+            if (repairCat != null) repairCat.SetActive(!warehouse.Damaged);
+            if (warehouse.Damaged)
+            {
+                summary.SetLeft("수리비", UiText.Gold(warehouse.RepairCost), true);
+                summary.SetCta("창고 수리 →");
+                summary.SetCtaInteractable(true);
+            }
+            else
+            {
+                summary.HideLeft();
+                summary.HideCta();
+            }
         }
 
         static void Set(TMP_Text label, string text)

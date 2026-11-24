@@ -13,8 +13,8 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         [Test]
         public void Names_UseBuyAndSellWords()
         {
-            Assert.AreEqual("철광석 선매입", FuturesText.Name("철광석", FuturesType.Leverage));
-            Assert.AreEqual("철검 선매도", FuturesText.Name("철검", FuturesType.Reverse));
+            Assert.AreEqual("철광석 매입", FuturesText.Name("철광석", FuturesType.Leverage));
+            Assert.AreEqual("철검 매도", FuturesText.Name("철검", FuturesType.Reverse));
         }
 
         [Test]
@@ -132,7 +132,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             var c = new FuturesContractView(1, FuturesType.Leverage, ItemId.IronOre, 30, 150, 170, 20, 2250, 8, 3, FuturesStatus.Open,
                 600, 2250, 1000, 0, 0, false);
             Assert.AreEqual("D-3", FuturesText.StatusLabel(c));
-            Assert.AreEqual("철광석 선매입 30개 · 2.0배", FuturesText.ContractTitle(c, "철광석"));
+            Assert.AreEqual("철광석 매입 30개 · 2.0배", FuturesText.ContractTitle(c, "철광석"));
             Assert.AreEqual("계약가 150G → 오늘 170G", FuturesText.PriceLine(c));
             Assert.AreEqual("평가 손익 +600G", FuturesText.PnlLine(600));
             Assert.AreEqual("평가 손익 −300G", FuturesText.PnlLine(-300));

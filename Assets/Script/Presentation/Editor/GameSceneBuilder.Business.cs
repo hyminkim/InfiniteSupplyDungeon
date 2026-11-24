@@ -120,9 +120,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             subText.fontSizeMax = 36f;
             subText.fontSizeMin = 20f;
 
-            // 건너뛰기: 머리글 바로 아래, 일러스트 영역 오른쪽 위 모서리(회색 버튼).
+            // 건너뛰기: 머리글보다 한참 아래, 일러스트 위 오른쪽(회색 버튼). 일러스트 위에 얹는다.
             var skip = NewRect("SkipButton", column);
-            TR(skip, 24f, 216f, 250f, 76f);
+            TR(skip, 24f, 316f, 250f, 76f);
             var skipImage = AddImage(skip, SkinKeys.BtnGray, true);
             skipImage.raycastTarget = true;
             var skipButton = skip.gameObject.AddComponent<Button>();
@@ -304,13 +304,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             BuildSpacer(page1, "Gap3", 30f);
             var profit = NewRect("ProfitBox", page1);
-            profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 230f;
+            profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 280f; // 금액 글자가 아래 테두리에 잘리지 않게 세로를 늘렸다
             AddImage(profit, SkinKeys.ProfitBox, true).pixelsPerUnitMultiplier = 0.5f;
-            Label(profit, "Caption", 0f, 52f, 864f, 44f, "오늘의 순이익", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
+            Label(profit, "Caption", 0f, 58f, 864f, 44f, "오늘의 순이익", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
             var coinRect = NewRect("Icon", profit);
-            TL(coinRect, 250f, 104f, 84f, 84f);
+            TL(coinRect, 250f, 114f, 84f, 84f);
             AddImage(coinRect, SkinKeys.IconGold, false).preserveAspect = true;
-            var profitValue = Label(profit, "Value", 340f, 100f, 420f, 92f, "+0G", 60, UiColors.Fall, TextAlignmentOptions.MidlineLeft, true);
+            var profitValue = Label(profit, "Value", 340f, 108f, 480f, 96f, "+0G", 60, UiColors.Fall, TextAlignmentOptions.MidlineLeft, true);
+            profitValue.enableAutoSizing = true;
+            profitValue.fontSizeMax = 60f;
+            profitValue.fontSizeMin = 36f;
 
             // ── 2쪽 ──
             var page2 = NewPageStack("Page2", pages);

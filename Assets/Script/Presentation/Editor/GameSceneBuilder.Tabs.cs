@@ -567,8 +567,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(tab);
             var component = tab.gameObject.AddComponent<WarehouseTab>();
 
-            // 현황 상자
-            // 세로 배치: 현황 상자 → (초과 안내) → (손상 안내) → 표. 안내가 꺼지면 표가 올라온다.
+            // 세로 배치: (초과 안내) → (손상 안내) → 표. 안내가 꺼지면 표가 올라온다.
+            // 사용량 게이지·수리 버튼은 아래 요약 줄이 맡는다(다른 탭과 같은 자리).
             // 아래 SummaryHeight + 10은 요약 줄 자리. 내용이 남는 높이를 넘으면 스크롤된다.
             var stack = BuildScroll(tab, "Scroll", 0f, SummaryHeight + 10f, 0f, 0f, out _);
             stack.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -579,61 +579,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
-
-            var box = NewRect("StatusBox", stack);
-            box.gameObject.AddComponent<LayoutElement>().preferredHeight = 130f;
-            AddImage(box, SkinKeys.InfoboxFrame, true);
-            var icon = NewRect("Icon", box);
-            TL(icon, 34f, 26f, 60f, 64f);
-            AddImage(icon, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
-            Label(box, "Title", 112f, 28f, 400f, 44f, "창고 현황", 32, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
-            // 사용량 글자와 게이지는 상자 폭을 따라간다(가로 늘림 앵커, 위쪽 기준). 오른쪽 안쪽 여백 48.
-            var usage = Label(box, "Usage", 600f, 28f, 380f, 44f, "0 / 0", 32, UiColors.Bright, TextAlignmentOptions.MidlineRight, false);
-            usage.rectTransform.anchorMin = new Vector2(0f, 1f);
-            usage.rectTransform.anchorMax = new Vector2(1f, 1f);
-            usage.rectTransform.pivot = new Vector2(1f, 1f);
-            usage.rectTransform.offsetMin = new Vector2(600f, -72f);
-            usage.rectTransform.offsetMax = new Vector2(-48f, -28f);
-            var gauge = NewRect("Gauge", box);
-            gauge.anchorMin = new Vector2(0f, 1f);
-            gauge.anchorMax = new Vector2(1f, 1f);
-            gauge.pivot = new Vector2(0.5f, 1f);
-            gauge.offsetMin = new Vector2(112f, -102f);
-            gauge.offsetMax = new Vector2(-48f, -78f);
-            var track = NewRect("Track", gauge);
-            Stretch(track);
-            AddImage(track, SkinKeys.GaugeTrack, true);
-            var fill = NewRect("Fill", track);
-            Stretch(fill, 3f, 3f, 3f, 3f);
-            var fillImage = AddImage(fill, SkinKeys.GaugeFillYellow, false);
-            fillImage.type = Image.Type.Filled;
-            fillImage.fillMethod = Image.FillMethod.Horizontal;
-            fillImage.fillOrigin = 0;
-
-            // 창고 수리 버튼(손상됐을 때만 보임): 현황 상자 바로 아래
-            var repairRect = NewRect("RepairButton", stack);
-            repairRect.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
-            var repairImage = AddImage(repairRect, SkinKeys.BtnOrange, true);
-            repairImage.raycastTarget = true;
-            var repairButton = repairRect.gameObject.AddComponent<Button>();
-            repairButton.targetGraphic = repairImage;
-            var repairLabelRect = NewRect("Label", repairRect);
-            Stretch(repairLabelRect, 20f, 6f, 20f, 6f);
-            var repairLabel = AddText(repairLabelRect, "창고 수리", 34, UiColors.Bright, TextAlignmentOptions.Midline, true);
-            repairRect.gameObject.SetActive(false);
-
-            // 고양이 칸: 멀쩡할 때 수리 버튼 자리를 대신 채운다(같은 높이 84, 오른쪽 정렬). 프레임 순환은 SkinFrameLoop가 한다.
-            var catSlot = NewRect("RepairCat", stack);
-            catSlot.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
-            var catImageRect = NewRect("Image", catSlot);
-            catImageRect.anchorMin = catImageRect.anchorMax = new Vector2(1f, 0.5f);
-            catImageRect.pivot = new Vector2(1f, 0.5f);
-            catImageRect.anchoredPosition = new Vector2(-24f, 0f);
-            catImageRect.sizeDelta = new Vector2(84f, 84f);
-            var catImage = AddImage(catImageRect, SkinKeys.IllustWarehouseCat[0], false);
-            catImage.preserveAspect = true;
-            catImage.raycastTarget = false;
-            var catLoop = catImageRect.gameObject.AddComponent<SkinFrameLoop>();
 
             var overflow = NoticeLine(stack, "OverflowText", true);
             overflow.GetComponent<LayoutElement>().preferredHeight = 56f;
@@ -658,36 +603,43 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             table.gameObject.AddComponent<LayoutElement>().preferredHeight = 720f;
             AddImage(table, SkinKeys.TableFrame, true);
 
-            // 열: 아이템 | 전체 | 창고 | 매대 | 공방 | 평단가 | 비고  (안쪽 폭 920 = 1012 − 46×2)
-            float[] edges = { 0f, 0.30f, 0.40f, 0.50f, 0.60f, 0.70f, 0.85f, 1f };
-            string[] headers = { "아이템", "전체", "창고", "매대", "공방", "평단가(G)", "비고" };
+            // 열: 아이템 | 전체 | 창고 | 매대 | 공방 | 평단가
+            // 숫자 열은 오른쪽에 붙은 고정 폭이고, 아이템 열이 남는 폭을 다 가진다. 화면이 넓어지면(아이패드)
+            // 아이템 이름과 [전체] 사이만 벌어진다. 폰(안쪽 폭 ~920)에서는 아이템 열이 ~370이다.
+            float[] numWidths = { 100f, 100f, 100f, 100f, 150f };
+            string[] numHeaders = { "전체", "창고", "매대", "공방", "평단가(G)" };
+            float numTotal = 0f;
+            foreach (var w in numWidths) numTotal += w;
             var inner = NewRect("Inner", table);
             Stretch(inner, 46f, 40f, 46f, 40f);
 
             var header = NewRect("Header", inner);
-            TL(header, 0f, 0f, 920f, 64f);
-            for (int c = 0; c < 7; c++)
+            StretchRow(header, 0f, 64f);
+            var nameHeader = NewRect("H0", header);
+            Anchor(nameHeader, 0f, 0f, 1f, 1f);
+            nameHeader.offsetMax = new Vector2(-numTotal, 0f);
+            AddText(nameHeader, "아이템", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
+            for (int c = 0; c < numWidths.Length; c++)
             {
-                var cell = NewRect("H" + c, header);
-                Anchor(cell, edges[c], 0f, edges[c + 1], 1f);
-                AddText(cell, headers[c], 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
+                var cell = NumCell(header, "H" + (c + 1), numWidths, c);
+                AddText(cell, numHeaders[c], 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
             }
-            AddLine(inner, "HeaderLine", 0f, 64f, 920f, 2f);
+            StretchRow(AddLine(inner, "HeaderLine", 0f, 0f, 0f, 0f).rectTransform, 64f, 2f);
 
             int materialRows = ShopCatalog.TradeMaterials.Count;
             int totalRows = materialRows + ItemIds.Products.Length;
-            var rows = new WarehouseTab.Row[totalRows];
-            string[] noteLabels = { "원재료", "제품" };
             float y = 70f;
             for (int i = 0; i < totalRows; i++)
             {
                 if (i == materialRows)
                 {
-                    AddLine(inner, "GroupSeparator", 0f, y + 2f, 920f, 3f).color = new Color(1f, 0.78f, 0.4f, 0.55f);
+                    var separator = AddLine(inner, "GroupSeparator", 0f, 0f, 0f, 0f);
+                    separator.color = new Color(1f, 0.78f, 0.4f, 0.55f);
+                    StretchRow(separator.rectTransform, y + 2f, 3f);
                     y += 8f;
                 }
                 var rowRect = NewRect("Row_" + i, inner);
-                TL(rowRect, 0f, y, 920f, 62f);
+                StretchRow(rowRect, y, 62f);
                 var iconRect = NewRect("Icon", rowRect);
                 iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 0.5f);
                 iconRect.pivot = new Vector2(0f, 0.5f);
@@ -695,26 +647,34 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 iconRect.sizeDelta = new Vector2(44f, 44f);
                 AddImage(iconRect, SkinKeys.Icon(ItemId.IronOre), false).preserveAspect = true;
 
-                var name = RowCell(rowRect, "Name", edges[0], edges[1], 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, 70f);
-                var total = RowCell(rowRect, "Total", edges[1], edges[2], 26, UiColors.Bright, TextAlignmentOptions.Midline, 0f);
-                var wh = RowCell(rowRect, "Warehouse", edges[2], edges[3], 26, UiColors.Bright, TextAlignmentOptions.Midline, 0f);
-                var counter = RowCell(rowRect, "Counter", edges[3], edges[4], 26, UiColors.Bright, TextAlignmentOptions.Midline, 0f);
-                var workshop = RowCell(rowRect, "Workshop", edges[4], edges[5], 26, UiColors.Bright, TextAlignmentOptions.Midline, 0f);
-                var average = RowCell(rowRect, "Average", edges[5], edges[6], 26, Gold, TextAlignmentOptions.Midline, 0f);
-                var note = RowCell(rowRect, "Note", edges[6], edges[7], 24, UiColors.Cream, TextAlignmentOptions.Midline, 0f);
+                var name = RowCell(rowRect, "Name", 0f, 1f, 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, 70f);
+                name.rectTransform.offsetMax = new Vector2(-numTotal, 0f);
+                var total = AddText(NumCell(rowRect, "Total", numWidths, 0), "", 26, UiColors.Bright, TextAlignmentOptions.Midline, false);
+                var wh = AddText(NumCell(rowRect, "Warehouse", numWidths, 1), "", 26, UiColors.Bright, TextAlignmentOptions.Midline, false);
+                var counter = AddText(NumCell(rowRect, "Counter", numWidths, 2), "", 26, UiColors.Bright, TextAlignmentOptions.Midline, false);
+                var workshop = AddText(NumCell(rowRect, "Workshop", numWidths, 3), "", 26, UiColors.Bright, TextAlignmentOptions.Midline, false);
+                var average = AddText(NumCell(rowRect, "Average", numWidths, 4), "", 26, Gold, TextAlignmentOptions.Midline, false);
 
                 y += 62f;
                 // 직렬화 배선은 아래에서 한꺼번에
-                rowRefs[i] = (iconRect.GetComponent<SkinImage>(), name, total, wh, counter, workshop, average, note);
+                rowRefs[i] = (iconRect.GetComponent<SkinImage>(), name, total, wh, counter, workshop, average);
             }
 
             Refs(component,
-                ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fill.GetComponent<SkinImage>()),
                 ("overflowText", overflow), ("damagedText", damaged), ("cleanupButton", cleanupButton),
-                ("repairButton", repairButton), ("repairLabel", repairLabel), ("tableRect", table),
-                ("repairCat", catSlot.gameObject), ("repairCatLoop", catLoop));
+                ("tableRect", table));
             var summaryObject = AddSummaryBar(tab, summaryPrefab);
             SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
+
+            // 고양이: 요약 줄 CTA 칸(오른쪽 300x96, 오른쪽 20·위 22 안쪽) 가운데에 앉는다.
+            // 수리가 필요 없을 때만 보이고, 손상되면 꺼지고 그 자리에 [창고 수리] CTA가 뜬다.
+            var catImageRect = NewRect("RepairCat", (RectTransform)summaryObject.transform);
+            TR(catImageRect, 20f + (300f - 96f) / 2f, 22f, 96f, 96f);
+            var catImage = AddImage(catImageRect, SkinKeys.IllustWarehouseCat[0], false);
+            catImage.preserveAspect = true;
+            catImage.raycastTarget = false;
+            var catLoop = catImageRect.gameObject.AddComponent<SkinFrameLoop>();
+            Refs(component, ("repairCat", catImageRect.gameObject), ("repairCatLoop", catLoop));
             SetArraySize(component, "rows", totalRows);
             for (int i = 0; i < totalRows; i++)
             {
@@ -727,7 +687,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 SetRef(component, p + "counter", r.counter);
                 SetRef(component, p + "workshop", r.workshop);
                 SetRef(component, p + "averageCost", r.average);
-                SetRef(component, p + "note", r.note);
             }
             return tab.gameObject;
         }
@@ -741,8 +700,32 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             return text;
         }
 
-        static readonly (SkinImage icon, TMP_Text name, TMP_Text total, TMP_Text warehouse, TMP_Text counter, TMP_Text workshop, TMP_Text average, TMP_Text note)[] rowRefs =
-            new (SkinImage, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text)[16];
+        static readonly (SkinImage icon, TMP_Text name, TMP_Text total, TMP_Text warehouse, TMP_Text counter, TMP_Text workshop, TMP_Text average)[] rowRefs =
+            new (SkinImage, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text, TMP_Text)[16];
+
+        /// <summary>부모 폭을 따라 늘어나는 가로 줄: 위에서 y 아래, 높이 h.</summary>
+        static void StretchRow(RectTransform rt, float y, float h)
+        {
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.offsetMin = new Vector2(0f, -y - h);
+            rt.offsetMax = new Vector2(0f, -y);
+        }
+
+        /// <summary>오른쪽에 붙은 고정 폭 열 칸. widths의 c번째 열(왼쪽부터), 마지막 열이 오른쪽 끝에 닿는다.</summary>
+        static RectTransform NumCell(RectTransform row, string name, float[] widths, int c)
+        {
+            float right = 0f;
+            for (int k = c + 1; k < widths.Length; k++) right += widths[k];
+            var cell = NewRect(name, row);
+            cell.anchorMin = new Vector2(1f, 0f);
+            cell.anchorMax = new Vector2(1f, 1f);
+            cell.pivot = new Vector2(1f, 0.5f);
+            cell.offsetMin = new Vector2(-right - widths[c], 0f);
+            cell.offsetMax = new Vector2(-right, 0f);
+            return cell;
+        }
 
         static TMP_Text RowCell(RectTransform row, string name, float x0, float x1, float size, Color color, TextAlignmentOptions align, float leftInset)
         {
