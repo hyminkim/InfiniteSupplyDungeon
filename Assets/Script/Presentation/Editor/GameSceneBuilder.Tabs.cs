@@ -396,12 +396,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(root, SkinKeys.SummaryBar, true);
             var bar = root.gameObject.AddComponent<SummaryBar>();
 
+            // 줄 기준(바 위에서): 캡션 줄 y 22~54(중심 38), 값 줄 중심 y 88. 왼쪽·가운데 블록이 같은 두 줄을 쓴다.
+            // 틀 스프라이트의 위·아래 테두리(~20)를 피해 내용은 y 20~120 안에 둔다.
+
             // 왼쪽: 캡션 + (아이콘 + 큰 값)
+            // 폭 256 = 아이콘 52 + 간격 10 + "99,999G"(44 굵게 ~194). 폰 바 폭이 1012라 가운데 블록에 폭을 넘긴다.
             var leftArea = NewRect("LeftArea", root); // 튜토리얼 하이라이트용 투명 영역(캡션 + 값 줄)
-            TL(leftArea, 24f, 8f, 316f, 124f);
-            var leftCaption = Label(root, "LeftCaption", 36f, 14f, 300f, 30f, "", 24, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
+            TL(leftArea, 24f, 8f, 270f, 124f);
+            var leftCaption = Label(root, "LeftCaption", 36f, 22f, 256f, 32f, "", 22, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
             var row = NewRect("LeftRow", root);
-            TL(row, 36f, 46f, 300f, 60f); // 값 줄 중심 y=76: 가운데 블록 값 글자와 같은 높이
+            TL(row, 36f, 52f, 256f, 56f); // 값 줄 중심 y 80: 가운데 블록의 값 줄과 같은 높이
             var hlg = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
@@ -418,21 +422,31 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var leftValue = AddText(leftValueRect, "", 44, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
 
             var divider = NewRect("Divider", root);
-            TL(divider, 344f, 34f, 3f, 72f);
+            TL(divider, 300f, 34f, 3f, 72f);
             var dividerImage = divider.gameObject.AddComponent<Image>();
             dividerImage.color = LineColor;
             dividerImage.raycastTarget = false;
 
-            // 가운데: 아이콘 + 캡션 + 값 + 게이지
+            // 가운데: [아이콘 캡션 ······ 값] 한 줄 + 그 아래 캡션 시작점부터 오른쪽 끝까지 게이지.
+            // 구분선 뒤에서 CTA 앞(오른쪽 20 + 300 + 간격 16)까지 늘어나므로 넓은 화면에서 게이지도 길어진다.
+            // 폰(바 폭 1012)에서 캡션+값 칸은 ~304: "구매 후 창고" + "120 / 150"이 들어가는 폭이다.
+            // 안쪽 좌표는 그룹 위(바 y 8) 기준이다.
             var middle = NewRect("MiddleGroup", root);
-            TL(middle, 360f, 8f, 322f, 124f);
+            Stretch(middle, 316f, 8f, 336f, 8f);
+            // 배치: 아이콘은 두 글자 줄 사이(중심 바 y 77), 캡션 · 값(왼쪽 정렬) · 게이지가 같은 x(64)에서 시작해 세 줄로 쌓인다.
             var middleIconRect = NewRect("Icon", middle);
-            TL(middleIconRect, 0f, 36f, 62f, 66f);
+            TL(middleIconRect, 0f, 43f, 52f, 52f);
             AddImage(middleIconRect, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
-            var middleCaption = Label(middle, "Caption", 74f, 14f, 248f, 32f, "", 22, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
-            var middleValue = Label(middle, "Value", 74f, 60f, 248f, 32f, "", 26, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            var middleCaption = Label(middle, "Caption", 0f, 0f, 0f, 0f, "", 22, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
+            InsetRow(middleCaption.rectTransform, 14f, 32f, 64f);
+            // 값 없이 캡션만 쓰는 긴 안내("창고 초과분을 먼저 정리하세요")가 칸을 넘을 때만 줄어든다.
+            middleCaption.enableAutoSizing = true;
+            middleCaption.fontSizeMax = 22f;
+            middleCaption.fontSizeMin = 18f;
+            var middleValue = Label(middle, "Value", 0f, 0f, 0f, 0f, "", 30, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            InsetRow(middleValue.rectTransform, 52f, 22f, 64f);
             var gauge = NewRect("Gauge", middle);
-            TL(gauge, 74f, 102f, 240f, 22f);
+            InsetRow(gauge, 85f, 18f, 60f); // 바 y 102~120: 아래 테두리(~125) 안쪽
             var track = NewRect("Track", gauge);
             Stretch(track);
             AddImage(track, SkinKeys.GaugeTrack, true);
@@ -711,6 +725,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             rt.pivot = new Vector2(0.5f, 1f);
             rt.offsetMin = new Vector2(0f, -y - h);
             rt.offsetMax = new Vector2(0f, -y);
+        }
+
+        /// <summary><see cref="StretchRow"/>에 왼쪽 여백만 더한 것: 왼쪽 left 안쪽부터 오른쪽 끝까지.</summary>
+        static void InsetRow(RectTransform rt, float y, float h, float left)
+        {
+            StretchRow(rt, y, h);
+            rt.offsetMin = new Vector2(left, rt.offsetMin.y);
         }
 
         /// <summary>오른쪽에 붙은 고정 폭 열 칸. widths의 c번째 열(왼쪽부터), 마지막 열이 오른쪽 끝에 닿는다.</summary>
