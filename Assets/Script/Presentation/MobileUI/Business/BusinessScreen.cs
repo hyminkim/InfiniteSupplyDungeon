@@ -290,13 +290,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (coin == null) yield break;
             var group = coin.GetComponent<CanvasGroup>();
             var rect = (RectTransform)coin.transform;
-            Vector2 start = new Vector2(0f, 20f);
+            // 코인은 무대 상단 띠(위 25%) 어딘가에서 나타난다. 위로 300 떠오르면 화면 밖이라 상단 시작일 땐 올라가는 폭을 줄인다.
+            Vector2 start = RandomStagePoint(coin.transform.parent, rect, 12f, 0.59f, 0.77f, new Vector2(0f, 20f));
             // 풍선처럼 느리게 떠올라(감속) 좌우로 살랑이며, 알파는 내내 일정하게 줄어든다.
             yield return UiTween.Run(1.2f, t =>
             {
                 if (rect == null) return;
                 float sway = 12f * Mathf.Sin(t * 1.5f * 2f * Mathf.PI);
-                rect.anchoredPosition = start + new Vector2(sway, 300f * UiTween.EaseOutCubic(t));
+                rect.anchoredPosition = start + new Vector2(sway, 120f * UiTween.EaseOutCubic(t));
                 float scale = Mathf.Lerp(0.4f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 6f)));
                 rect.localScale = new Vector3(scale, scale, 1f);
                 group.alpha = 1f - t;
@@ -309,7 +310,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var icon = Spawn(itemTemplate, counterAnchor, SkinKeys.Icon(product));
             if (icon == null) yield break;
             var rect = (RectTransform)icon.transform;
-            rect.anchoredPosition = Vector2.zero;
+            // 아이템은 무대 하단 띠(아래 25%) 어딘가에서 나타난다.
+            Vector2 start = RandomStagePoint(icon.transform.parent, rect, 0f, 0.03f, 0.25f, Vector2.zero);
+            rect.anchoredPosition = start;
             var group = icon.GetComponent<CanvasGroup>();
 
             // 매대에서 팔려 아래로 내려가며 선형으로 사라진다.
@@ -318,10 +321,35 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (rect == null) return;
                 float scale = Mathf.Lerp(0.3f, 1f, UiTween.EaseOutBack(Mathf.Clamp01(t * 4f)));
                 rect.localScale = new Vector3(scale, scale, 1f);
-                rect.anchoredPosition = new Vector2(0f, -150f * t);
+                rect.anchoredPosition = start + new Vector2(0f, -60f * t);
                 group.alpha = 1f - t;
             });
             Despawn(icon);
+        }
+
+        // 무대 사각형 안의 무작위 점(세로는 yMin~yMax 비율 구간, 가로는 양 끝 여백 제외)을 anchor 로컬 좌표로 돌려준다.
+        // 무대가 없으면 fallback.
+        // 가로는 무대와 보이는 화면(이 화면 RectTransform)이 겹치는 구간만 쓰고, 팝 자신의 반폭(+흔들림 sway)만큼 안쪽으로 들인다.
+        // 무대 배경이 화면보다 넓어도 팝이 화면 가장자리에서 잘리지 않는다.
+        Vector2 RandomStagePoint(Transform anchor, RectTransform pop, float sway, float yMin, float yMax, Vector2 fallback)
+        {
+            if (stage == null || anchor == null) return fallback;
+            var stageCorners = new Vector3[4];
+            var screenCorners = new Vector3[4];
+            stage.GetWorldCorners(stageCorners);
+            ((RectTransform)transform).GetWorldCorners(screenCorners);
+
+            float scale = anchor.lossyScale.x > 0f ? anchor.lossyScale.x : 1f;
+            float inset = (pop.rect.width * 0.5f + sway) * scale;
+            float left = Mathf.Max(stageCorners[0].x, screenCorners[0].x) + inset;
+            float right = Mathf.Min(stageCorners[2].x, screenCorners[2].x) - inset;
+            float worldX = left < right ? UnityEngine.Random.Range(left, right) : (left + right) * 0.5f;
+
+            Rect r = stage.rect;
+            float y = Mathf.Lerp(r.yMin, r.yMax, UnityEngine.Random.Range(yMin, yMax));
+            Vector3 worldY = stage.TransformPoint(new Vector3(0f, y, 0f));
+            Vector3 local = anchor.InverseTransformPoint(new Vector3(worldX, worldY.y, worldY.z));
+            return new Vector2(local.x, local.y);
         }
 
         // 템플릿을 복제해 앵커 아래에 둔다. 앵커 위치가 곧 (0,0)이다.
