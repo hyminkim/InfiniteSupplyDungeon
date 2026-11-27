@@ -107,7 +107,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Anchor(titleRect, 0.2f, 0.47f, 0.8f, 0.9f);
             var titleText = AddText(titleRect, "영업 중", 68, Bright, TextAlignmentOptions.Midline, true);
             titleText.enableAutoSizing = true;
-            titleText.fontSizeMax = 68f;
+            titleText.fontSizeMax = 48f;
             titleText.fontSizeMin = 28f;
             var subRect = NewRect("Sub", header);
             Anchor(subRect, 0.2f, 0.14f, 0.8f, 0.44f);
