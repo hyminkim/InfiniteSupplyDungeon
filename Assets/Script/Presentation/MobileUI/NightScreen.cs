@@ -58,17 +58,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] float shakeSeconds = 0.15f;
         [SerializeField] float dawnSeconds = 1.5f;
 
-        [Header("아이템 드롭(연출 전용, 임시값)")]
+        [Header("아이템 분출(연출 전용). 거리·속도는 무대 크기 비율이라 기기가 바뀌어도 모양이 같다.")]
         [SerializeField] RectTransform dropLayer;
         [SerializeField] Image dropTemplate;
-        [SerializeField] Vector2 dropOrigin = new Vector2(0,0);
-        [SerializeField] float dropRise = 180f;
-        [SerializeField] float dropRiseSeconds = 0.25f;
-        [SerializeField] float dropFallSeconds = 0.35f;
-        [SerializeField] float dropSpread = 220f;
-        [SerializeField] float dropFloorY = -260f;
-        [SerializeField] float dropHoldSeconds = 0.4f;
-        [SerializeField] float dropFadeSeconds = 0.3f;
+        [Tooltip("전투 구름 중심: 앞 그림 안의 정규 좌표(0~1, 왼쪽 아래 기준)")]
+        [SerializeField] Vector2 cloudUv = new Vector2(0.53f, 0.18f);
+        [Tooltip("발사 지점이 흩어지는 타원 반지름(무대 너비 비율)")]
+        [SerializeField] Vector2 cloudRadius = new Vector2(0.3f, 0.15f);
+        [Tooltip("중력(무대 높이/초²)")]
+        [SerializeField] float dropGravity = 2.2f;
+        [Tooltip("최고점 높이 범위(무대 높이 비율, 발사 지점 기준)")]
+        [SerializeField] Vector2 dropPeakRange = new Vector2(0.08f, 0.4f);
+        [Tooltip("가로 속도 범위(무대 너비/초). 방향은 좌우 무작위")]
+        [SerializeField] Vector2 dropSideSpeedRange = new Vector2(0.15f, 1.1f);
+        [SerializeField] float dropSpinMax = 360f;
+        [SerializeField] float dropPopSeconds = 0.12f;
+        [Tooltip("한 턴에 여러 개가 나올 때 사이 간격(초)")]
+        [SerializeField] float dropStagger = 0.06f;
 
         static readonly Color DuskTint = new Color32(0xFF, 0xB0, 0x70, 0xFF);
         static readonly Color DawnTint = new Color32(0xFF, 0xC9, 0xA0, 0xFF);
@@ -193,7 +199,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 SetFills(t * startBlue, t);
             }, UiTween.EaseOutCubic);
 
-            // 2) 격돌: 턴마다 두 게이지가 줄다리기(파랑 = 기력, 빨강 = 남은 던전). 진행도 10%마다 산출물이 드롭된다.
+            // 2) 격돌: 턴마다 두 게이지가 줄다리기(파랑 = 기력, 빨강 = 남은 던전). 진행도 5%마다 산출물이 튀어 나간다(한 턴 최대 3개).
             if (night != null && night.Turns.Count > 0)
             {
                 yield return Crossfade(SkinKeys.CombatFight, Color.white);
@@ -203,9 +209,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 {
                     StartCoroutine(Shake());
                     if (turn.PotionUsed) StartCoroutine(PotionFlash());
-                    int reached = Mathf.Min(10, Mathf.FloorToInt(turn.Advance * 10f + 1e-4f));
+                    int reached = Mathf.Min(20, Mathf.FloorToInt(turn.Advance * 20f + 1e-4f));
                     int count = Mathf.Min(3, reached - dropsDone);
-                    for (int i = 0; i < count; i++) SpawnDrop();
+                    for (int i = 0; i < count; i++) SpawnDrop(i * dropStagger);
                     dropsDone = Mathf.Max(dropsDone, reached);
                     float fromBlue = blueFill.fillAmount, fromRed = redFill.fillAmount;
                     float toBlue = turn.Blue, toRed = turn.Red;
@@ -372,37 +378,65 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // ── 아이템 드롭(연출 전용) ──────────────────────────────
 
-        void SpawnDrop()
+        void SpawnDrop(float delay)
         {
             if (dropLayer == null || dropTemplate == null) return;
             var go = Instantiate(dropTemplate.gameObject, dropLayer);
-            go.SetActive(true);
-            var image = go.GetComponent<Image>();
+            go.SetActive(false); // 대기 중에 구름 한가운데 멈춰 보이지 않게, 날아갈 때 켠다.
             var skin = go.GetComponent<SkinImage>();
             var pool = ShopCatalog.TradeMaterials;
             if (skin != null) skin.SetKey(SkinKeys.Icon(pool[Random.Range(0, pool.Count)]));
-            var rect = (RectTransform)go.transform;
-            rect.anchoredPosition = dropOrigin;
             drops.Add(go);
             dropsSpawnedTotal++;
-            StartCoroutine(DropRoutine(go, rect, image));
+            StartCoroutine(DropRoutine(go, (RectTransform)go.transform, delay));
         }
 
-        // 발생 위치(dropOrigin)에서 위로 튀었다가(가로로 퍼짐) 바닥으로 떨어지고, 잠깐 머문 뒤 사라진다.
-        // 튀는 높이·퍼짐·바닥 높이는 모두 dropOrigin 기준 오프셋이다.
-        IEnumerator DropRoutine(GameObject go, RectTransform rect, Image image)
+        // 전투 구름 중심을 드롭 층의 anchoredPosition(가운데 앵커 기준)으로 바꾼다.
+        // 그림은 CoverImage로 기기마다 다르게 잘리므로, 고정 좌표가 아니라 그림 위의 지점으로 잡아야 구름을 따라간다.
+        Vector2 CloudOrigin()
         {
-            float targetX = Random.Range(-dropSpread, dropSpread);
-            yield return UiTween.Run(dropRiseSeconds, t =>
-                rect.anchoredPosition = dropOrigin + new Vector2(Mathf.Lerp(0f, targetX * 0.5f, t), Mathf.Lerp(0f, dropRise, t)), UiTween.EaseOutCubic);
-            yield return UiTween.Run(dropFallSeconds, t =>
-                rect.anchoredPosition = dropOrigin + new Vector2(Mathf.Lerp(targetX * 0.5f, targetX, t), Mathf.Lerp(dropRise, dropFloorY, t * t)));
-            yield return new WaitForSecondsRealtime(dropHoldSeconds);
-            Color c = image != null ? image.color : Color.white;
-            yield return UiTween.Run(dropFadeSeconds, t =>
+            var art = artFront != null ? artFront.rectTransform : null;
+            if (art == null) return Vector2.zero;
+            Vector3 world = art.TransformPoint(Rect.NormalizedToPoint(art.rect, cloudUv));
+            return (Vector2)dropLayer.InverseTransformPoint(world) - dropLayer.rect.center;
+        }
+
+        // 구름 중심 타원 안 무작위 지점에서 포물선으로 튀어 나간다(중력 적용).
+        // 무대 아래나 양옆 밖으로 나가면 끝난다. 무대(Band)의 RectMask2D가 가장자리를 잘라 준다.
+        IEnumerator DropRoutine(GameObject go, RectTransform rect, float delay)
+        {
+            if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+            var area = dropLayer.rect;
+            float w = area.width, h = area.height;
+
+            Vector2 jitter = Random.insideUnitCircle;
+            Vector2 origin = CloudOrigin() + new Vector2(jitter.x * cloudRadius.x, jitter.y * cloudRadius.y) * w;
+            float g = dropGravity * h;
+            float peak = Random.Range(dropPeakRange.x, dropPeakRange.y) * h;
+            float vy = Mathf.Sqrt(2f * g * peak);
+            float vx = Random.Range(dropSideSpeedRange.x, dropSideSpeedRange.y) * w * (Random.value < 0.5f ? -1f : 1f);
+            float spin = Random.Range(-dropSpinMax, dropSpinMax);
+
+            float margin = Mathf.Max(rect.rect.width, rect.rect.height);
+            float bottom = -h * 0.5f - margin, side = w * 0.5f + margin;
+
+            rect.anchoredPosition = origin;
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.zero;
+            go.SetActive(true);
+
+            float t = 0f;
+            while (t < 5f) // 안전장치: 설정값이 이상해도 영원히 남지 않게.
             {
-                if (image != null) image.color = new Color(c.r, c.g, c.b, 1f - t);
-            });
+                t += Time.unscaledDeltaTime;
+                var pos = origin + new Vector2(vx * t, vy * t - 0.5f * g * t * t);
+                rect.anchoredPosition = pos;
+                rect.localRotation = Quaternion.Euler(0f, 0f, spin * t);
+                float pop = dropPopSeconds > 0f ? Mathf.Clamp01(t / dropPopSeconds) : 1f;
+                rect.localScale = Vector3.one * UiTween.EaseOutBack(pop);
+                if (pos.y < bottom || Mathf.Abs(pos.x) > side) break;
+                yield return null;
+            }
             drops.Remove(go);
             Destroy(go);
         }
