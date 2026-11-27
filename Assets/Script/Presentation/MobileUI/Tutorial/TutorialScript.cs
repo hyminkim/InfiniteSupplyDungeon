@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 첫 실행 튜토리얼 19칸(기획서 §2.2의 18단계; 12단계는 창고 표 설명 12a와 연구소 탭 안내 12b로 나눴다). 순수 C#이다.
+    /// 첫 실행 튜토리얼 20칸(기획서 §2.2의 18단계; 12단계는 창고 표 설명 12a와 연구소 탭 안내 12b로 나눴고, 2단계 뒤에 길드 게시판 안내 2b를 더했다). 순수 C#이다.
     /// 화자·대사·하이라이트 대상·진행 방식이 모두 여기 한 곳의 데이터다.
     /// </summary>
     public static class TutorialScript
@@ -24,6 +24,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 2 시세(정보 탭의 오늘의 시세)
             new TutorialStep(Mer, "물건 가격은 상인 길드가 정해요. 여기서 오늘 가격을 확인할 수 있어요.",
                 TutorialTarget.InfoQuotePanel),
+            // 2b 길드 게시판(정보 탭의 게시판 하위 탭)
+            new TutorialStep(Mer, "여기는 길드 게시판이에요. 지금까지 나온 소문이 날짜별로 쌓여요. 화면을 드래그하면 아래로 내려 볼 수 있어요.",
+                TutorialTarget.InfoBoard),
             // 3~7 원재료 매입
             new TutorialStep(Mer, "소문과 시세는 언제든 여기 '정보' 탭에서 다시 볼 수 있어요.",
                 TutorialTarget.NavInfo),
@@ -57,7 +60,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             new TutorialStep(Mer, "준비가 끝났다면 [영업 개시]를 눌러 보세요. 영업을 시작하면 모험가들이 와서 물건을 사 가요.",
                 TutorialTarget.CounterOpen, Tap),
             // 15 결산
-            new TutorialStep(Mer, "여기서 오늘의 영업 결과를 확인할 수 있어요.",
+            new TutorialStep(Mer, "여기서 오늘의 영업 결과를 확인할 수 있어요. 내용이 길면 화면을 드래그해서 아래로 내려 볼 수 있어요.",
                 TutorialTarget.SettlementFrame),
             // 16~17 전투
             new TutorialStep(Adv, "모험가들은 여러분에게서 산 물건을 가지고 던전을 공략하러 가요.",
@@ -77,7 +80,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             switch (target)
             {
-                case TutorialTarget.InfoQuotePanel: return ShopTab.Info;
+                case TutorialTarget.InfoQuotePanel:
+                case TutorialTarget.InfoBoard:
+                    return ShopTab.Info;
                 case TutorialTarget.NavInfo:
                 case TutorialTarget.TradeCardList:
                 case TutorialTarget.TradeQuantity:

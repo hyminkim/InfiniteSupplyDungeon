@@ -103,10 +103,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             header.anchorMin = header.anchorMax = new Vector2(0.5f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
             header.anchoredPosition = new Vector2(0f, -40f);
-            var sun = NewRect("Sun", header);
-            sun.anchorMin = sun.anchorMax = new Vector2(0.13f, 0.66f);
-            sun.sizeDelta = new Vector2(56f, 56f);
-            AddImage(sun, SkinKeys.IconSun, false).preserveAspect = true;
             var titleRect = NewRect("Title", header);
             Anchor(titleRect, 0.2f, 0.47f, 0.8f, 0.9f);
             var titleText = AddText(titleRect, "영업 중", 68, Bright, TextAlignmentOptions.Midline, true);
@@ -140,9 +136,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             board.pivot = new Vector2(0.5f, 0f);
             board.anchoredPosition = new Vector2(0f, 24f);
             board.sizeDelta = new Vector2(1000f, 350f);
-            AddImage(board, "ui_sales_board", true).pixelsPerUnitMultiplier = 0.3f;
-            var boardTitle = NewRect("Title", board);
-            Anchor(boardTitle, 0.22f, 1f - 70f / 350f, 0.78f, 1f - 6f / 350f);
+            AddImage(board, SkinKeys.SalesBoard, true).pixelsPerUnitMultiplier = 0.75f;
+            // 프레임 + 제목 바를 아트 가이드대로 합쳤다: 제목 바가 판의 위쪽 가장자리에 걸쳐 놓인다.
+            var titlePlate = NewRect("TitlePlate", board);
+            titlePlate.anchorMin = titlePlate.anchorMax = new Vector2(0.5f, 1f);
+            titlePlate.pivot = new Vector2(0.5f, 0.5f);
+            titlePlate.anchoredPosition = new Vector2(0f, -10f);
+            titlePlate.sizeDelta = new Vector2(560f, 93f);
+            AddImage(titlePlate, SkinKeys.SalesBoardTitle, true).pixelsPerUnitMultiplier = 0.75f;
+            var boardTitle = NewRect("Label", titlePlate);
+            Stretch(boardTitle, 60f, 8f, 60f, 8f);
             AddText(boardTitle, "오늘의 판매 현황", 36, Cream, TextAlignmentOptions.Midline, true);
 
             var columnRefs = new (SkinImage tile, TMP_Text name, TMP_Text count, Image fill)[ItemIds.Products.Length];
@@ -271,8 +274,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(pages, 48f, 200f, 48f, 190f);
 
             // ── 1쪽 ──
-            // 1쪽은 선물 거래 줄까지 다 보이면 높이를 넘을 수 있어 스크롤로 감싼다(page1 = 스크롤 루트, 줄들은 Content 아래).
-            var page1Content = BuildScroll(pages, "Page1", 0f, 0f, 0f, 0f, out var page1Scroll);
+            // 매출·비용·선물 줄이 많아지면 순이익 박스가 뷰포트 밖으로 밀려 잘려 보였다.
+            // 그래서 순이익 박스는 1쪽 아래에 고정하고, 줄들만 그 위 스크롤 안에서 넘긴다(page1 = 스크롤과 박스를 함께 켜고 끄는 루트).
+            const float ProfitHeight = 280f; // 금액 글자가 아래 테두리에 잘리지 않게 세로를 늘렸다
+            var page1Root = NewRect("Page1", pages);
+            Stretch(page1Root);
+            var page1Content = BuildScroll(page1Root, "Scroll", 0f, ProfitHeight + 16f, 0f, 0f, out var page1Scroll); // 순이익 박스 위 16 띄움
             var page1Stack = page1Content.gameObject.AddComponent<VerticalLayoutGroup>();
             page1Stack.spacing = 12f;
             page1Stack.childAlignment = TextAnchor.UpperCenter;
@@ -302,9 +309,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             futuresGap.gameObject.SetActive(false);
             foreach (var r in futuresRows) r.root.SetActive(false);
 
-            BuildSpacer(page1, "Gap3", 30f);
-            var profit = NewRect("ProfitBox", page1);
-            profit.gameObject.AddComponent<LayoutElement>().preferredHeight = 280f; // 금액 글자가 아래 테두리에 잘리지 않게 세로를 늘렸다
+            var profit = NewRect("ProfitBox", page1Root);
+            profit.anchorMin = new Vector2(0f, 0f);
+            profit.anchorMax = new Vector2(1f, 0f);
+            profit.pivot = new Vector2(0.5f, 0f);
+            profit.anchoredPosition = Vector2.zero;
+            profit.sizeDelta = new Vector2(0f, ProfitHeight);
             AddImage(profit, SkinKeys.ProfitBox, true).pixelsPerUnitMultiplier = 0.5f;
             Label(profit, "Caption", 0f, 58f, 864f, 44f, "오늘의 순이익", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
             var coinRect = NewRect("Icon", profit);
@@ -404,7 +414,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var next = BuildLayoutButton(bar, "NextButton", SkinKeys.CtaGreen, "다음 ▶", 42, 400f, 110f, out _);
 
             Refs(popup,
-                ("frame", frame), ("dayText", dayText), ("page1", page1Scroll.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresGap", futuresGap.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
+                ("frame", frame), ("dayText", dayText), ("page1", page1Root.gameObject), ("futuresHeader", futuresHeader.gameObject), ("futuresGap", futuresGap.gameObject), ("futuresNet", futuresNet), ("revenueValue", revenueValue), ("costValue", costValue),
                 ("profitValue", profitValue), ("page2", page2.gameObject), ("craftedEmpty", emptyRect.gameObject),
                 ("usageText", usage), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
                 ("warningBox", warning.gameObject),

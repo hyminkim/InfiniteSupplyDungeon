@@ -50,6 +50,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string ScrollbarThumb = "ui_scrollbar_thumb";
         public const string ArrowUp = "ui_arrow_up";
         public const string ArrowDown = "ui_arrow_down";
+        public const string SalesBoard = "ui_sales_board";
+        public const string SalesBoardTitle = "ui_sales_board_title";
 
         // 게이지
         public const string GaugeTrack = "ui_gauge_track";
@@ -134,6 +136,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string CombatBarBlue = "ui_combat_bar_blue";
         public const string CombatBarRed = "ui_combat_bar_red";
         public const string TitlePrompt = "ui_title_prompt";
+        public const string CombatResultWin = "ui_combat_result_win";
+        public const string CombatResultLose = "ui_combat_result_lose";
 
         // 타이틀 · 로딩
         public const string TitleBgBack = "title_bg_back";

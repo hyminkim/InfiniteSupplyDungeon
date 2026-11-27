@@ -6,7 +6,7 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 첫 실행 튜토리얼의 상태 머신(<see cref="TutorialScript"/>의 19칸을 차례로 진행). 새 게임 1일차의 첫 ShopOps 바인딩에서
+    /// 첫 실행 튜토리얼의 상태 머신(<see cref="TutorialScript"/>의 20칸을 차례로 진행). 새 게임 1일차의 첫 ShopOps 바인딩에서
     /// PlayerPrefs <see cref="TutorialScript.DoneKey"/>가 없을 때만 시작하고, 끝나거나 건너뛰면 키를 기록하고 모든 보류를 푼다.
     ///
     /// 화면이 알아서 하는 일(탭 전환·팝업·단계 전이)을 관찰해 단계를 넘긴다: 탭은 <see cref="ShopOpsScreen.TabChanged"/>,
@@ -317,6 +317,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var tab = TutorialScript.TabOf(step.Target);
             if (tab.HasValue && shopOps != null && session != null && session.Phase == GamePhase.ShopOps && shopOps.CurrentTab != tab.Value)
                 SwitchTab(tab.Value);
+            SelectInfoSubTab(step.Target);
 
             bool showNext = step.Advance == TutorialAdvance.Next;
             overlay.SetStep(step, true);
@@ -324,6 +325,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 눌러야 하는 대상이 없으면(구멍이 없으면) [다음]을 보여 막히지 않게 한다.
             overlay.SetStep(step, showNext || targets.Count == 0);
             overlay.SetVisible(true);
+        }
+
+        // 시세 단계는 시세, 게시판 단계는 게시판 하위 탭을 띄운다. 게시판 다음 단계(정보 탭 안내)에서 시세로 되돌려 둔다.
+        void SelectInfoSubTab(TutorialTarget target)
+        {
+            var info = Tab<InfoTab>();
+            if (info == null) return;
+            if (target == TutorialTarget.InfoBoard) info.SelectSubTab(InfoSubTab.Board);
+            else if (target == TutorialTarget.InfoQuotePanel || target == TutorialTarget.NavInfo) info.SelectSubTab(InfoSubTab.Quote);
         }
 
         void SwitchTab(ShopTab tab)
@@ -372,6 +382,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
                 case TutorialTarget.InfoQuotePanel:
                     Add(list, Tab<InfoTab>()?.QuoteTableRect);
+                    break;
+                case TutorialTarget.InfoBoard:
+                    Add(list, Tab<InfoTab>()?.BoardRect);
                     break;
                 case TutorialTarget.NavInfo:
                     Add(list, shopOps.Nav != null ? shopOps.Nav.CellRect(ShopTab.Info) : null);

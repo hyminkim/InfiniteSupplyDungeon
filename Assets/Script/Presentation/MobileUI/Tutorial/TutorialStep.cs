@@ -17,6 +17,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         RumourPopup,
         /// <summary>정보 탭의 오늘의 시세 표.</summary>
         InfoQuotePanel,
+        /// <summary>정보 탭의 길드 게시판(소문 목록) 패널.</summary>
+        InfoBoard,
         NavInfo,
         TradeCardList,
         /// <summary>거래 탭 첫 카드의 슬라이더 + [-][+] + 값 칸.</summary>

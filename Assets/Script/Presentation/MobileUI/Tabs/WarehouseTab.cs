@@ -37,9 +37,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         [Header("요약 줄(왼쪽 수리비 · 가운데 사용량 · CTA [창고 수리])")]
         [SerializeField] SummaryBar summary;
-        [Tooltip("요약 줄 CTA 칸의 고양이 — 수리가 필요 없을 때만 보이고, 손상되면 [창고 수리]에 자리를 내준다")]
-        [SerializeField] GameObject repairCat;
-        [SerializeField] SkinFrameLoop repairCatLoop;
 
         [Tooltip("품목 표 틀(튜토리얼 하이라이트용)")]
         [SerializeField] RectTransform tableRect;
@@ -60,7 +57,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public override string[] IllustrationLayerKeys { get; } =
             new[] { SkinKeys.IllustWarehouseBack, SkinKeys.IllustWarehouseCat[0] };
 
-        // 배경 위 고양이와 수리 칸의 고양이가 같은 프레임 시간을 쓴다.
+        // 배경 위 고양이 프레임 시간.
         static readonly float[] CatFrameSeconds = { 0.25f, 0.2f, 0.16f, 0.16f, 0.18f, 0.16f, 0.18f, 0.25f };
 
         static readonly LayerActor[] CatActors =
@@ -92,7 +89,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             wired = true;
             if (cleanupButton != null) cleanupButton.onClick.AddListener(OnCleanup);
             if (summary != null) summary.CtaButton.onClick.AddListener(OnRepair);
-            if (repairCatLoop != null) repairCatLoop.Setup(SkinKeys.IllustWarehouseCat, CatFrameSeconds);
         }
 
         // 수리: 확인 창 → RepairWarehouse. 골드가 모자라면 세션이 거절하고 사유를 토스트로 보인다.
@@ -169,8 +165,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (summary == null) return;
             summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "창고 사용량", warehouse.Used + " / " + warehouse.EffectiveCapacity, fill, red);
             // 수리비·[창고 수리]는 손상됐을 때만 보인다. 골드 부족은 누른 뒤 세션이 거절하고 토스트로 알린다.
-            // CTA 칸은 번갈아 쓴다: 멀쩡하면 고양이, 손상되면 수리 버튼.
-            if (repairCat != null) repairCat.SetActive(!warehouse.Damaged);
             if (warehouse.Damaged)
             {
                 summary.SetLeft("수리비", UiText.Gold(warehouse.RepairCost), true);

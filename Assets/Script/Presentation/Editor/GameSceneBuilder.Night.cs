@@ -67,6 +67,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             dropImage.preserveAspect = true;
             dropImage.raycastTarget = false;
 
+            // 결과 연출용 어둠: 결과 문장(배너) 뒤의 전투 그림을 로딩 화면의 Dim처럼(알파 0.8, 선형 색 공간) 눌러 준다.
+            // 머리글·게이지는 Column 안에 있어 어두워지지 않고 밝게 남는다.
+            var resultDim = NewRect("ResultDim", root);
+            Stretch(resultDim);
+            var dimImage = resultDim.gameObject.AddComponent<Image>();
+            dimImage.color = new Color(0f, 0f, 0f, 0.8f);
+            dimImage.raycastTarget = false;
+
             // 콘텐츠 열
             var column = NewRect("Column", root);
             Stretch(column);
@@ -99,18 +107,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var banner = NewRect("Banner", column);
             banner.anchorMin = banner.anchorMax = new Vector2(0.5f, 0.5f);
             banner.pivot = new Vector2(0.5f, 0.5f);
-            banner.anchoredPosition = new Vector2(0f, 270f);
-            banner.sizeDelta = new Vector2(860f, 150f);
-            AddImage(banner, SkinKeys.PopupTitle, true);
+            banner.anchoredPosition = new Vector2(0f, 330f);
+            banner.sizeDelta = new Vector2(760f, 385f);
+            var bannerArt = AddImage(banner, SkinKeys.CombatResultWin, false); // 승/패 스프라이트는 NightScreen이 갈아 끼운다.
+            bannerArt.preserveAspect = true;
             var bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             bannerGroup.interactable = false;
             var bannerLabel = NewRect("Label", banner);
-            Stretch(bannerLabel, 150f, 16f, 150f, 16f); // 양 끝 깃발 캡(높이 150 기준 약 136) 안쪽
-            var bannerText = AddText(bannerLabel, "", 62, Bright, TextAlignmentOptions.Midline, true);
+            // 나무 이름판 자리: 승/패 스프라이트가 166x84 캔버스를 공유하고 이름판 위치가 같게 맞춰져 있다(Tools/ArtCrop/slice_ui_v2.py).
+            Anchor(bannerLabel, 0.27f, 0.17f, 0.73f, 0.42f);
+            var bannerText = AddText(bannerLabel, "", 56, Bright, TextAlignmentOptions.Midline, true);
             bannerText.enableAutoSizing = true;
-            bannerText.fontSizeMax = 62f;
-            bannerText.fontSizeMin = 36f;
+            bannerText.fontSizeMax = 56f;
+            bannerText.fontSizeMin = 30f;
 
             // 게이지 판: 모험가(파랑) · 몬스터(빨강). 숫자는 두지 않는다.
             var board = NewRect("GaugePanel", column);
@@ -118,9 +128,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             board.pivot = new Vector2(0.5f, 0f);
             board.anchoredPosition = new Vector2(0f, 24f);
             board.sizeDelta = new Vector2(1000f, 300f);
-            AddImage(board, SkinKeys.GaugePanel, true).pixelsPerUnitMultiplier = 0.5f;
-            var blueFill = BuildCombatGaugeRow(board, "Adventurers", SkinKeys.IconAdventurers, SkinKeys.CombatBarBlue, 50f);
-            var redFill = BuildCombatGaugeRow(board, "Monsters", SkinKeys.IconMonsters, SkinKeys.CombatBarRed, 170f);
+            // 새 장식 프레임은 이 배율에서 모서리 장식이 폭 ~88 / 높이 ~72 단위라, 아이콘과 막대가 장식을 피하도록 안쪽으로 들였다.
+            AddImage(board, SkinKeys.GaugePanel, true).pixelsPerUnitMultiplier = 0.75f;
+            var blueFill = BuildCombatGaugeRow(board, "Adventurers", SkinKeys.IconAdventurers, SkinKeys.CombatBarBlue, 55f);
+            var redFill = BuildCombatGaugeRow(board, "Monsters", SkinKeys.IconMonsters, SkinKeys.CombatBarRed, 145f);
 
             // 안내(배너 아래, 깜빡임)
             var promptRect = NewRect("Prompt", column);
@@ -162,6 +173,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("dayText", dayText), ("shaker", shaker), ("artFront", imageA), ("artBack", imageB),
                 ("backdrop", backArt.GetComponent<SkinImage>()),
                 ("blueFill", blueFill), ("redFill", redFill),
+                ("bannerArt", bannerArt.GetComponent<SkinImage>()), ("resultDim", dimImage),
                 ("banner", banner), ("bannerGroup", bannerGroup), ("bannerText", bannerText),
                 ("promptRoot", promptRect.gameObject), ("promptText", promptText), ("flash", flashImage),
                 ("skipButton", skipButton), ("tapButton", tapButton),
@@ -171,6 +183,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             layerB.gameObject.SetActive(false);
             dropT.gameObject.SetActive(false);
             banner.gameObject.SetActive(false);
+            resultDim.gameObject.SetActive(false);
             promptRect.gameObject.SetActive(false);
             tap.gameObject.SetActive(false);
 
@@ -185,7 +198,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var icon = NewRect("Icon", row);
             icon.anchorMin = icon.anchorMax = new Vector2(0f, 0.5f);
             icon.pivot = new Vector2(0.5f, 0.5f);
-            icon.anchoredPosition = new Vector2(112f, 0f);
+            icon.anchoredPosition = new Vector2(130f, 0f);
             icon.sizeDelta = new Vector2(76f, 86f);
             AddImage(icon, iconKey, false).preserveAspect = true;
 
@@ -193,8 +206,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             track.anchorMin = new Vector2(0f, 0.5f);
             track.anchorMax = new Vector2(1f, 0.5f);
             track.pivot = new Vector2(0.5f, 0.5f);
-            track.offsetMin = new Vector2(180f, -32f);
-            track.offsetMax = new Vector2(-70f, 32f);
+            track.offsetMin = new Vector2(200f, -32f);
+            track.offsetMax = new Vector2(-100f, 32f);
             AddImage(track, SkinKeys.CombatBarTrack, true);
             var fillRect = NewRect("Fill", track);
             Stretch(fillRect, 7f, 9f, 7f, 9f);

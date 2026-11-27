@@ -6,17 +6,31 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
     // 튜토리얼 데이터(기획서 §2.2 표)가 표와 어긋나지 않는지 본다. 순수 C#이라 씬이 필요 없다.
     public class TutorialScriptTests
     {
-        // 기획서 단계 번호(12는 12a·12b로 나뉜다)를 0부터의 인덱스로.
+        // 기획서 단계 번호를 0부터의 인덱스로. 2 뒤에 게시판 안내 2b(second)가 더해졌고, 12는 12a·12b로 나뉜다.
         static TutorialStep Step(int designerStep, bool second = false)
         {
-            int index = designerStep <= 11 ? designerStep - 1 : designerStep == 12 ? (second ? 12 : 11) : designerStep;
+            int index = designerStep == 1 ? 0
+                : designerStep == 2 ? (second ? 2 : 1)
+                : designerStep <= 11 ? designerStep
+                : designerStep == 12 ? (second ? 13 : 12)
+                : designerStep + 1;
             return TutorialScript.Steps[index];
         }
 
         [Test]
-        public void HasNineteenSteps_TwelveSplitIntoTwo()
+        public void BoardStepFollowsQuote_OnInfoTab_MentionsDrag()
         {
-            Assert.AreEqual(19, TutorialScript.Count);
+            Assert.AreEqual(TutorialTarget.InfoQuotePanel, Step(2).Target);
+            Assert.AreEqual(TutorialTarget.InfoBoard, Step(2, true).Target);
+            Assert.AreEqual(ShopTab.Info, TutorialScript.TabOf(Step(2, true).Target));
+            StringAssert.Contains("드래그", Step(2, true).Text);
+            StringAssert.Contains("드래그", Step(15).Text);
+        }
+
+        [Test]
+        public void HasTwentySteps_TwelveSplitIntoTwo()
+        {
+            Assert.AreEqual(20, TutorialScript.Count);
             Assert.AreEqual(TutorialTarget.WarehouseTable, Step(12).Target);
             Assert.AreEqual(TutorialTarget.NavLab, Step(12, true).Target);
         }

@@ -45,6 +45,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public InfoSubTab CurrentSubTab => current;
         /// <summary>시세 표(튜토리얼 하이라이트용). 없으면 null.</summary>
         public RectTransform QuoteTableRect => panels != null && panels.Length > 0 && panels[0] is QuotePanel quote ? quote.TableRect : null;
+        /// <summary>길드 게시판 패널(튜토리얼 하이라이트용). 없으면 null.</summary>
+        public RectTransform BoardRect => panels != null && panels.Length > (int)InfoSubTab.Board && panels[(int)InfoSubTab.Board] != null
+            ? panels[(int)InfoSubTab.Board].transform as RectTransform : null;
         public Button[] SubTabButtons => subTabButtons;
         public InfoPanel[] Panels => panels;
 

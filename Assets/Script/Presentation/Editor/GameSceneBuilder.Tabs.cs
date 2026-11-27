@@ -680,15 +680,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var summaryObject = AddSummaryBar(tab, summaryPrefab);
             SetRef(component, "summary", summaryObject.GetComponent<SummaryBar>());
 
-            // 고양이: 요약 줄 CTA 칸(오른쪽 300x96, 오른쪽 20·위 22 안쪽) 가운데에 앉는다.
-            // 수리가 필요 없을 때만 보이고, 손상되면 꺼지고 그 자리에 [창고 수리] CTA가 뜬다.
-            var catImageRect = NewRect("RepairCat", (RectTransform)summaryObject.transform);
-            TR(catImageRect, 20f + (300f - 96f) / 2f, 22f, 96f, 96f);
-            var catImage = AddImage(catImageRect, SkinKeys.IllustWarehouseCat[0], false);
-            catImage.preserveAspect = true;
-            catImage.raycastTarget = false;
-            var catLoop = catImageRect.gameObject.AddComponent<SkinFrameLoop>();
-            Refs(component, ("repairCat", catImageRect.gameObject), ("repairCatLoop", catLoop));
             SetArraySize(component, "rows", totalRows);
             for (int i = 0; i < totalRows; i++)
             {

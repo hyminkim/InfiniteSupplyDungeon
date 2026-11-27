@@ -8,7 +8,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// ShopOps 화면. 상단 바·하단 내비·일러스트·탭 호스트를 이어 준다. 현재 탭은 이 컴포넌트가 가지고 있고,
     /// 활성 탭에만 <c>Refresh</c>를 부른다(상단 바는 항상). 일러스트 키는 활성 탭이 정한다(정보 탭은 하위 탭을 따라 바뀐다).
-    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 팝업을 차례로 띄운다(던전 공략 → 습격 → 오늘의 소문 → 선물).
+    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 팝업을 차례로 띄운다(습격 → 오늘의 소문 → 선물). 전투 결과는 밤 화면에서 이미 보여 주므로 아침에 다시 띄우지 않는다.
     /// 탭이 다른 탭으로 보내 달라고 요청하면(<see cref="ShopTabView.TabRequested"/>) 그 탭으로 옮긴다.
     /// </summary>
     public sealed class ShopOpsScreen : MonoBehaviour
@@ -126,7 +126,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             Wire();
             pendingDayStart = true;
-            SetTab(ShopTab.Counter); // 하루는 매대에서 시작한다. 시세는 아침 팝업(오늘의 시세)으로 먼저 보여 준다.
+            SetTab(ShopTab.Trade); // 하루는 거래 탭에서 시작한다. 시세는 아침 팝업(오늘의 시세)으로 먼저 보여 준다.
         }
 
         public void Refresh(GameSession session, ItemTable items)
@@ -150,7 +150,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     info.SelectSubTab(InfoSubTab.Quote);
                 }
 
-                // 오늘 아침 팝업 순서: 던전 공략 결과 → 습격 → 오늘의 소문 → 오늘의 시세 → 선물 → 선택 대기 계약.
+                // 오늘 아침 팝업 순서: 습격 → 오늘의 소문 → 오늘의 시세 → 선물 → 선택 대기 계약.
                 // 1일차에는 지난 밤이 없으므로 환영 소문(오늘의 소문)만 띄운다. 튜토리얼이 연쇄를 미루게 할 수 있다.
                 var capturedSession = session;
                 var capturedItems = items;
@@ -165,7 +165,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             RefreshCurrent();
         }
 
-        // ── 아침 팝업 연쇄: 공략 결과 → 습격 → 소문 ─────────────
+        // ── 아침 팝업 연쇄: 습격 → 소문 ─────────────
 
         void StartMorningChain(GameSession session, ItemTable items)
         {
@@ -174,7 +174,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (morning != null && morning.Day == session.Day && popup != null)
             {
                 morningChain = true;
-                ShowGradePopup(session, items, morning);
+                ShowRaidPopup(session, items, morning);
                 return;
             }
 
@@ -197,12 +197,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             foreach (var entry in session.RumourBoard.Days)
                 if (entry.Day == day) return entry.Rumours;
             return null;
-        }
-
-        void ShowGradePopup(GameSession session, ItemTable items, MorningReport morning)
-        {
-            ConfirmPopup.Instance.Show(MorningNotice.GradeTitle, MorningNotice.GradeBody(morning.Grade),
-                () => ShowRaidPopup(session, items, morning), "확인", false);
         }
 
         void ShowRaidPopup(GameSession session, ItemTable items, MorningReport morning)

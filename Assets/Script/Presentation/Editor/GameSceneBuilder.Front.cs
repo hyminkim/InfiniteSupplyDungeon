@@ -379,7 +379,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetObjectArray(layered, "layers", layerSkins);
             layersRoot.SetSiblingIndex(1); // Background(0) 바로 뒤, SafeArea 앞
 
-            // 배경 전체를 어둡게 깔아 문구·대장장이·제품이 복잡한 배경 위에서도 또렷하게 보이게 한다.
+            // 배경 전체를 어둡게 깔아 문구가 복잡한 배경 위에서도 또렷하게 보이게 한다.
             var dim = NewRect("Dim", canvasRect);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
@@ -398,21 +398,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             PlaceCentered(label, new Vector2(0f, 190f), new Vector2(497f, 220f), new Vector2(0.5f, 0.5f));
             AddImage(label, SkinKeys.LoadingLabel, false).preserveAspect = true;
 
-            // 대장장이 뒤의 부드러운 어두운 후광: 복잡한 배경에서 애니메이션이 또렷이 보이게 한다(대장장이의 1.6배, 약간 아래).
-            var smithShadow = NewRect("SmithShadow", stage);
-            PlaceCentered(smithShadow, new Vector2(-290f, -95f), new Vector2(560f, 350f), new Vector2(0.5f, 0.5f));
-            AddImage(smithShadow, SkinKeys.LoadingSmithShadow, false).raycastTarget = false;
-
-            var smith = NewRect("Smith", stage);
-            PlaceCentered(smith, new Vector2(-290f, -170f), new Vector2(280f, 245f), new Vector2(0.5f, 0f));
-            AddImage(smith, SkinKeys.LoadingSmith, false).preserveAspect = true;
-
-            var product = NewRect("Product", stage);
-            PlaceCentered(product, new Vector2(300f, -160f), new Vector2(186f, 180f), new Vector2(0.5f, 0f));
-            AddImage(product, SkinKeys.Icon(ItemId.IronSword), false).preserveAspect = true;
-
             var dotsRoot = NewRect("Dots", stage);
-            PlaceCentered(dotsRoot, new Vector2(25f, -95f), new Vector2(320f, 40f), new Vector2(0.5f, 0.5f));
+            PlaceCentered(dotsRoot, new Vector2(0f, -95f), new Vector2(320f, 40f), new Vector2(0.5f, 0.5f));
             var dots = new Object[9];
             for (int i = 0; i < 9; i++)
             {
@@ -424,9 +411,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var screenObject = new GameObject("LoadingScreen");
             var screen = screenObject.AddComponent<LoadingScreen>();
-            SetRef(screen, "smith", smith);
-            SetRef(screen, "product", product.GetComponent<SkinImage>());
-            SetRef(screen, "productRect", product);
             SetObjectArray(screen, "dots", dots);
             SetRef(screen, "layered", layered);
 

@@ -34,6 +34,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] RectTransform banner;
         [SerializeField] CanvasGroup bannerGroup;
         [SerializeField] TMP_Text bannerText;
+        [Tooltip("결과 배너 스프라이트(승/패에 따라 갈아 끼운다)")]
+        [SerializeField] SkinImage bannerArt;
+        [Tooltip("결과 문장 뒤 전투 그림을 어둡게 누르는 판(알파 0.8)")]
+        [SerializeField] Image resultDim;
         [SerializeField] GameObject promptRoot; // 어두운 받침 + 안내 글자. 켜고 끄는 단위다.
         [SerializeField] TMP_Text promptText;
         [SerializeField] Image flash;
@@ -159,6 +163,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             ClearDrops();
             if (blueFill != null) blueFill.color = Color.white;
             if (banner != null) banner.gameObject.SetActive(false);
+            if (resultDim != null) resultDim.gameObject.SetActive(false);
             if (promptRoot != null) promptRoot.SetActive(false);
             if (tapButton != null) tapButton.gameObject.SetActive(false);
             SetFlash(0f);
@@ -219,17 +224,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 case OutcomeGrade.GreatSuccess:
                     yield return Crossfade(SkinKeys.CombatWin, Color.white);
-                    yield return PopBanner("대성공!");
+                    yield return PopBanner("대성공!", true);
                     break;
                 case OutcomeGrade.Success:
                     yield return Crossfade(SkinKeys.CombatStandoff, Color.white);
-                    StartCoroutine(PopBanner("성공"));
+                    StartCoroutine(PopBanner("성공", true));
                     yield return UiTween.Run(dawnSeconds, t => artFront.color = Color.Lerp(Color.white, DawnTint, t));
                     break;
                 default:
                     yield return Crossfade(SkinKeys.CombatLose, Color.white);
                     StartCoroutine(RedFlash());
-                    yield return PopBanner("실패…");
+                    yield return PopBanner("실패…", false);
                     break;
             }
             yield return new WaitForSecondsRealtime(0.3f);
@@ -250,9 +255,26 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             HideBack();
         }
 
-        IEnumerator PopBanner(string label)
+        // 결과 어둠의 목표 알파: 로딩 화면 Dim과 같은 값.
+        const float ResultDimAlpha = 0.8f;
+
+        void SetResultDim(float alpha)
+        {
+            if (resultDim == null) return;
+            resultDim.gameObject.SetActive(true);
+            resultDim.color = new Color(0f, 0f, 0f, alpha);
+        }
+
+        void SetBannerArt(bool win)
+        {
+            if (bannerArt != null) bannerArt.SetKey(win ? SkinKeys.CombatResultWin : SkinKeys.CombatResultLose);
+        }
+
+        IEnumerator PopBanner(string label, bool win)
         {
             bannerText.text = label;
+            SetBannerArt(win);
+            SetResultDim(0f);
             bannerGroup.alpha = 0f;
             banner.localScale = Vector3.one * 0.4f;
             banner.gameObject.SetActive(true);
@@ -261,6 +283,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 float scale = Mathf.Lerp(0.4f, 1f, UiTween.EaseOutBack(t));
                 banner.localScale = new Vector3(scale, scale, 1f);
                 bannerGroup.alpha = Mathf.Clamp01(t * 3f);
+                SetResultDim(ResultDimAlpha * Mathf.Clamp01(t * 2f)); // 배너가 뜨는 같은 0.4초 안에 어두워진다.
             });
         }
 
@@ -411,6 +434,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetShake(Vector2.zero);
             blueFill.color = Color.white;
             string label;
+            SetBannerArt(grade == OutcomeGrade.GreatSuccess || grade == OutcomeGrade.Success);
+            SetResultDim(ResultDimAlpha);
             switch (grade)
             {
                 case OutcomeGrade.GreatSuccess:

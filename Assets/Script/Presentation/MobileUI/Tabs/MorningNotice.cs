@@ -3,34 +3,24 @@ using System.Collections.Generic;
 using System.Text;
 using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
+using UnityEngine;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업들의 문구. 순수 C#이다.
-    /// 던전 공략 결과(등급만) → 습격(습격이 있던 날만: 방어 실패 + 창고·매대 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만) → 오늘의 시세.
+    /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업들의 문구. 순수 C#에 가깝다(색 문자열용 ColorUtility만 UnityEngine).
+    /// 습격(습격이 있던 날만: 방어 실패 + 창고·매대 손실, 손상되면 수리비) → 오늘의 소문(새 소문이 있을 때만) → 오늘의 시세.
     /// 가운데 정렬·큰 글씨는 TMP 리치 텍스트 태그로 한다(팝업 본문 기본 정렬은 왼쪽 위).
     /// </summary>
     public static class MorningNotice
     {
-        public const string GradeTitle = "던전 공략";
         public const string RaidTitle = "습격";
         public const string RumourTitle = "오늘의 소문";
         public const string QuoteTitle = "오늘의 시세";
 
-        public static string GradeLabel(OutcomeGrade grade)
-        {
-            switch (grade)
-            {
-                case OutcomeGrade.GreatSuccess: return "대성공";
-                case OutcomeGrade.Success: return "성공";
-                default: return "실패";
-            }
-        }
-
-        /// <summary>던전 공략 결과: 등급 한 단어만 가운데에 크게.</summary>
-        public static string GradeBody(OutcomeGrade grade) =>
-            "<align=center><size=160%><b>" + GradeLabel(grade) + "</b></size></align>";
+        // 시세 등락 색(상승 빨강 · 하락 초록, 한국 증시 관례 — UiColors). 줄마다 변환하지 않게 한 번만 만든다.
+        static readonly string RiseHex = ColorUtility.ToHtmlStringRGB(UiColors.Rise);
+        static readonly string FallHex = ColorUtility.ToHtmlStringRGB(UiColors.Fall);
 
         /// <summary>
         /// 습격 문구. 습격이 없었으면 한 줄. 있었으면 "방어 실패" + 잃은 개수와 품목별 수량,
@@ -68,6 +58,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         /// <summary>
         /// 오늘의 시세 팝업 본문: 품목당 한 줄 "이름  120 G ▲5" / "▼3" / 등락이 없으면 "-". 재료와 완제품 사이는 한 줄 비운다.
+        /// 등락 부분만 TMP 리치 텍스트 색으로 칠한다(▲ 빨강, ▼ 초록, "-"은 기본색).
         /// 행이 없으면 null(팝업을 건너뛴다).
         /// </summary>
         public static string QuoteBody(QuoteBoard quote, Func<ItemId, string> nameOf)
@@ -80,7 +71,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (sb.Length > 0) sb.Append(lastMaterial != row.IsMaterial ? "\n\n" : "\n");
                 lastMaterial = row.IsMaterial;
                 string name = nameOf != null ? nameOf(row.Item) : row.Item.ToString();
-                string change = row.Delta > 0 ? "▲" + row.Delta : row.Delta < 0 ? "▼" + -row.Delta : "-";
+                string change = row.Delta > 0 ? $"<color=#{RiseHex}>▲{row.Delta}</color>"
+                    : row.Delta < 0 ? $"<color=#{FallHex}>▼{-row.Delta}</color>"
+                    : "-";
                 sb.Append(name).Append("  ").Append(UiText.Gold(row.Price).Replace("G", " G")).Append(' ').Append(change);
             }
             return sb.ToString();

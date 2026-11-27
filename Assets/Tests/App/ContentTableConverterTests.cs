@@ -159,9 +159,9 @@ namespace InfiniteSupplyDungeon.Tests.App
         }
 
         [Test]
-        public void RumourText_KeepsPlaceholders()
+        public void WelcomeRumour_KeepsTextVerbatim()
         {
-            Assert.IsTrue(specs.Rumours.Single(x => x.Id == "RUM-000").Text.Contains("{마을 이름}"));
+            Assert.AreEqual("\"이름 없는 어느 한 마을에 잡화점을 열었습니다.\"", specs.Rumours.Single(x => x.Id == "RUM-000").Text);
         }
 
         [Test]
