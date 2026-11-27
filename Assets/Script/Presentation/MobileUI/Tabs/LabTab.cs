@@ -58,13 +58,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override LayerActor[] IllustrationActors => NpcActors;
 
-        // 자리값은 디자이너 예시(MerchantGuild_예시.png)에서 잰 값이다. 배경은 화면 폭의 1.4배(예시와 같은 틀)이고 거의 맨 위를 보인다.
+        // 자리값은 디자이너 예시(MerchantGuild_예시.png)에서 잰 값이다. 배경은 화면 폭의 1.4배(예시와 같은 틀)이고 윗부분을 보인다.
+        // stageFocusY 0.85: 배경 윗변이 상단 바 뒤로 ~70 올라가 바 프레임 아래쪽 투명 줄(8px)을 덮는다(정보 탭과 같은 정도). 0.99면 그 줄로 바탕색이 비쳤다.
         // 1 = 천장 불빛(배경 맨 위에 붙임, 스크린 혼합), 2 = NPC(발밑 가운데).
+        // NPC y 0.374: 배경이 올라간 만큼(아트 높이의 ~6.4%) 내려 화면상 위치를 예전 그대로 둔다. 잘린 몸통 아래 끝이 창 바닥 아래에 있어야 HiddenBottomGuard가 어느 화면에서도 가린다.
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
-            new LayerAdjust { coverStage = true, stageFocusY = 0.99f, scale = 1.4f },
+            new LayerAdjust { coverStage = true, stageFocusY = 0.85f, scale = 1.4f },
             new LayerAdjust { onStage = true, stagePos = new Vector2(0.5f, 1f), stagePivot = new Vector2(0.5f, 1f), screenBlend = true },
-            new LayerAdjust { onStage = true, stagePos = new Vector2(0.508f, 0.438f), stagePivot = new Vector2(0.5f, 0f) },
+            new LayerAdjust { onStage = true, stagePos = new Vector2(0.508f, 0.374f), stagePivot = new Vector2(0.5f, 0f) },
         };
 
         void Awake() => Wire();
