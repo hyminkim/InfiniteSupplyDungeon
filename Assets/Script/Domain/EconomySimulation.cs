@@ -469,12 +469,13 @@ namespace InfiniteSupplyDungeon.Domain
 
             // ⑩ 원정 진격: 장비·보유 식량·보유 포션으로 시뮬레이션한다. 이 밤의 첫 난수는 전투 노이즈 ε다(CombatNoise가 0이어도 항상 뽑는다).
             double eps = (2 * rng.NextDouble() - 1) * p.CombatNoise;
+            // 마지막 턴 탈진 유예는 1일 차(기준선)만, 2일 차부터는 명세 §5.8 원문대로.
             var expedition = ExpeditionSimulator.SimulateFromEquipment(p, dangerBefore, populationBefore,
                 Adventurers.EquippedWeapons, Adventurers.EquippedArmors, Adventurers.HeldRations, Adventurers.HeldPotion, Effects.Fatigue(),
                 ResearchModel.AtkPerSword(Research.LevelOf(ResearchId.Weapon), p),
                 ResearchModel.DefPerArmor(Research.LevelOf(ResearchId.Armor), p),
                 ResearchModel.PotionHeal(Research.LevelOf(ResearchId.Potion), p),
-                eps);
+                eps, lastTurnGrace: dayDone == 1);
             Adventurers.UsePotions(expedition.PotionsUsed);
             // 식량은 인구 1명당 1개씩 소모된다(충족률은 시뮬레이터가 보유량 / N으로 1에서 자른다). 모자라면 있는 만큼만 쓴다.
             Adventurers.UseRations(Math.Min(Adventurers.HeldRations, EngineMath.PopulationFloor(populationBefore)));

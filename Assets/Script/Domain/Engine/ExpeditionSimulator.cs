@@ -92,10 +92,11 @@ namespace InfiniteSupplyDungeon.Domain
         /// population: N(내부에서 ⌊N⌋), atkTotal/defTotal: 총 공격력·방어력, foodRatio: 식량 충족률 = 구매한 식량 / N (0..1로 자름),
         /// heldPotion: 출발 시 보유 포션, eFatigue: 원정 피로도 효과 배율(<see cref="IEffectModifiers.Fatigue"/>),
         /// potionHeal: 포션 1병당 회복량(R&amp;D 포션 품질 연구 반영값; 생략하면 <c>p.PotionHeal</c>),
-        /// noise: 전투 노이즈 ε(피로도와 목표 심도에 (1 + ε)를 곱한다, 생략하면 0).
+        /// noise: 전투 노이즈 ε(피로도와 목표 심도에 (1 + ε)를 곱한다, 생략하면 0),
+        /// lastTurnGrace: true면 마지막 턴 소모는 탈진 판정에서 제외(1일 차 기준선용), false면 명세 원문대로 마지막 턴도 S ≤ 0이면 실패.
         /// </summary>
         public static ExpeditionResult Simulate(SimulationParameters p, double danger, double population, double atkTotal, double defTotal,
-            double foodRatio, int heldPotion, double eFatigue = 1.0, int? potionHeal = null, double noise = 0)
+            double foodRatio, int heldPotion, double eFatigue = 1.0, int? potionHeal = null, double noise = 0, bool lastTurnGrace = true)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
             int heal = potionHeal ?? p.PotionHeal;
@@ -143,10 +144,11 @@ namespace InfiniteSupplyDungeon.Domain
                 // 4) 기력 소모 → 탈진이면 실패.
                 s -= v * drainRatio + c;
                 log.Add(new ExpeditionTurn(turn, Math.Max(0, s), Math.Min(x, target), potionThisTurn));
-                // 판단: 마지막 턴(T_max)의 소모는 탈진 판정에 쓰지 않는다. 이 해석이어야 명세 §5.8의
-                // "1일 차 기준선(장비·포션 완비) = 목표 직전 성공"이 성립한다(엄격히 보면 S = -11.8로 실패).
-                // 되돌리려면 이 조건에서 `turn < p.MaxTurns`만 지운다.
-                if (s <= 0 && turn < p.MaxTurns)
+                // 판단: 마지막 턴(T_max)의 소모를 탈진 판정에서 빼는 유예는 lastTurnGrace일 때만 적용한다. 호출자가 1일 차에만 켠다 —
+                // 원래 명세 §5.8의 "1일 차 기준선(장비·포션 완비) = 목표 직전 성공"을 맞추려고 둔 유예다(구 수치에서는 엄격히 보면 S = -11.8로 실패).
+                // 경제 개편 수치에서는 포션 20개 기준선이 유예 없이도 S ≈ 331로 성공한다; 유예는 포션이 적은 1일 차를 봐주는 역할만 남았다.
+                // 2일 차부터는 명세 원문대로 마지막 턴도 S ≤ 0이면 실패다.
+                if (s <= 0 && (!lastTurnGrace || turn < p.MaxTurns))
                     return new ExpeditionResult(OutcomeGrade.Fail, x, target, Math.Min(1.0, x / target), turn, potionsUsed, 0, sMax, s0, log.AsReadOnly(), noise);
             }
 
@@ -161,11 +163,11 @@ namespace InfiniteSupplyDungeon.Domain
         /// </summary>
         public static ExpeditionResult SimulateFromEquipment(SimulationParameters p, double danger, double population, int equippedWeapon,
             int equippedArmor, int foodBought, int heldPotion, double eFatigue = 1.0,
-            double? atkPerSword = null, double? defPerArmor = null, int? potionHeal = null, double noise = 0)
+            double? atkPerSword = null, double? defPerArmor = null, int? potionHeal = null, double noise = 0, bool lastTurnGrace = true)
         {
             int n = EngineMath.PopulationFloor(population);
             return Simulate(p, danger, population, equippedWeapon * (atkPerSword ?? p.AtkPerSword), equippedArmor * (defPerArmor ?? p.DefPerArmor),
-                Math.Min(1.0, (double)Math.Max(0, foodBought) / n), heldPotion, eFatigue, potionHeal, noise);
+                Math.Min(1.0, (double)Math.Max(0, foodBought) / n), heldPotion, eFatigue, potionHeal, noise, lastTurnGrace);
         }
     }
 }

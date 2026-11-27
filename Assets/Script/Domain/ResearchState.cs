@@ -38,6 +38,11 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>선물 거래 해금 여부(RND-007 완료).</summary>
         public bool IsFuturesUnlocked => LevelOf(ResearchId.FuturesUnlock) >= 1;
 
+#if UNITY_EDITOR
+        /// <summary>에디터 전용(ISD/Dev 토글): 연구 레벨을 바로 정한다.</summary>
+        public void DevSetLevel(ResearchId id, int level) => levels[(int)id] = Math.Max(0, Math.Min(MaxLevel, level));
+#endif
+
         /// <summary>레벨을 1 올린다. 조건 검사는 호출자(<see cref="EconomySimulation"/>)가 이미 했다고 본다.</summary>
         internal void Advance(ResearchId id)
         {

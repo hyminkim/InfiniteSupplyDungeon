@@ -292,7 +292,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 float fill = draft.WarehouseCapacity > 0 ? draft.WarehouseUsedAfter / (float)draft.WarehouseCapacity : 0f;
                 summary.SetLeft("총 매입 비용", UiText.Gold(draft.TotalCost), true);
-                summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "구매 후 창고 사용량",
+                summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "구매 후 창고",
                     draft.WarehouseUsedAfter + " / " + draft.WarehouseCapacity, fill, fill >= 0.9f);
                 summary.SetCta("매입 확정 →");
                 summary.SetCtaInteractable(draft.CanConfirm.Ok);

@@ -296,6 +296,13 @@ namespace InfiniteSupplyDungeon.Session
             return Succeed();
         }
 
+#if UNITY_EDITOR
+        /// <summary>에디터 전용: 창고 손상 강제. 기록(ActionApplied)에 남지 않는다.</summary>
+        public void DevSetWarehouseDamaged(bool damaged) { sim.Shop.DevSetWarehouseDamaged(damaged); ClampDrafts(); Changed?.Invoke(); }
+        /// <summary>에디터 전용: 선물 거래 해금 강제. 기록에 남지 않는다.</summary>
+        public void DevSetFuturesUnlocked(bool unlocked) { sim.Research.DevSetLevel(ResearchId.FuturesUnlock, unlocked ? 1 : 0); ClampDrafts(); Changed?.Invoke(); }
+#endif
+
         /// <summary>연구 가능 여부(ShopOps 단계에서만; 그 밖에는 WrongStage). 사유는 도메인의 거절 사유 그대로다.</summary>
         public CommandResult CanResearch(ResearchId id)
         {

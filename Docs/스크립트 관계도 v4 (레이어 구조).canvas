@@ -190,7 +190,7 @@
     {
       "id": "s_inforule",
       "type": "text",
-      "text": "**정보 규칙 (기획서 §4.2-5, §6.1)**\n일반 스냅샷 타입에는 위험도·인구·길드 재고/쿼터·사건 ID·소문↔사건 연결 같은 원인 수치 멤버가 **하나도 없어야 한다**. `InformationRuleTests`가 리플렉션으로 지킨다(DebugSnapshot만 예외). 스냅샷은 불변이라 `SnapshotImmutabilityTests`가 따로 지킨다.",
+      "text": "**정보 규칙 (기획서 §4.2-5, §6.1)**\n일반 스냅샷 타입에는 위험도·인구·길드 재고·사건 ID·소문↔사건 연결 같은 원인 수치 멤버가 **하나도 없어야 한다**. `InformationRuleTests`가 리플렉션으로 지킨다(DebugSnapshot만 예외). 스냅샷은 불변이라 `SnapshotImmutabilityTests`가 따로 지킨다.",
       "x": 950,
       "y": 2136,
       "width": 900,
@@ -305,7 +305,7 @@
       "x": 950,
       "y": 3398,
       "width": 900,
-      "height": 988,
+      "height": 1172,
       "color": "4",
       "text": "계산 모델 (정적 순수 클래스, 서로를 모른다) · Engine/"
     },
@@ -614,7 +614,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_guild",
       "type": "text",
-      "text": "**GuildState**\n`Domain/GuildState.cs`\n상인 길드(옛 경쟁 상점 자리): 금고·완제품 재고·원재료 재고·미매입 이월·쿼터율. 가격 순응자라 시세를 정하지 않는다. **플레이어에게 비공개** — 스냅샷으로 내보내지 않는다.",
+      "text": "**GuildState**\n`Domain/GuildState.cs`\n상인 길드(옛 경쟁 상점 자리): 금고·완제품 재고·원재료 재고·미매입 이월. 가격 순응자라 시세를 정하지 않는다. **플레이어에게 비공개** — 스냅샷으로 내보내지 않는다.",
       "x": 490,
       "y": 3662,
       "width": 420,
@@ -634,7 +634,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_mining",
       "type": "text",
-      "text": "**MiningModel** ①\n`Domain/Engine/MiningModel.cs`\n채굴 입고(§5.1): `Supply_value = α·D·M_result`, 품목별 수량, 이월 합산, 길드 쿼터 분리. 훅 E^mine·E^quota. D는 갱신 전 D_t.",
+      "text": "**MiningModel** ①\n`Domain/Engine/MiningModel.cs`\n채굴 입고(§5.1): `Supply_value = α·D`, 품목별 수량, 이월(길드가 어제 못 산 원재료) 합산, 전량이 시장 물량(쿼터 폐지). 훅 E^mine. D는 갱신 전 D_t.",
       "x": 970,
       "y": 3450,
       "width": 420,
@@ -654,7 +654,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_guildbuy",
       "type": "text",
-      "text": "**GuildPurchaseModel** ③\n`Domain/Engine/GuildPurchaseModel.cs`\n길드 쿼터 매입·마석 납품·미매입 이월(§5.3). 가중치 = 전일 완제품 소화율(하한 있음), 마석 w=1. 예산은 ③ 시작 시 길드 금고만.",
+      "text": "**GuildPurchaseModel** ③\n`Domain/Engine/GuildPurchaseModel.cs`\n길드 원재료 매입·마석 납품·미매입 이월(§5.3). 영업(⑦) 뒤 플레이어가 사고 남은 시장 물량을 산다. 가중치 = 전일 완제품 소화율(하한 있음), 마석 w=1. 예산은 호출 시점 길드 금고 − 예치금.",
       "x": 970,
       "y": 3634,
       "width": 420,
@@ -672,9 +672,19 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
       "color": "4"
     },
     {
+      "id": "d_sdprice",
+      "type": "text",
+      "text": "**SupplyDemandPriceModel** ④-2\n`Domain/Engine/SupplyDemandPriceModel.cs`\n수급 시세 보정(경제 개편): ZOPA 시세 위에 `clamp((K·D/S)^지수, min, max)`를 곱한다. 완제품은 D=오늘 수요·S=길드 재고+시장 원재료로 만들 양, 원재료는 환산 수요 대 시장 물량. 마석은 보정하지 않는다. 1일 차는 보정 없음.",
+      "x": 970,
+      "y": 4370,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
       "id": "d_effects",
       "type": "text",
-      "text": "**IEffectModifiers** (+`NoEffects`)\n`Domain/Engine/IEffectModifiers.cs`\n사건 효과 배율 E의 읽기 창구(§5.12): `Mining` `QuotaRatio` `Break` `Fatigue` `Inflow` 5개. 효과가 없으면 전부 1.0. 나머지 4종 E는 모델의 선택 인자(고정 1.0).",
+      "text": "**IEffectModifiers** (+`NoEffects`)\n`Domain/Engine/IEffectModifiers.cs`\n사건 효과 배율 E의 읽기 창구(§5.12): `Mining` `GuildOutput` `Break` `Fatigue` `Inflow` 5개. 효과가 없으면 전부 1.0. 나머지 4종 E는 모델의 선택 인자(고정 1.0).",
       "x": 970,
       "y": 3818,
       "width": 420,
@@ -684,7 +694,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_market",
       "type": "text",
-      "text": "**MarketClearing** ⑦\n`Domain/Engine/MarketClearing.cs`\n모험가 구매·판매 정산(§5.6): 수요 → 예산 제약 가중 충족 → 플레이어 매대와 길드 재고가 한 시장에서 비례 소화. 결과 `MarketClearingResult`(ProductCR 포함).",
+      "text": "**MarketClearing** ⑦\n`Domain/Engine/MarketClearing.cs`\n모험가 구매·판매 정산(§5.6): 수요 → 예산 제약 가중 충족 → 플레이어 매대와 길드 재고가 한 시장에서 소화되되 플레이어 재고부터 팔린다. 식량 수요 = N×비축일수 − 보유. 결과 `MarketClearingResult`(ProductCR 포함).",
       "x": 1410,
       "y": 3818,
       "width": 420,
@@ -694,7 +704,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_gcraft",
       "type": "text",
-      "text": "**GuildCrafting** ⑧\n`Domain/Engine/GuildCrafting.cs`\n길드 가공(§5.7-1): 쿼터로 산 원재료(마석 제외)를 당일 전량 배치 가공. 산출은 E^inflow 곱 후 내림. 용량 한도 없음.",
+      "text": "**GuildCrafting** ⑧\n`Domain/Engine/GuildCrafting.cs`\n길드 가공: 목표 재고(수요 × GuildStockRatio × E^output)까지만 배치 가공하고 남은 원재료는 폐기. 산출은 E^inflow 곱 후 내림. 용량 한도 없음.",
       "x": 970,
       "y": 4002,
       "width": 420,
@@ -704,7 +714,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_exped",
       "type": "text",
-      "text": "**ExpeditionSimulator** ⑩\n`Domain/Engine/ExpeditionSimulator.cs`\n야간 원정 진격(§5.8): 기력·포션·심도의 턴제 시뮬레이션, 난수 없음. 등급(대성공/성공/실패)과 진격률 p. 훅 E^fatigue. 마지막 턴 소모는 탈진 판정에서 제외(판단, Q20).",
+      "text": "**ExpeditionSimulator** ⑩\n`Domain/Engine/ExpeditionSimulator.cs`\n야간 원정 진격(§5.8): 기력·포션·심도의 턴제 시뮬레이션, 난수 없음(전투 노이즈 ε는 호출자가 뽑아 넘긴다). 등급(대성공/성공/실패)과 진격률 p. 훅 E^fatigue. 마지막 턴 소모는 탈진 판정에서 제외(판단, Q20).",
       "x": 1410,
       "y": 4002,
       "width": 420,

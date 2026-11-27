@@ -220,6 +220,9 @@ namespace InfiniteSupplyDungeon.Session
                 sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday, futures);
         }
 
+        // 성공인데 게이지가 텅 비어 보이면 "기력이 다 닳았는데 이겼다"로 읽힌다. 연출 전용 값.
+        const float SuccessMinBlue = 0.04f;
+
         // 턴 기록(ExpeditionResult.TurnLog)을 연출용 0..1 게이지 값으로 바꾼다. 연출 전용이라 float로 충분하다.
         NightReport BuildNightReport(NightResult result)
         {
@@ -228,6 +231,11 @@ namespace InfiniteSupplyDungeon.Session
             {
                 foreach (var t in result.TurnLog)
                     views.Add(new CombatTurnView(t.Turn, Ratio01(t.Stamina, result.MaxStamina), Ratio01(t.Depth, result.TargetDepth), t.PotionUsed));
+            }
+            if (result.Grade == OutcomeGrade.Success && views.Count > 0 && views[views.Count - 1].Blue < SuccessMinBlue)
+            {
+                var last = views[views.Count - 1];
+                views[views.Count - 1] = new CombatTurnView(last.Turn, SuccessMinBlue, last.Advance, last.PotionUsed);
             }
             return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), views.AsReadOnly());
         }

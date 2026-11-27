@@ -47,6 +47,31 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
+        public void LastTurnGrace_Off_FailsWhenStaminaHitsZeroOnLastTurn()
+        {
+            // 포션 7개: 유예가 있으면 20턴째 소모로 S가 0 이하가 돼도 성공, 없으면(2일 차부터) 명세 원문대로 마지막 턴에서 실패.
+            var grace = Baseline(7);
+            Assert.AreEqual(OutcomeGrade.Success, grace.Grade);
+            Assert.AreEqual(0.0, grace.FinalStamina, "유예 기준: 마지막 턴 소모로 기력이 바닥난 성공");
+
+            var strict = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 1.0, heldPotion: 7, lastTurnGrace: false);
+            Assert.AreEqual(OutcomeGrade.Fail, strict.Grade);
+            Assert.AreEqual(P.MaxTurns, strict.Turns);
+        }
+
+        [Test]
+        public void LastTurnGrace_DoesNotChangeOutcomeWhenStaminaStaysPositive()
+        {
+            var grace = Baseline(20);
+            Assert.Greater(grace.FinalStamina, 0, "전제: 포션 20개 기준선은 마지막 턴 뒤에도 기력이 남는다");
+
+            var strict = ExpeditionSimulator.Simulate(P, 250, 20, atkTotal: 200, defTotal: 300, foodRatio: 1.0, heldPotion: 20, lastTurnGrace: false);
+            Assert.AreEqual(grace.Grade, strict.Grade);
+            Assert.AreEqual(grace.Turns, strict.Turns);
+            Assert.AreEqual(grace.Depth, strict.Depth, 1e-9);
+        }
+
+        [Test]
         public void PotionsDelayExhaustion()
         {
             Assert.Greater(Baseline(20).Turns, Baseline(0).Turns);

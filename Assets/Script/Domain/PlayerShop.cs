@@ -56,6 +56,10 @@ namespace InfiniteSupplyDungeon.Domain
         public int WarehouseLevel { get; private set; } = 1;
         /// <summary>IsWarehouseDamaged(§4.3.1). 습격 시 참, <see cref="Repair"/>로 해제.</summary>
         public bool WarehouseDamaged { get; private set; }
+#if UNITY_EDITOR
+        /// <summary>에디터 전용(ISD/Dev 토글): 습격 없이 창고 손상 상태를 켜고 끈다.</summary>
+        public void DevSetWarehouseDamaged(bool damaged) => WarehouseDamaged = damaged;
+#endif
 
         public PlayerShop(SimulationParameters parameters, RecipeBook recipes = null)
             : this(parameters, parameters.InitialPlayerGold, parameters.InitialCapCraft,
