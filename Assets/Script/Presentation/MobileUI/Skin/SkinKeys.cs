@@ -98,6 +98,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustWorkshopBack = "illust_workshop_back";
         public const string IllustWorkshopMid = "illust_workshop_mid";
         public const string IllustWorkshopFore = "illust_workshop_fore";
+        /// <summary>공방 배경(램프 깜빡임 12프레임 루프, 원본 Forge_Workshop_Lamp_Flicker_v001.gif).</summary>
+        public static readonly string[] IllustWorkshopLamp =
+        {
+            "illust_workshop_lamp_1", "illust_workshop_lamp_2", "illust_workshop_lamp_3", "illust_workshop_lamp_4",
+            "illust_workshop_lamp_5", "illust_workshop_lamp_6", "illust_workshop_lamp_7", "illust_workshop_lamp_8",
+            "illust_workshop_lamp_9", "illust_workshop_lamp_10", "illust_workshop_lamp_11", "illust_workshop_lamp_12",
+        };
         public const string IllustRumourBack = "illust_rumour_back";
         public const string IllustRumourMid = "illust_rumour_mid";
         public const string IllustRumourFore = "illust_rumour_fore";
@@ -105,6 +112,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
         public const string IllustBoardScene = "illust_board_scene";
+        /// <summary>오늘의 시세 배경(상점)과 그 위에 겹치는 점원 레이어. 두 장은 같은 크기(1080x605)라 그대로 포개진다.</summary>
+        public const string IllustMarketBack = "illust_market_back";
+        public const string IllustMarketClerk = "illust_market_clerk";
+        /// <summary>영업 화면: 배경(가게 앞)과 그 위에 겹치는 점원 레이어(같은 2:3 비율이라 그대로 포개진다), 줄 서는 손님 뒷모습 6종(무작위).</summary>
+        public const string IllustSaleBack = "illust_sale_back";
+        public const string IllustSaleClerk = "illust_sale_clerk";
+        public static readonly string[] IllustSaleCustomers =
+        {
+            "illust_sale_customer_1", "illust_sale_customer_2", "illust_sale_customer_3",
+            "illust_sale_customer_4", "illust_sale_customer_5", "illust_sale_customer_6",
+        };
 
         // 공식 아트 v2 (정보 / 거래 / 매대 / 창고). 포즈는 _a_1, 프레임은 _1.._n (Assets/Art/Final/README.md).
         public const string IllustInfoBack = "illust_info_back";
@@ -122,6 +140,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         };
 
         // 밤 전투
+        /// <summary>전투 화면 기본 그림. 시작부터 결과(대성공·성공·실패)까지 바뀌지 않는다.</summary>
+        public const string CombatMain = "Battle_Main_Sample";
+        public const string CutinAdventurer = "Cutin_01";
+        public const string CutinMonster = "Cutin_02";
+        public const string CutinBorder = "ui_cutin_border";
         public const string CombatStandoff = "combat_standoff";
         public const string CombatFight = "combat_fight";
         public const string CombatWin = "combat_win";
