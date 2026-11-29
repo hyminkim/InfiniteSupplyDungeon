@@ -279,7 +279,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var card = cards[i];
 
                 card.Configure(SkinKeys.Tile(material), NameOf(items, material));
-                card.SetInfoLines("시장가", UiText.Gold(line.Price), "남은 물량", line.AvailableToBuy.ToString());
+                card.SetInfoLines("시세", UiText.Gold(line.Price), "남은 물량", line.AvailableToBuy.ToString());
                 card.SetDelta(row.Delta);
                 card.HideMiddle();
                 card.SetCaption(line.Confirmed > 0 ? "매입 수량 (확정 " + line.Confirmed + ")" : "매입 수량");

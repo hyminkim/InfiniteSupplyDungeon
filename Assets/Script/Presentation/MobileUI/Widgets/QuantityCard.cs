@@ -109,6 +109,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public void SetDelta(int delta)
         {
             bool none = delta == 0;
+            if (deltaText != null) deltaText.gameObject.SetActive(true);
             if (deltaArrow != null)
             {
                 deltaArrow.gameObject.SetActive(!none);
@@ -121,7 +122,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        /// <summary>가공·진열 카드의 설명 모드. 정보 줄은 숨긴다.</summary>
+        /// <summary>등락 표시(화살표·글자)를 숨긴다. 시세가 아닌 정보 줄(가공)용. 다음 <see cref="SetDelta"/>가 다시 보인다.</summary>
+        public void HideDelta()
+        {
+            if (deltaArrow != null) deltaArrow.gameObject.SetActive(false);
+            if (deltaText != null) deltaText.gameObject.SetActive(false);
+        }
+
+        /// <summary>설명 모드. 정보 줄은 숨긴다.</summary>
         public void SetDescription(string text)
         {
             if (infoGroup != null) infoGroup.SetActive(false);
