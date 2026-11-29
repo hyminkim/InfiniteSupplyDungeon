@@ -9,13 +9,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 {
     /// <summary>
     /// GameSceneBuilder의 6d 부분: 영업 화면(연출), 결산 창, 창고 정리 창.
-    /// 좌표는 여기가 단일 진실이다. 연출 앵커(대기열 맨 앞·카운터)는 배경 그림 안의 정규화 좌표(왼쪽-아래 원점)다.
+    /// 좌표는 여기가 단일 진실이다(영업 화면의 손님 줄 위치·간격은 BusinessScreen 인스펙터 값). 연출 앵커는 배경 그림 안의 정규화 좌표(왼쪽-아래 원점)다.
     /// </summary>
     public static partial class GameSceneBuilder
     {
-        // 배경 그림(941×548) 안의 정규화 좌표(왼쪽-아래 원점). 대기열 맨 앞 손님 머리 꼭대기, 점원 앞 카운터 위.
-        static readonly Vector2 QueueHeadAnchor = new Vector2(0.70f, 0.37f);
-        static readonly Vector2 CounterAnchor = new Vector2(0.42f, 0.25f);
+        // 배경 그림 안의 정규화 좌표(왼쪽-아래 원점). 대기열 앵커·말풍선은 런타임에 BusinessScreen이 맨 앞 손님 머리 위로 옮긴다(초기값일 뿐).
+        static readonly Vector2 QueueHeadAnchor = new Vector2(0.80f, 0.52f);
+        static readonly Vector2 CounterAnchor = new Vector2(0.50f, 0.30f);
 
         // ── 영업 화면 ───────────────────────────────────────────
 
@@ -25,35 +25,43 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(root);
             var screen = root.gameObject.AddComponent<BusinessScreen>();
 
-            // 배경 아래층: 같은 그림을 화면 전체에 어둡게 깔아 두 번째 층 바깥을 메운다.
-            var backdrop = NewRect("Backdrop", root);
-            Stretch(backdrop);
-            backdrop.gameObject.AddComponent<RectMask2D>();
-            var backCover = backdrop.gameObject.AddComponent<CoverImage>();
-            var backArt = NewRect("Art", backdrop);
-            var backImage = AddImage(backArt, "business_bg", false);
-            backImage.preserveAspect = false;
-            backImage.color = new Color(0.32f, 0.3f, 0.3f, 1f);
-            backImage.raycastTarget = true; // 뒤쪽(비활성 화면)이 눌리지 않게 한다.
-            SetRef(backCover, "art", backImage);
-            SetFloat(backCover, "anchorY", 0.5f);
-            SetFloat(backCover, "anchorX", 0.52f);
+            // 장면: 화면 전체를 배경(cover)으로 덮고, 점원(배경과 같은 크기로 포갬)과 손님 자리 4장(맨 앞 → 줄 끝 뒤)을 겹친다.
+            // 배치 규칙은 다른 탭 일러스트와 같은 LayeredIllustration(fitInside, 0번 기본 cover). 조정값·키는 BusinessScreen이 넣는다.
+            var scene = NewRect("Scene", root);
+            Stretch(scene);
+            scene.gameObject.AddComponent<RectMask2D>();
+            var layers = NewRect("Layers", scene);
+            Stretch(layers);
+            var layered = layers.gameObject.AddComponent<LayeredIllustration>();
+            SetBool(layered, "fitInside", true);
+            SetFloat(layered, "topInset", 0f);
+            SetFloat(layered, "maxFitHeight", 0f);
+            var layerKeys = new[]
+            {
+                SkinKeys.IllustSaleBack, SkinKeys.IllustSaleClerk,
+                SkinKeys.IllustSaleCustomers[0], SkinKeys.IllustSaleCustomers[1], SkinKeys.IllustSaleCustomers[2], SkinKeys.IllustSaleCustomers[3],
+            };
+            var layerNames = new[] { "Back", "Clerk", "Customer0", "Customer1", "Customer2", "Customer3" };
+            var layerSkins = new Object[layerKeys.Length];
+            var layerImages = new Image[layerKeys.Length];
+            for (int i = 0; i < layerKeys.Length; i++)
+            {
+                var layerRect = NewRect(layerNames[i], layers);
+                var layerImage = AddImage(layerRect, layerKeys[i], false);
+                layerImage.preserveAspect = false;
+                layerImage.raycastTarget = i == 0; // 배경이 뒤쪽(비활성 화면)이 눌리지 않게 막는다.
+                if (i >= 2) layerImage.color = new Color(1f, 1f, 1f, 0f); // 손님은 연출이 시작될 때 보인다
+                layerSkins[i] = layerRect.GetComponent<SkinImage>();
+                layerImages[i] = layerImage;
+            }
+            SetObjectArray(layered, "layers", layerSkins);
 
-            // 무대: 머리글(위)과 판(아래) 사이 띠. 가로 그림이라 세로 기준 크기를 1500으로 제한해
-            // 점원+카운터(왼쪽)와 손님(오른쪽)이 9:16·9:21·4:5에서 모두 보이게 한다. 가로는 그 둘의 가운데(0.52)를 남긴다.
-            var band = NewRect("Band", root);
-            Stretch(band, 0f, 340f, 0f, 200f);
-            band.gameObject.AddComponent<RectMask2D>();
-            var cover = band.gameObject.AddComponent<CoverImage>();
-            var art = NewRect("Art", band);
-            var artImage = AddImage(art, "business_bg", false);
-            artImage.preserveAspect = false;
-            SetRef(cover, "art", artImage);
-            SetFloat(cover, "anchorY", 0.5f);
-            SetFloat(cover, "anchorX", 0.52f);
-            SetFloat(cover, "maxHeight", 1500f);
+            // 연출 무대: 배경 레이어와 같은 크기·위치를 따라가는 빈 사각형(BusinessScreen이 매 프레임 맞춘다). 손님 레이어보다 뒤에 둬 위에 그려진다.
+            var art = NewRect("Stage", layers);
+            art.anchorMin = art.anchorMax = new Vector2(0.5f, 0.5f);
+            art.sizeDelta = new Vector2(1080f, 1620f);
 
-            // 연출 앵커(크기 0, 그림 RectTransform의 정규화 위치)
+            // 연출 앵커(크기 0, 무대의 정규화 위치)
             var queue = NewRect("QueueAnchor", art);
             queue.anchorMin = queue.anchorMax = QueueHeadAnchor;
             queue.sizeDelta = Vector2.zero;
@@ -66,8 +74,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 말풍선: 대기열 머리 위. 크기는 런타임에 글에 맞춘다.
             var bubble = NewRect("SpeechBubble", art);
             bubble.anchorMin = bubble.anchorMax = QueueHeadAnchor;
-            bubble.pivot = new Vector2(0.8f, 0f); // 손님이 오른쪽 끝이라 풍선은 왼쪽으로 뻗는다
-            bubble.anchoredPosition = new Vector2(0f, 70f);
+            bubble.pivot = new Vector2(0.8f, 0f); // 맨 앞 손님이 오른쪽이라 풍선은 왼쪽으로 뻗는다
+            bubble.anchoredPosition = Vector2.zero; // 위치는 BusinessScreen.bubbleOffset(인스펙터)으로 맞춘다
             bubble.sizeDelta = new Vector2(420f, 110f);
             var bubbleImage = AddImage(bubble, "ui_speech_bubble", true);
             bubbleImage.pixelsPerUnitMultiplier = 0.3f;
@@ -175,6 +183,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 columnRefs[i] = (tile.GetComponent<SkinImage>(), name, count, fill);
             }
 
+            SetRef(screen, "layered", layered);
+            SetRef(screen, "backLayer", layerImages[0]);
+            SetObjectArray(screen, "customerLayers", new Object[] { layerImages[2], layerImages[3], layerImages[4], layerImages[5] });
             Refs(screen,
                 ("subText", subText), ("stage", art), ("queueAnchor", queue), ("counterAnchor", counter),
                 ("bubble", bubble), ("bubbleText", bubbleText), ("bubbleGroup", bubbleGroup),

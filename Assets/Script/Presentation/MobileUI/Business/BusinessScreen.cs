@@ -12,13 +12,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 영업 화면(Business 단계; Settlement 단계에는 결산 창 뒤에서 마지막 모습으로 남는다).
-    /// 배경 위에 손님이 한 명씩 차례로 카운터 앞에 선다. 산 개수마다 말풍선이 하나씩 뜨고(말풍선은 늘 하나뿐 — 앞의 것이 사라진 뒤 다음 것),
+    /// 장면 = 배경(화면 전체 cover) + 점원(배경과 같은 크기로 포갬) + 손님 뒷모습 레이어(<see cref="LayeredIllustration"/>).
+    /// 손님은 가게 앞에서부터 왼쪽 아래로 일정 간격을 두고 3명이 줄을 선다(그림은 6종 중 무작위). 맨 앞 손님이 물건을 사고 나면
+    /// 흐려지며 사라지고, 뒤 손님들이 한 칸씩 앞으로 오며 새 손님이 줄 끝에 나타난다. 줄 위치·간격·크기는 인스펙터(손님 줄)에서 바로 만질 수 있다.
+    /// 물건 하나가 팔릴 때마다 맨 앞 손님이 바뀐다: 말풍선 하나(= 물건 하나)가 손님 한 명이고, 말풍선은 늘 하나뿐이다.
     /// 그때마다 손님 머리 위에 코인, 카운터에 그 제품 아이콘이 뜨며 아래 판매 현황 판의 그 제품이 정확히 1 줄어든다.
     /// 아무것도 안 산 손님은 구경 말풍선 하나만 띄운다(코인·물건·판 변화 없음).
-    /// 전체 길이는 <see cref="BusinessPlan.TotalSeconds"/>(5~10초)이고, 걸어오는 몫(0.6)과 말풍선 몫(0.7)을 같은 비율로 늘여 맞춘다.
+    /// 전체 길이는 <see cref="BusinessPlan.TotalSeconds"/>(5~10초)이고, 말풍선 하나마다 줄 당기기 40% + 말풍선 60%로 나눈다.
     /// 끝나면(또는 건너뛰면 — 판은 곧바로 최종 수량) 0.8초 뒤 <c>session.Continue()</c>로 결산에 넘어간다.
     ///
-    /// 연출 위치(대기열 맨 앞·카운터)는 배경 그림 RectTransform 안의 정규화 앵커라 화면 비율이 달라도 그림을 따라간다.
+    /// 연출 위치(말풍선·코인·물건)는 배경 레이어와 같은 크기·위치로 맞춘 무대 안의 정규화 좌표라 화면 비율이 달라도 그림을 따라간다.
     /// 진열 수량(열 때) = 매대 수량(영업 중엔 이미 판매 반영) + 팔린 수량. 결산 중 정리로 매대가 바뀌어도 판은 그대로다.
     /// </summary>
     public sealed class BusinessScreen : MonoBehaviour
@@ -35,7 +38,43 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("머리글")]
         [SerializeField] TMP_Text subText;
 
-        [Header("무대(배경 그림 RectTransform — 연출 앵커의 부모)")]
+        [Header("장면(배경 + 점원 + 손님 레이어)")]
+        [Tooltip("레이어 순서: 0 배경, 1 점원, 2~5 손님 자리(2 = 맨 앞, 5 = 줄 끝 뒤에서 들어오는 자리).")]
+        [SerializeField] LayeredIllustration layered;
+        [Tooltip("손님 자리 레이어 Image 4장(layered의 2~5번과 같은 오브젝트). 투명도로 보이고 숨긴다.")]
+        [SerializeField] Image[] customerLayers;
+        [Tooltip("배경 레이어 Image(layered의 0번). 연출 무대가 이 크기·위치를 따라간다.")]
+        [SerializeField] Image backLayer;
+        [Tooltip("0 = 배경만 쓴다(점원은 아래 '점원' 값). 배경 coverPivotY 0.7 = 화면이 그림보다 넓을 때 위쪽이 더 보인다. 비어 있으면 코드 기본값(SceneDefault)으로 채운다.")]
+        [SerializeField] LayerAdjust[] sceneAdjust;
+
+        [Header("점원(배경 그림 안의 비율 좌표, 원점 = 좌하단) — 배경에 붙어 움직여 해상도가 바뀌어도 같은 자리")]
+        [Tooltip("점원 그림 가운데가 놓일 배경 위 위치. (0.5, 0.5) + 크기 1 = 배경과 정확히 포개짐.")]
+        [SerializeField] Vector2 clerkPos = new Vector2(0.68f, 0.4f);
+        [Tooltip("점원 크기. 1 = 배경과 같은 크기(원본 그대로 포개짐).")]
+        [SerializeField] float clerkScale = 0.4f;
+
+        [Header("손님 줄(배경 그림 안의 비율 좌표, 원점 = 좌하단)")]
+        [Tooltip("위치 조정용. 켜면 영업 연출을 멈추고 손님 3명을 줄 선 채로 계속 보여 준다(결산으로 안 넘어간다). 끄면 영업을 마치고 결산으로 넘어간다. 플레이 전에 켜 두면 영업 화면에 들어오자마자 멈춘다.")]
+        [SerializeField] bool previewQueue;
+        [Tooltip("맨 앞 손님(가게 앞)의 발밑 가운데 위치. 손님 그림은 아래가 잘린 상반신이라 바닥 근처에 둔다.")]
+        [SerializeField] Vector2 queueFront = new Vector2(0.80f, 0.16f);
+        [Tooltip("한 사람 뒤로 갈 때마다 더하는 위치. 왼쪽 아래 = (-x, -y).")]
+        [SerializeField] Vector2 queueStep = new Vector2(-0.28f, -0.08f);
+        [Tooltip("맨 앞 손님 크기. 1 = 손님 그림 픽셀이 배경 그림 픽셀과 같은 크기.")]
+        [SerializeField] float customerScale = 0.4f;
+        [Tooltip("한 사람 뒤로 갈 때마다 곱하는 크기. 1보다 크면 줄 뒤(화면 앞쪽) 손님이 더 크다.")]
+        [SerializeField] float queueScaleStep = 1.15f;
+        [Tooltip("다 산 손님이 흐려지며 사라지는 동안 미끄러지는 거리(배경 비율). 기본 = 왼쪽으로.")]
+        [SerializeField] Vector2 leaveDrift = new Vector2(-0.15f, 0f);
+        [Tooltip("말풍선·코인 기준점: 맨 앞 손님 그림 윗변 가운데에서 더하는 위치(배경 비율).")]
+        [SerializeField] Vector2 bubbleOffset = new Vector2(0f, -0.03f);
+        [Tooltip("코인이 나타나는 세로 구간(배경 높이 비율, x = 아래, y = 위).")]
+        [SerializeField] Vector2 coinBandY = new Vector2(0.55f, 0.72f);
+        [Tooltip("팔린 물건 아이콘이 나타나는 세로 구간(배경 높이 비율, 카운터 위).")]
+        [SerializeField] Vector2 itemBandY = new Vector2(0.26f, 0.34f);
+
+        [Header("무대(배경 레이어를 따라가는 빈 RectTransform — 연출 앵커의 부모, 손님 레이어보다 위에 그려진다)")]
         [SerializeField] RectTransform stage;
         [SerializeField] RectTransform queueAnchor;
         [SerializeField] RectTransform counterAnchor;
@@ -74,6 +113,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Coroutine finishing;
         readonly List<GameObject> pops = new List<GameObject>();
 
+        // 손님 줄 상태
+        const int QueueSlots = 3; // 줄 서는 손님 수
+        const int CustomerLayerStart = 2; // layered 안에서 손님 레이어가 시작하는 번호
+        readonly List<int> customerLooks = new List<int>(); // 손님 순번 → 그림 번호(SkinKeys.IllustSaleCustomers)
+        int head; // 지금 맨 앞(카운터 앞)에 선 손님 순번
+        int customerTotal;
+        bool queueVisible;
+        float advance; // 0..1: 맨 앞 손님이 떠나고 줄이 한 칸 당겨지는 진행도(0 = 멈춤)
+        LayerAdjust[] runtimeAdjust;
+        bool previewing; // previewQueue가 실제로 적용된 상태
+        bool resumeAfterPreview; // 미리보기를 끄면 영업을 마치고 결산으로 넘어가야 하는가
+        Image clerkImage;
+        readonly LayerAdjust clerkAdjust = new LayerAdjust { onStage = true, stagePivot = new Vector2(0.5f, 0.5f) };
+
         /// <summary>연출이 돌고 있는지(건너뛰기·종료 대기 포함). 검증 코드가 읽는다.</summary>
         public bool IsPlaying => main != null || finishing != null;
         public Button SkipButton => skipButton;
@@ -99,6 +152,53 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void OnDisable() => StopAnimation();
 
+        void Update()
+        {
+            if (previewQueue != previewing) TogglePreview();
+            if (previewing)
+            {
+                head = 0;
+                advance = 0f;
+                queueVisible = true;
+            }
+            if (runtimeAdjust != null) UpdateQueue();
+        }
+
+        // 손님 줄 미리보기: 연출을 멈추고 맨 앞부터 3명을 세워 둔다. 끄면(영업 중이었다면) 최종 수량으로 맞추고 결산으로 넘어간다.
+        void TogglePreview()
+        {
+            previewing = previewQueue;
+            if (previewing)
+            {
+                if (main != null || finishing != null)
+                {
+                    StopAnimation();
+                    resumeAfterPreview = true;
+                }
+                EnsurePreviewQueue();
+                return;
+            }
+            HideQueue();
+            if (!resumeAfterPreview) return;
+            resumeAfterPreview = false;
+            ApplyFinalNumbers();
+            ShowNumbers();
+            if (skipButton != null) skipButton.gameObject.SetActive(false);
+            finishing = StartCoroutine(FinishAfterDelay());
+        }
+
+        void EnsurePreviewQueue()
+        {
+            if (runtimeAdjust == null) SetupScene();
+            if (customerLooks.Count < QueueSlots) StartQueue(Mathf.Max(customerTotal, QueueSlots));
+            customerTotal = Mathf.Max(customerTotal, QueueSlots);
+            head = 0;
+            advance = 0f;
+            queueVisible = true;
+            ApplyCustomerKeys();
+            UpdateQueue();
+        }
+
         // ── 진입 ────────────────────────────────────────────────
 
         /// <summary>Business 단계에 들어올 때 한 번. 연출을 처음부터 시작한다.</summary>
@@ -109,8 +209,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Bind(s, itemTable);
             ReadNumbers();
             ShowNumbers();
+            var plans = BuildPlans();
+            StartQueue(Mathf.Max(1, BusinessPlan.BubbleCount(plans))); // 말풍선 하나(= 팔린 물건 하나)마다 손님 한 명
+            if (previewQueue)
+            {
+                // 위치 조정 미리보기: 연출을 시작하지 않고 줄만 세워 둔다. 끄면 결산으로 넘어간다.
+                previewing = true;
+                resumeAfterPreview = true;
+                if (skipButton != null) skipButton.gameObject.SetActive(false);
+                EnsurePreviewQueue();
+                return;
+            }
             if (skipButton != null) skipButton.gameObject.SetActive(true);
-            main = StartCoroutine(Run());
+            main = StartCoroutine(Run(plans));
         }
 
         /// <summary>Settlement 단계(또는 연출 없이 들어올 때): 연출을 멈추고 마지막 모습으로 둔다.</summary>
@@ -119,6 +230,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Wire();
             StopAnimation();
             Bind(s, itemTable);
+            SetupScene();
+            HideQueue(); // 결산 때는 손님이 다 돌아간 뒤의 가게
             if (openedDay != s.Day) ReadNumbers(); // 영업 연출 없이 결산에 들어온 경우의 안전판
             ApplyFinalNumbers();
             ShowNumbers();
@@ -168,54 +281,60 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // ── 연출 ────────────────────────────────────────────────
 
-        IEnumerator Run()
+        // 오늘의 손님 계획(대사·산 물건). 손님 수는 세션 값이지만, 화면에서는 말풍선 하나(= 물건 하나)마다 손님 한 명이 카운터에 선다.
+        List<CustomerPlan> BuildPlans()
         {
             var report = session.Business;
             int customers = Mathf.Max(1, report != null ? report.CustomerCount : 1);
-
             var rumours = new List<string>();
             var morning = session.Morning;
             if (morning != null && morning.Day == session.Day)
                 foreach (var rumour in morning.Rumours) rumours.Add(rumour.Text);
+            return BusinessPlan.Build(customers, sold, rumours, session.Day);
+        }
 
-            var plans = BusinessPlan.Build(customers, sold, rumours, session.Day);
+        IEnumerator Run(List<CustomerPlan> plans)
+        {
+            // 전체를 5~10초(BusinessPlan.TotalSeconds)에 맞추고, 말풍선 하나마다 [줄 당기기 40% + 말풍선 60%]로 나눈다.
+            int bubbles = Mathf.Max(1, BusinessPlan.BubbleCount(plans));
+            float per = BusinessPlan.TotalSeconds(plans.Count, bubbles) / bubbles;
+            float walk = per * 0.4f;
+            float bubbleSeconds = per * 0.6f;
 
-            // 전체를 5~10초에 맞추려고 걸어오는 몫과 말풍선 몫을 같은 비율로 늘이거나 줄인다.
-            int bubbles = BusinessPlan.BubbleCount(plans);
-            float raw = BusinessPlan.RawSeconds(plans.Count, bubbles);
-            float scale = raw > 0f ? BusinessPlan.TotalSeconds(plans.Count, bubbles) / raw : 1f;
-            float walk = BusinessPlan.SecondsPerCustomer * scale;
-            float bubbleSeconds = BusinessPlan.SecondsPerBubble * scale;
-
-            for (int i = 0; i < plans.Count; i++)
-                yield return Serve(plans[i], walk, bubbleSeconds);
+            // 말풍선 하나 = 손님 한 명. 첫 손님은 이미 줄 맨 앞에 서 있으니 잠깐 쉬고, 그다음부터는 앞 손님이 떠나며 줄이 당겨진다.
+            int step = 0;
+            foreach (var plan in plans)
+            {
+                for (int i = 0; i < plan.Lines.Count; i++, step++)
+                {
+                    if (step == 0) { if (walk > 0f) yield return new WaitForSecondsRealtime(walk); }
+                    else yield return AdvanceQueue(walk);
+                    yield return ServeLine(plan.Lines[i], i < plan.Units.Count ? plan.Units[i] : (ItemId?)null, bubbleSeconds);
+                }
+            }
 
             main = null;
+            StartCoroutine(AdvanceQueue(walk)); // 마지막 손님도 흐려지며 떠난다(결산으로 넘어가기 전 대기와 겹친다)
             finishing = StartCoroutine(FinishAfterDelay());
         }
 
-        IEnumerator Serve(CustomerPlan plan, float walkSeconds, float bubbleSeconds)
+        // 맨 앞 손님 한 명의 말풍선 하나. 산 물건이 있으면 코인·물건 아이콘을 띄우고 판을 1 줄인다.
+        IEnumerator ServeLine(string line, ItemId? product, float bubbleSeconds)
         {
-            if (walkSeconds > 0f) yield return new WaitForSecondsRealtime(walkSeconds);
-
             float fade = Mathf.Min(0.15f, bubbleSeconds * 0.2f);
-            for (int i = 0; i < plan.Lines.Count; i++)
+            ShowBubble(line);
+            StartCoroutine(UiTween.Run(fade, t => bubbleGroup.alpha = t));
+
+            if (product.HasValue)
             {
-                ShowBubble(plan.Lines[i]);
-                StartCoroutine(UiTween.Run(fade, t => bubbleGroup.alpha = t));
-
-                if (i < plan.Units.Count)
-                {
-                    var product = plan.Units[i];
-                    StartCoroutine(PopCoin());
-                    StartCoroutine(PopItem(product));
-                    Reduce(product, 1);
-                }
-
-                yield return new WaitForSecondsRealtime(Mathf.Max(0f, bubbleSeconds - fade));
-                yield return UiTween.Run(fade, t => bubbleGroup.alpha = 1f - t);
-                HideBubble();
+                StartCoroutine(PopCoin());
+                StartCoroutine(PopItem(product.Value));
+                Reduce(product.Value, 1);
             }
+
+            yield return new WaitForSecondsRealtime(Mathf.Max(0f, bubbleSeconds - fade));
+            yield return UiTween.Run(fade, t => bubbleGroup.alpha = 1f - t);
+            HideBubble();
         }
 
         void Reduce(ItemId product, int units)
@@ -291,7 +410,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var group = coin.GetComponent<CanvasGroup>();
             var rect = (RectTransform)coin.transform;
             // 코인은 무대 상단 띠(위 25%) 어딘가에서 나타난다. 위로 300 떠오르면 화면 밖이라 상단 시작일 땐 올라가는 폭을 줄인다.
-            Vector2 start = RandomStagePoint(coin.transform.parent, rect, 12f, 0.59f, 0.77f, new Vector2(0f, 20f));
+            Vector2 start = RandomStagePoint(coin.transform.parent, rect, 12f, coinBandY.x, coinBandY.y, new Vector2(0f, 20f));
             // 풍선처럼 느리게 떠올라(감속) 좌우로 살랑이며, 알파는 내내 일정하게 줄어든다.
             yield return UiTween.Run(1.2f, t =>
             {
@@ -310,8 +429,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var icon = Spawn(itemTemplate, counterAnchor, SkinKeys.Icon(product));
             if (icon == null) yield break;
             var rect = (RectTransform)icon.transform;
-            // 아이템은 무대 하단 띠(아래 25%) 어딘가에서 나타난다.
-            Vector2 start = RandomStagePoint(icon.transform.parent, rect, 0f, 0.03f, 0.25f, Vector2.zero);
+            // 아이템은 카운터 위 띠(itemBandY) 어딘가에서 나타난다.
+            Vector2 start = RandomStagePoint(icon.transform.parent, rect, 0f, itemBandY.x, itemBandY.y, Vector2.zero);
             rect.anchoredPosition = start;
             var group = icon.GetComponent<CanvasGroup>();
 
@@ -385,6 +504,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (main == null || session == null) return; // 이미 끝나 가는 중이거나 연출이 없다.
             StopAnimation();
+            HideQueue();
             ApplyFinalNumbers();
             ShowNumbers();
             if (skipButton != null) skipButton.gameObject.SetActive(false);
@@ -405,11 +525,188 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (finishing != null) StopCoroutine(finishing);
             main = null;
             finishing = null;
-            StopAllCoroutines(); // 걸어 둔 트윈(말풍선·코인·게이지)도 함께 멈춘다.
+            StopAllCoroutines(); // 걸어 둔 트윈(말풍선·코인·게이지·줄 당기기)도 함께 멈춘다.
+            advance = 0f;
             foreach (var pop in pops)
                 if (pop != null) Destroy(pop);
             pops.Clear();
             HideBubble();
+        }
+
+        // ── 장면·손님 줄 ────────────────────────────────────────
+
+        static LayerAdjust[] SceneDefault() => new[] { new LayerAdjust { coverPivotY = 0.7f } };
+
+        LayerAdjust[] SceneAdjust
+        {
+            get
+            {
+                if (sceneAdjust == null || sceneAdjust.Length < 1) sceneAdjust = SceneDefault();
+                return sceneAdjust;
+            }
+        }
+
+        int CustomerLayerCount => customerLayers != null ? Mathf.Min(customerLayers.Length, QueueSlots + 1) : 0;
+
+        // 레이어 조정값을 붙이고 키를 넣는다. 손님 레이어는 배경 아트 위의 한 점(onStage)에 원래 픽셀 비율로 올라간다.
+        void SetupScene()
+        {
+            if (layered == null) return;
+            int count = CustomerLayerCount;
+            if (runtimeAdjust == null || runtimeAdjust.Length != CustomerLayerStart + count)
+            {
+                runtimeAdjust = new LayerAdjust[CustomerLayerStart + count];
+                for (int s = 0; s < count; s++)
+                    runtimeAdjust[CustomerLayerStart + s] = new LayerAdjust { onStage = true, stagePivot = new Vector2(0.5f, 0f) };
+            }
+            runtimeAdjust[0] = SceneAdjust[0];
+            runtimeAdjust[1] = clerkAdjust;
+
+            var keys = new string[CustomerLayerStart + count];
+            keys[0] = SkinKeys.IllustSaleBack;
+            keys[1] = SkinKeys.IllustSaleClerk;
+            for (int s = 0; s < count; s++) keys[CustomerLayerStart + s] = SkinKeys.IllustSaleCustomers[s % SkinKeys.IllustSaleCustomers.Length];
+            layered.SetAdjust(runtimeAdjust);
+            if (!layered.TrySetKeys(keys)) Debug.LogWarning("[BusinessScreen] 영업 화면 일러스트 키가 스킨에 없습니다(illust_sale_*).");
+            UpdateQueue();
+        }
+
+        // 화면의 줄은 늘 꽉 차 있다: 실제로 사는 손님(customers) 뒤에 기다리는 손님을 (줄 길이 - 1)명 더 세운다.
+        // 세션의 손님 수는 1 + N/100이라 보통 1~2명이어서, 그대로면 줄이 비어 보인다. 뒤 손님들은 연출이 끝날 때까지 기다리기만 한다.
+        // 손님마다 그림을 무작위로 정한다. 바로 앞 세 사람과는 겹치지 않게 해서, 한 화면에 보이는 손님(최대 4명)이 모두 다르다.
+        void StartQueue(int customers)
+        {
+            SetupScene();
+            customers += QueueSlots - 1;
+            customerTotal = customers;
+            head = 0;
+            advance = 0f;
+            queueVisible = true;
+            customerLooks.Clear();
+            int looks = SkinKeys.IllustSaleCustomers.Length;
+            var choices = new List<int>(looks);
+            for (int c = 0; c < customers; c++)
+            {
+                choices.Clear();
+                for (int k = 0; k < looks; k++)
+                {
+                    bool recent = false;
+                    for (int back = 1; back <= QueueSlots && c - back >= 0; back++)
+                        if (customerLooks[c - back] == k) recent = true;
+                    if (!recent) choices.Add(k);
+                }
+                customerLooks.Add(choices.Count > 0 ? choices[UnityEngine.Random.Range(0, choices.Count)] : UnityEngine.Random.Range(0, looks));
+            }
+            ApplyCustomerKeys();
+            UpdateQueue();
+        }
+
+        void HideQueue()
+        {
+            queueVisible = false;
+            advance = 0f;
+            UpdateQueue();
+        }
+
+        // 자리 s의 레이어에 손님 (head + s)의 그림을 넣는다.
+        void ApplyCustomerKeys()
+        {
+            if (layered == null) return;
+            for (int s = 0; s < CustomerLayerCount; s++)
+            {
+                int c = head + s;
+                if (c < customerLooks.Count) layered.SetLayerKey(CustomerLayerStart + s, SkinKeys.IllustSaleCustomers[customerLooks[c]]);
+            }
+        }
+
+        // 맨 앞 손님이 흐려지며 떠나고 나머지가 한 칸씩 앞으로 온다. 끝나면 자리별 그림을 한 칸씩 당겨 처음 배치로 되돌린다(겉보기는 그대로).
+        IEnumerator AdvanceQueue(float seconds)
+        {
+            yield return UiTween.Run(Mathf.Max(0.05f, seconds), t =>
+            {
+                advance = t;
+                UpdateQueue();
+            });
+            head++;
+            advance = 0f;
+            ApplyCustomerKeys();
+            UpdateQueue();
+        }
+
+        Vector2 SlotPos(int slot) => queueFront + queueStep * slot;
+        float SlotScale(int slot) => customerScale * Mathf.Pow(queueScaleStep, slot);
+
+        // 자리별 위치·크기·투명도를 지금 상태(head, advance)와 인스펙터 값으로 다시 정한다. 매 프레임 불러도 싸다.
+        void UpdateQueue()
+        {
+            if (runtimeAdjust == null) return;
+            runtimeAdjust[0] = SceneAdjust[0];
+            runtimeAdjust[1] = clerkAdjust;
+            ApplyClerk();
+            float move = Mathf.SmoothStep(0f, 1f, advance);
+            for (int s = 0; s < CustomerLayerCount; s++)
+            {
+                var a = runtimeAdjust[CustomerLayerStart + s];
+                Vector2 pos;
+                float scale, alpha;
+                if (s == 0)
+                {
+                    pos = SlotPos(0) + leaveDrift * advance;
+                    scale = SlotScale(0);
+                    alpha = 1f - advance;
+                }
+                else
+                {
+                    pos = Vector2.Lerp(SlotPos(s), SlotPos(s - 1), move);
+                    scale = Mathf.Lerp(SlotScale(s), SlotScale(s - 1), move);
+                    alpha = s < QueueSlots ? 1f : advance; // 줄 끝 뒤 자리는 줄이 당겨질 때만 나타난다
+                }
+                a.stagePos = pos;
+                a.stagePixelScale = scale;
+                bool exists = queueVisible && head + s < customerTotal;
+                var image = customerLayers[s];
+                if (image != null) image.color = new Color(1f, 1f, 1f, exists ? alpha : 0f);
+            }
+            SyncStage();
+        }
+
+        // 점원은 배경 아트 위의 한 점에 올린다(onStage). 픽셀 배율 = 배경 폭 / 점원 폭 x clerkScale이라 1이면 배경과 같은 크기로 포개진다.
+        void ApplyClerk()
+        {
+            clerkAdjust.stagePos = clerkPos;
+            clerkAdjust.scale = 1f;
+            clerkAdjust.offset = Vector2.zero;
+            float match = 1f;
+            if (clerkImage == null && layered != null)
+            {
+                var found = layered.transform.Find("Clerk"); // 빌더가 만든 점원 레이어 이름
+                if (found != null) clerkImage = found.GetComponent<Image>();
+            }
+            if (clerkImage != null && clerkImage.sprite != null && backLayer != null && backLayer.sprite != null && clerkImage.sprite.rect.width > 0f)
+                match = backLayer.sprite.rect.width / clerkImage.sprite.rect.width;
+            clerkAdjust.stagePixelScale = match * clerkScale;
+        }
+
+        // 연출 무대(말풍선·코인·물건의 부모)를 배경 레이어와 같은 크기·위치로 맞추고, 대기열 앵커를 맨 앞 손님 머리 위에 둔다.
+        void SyncStage()
+        {
+            if (stage != null && backLayer != null)
+            {
+                var back = backLayer.rectTransform;
+                stage.anchorMin = back.anchorMin;
+                stage.anchorMax = back.anchorMax;
+                stage.pivot = back.pivot;
+                stage.sizeDelta = back.sizeDelta;
+                stage.anchoredPosition = back.anchoredPosition;
+            }
+
+            var front = customerLayers != null && customerLayers.Length > 0 ? customerLayers[0] : null;
+            float top = queueFront.y;
+            if (front != null && front.sprite != null && backLayer != null && backLayer.sprite != null && backLayer.sprite.rect.height > 0f)
+                top += front.sprite.rect.height * customerScale / backLayer.sprite.rect.height;
+            var point = new Vector2(queueFront.x + bubbleOffset.x, top + bubbleOffset.y);
+            if (queueAnchor != null) queueAnchor.anchorMin = queueAnchor.anchorMax = point;
+            if (bubble != null) bubble.anchorMin = bubble.anchorMax = point;
         }
     }
 }
