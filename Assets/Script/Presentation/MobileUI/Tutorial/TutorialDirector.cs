@@ -7,7 +7,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 첫 실행 튜토리얼의 상태 머신(<see cref="TutorialScript"/>의 20칸을 차례로 진행). 새 게임 1일차의 첫 ShopOps 바인딩에서
-    /// PlayerPrefs <see cref="TutorialScript.DoneKey"/>가 없을 때만 시작하고, 끝나거나 건너뛰면 키를 기록하고 모든 보류를 푼다.
+    /// 새 게임을 시작할 때마다 나온다(이전에 끝냈거나 건너뛰었어도). 끝나거나 건너뛰면 키를 기록하고 모든 보류를 푼다(키는 기록만 하고 시작 조건으로 쓰지 않는다).
     ///
     /// 화면이 알아서 하는 일(탭 전환·팝업·단계 전이)을 관찰해 단계를 넘긴다: 탭은 <see cref="ShopOpsScreen.TabChanged"/>,
     /// 확인 창은 <see cref="ConfirmPopup.IsOpen"/>, 단계는 세션 Phase를 매 프레임 읽는다.
@@ -94,7 +94,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             decided = true;
             var session = router != null ? router.Session : null;
             if (session == null || session.Day != 1) return;
-            if (PlayerPrefs.HasKey(TutorialScript.DoneKey)) return;
 
             active = true;
             Running = true;
@@ -266,6 +265,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         bool HasUiHole() => targets.Count > 0;
 
+        // 매입/가공 확정 단계에서 확정 버튼이 꺼져 있으면(살 것·가공할 것이 없으면) true. [다음]은 확정 없이 다음 탭으로 넘긴다.
+        bool NothingToConfirm(TutorialTarget target)
+        {
+            SummaryBar summary = null;
+            if (target == TutorialTarget.TradeConfirm) summary = Tab<TradeTab>()?.Summary;
+            else if (target == TutorialTarget.WorkshopConfirm) summary = Tab<WorkshopTab>()?.Summary;
+            else return false;
+            return summary == null || !summary.CtaInteractable;
+        }
+
         /// <summary>[건너뛰기]: 확인 후 튜토리얼을 끝내고 일반 진행으로 돌아간다. 확인 창은 오버레이 뒤에 깔리므로 묻는 동안 오버레이를 잠시 숨긴다.</summary>
         public void Skip()
         {
@@ -322,8 +331,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             bool showNext = step.Advance == TutorialAdvance.Next;
             overlay.SetStep(step, true);
             PushTargets(step);
-            // 눌러야 하는 대상이 없으면(구멍이 없으면) [다음]을 보여 막히지 않게 한다.
-            overlay.SetStep(step, showNext || targets.Count == 0);
+            // 눌러야 하는 대상이 없으면(구멍이 없으면), 또는 확정 버튼이 꺼져 확정할 게 없으면 [다음]을 보여 막히지 않게 한다.
+            overlay.SetStep(step, showNext || targets.Count == 0 || NothingToConfirm(step.Target));
             overlay.SetVisible(true);
         }
 
@@ -410,6 +419,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.TradeConfirm:
                     var confirm = Tab<TradeTab>()?.Summary;
                     Add(list, confirm != null ? confirm.CtaRect : null);
+                    break;
+                case TutorialTarget.WorkshopConfirm:
+                    var craftConfirm = Tab<WorkshopTab>()?.Summary;
+                    Add(list, craftConfirm != null ? craftConfirm.CtaRect : null);
                     break;
                 case TutorialTarget.WorkshopCardList:
                     Add(list, Tab<WorkshopTab>()?.CardListRect);

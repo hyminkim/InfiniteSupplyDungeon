@@ -27,9 +27,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         TradeSummaryLeft,
         /// <summary>거래 탭 요약 줄의 [매입 확정].</summary>
         TradeConfirm,
+
         WorkshopCardList,
         /// <summary>공방 요약 줄의 사용량(게이지) 블록.</summary>
         WorkshopUsage,
+        /// <summary>공방 요약 줄의 [가공 확정].</summary>
+        WorkshopConfirm,
         CounterCardList,
         NavWarehouse,
         WarehouseTable,
@@ -49,7 +52,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         /// <summary>대사창의 [다음] 버튼.</summary>
         Next,
-        /// <summary>구멍 속 대상(내비 칸·영업 개시)을 직접 눌러야 한다. [다음]은 숨긴다.</summary>
+        /// <summary>구멍 속 대상(내비 칸·매입/가공 확정·영업 개시)을 직접 눌러야 한다. [다음]은 숨긴다(확정할 게 없을 때만 보인다).</summary>
         TapTarget,
     }
 

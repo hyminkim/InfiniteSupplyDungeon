@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 첫 실행 튜토리얼 20칸(기획서 §2.2의 18단계; 12단계는 창고 표 설명 12a와 연구소 탭 안내 12b로 나눴고, 2단계 뒤에 길드 게시판 안내 2b를 더했다). 순수 C#이다.
+    /// 첫 실행 튜토리얼 24칸(기획서 §2.2의 18단계; 12단계는 창고 표 설명 12a와 연구소 탭 안내 12b로 나눴고, 2단계 뒤에 길드 게시판 안내 2b를, 5·9단계 뒤에 슬라이더 직접 조작 5b·9b와 가공 확정 9c를, 14단계 앞에 진열 슬라이더 조작 10b를 더했다. 7단계 매입 확정과 9c 가공 확정은 플레이어가 실제로 확정해야 넘어간다). 순수 C#이다.
     /// 화자·대사·하이라이트 대상·진행 방식이 모두 여기 한 곳의 데이터다.
     /// </summary>
     public static class TutorialScript
@@ -15,6 +15,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         const TutorialSpeaker Mer = TutorialSpeaker.MerchantGuildMaster;
         const TutorialSpeaker Lab = TutorialSpeaker.LabChief;
         const TutorialAdvance Tap = TutorialAdvance.TapTarget;
+        // 직접 조작 단계: 카드 목록 전체를 구멍으로 열어 모든 슬라이더를 만질 수 있게 하고, 플레이어가 [다음]으로 넘긴다.
+        // 확정 단계(7·9c)는 확정 버튼만 열어 두고, 확정이 끝나 다음 탭으로 넘어가면 진행한다. 확정할 게 없으면 [다음]이 보인다.
+        const string TrySlider = "직접 슬라이더를 움직여보세요.";
 
         static readonly TutorialStep[] steps =
         {
@@ -34,15 +37,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 TutorialTarget.TradeCardList),
             new TutorialStep(Mer, "슬라이더로 수량을 정해요. [-] [+] 버튼을 누르거나 숫자를 직접 입력해도 돼요.",
                 TutorialTarget.TradeQuantity),
+            // 5b 매입 슬라이더 직접 조작
+            new TutorialStep(Mer, TrySlider,
+                TutorialTarget.TradeCardList),
             new TutorialStep(Mer, "지금 가진 돈과 전체 매입 비용은 여기서 확인하세요.",
                 TutorialTarget.TradeSummaryLeft),
-            new TutorialStep(Mer, "[매입 확정]을 누르면 원재료가 매입돼요.",
-                TutorialTarget.TradeConfirm),
+            new TutorialStep(Mer, "[매입 확정]을 눌러 원재료를 매입해 보세요.",
+                TutorialTarget.TradeConfirm, Tap),
             // 8~9 공방
             new TutorialStep(Mer, "원재료는 공방에서 모험가들이 쓰는 물건으로 가공해야 해요. 가공한 물건은 다음 날 판매할 수 있어요.",
                 TutorialTarget.WorkshopCardList),
             new TutorialStep(Mer, "공방에는 수용량 제한이 있어요. 사용량을 잘 확인하세요.",
                 TutorialTarget.WorkshopUsage),
+            // 9b 가공 슬라이더 직접 조작
+            new TutorialStep(Mer, TrySlider,
+                TutorialTarget.WorkshopCardList),
+            // 9c 가공 확정
+            new TutorialStep(Mer, "[가공 확정]을 눌러 가공해 보세요.",
+                TutorialTarget.WorkshopConfirm, Tap),
             // 10~11 매대
             new TutorialStep(Mer, "물건은 매대에 진열해야 팔려요. 진열하지 않은 물건은 창고로 들어가요.",
                 TutorialTarget.CounterCardList),
@@ -56,6 +68,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 13 연구소
             new TutorialStep(Lab, "여기는 연구소예요. 시설 확장, 물건 품질 향상, 선물 거래를 연구할 수 있어요. 연구에는 마석이 필요하답니다.",
                 TutorialTarget.LabCardList),
+            // 10b 진열 슬라이더 직접 조작(영업 개시 직전)
+            new TutorialStep(Mer, TrySlider,
+                TutorialTarget.CounterCardList),
             // 14 영업 개시
             new TutorialStep(Mer, "준비가 끝났다면 [영업 개시]를 눌러 보세요. 영업을 시작하면 모험가들이 와서 물건을 사 가요.",
                 TutorialTarget.CounterOpen, Tap),
@@ -91,6 +106,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     return ShopTab.Trade;
                 case TutorialTarget.WorkshopCardList:
                 case TutorialTarget.WorkshopUsage:
+                case TutorialTarget.WorkshopConfirm:
                     return ShopTab.Workshop;
                 case TutorialTarget.CounterCardList:
                 case TutorialTarget.NavWarehouse:
@@ -104,7 +120,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        /// <summary>TapTarget 단계에서 플레이어가 눌러야 하는 내비 칸이 여는 탭(내비 칸이 아니면 null).</summary>
+        /// <summary>TapTarget 단계에서 누르면 열리는 탭(내비 칸, 또는 확정을 마치면 화면이 넘겨 주는 다음 탭). 탭과 무관하면 null.</summary>
         public static ShopTab? TapTabOf(TutorialTarget target)
         {
             switch (target)
@@ -112,6 +128,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.NavInfo: return ShopTab.Info;
                 case TutorialTarget.NavWarehouse: return ShopTab.Warehouse;
                 case TutorialTarget.NavLab: return ShopTab.Lab;
+                case TutorialTarget.TradeConfirm: return ShopTab.Workshop; // 매입 확정이 끝나면 거래 탭이 공방으로 보낸다
+                case TutorialTarget.WorkshopConfirm: return ShopTab.Counter; // 가공 확정이 끝나면 공방 탭이 매대로 보낸다
                 default: return null;
             }
         }
