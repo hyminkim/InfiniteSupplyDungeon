@@ -31,20 +31,29 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override string IllustrationKey => SkinKeys.IllustWorkshop;
 
-        public override string[] IllustrationLayerKeys { get; } =
-            new[] { SkinKeys.IllustWorkshopBack, SkinKeys.IllustWorkshopMid, SkinKeys.IllustWorkshopFore };
+        // 공방 배경 한 장(램프 깜빡임 12프레임 루프). 0번 레이어 기본값이라 일러스트 영역 전체를 비율 유지한 채 꽉 덮고(cover, 넘치는 쪽은 잘림) 중앙 피벗이다.
+        public override string[] IllustrationLayerKeys { get; } = new[] { SkinKeys.IllustWorkshopLamp[0] };
 
-        public override float IllustrationFocusY => 0.8f;
+        // 프레임 시간은 원본 GIF 그대로(초).
+        static readonly float[] LampFrameSeconds = { 0.22f, 0.18f, 0.2f, 0.12f, 0.18f, 0.14f, 0.18f, 0.24f, 0.16f, 0.12f, 0.2f, 0.16f };
 
-        // 중·앞 레이어를 좌하단에 붙인다. 두 스프라이트 모두 알파 바운딩 박스가 바닥·왼쪽에 닿아(mid 불투명 행 65..1672 / 1672, fore 39..757 / 757) 아래 여백이 없으므로 contentMin은 두지 않는다.
-        // 정보·거래 캐릭터만큼 크게 보이도록 둘 다 1.6배(작업대는 원래 캐릭터 대비 2.7배 비율 유지 → 4.32).
-        // 그대로 키우면 머리가 상단 바 뒤로 잘리므로 둘을 같이 아래로 내린다 — 다리는 패널 뒤로 가고 작업대가 허리 아래를 가린다.
-        protected override LayerAdjust[] DefaultLayerAdjust() => new[]
+        static readonly LayerActor[] LampActors =
         {
-            new LayerAdjust(),
-            new LayerAdjust { scale = 1.6f, pinBottomLeft = true, offset = new Vector2(0.37f, -0.3f) },
-            new LayerAdjust { scale = 4.32f, scaleX = 20 / 27f, pinBottomLeft = true, offset = new Vector2(0.25f, -0.3f) },
+            new LayerActor
+            {
+                layer = 0,
+                mode = LayerActorMode.Loop,
+                poses = new[] { SkinKeys.IllustWorkshopLamp },
+                frameSeconds = LampFrameSeconds,
+            },
         };
+
+        public override LayerActor[] IllustrationActors => LampActors;
+
+        public override float IllustrationFocusY => 0.5f;
+
+        // 세로 피벗 0.7: 그림을 조금 내려 윗부분(램프)이 상단 바에 덜 가리게 한다.
+        protected override LayerAdjust[] DefaultLayerAdjust() => new[] { new LayerAdjust { coverPivotY = 0.7f } };
 
         void Awake() => Wire();
 
@@ -116,11 +125,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
                 var line = draft.Lines[i];
                 card.Configure(SkinKeys.Tile(line.Product), NameOf(items, line.Product));
-                card.SetDescription(DescriptionOf(items, line.Product));
                 var product = session.Shop.ItemOf(line.Product);
-                // 제품 이름은 카드 제목에 있으므로 첫 줄은 짧게 둔다(긴 이름이 오른쪽 버튼을 침범하지 않게).
-                card.SetMiddle(null, "제품 보유 " + (product.InWarehouse + product.OnCounter) + "개",
-                    NameOf(items, line.Material) + " 보유 " + line.InWarehouse + "개");
+                // 매입·진열과 같은 정보 줄: 재료 보유 + (진열과 같은 자리) 제품 보유 수량.
+                card.SetInfoLines("재료 보유", line.InWarehouse.ToString(), "보유 수량", (product.InWarehouse + product.OnCounter).ToString());
+                card.HideDelta();
+                card.HideMiddle();
                 int queued = line.InWorkshop / line.InputCount; // 이미 확정해 대기열에 든 가공 횟수
                 card.SetCaption(queued > 0 ? "가공 수량 (확정 " + queued + ")" : "가공 수량");
                 card.SetRange(line.InWarehouse / line.InputCount, 1);

@@ -73,11 +73,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public override LayerActor[] IllustrationActors => CatActors;
 
+        public override float IllustrationFocusY => 0.5f;
+
+        // 배경(Warehouse_main_1500, 1500x1042)은 공방과 같이 0번 레이어 기본값: 일러스트 영역 전체(상단 바 포함)를 비율 유지한 채 꽉 덮고(cover, 넘치는 쪽은 잘림) 중앙 피벗이다.
         // 고양이 프레임은 96x96(3배 도트)이고 발밑이 위에서 87px(아래에서 9/96)다. 픽셀 배율 1.04 = 배경 3.125px / 논리 도트 3.
-        // 배경은 정보·거래 탭과 같은 도트 밀도가 되게 화면 폭의 1.4배로 키우고, 고양이가 햇빛 든 바닥에 앉도록 아래쪽을 보인다.
+        // 고양이는 창문 아래 나무 상자 위(아트 좌하단 기준 0.67, 0.43)에 앉고, 배경 배율을 따라 같이 커지고 작아진다. 아트 세로 가운데 근처라 중앙 cover에서 잘리지 않는다.
         protected override LayerAdjust[] DefaultLayerAdjust() => new[]
         {
-            new LayerAdjust { coverStage = true, stageFocusY = 0.2f, scale = 1.4f }, // 0.2: 아이패드처럼 일러스트가 낮아도(보이는 높이 ~230) 고양이가 화면 안에 남는다
+            new LayerAdjust(),
             new LayerAdjust { onStage = true, stagePos = new Vector2(0.67f, 0.43f), stagePivot = new Vector2(0.5f, 9f / 96f), stagePixelScale = 1.04f },
         };
 

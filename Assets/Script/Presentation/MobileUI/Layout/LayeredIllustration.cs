@@ -19,7 +19,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 레이어마다 별도 GameObject(Back/Mid/Fore)라 나중에 Animator나 스프라이트 교체 애니메이션을 붙일 수 있다(<see cref="SetLayerKey"/>).
     /// <see cref="SetAdjust"/>로 레이어별 조정(<see cref="LayerAdjust"/>)을 얹을 수 있다: scale은 맞춰진 크기에 곱하는 균등 배율, scaleX는 가로 추가 배율,
     /// offset은 부모 크기에 대한 비율(화면 비율이 바뀌어도 같은 모양), pinBottomLeft는 앞 2장의 불투명 내용을 영역 왼쪽·아래 변에 붙인다.
-    /// <see cref="LayerAdjust.onStage"/>가 켜진 레이어(0번이 coverStage일 때만)는 뒤 레이어 아트 위의 한 점(stagePos)에 원래 픽셀 비율로 올라간다:
+    /// <see cref="LayerAdjust.onStage"/>가 켜진 레이어(0번이 coverStage이거나 기본 cover일 때)는 뒤 레이어 아트 위의 한 점(stagePos)에 원래 픽셀 비율로 올라간다:
     /// 크기 = 스프라이트 px x (뒤 레이어 표시 폭 / 뒤 스프라이트 폭) x stagePixelScale x scale, 기준점은 stagePivot. 배경을 확대하면 같이 따라가고 도트 비율이 유지된다.
     /// <see cref="LayerAdjust.screenBlend"/>가 켜진 레이어는 screenMaterial(스크린 혼합)로 그린다. 프레임 애니메이션은 <see cref="LayerAnimator"/>가 <see cref="SetLayerKey"/>로 돌린다.
     /// 인스펙터에서 플레이 중에 만지는 값이라 설정돼 있으면 LateUpdate가 매 프레임 다시 배치한다.
@@ -102,11 +102,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             return fitInside && a != null && a.coverStage;
         }
 
-        // 뒤 레이어(coverStage) 아트 위의 한 점에 올려 두는 레이어인가(fitInside 전용, 0번이 coverStage일 때만).
+        // 뒤 레이어 아트 위의 한 점에 올려 두는 레이어인가(fitInside 전용). 0번은 coverStage이거나 기본 cover(영역 전체, 중앙 피벗)여도 된다(늘려 맞춤 제외).
         bool IsOnStage(int i)
         {
             var a = AdjustOf(i);
-            return fitInside && i >= 1 && a != null && a.onStage && IsStage(0);
+            return fitInside && i >= 1 && a != null && a.onStage && !IsStretched(0);
+        }
+
+        // 0번 레이어와 같은 크기·위치로 포개는 레이어인가(fitInside 전용, 1번 이상).
+        bool IsMatchBack(int i)
+        {
+            var a = AdjustOf(i);
+            return fitInside && i >= 1 && a != null && a.matchBack;
         }
 
         // 영역 전체로 늘려 맞추는 레이어인가(fitInside 전용).
@@ -238,6 +245,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var image = layers[i].GetComponent<Image>();
                 if (image == null) continue;
                 var rt = image.rectTransform;
+                if (IsMatchBack(i))
+                {
+                    // 0번과 같은 앵커·피벗·크기. scale·scaleX는 그 위에 곱한다(1 = 배경과 똑같이 포개짐).
+                    var backRt = layers[0].GetComponent<Image>().rectTransform;
+                    rt.anchorMin = backRt.anchorMin;
+                    rt.anchorMax = backRt.anchorMax;
+                    rt.pivot = backRt.pivot;
+                    rt.sizeDelta = Scaled(i, backRt.sizeDelta);
+                    continue;
+                }
                 if (IsOnStage(i))
                 {
                     // 원래 픽셀 비율: 뒤 레이어가 화면에 그려진 배율(표시 폭 / 스프라이트 폭)을 스프라이트 px에 그대로 곱한다.
@@ -245,7 +262,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     float pixel = backRt.sizeDelta.x / refSize.x;
                     var a = AdjustOf(i);
                     Vector2 px = image.sprite != null ? image.sprite.rect.size : Vector2.one;
-                    rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+                    rt.anchorMin = rt.anchorMax = backRt.anchorMin; // 뒤 레이어와 같은 앵커라야 Move의 위치 계산이 맞는다
                     rt.pivot = a.stagePivot;
                     rt.sizeDelta = new Vector2(px.x * pixel * a.stagePixelScale * a.scale * a.scaleX, px.y * pixel * a.stagePixelScale * a.scale);
                     continue;
@@ -290,8 +307,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 }
                 if (i == 0)
                 {
-                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+                    var back = AdjustOf(0);
+                    rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
                     rt.sizeDelta = Scaled(i, refSize * coverScale);
+                    // 피벗을 옮겨도 그림이 영역 위·아래 끝을 넘지 않게 한다. 위쪽이 비게 되면 그림 윗변을 영역 윗변에 붙인다(아래쪽도 마찬가지).
+                    float pivotY = back != null ? back.coverPivotY : 0.5f;
+                    float h = rt.sizeDelta.y;
+                    if (h > 0f)
+                    {
+                        float edge = Mathf.Clamp01(parentSize.y * 0.5f / h); // 중앙 앵커에서 영역 반높이가 그림 높이의 몇 배인가
+                        pivotY = edge >= 0.5f ? 0.5f : Mathf.Clamp(pivotY, edge, 1f - edge);
+                    }
+                    rt.pivot = new Vector2(0.5f, pivotY);
                     continue;
                 }
                 Vector2 spriteSize = image.sprite != null ? image.sprite.rect.size : refSize;
@@ -372,10 +399,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var pos = new Vector2(parallaxPixels * depth * wave, y);
                 if (IsOnStage(i))
                 {
-                    // 0번(coverStage) 레이어의 피벗은 (0.5, 0)이라 anchoredPosition이 곧 아트 바닥 가운데다. 거기서 stagePos만큼 올린다.
+                    // 0번 레이어의 피벗 점(coverStage = 바닥 가운데, 기본 cover = 정중앙)에서 stagePos까지 옮긴다.
                     var backRt = layers[0].GetComponent<Image>().rectTransform;
                     Vector2 backSize = backRt.sizeDelta;
-                    pos = backRt.anchoredPosition + new Vector2((a.stagePos.x - 0.5f) * backSize.x, a.stagePos.y * backSize.y);
+                    pos = backRt.anchoredPosition + new Vector2((a.stagePos.x - backRt.pivot.x) * backSize.x, (a.stagePos.y - backRt.pivot.y) * backSize.y);
                 }
                 if (IsPinned(i))
                 {
@@ -383,6 +410,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     var size = image.rectTransform.sizeDelta;
                     pos = new Vector2(parallaxPixels * depth * wave - a.contentMin.x * size.x, -a.contentMin.y * size.y);
                 }
+                // 0번 레이어 위치를 그대로 따른다(0번이 먼저 배치된다).
+                if (IsMatchBack(i)) pos = layers[0].GetComponent<Image>().rectTransform.anchoredPosition;
                 // 오프셋은 부모 크기에 대한 비율이라 픽셀로 바꿔 더한다.
                 if (a != null) pos += new Vector2(a.offset.x * parentSize.x, a.offset.y * parentSize.y);
                 image.rectTransform.anchoredPosition = pos;

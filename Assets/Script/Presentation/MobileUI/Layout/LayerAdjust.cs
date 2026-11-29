@@ -48,6 +48,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("onStage용. 배경 대비 픽셀 배율에 곱하는 값(1 = 스프라이트 픽셀이 배경 픽셀과 같은 크기).")]
         public float stagePixelScale = 1f;
 
+        [Tooltip("true면 0번 레이어와 똑같은 크기·위치에 둔다(fitInside 전용, 1번 이상). 배경과 같은 크기로 그린 겹침 레이어(캐릭터 등)를 정확히 포갤 때 쓴다. offset만 더해진다.")]
+        public bool matchBack;
+
+        [Tooltip("0번 레이어 기본 cover(영역 전체, 중앙 앵커)용 세로 피벗. 0.5 = 가운데, 클수록 그림이 아래로 내려가 윗부분이 더 보인다. 그림 높이가 영역보다 충분히 크지 않으면 아래에 빈틈이 생길 수 있다.")]
+        [Range(0f, 1f)] public float coverPivotY = 0.5f;
+
         [Tooltip("true면 이 레이어를 스크린(Screen) 혼합으로 그린다. LayeredIllustration의 screenMaterial이 있어야 한다.")]
         public bool screenBlend;
     }

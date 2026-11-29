@@ -23,7 +23,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
     /// <summary>
     /// 정보 탭: 위쪽 하위 탭 바(오늘의 시세 | 길드 게시판 | 계약)와 하위 패널 3개. 계약 탭은 선물 거래 해금 후에만 보인다.
-    /// 일러스트는 하위 탭과 무관하게 게시판 장면 한 장이다.
+    /// 일러스트: 오늘의 시세 = 상점 배경 + 점원 레이어, 길드 게시판·계약 = 게시판 장면 한 장.
     /// 하루가 시작되면 ShopOpsScreen이 <see cref="SelectSubTab"/>으로 오늘의 시세를 골라 준다.
     /// </summary>
     public sealed class InfoTab : ShopTabView
@@ -54,13 +54,32 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         // 계약 탭은 전용 그림이 없어 게시판 그림을 쓴다. 시세 그림은 거래 탭으로 옮겼다.
         public override string IllustrationKey => SkinKeys.IllustRumour;
 
-        // 두 하위 탭 모두 게시판 장면 한 장만 쓴다. 640x480(4:3)을 coverStage로 폭을 꽉 채워 게시판 전체 폭이 보이게 하고(stageFocusY 0.7 = 게시판 중심이 보이는 창 가운데),
-        // 길드장 전경 레이어는 뺐다.
-        public override string[] IllustrationLayerKeys { get; } = new[] { SkinKeys.IllustBoardScene };
+        // 오늘의 시세: 상점 배경(0번 기본값 = 일러스트 영역 전체 cover·중앙 피벗) 위에 같은 크기의 점원 레이어를 그대로 포갠다(matchBack).
+        static readonly string[] MarketKeys = { SkinKeys.IllustMarketBack, SkinKeys.IllustMarketClerk };
+        // 플레이 모드에서 인스펙터(InfoTab > Market Adjust)로 바로 만져 볼 수 있다. 0 = 배경, 1 = 점원. 비어 있으면 아래 코드 기본값으로 채운다.
+        [Tooltip("오늘의 시세 레이어 조정(0 = 배경, 1 = 점원). 점원의 offset(영역 대비 비율, +x 오른쪽 +y 위)과 scale을 만져 위치를 맞춘다. 마음에 드는 값은 MarketDefault에 옮긴다.")]
+        [SerializeField] LayerAdjust[] marketAdjust;
 
+        // 배경 피벗 0.7: 그림을 조금 내려 위쪽(상단 바에 가리던 부분)이 더 보이게 한다. 점원은 배경을 그대로 따라간다.
+        static LayerAdjust[] MarketDefault() => new[] { new LayerAdjust { coverPivotY = 0.7f }, new LayerAdjust { matchBack = true } };
+
+        LayerAdjust[] MarketAdjust
+        {
+            get
+            {
+                if (marketAdjust == null || marketAdjust.Length < 2) marketAdjust = MarketDefault();
+                return marketAdjust;
+            }
+        }
+
+        // 길드 게시판·계약: 게시판 장면 한 장. 640x480(4:3)을 coverStage로 폭을 꽉 채워 게시판 전체 폭이 보이게 하고(stageFocusY 0.7 = 게시판 중심이 보이는 창 가운데),
+        // 길드장 전경 레이어는 뺐다.
+        static readonly string[] BoardKeys = { SkinKeys.IllustBoardScene };
         static readonly LayerAdjust[] BoardAdjust = { new LayerAdjust { coverStage = true, stageFocusY = 0.7f } };
 
-        public override LayerAdjust[] IllustrationLayerAdjust => BoardAdjust;
+        public override string[] IllustrationLayerKeys => current == InfoSubTab.Quote ? MarketKeys : BoardKeys;
+
+        public override LayerAdjust[] IllustrationLayerAdjust => current == InfoSubTab.Quote ? MarketAdjust : BoardAdjust;
 
         public override float IllustrationFocusY => 0.5f;
 
