@@ -23,7 +23,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             backdrop.gameObject.AddComponent<RectMask2D>();
             var backCover = backdrop.gameObject.AddComponent<CoverImage>();
             var backArt = NewRect("Art", backdrop);
-            var backImage = AddImage(backArt, SkinKeys.CombatStandoff, false);
+            var backImage = AddImage(backArt, SkinKeys.CombatMain, false);
             backImage.preserveAspect = false;
             backImage.color = new Color(0.32f, 0.3f, 0.3f, 1f);
             backImage.raycastTarget = true; // 뒤쪽(비활성 화면)이 눌리지 않게 한다.
@@ -41,7 +41,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(layerA);
             var coverA = layerA.gameObject.AddComponent<CoverImage>();
             var artA = NewRect("Art", layerA);
-            var imageA = AddImage(artA, SkinKeys.CombatStandoff, false);
+            var imageA = AddImage(artA, SkinKeys.CombatMain, false);
             imageA.preserveAspect = false;
             SetRef(coverA, "art", imageA);
             SetFloat(coverA, "anchorY", 0f);
@@ -50,7 +50,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(layerB);
             var coverB = layerB.gameObject.AddComponent<CoverImage>();
             var artB = NewRect("Art", layerB);
-            var imageB = AddImage(artB, SkinKeys.CombatFight, false);
+            var imageB = AddImage(artB, SkinKeys.CombatMain, false);
             imageB.preserveAspect = false;
             imageB.color = new Color(1f, 1f, 1f, 0f);
             SetRef(coverB, "art", imageB);

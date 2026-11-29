@@ -9,7 +9,8 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 밤 전투 화면(Night 단계). 해 질 녘 대치 → 턴별 줄다리기(게이지·흔들림) → 등급별 엔딩 → "터치하여 계속" 순으로 연출한다.
+    /// 밤 전투 화면(Night 단계). 해 질 녘 대치 → 턴별 줄다리기(게이지·흔들림, 크리티컬 턴엔 컷인) → 등급별 엔딩 → "터치하여 계속" 순으로 연출한다.
+    /// 크리티컬은 연출 전용이다: <see cref="CombatCritPlan"/>이 턴별 감소량만 다시 나누고 전체 감소량·마지막 값·등급은 그대로 둔다.
     /// 전투는 시각으로만 보여 준다: 게이지에 숫자·퍼센트를 두지 않는다. 습격 여부도 여기서 밝히지 않는다(다음 날 아침 결과).
     /// 연출은 Night에 들어올 때 한 번 시작하고(<see cref="Begin"/>), 마지막의 터치가 <c>session.Continue()</c>를 부른다.
     /// 그림은 앞(artFront)·뒤(artBack) 두 장으로 크로스페이드한다.
@@ -58,6 +59,22 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] float shakeSeconds = 0.15f;
         [SerializeField] float dawnSeconds = 1.5f;
 
+        [Header("크리티컬 컷인(연출 전용, 결과는 그대로). 컷인 UI는 처음 쓸 때 무대 위에 만든다.")]
+        [Tooltip("컷인이 미끄러져 들어오는 시간(초)")]
+        [SerializeField] float cutinInSeconds = 0.25f;
+        [Tooltip("컷인이 화면에 머무는 시간(초)")]
+        [SerializeField] float cutinHoldSeconds = 1.1f;
+        [Tooltip("컷인이 빠져나가는 시간(초)")]
+        [SerializeField] float cutinOutSeconds = 0.25f;
+        [Tooltip("컷인이 끝나고 다음 컷인까지 최소 간격(초)")]
+        [SerializeField] float cutinGapSeconds = 0.8f;
+        [Tooltip("컷인 띠 위아래 흰 보더 두께(띠 높이 비율)")]
+        [SerializeField] float cutinBorderRatio = 0.07f;
+        [Tooltip("컷인 띠 높이(무대 높이 비율)")]
+        [SerializeField] float cutinStripRatio = 0.5f;
+        [Tooltip("크리티컬 턴 게이지가 줄어드는 시간(초)")]
+        [SerializeField] float critHitSeconds = 0.6f;
+
         [Header("아이템 분출(연출 전용). 거리·속도는 무대 크기 비율이라 기기가 바뀌어도 모양이 같다.")]
         [SerializeField] RectTransform dropLayer;
         [SerializeField] Image dropTemplate;
@@ -85,11 +102,22 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         NightReport night;
         bool wired;
         Coroutine main;
-        string frontKey = SkinKeys.CombatStandoff;
+        string frontKey = SkinKeys.CombatMain;
         float finalBlue = 1f;
         float finalRed = 1f;
         readonly List<GameObject> drops = new List<GameObject>();
         int dropsSpawnedTotal;
+        CombatCritPlan critPlan;
+        RectTransform cutinRoot;
+        RectTransform cutinBand;   // 띠 + 위아래 보더. 열고 닫는 스케일 단위다.
+        RectTransform cutinStrip;  // 배경색 + 그림을 자르는 마스크
+        Image cutinStripImage;
+        Image cutinArt;
+        Image cutinBorderTop;
+        Image cutinBorderBottom;
+        bool cutinBusy;
+        float lastCutinEnd = float.NegativeInfinity;
+        int cutinsShownTotal;
 
         /// <summary>연출이 돌고 있는지(엔딩 포함, 안내가 뜨기 전까지). 검증 코드가 읽는다.</summary>
         public bool IsPlaying => main != null;
@@ -117,6 +145,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public int ActiveDropCount => drops.Count;
         /// <summary>이번 밤 연출에서 만든 드롭 누적 수(검증용).</summary>
         public int DropsSpawnedTotal => dropsSpawnedTotal;
+        /// <summary>이번 밤의 크리티컬 배치와 보여 줄 게이지 값(검증용).</summary>
+        public CombatCritPlan CritPlan => critPlan;
+        /// <summary>컷인이 화면에 떠 있는지(검증용).</summary>
+        public bool IsCutinShowing => cutinRoot != null && cutinRoot.gameObject.activeSelf;
+        /// <summary>이번 밤 연출에서 띄운 컷인 누적 수(검증용).</summary>
+        public int CutinsShownTotal => cutinsShownTotal;
 
         void Awake() => Wire();
 
@@ -143,6 +177,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             night = s.Night;
             if (dayText != null) dayText.text = "DAY " + (night != null ? night.Day : s.Day);
             ComputeFinals();
+            // 같은 밤이면 같은 배치가 나오도록 날짜로 시드를 정한다. 시뮬레이션 난수와는 무관하다.
+            // 게이지는 컷인 중에도 멈추지 않으므로, 컷인(+간격)이 끝나기 전에 다음 크리티컬 턴이 오지 않게 턴 간격을 잡는다.
+            critPlan = night != null
+                ? CombatCritPlan.Build(night.StartBlue, night.Turns, night.Day * 7919 + 17, CritTurnGap(night.Turns.Count))
+                : CombatCritPlan.Plain(null);
+            cutinsShownTotal = 0;
+            lastCutinEnd = float.NegativeInfinity;
             ResetVisuals();
             int id = ++beginId;
             if (BeforeStart != null && BeforeStart(() => { if (id == beginId && isActiveAndEnabled) StartRun(); }))
@@ -163,17 +204,28 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void ResetVisuals()
         {
-            SetFront(SkinKeys.CombatStandoff, DuskTint);
+            SetFront(SkinKeys.CombatMain, DuskTint);
             HideBack();
             SetFills(0f, 0f);
             ClearDrops();
             if (blueFill != null) blueFill.color = Color.white;
+            if (redFill != null) redFill.color = Color.white;
             if (banner != null) banner.gameObject.SetActive(false);
             if (resultDim != null) resultDim.gameObject.SetActive(false);
             if (promptRoot != null) promptRoot.SetActive(false);
             if (tapButton != null) tapButton.gameObject.SetActive(false);
             SetFlash(0f);
             SetShake(Vector2.zero);
+            HideCutin();
+        }
+
+        float RoundSeconds(int turnCount) => Mathf.Clamp(roundsTotalSeconds / Mathf.Max(1, turnCount), roundMin, roundMax);
+
+        // 컷인 한 번(들어옴·머무름·나감) + 다음 컷인까지 간격이 몇 턴에 걸치는지.
+        int CritTurnGap(int turnCount)
+        {
+            float span = cutinInSeconds + cutinHoldSeconds + cutinOutSeconds + cutinGapSeconds;
+            return Mathf.Max(CombatCritPlan.MinTurnGap, Mathf.CeilToInt(span / RoundSeconds(turnCount)));
         }
 
         // 턴 기록 마지막 값으로 게이지의 최종 높이를 구한다(건너뛰기용). 턴이 없으면 파랑은 시작값, 빨강은 가득.
@@ -202,25 +254,35 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 2) 격돌: 턴마다 두 게이지가 줄다리기(파랑 = 기력, 빨강 = 남은 던전). 진행도 5%마다 산출물이 튀어 나간다(한 턴 최대 3개).
             if (night != null && night.Turns.Count > 0)
             {
-                yield return Crossfade(SkinKeys.CombatFight, Color.white);
-                float seconds = Mathf.Clamp(roundsTotalSeconds / night.Turns.Count, roundMin, roundMax);
+                yield return Crossfade(SkinKeys.CombatMain, Color.white);
+                float seconds = RoundSeconds(night.Turns.Count);
                 int dropsDone = 0;
-                foreach (var turn in night.Turns)
+                // 게이지는 크리티컬 재배분 값(critPlan)을 따른다. 마지막 턴 값과 등급은 턴 기록 그대로다.
+                for (int index = 0; index < night.Turns.Count; index++)
                 {
-                    StartCoroutine(Shake());
+                    var turn = night.Turns[index];
+                    var crit = critPlan != null && index < critPlan.Count ? critPlan.Crits[index] : CombatCrit.None;
+                    float toBlue = critPlan != null && index < critPlan.Count ? critPlan.Blue[index] : turn.Blue;
+                    float toRed = critPlan != null && index < critPlan.Count ? critPlan.Red[index] : turn.Red;
+                    bool isCrit = crit != CombatCrit.None;
+
+                    if (isCrit) StartCoroutine(PlayCutin(crit)); // 게이지는 멈추지 않고 컷인과 함께 진행한다.
+
+                    StartCoroutine(Shake(isCrit ? 2.5f : 1f));
+                    if (isCrit) StartCoroutine(CritFlash(crit));
                     if (turn.PotionUsed) StartCoroutine(PotionFlash());
-                    int reached = Mathf.Min(20, Mathf.FloorToInt(turn.Advance * 20f + 1e-4f));
-                    int count = Mathf.Min(3, reached - dropsDone);
+                    int reached = Mathf.Min(20, Mathf.FloorToInt((1f - toRed) * 20f + 1e-4f));
+                    int count = Mathf.Min(isCrit ? 5 : 3, reached - dropsDone);
                     for (int i = 0; i < count; i++) SpawnDrop(i * dropStagger);
                     dropsDone = Mathf.Max(dropsDone, reached);
                     float fromBlue = blueFill.fillAmount, fromRed = redFill.fillAmount;
-                    float toBlue = turn.Blue, toRed = turn.Red;
-                    yield return UiTween.Run(seconds, t => SetFills(Mathf.Lerp(fromBlue, toBlue, t), Mathf.Lerp(fromRed, toRed, t)),
-                        UiTween.EaseOutCubic);
+                    yield return UiTween.Run(isCrit ? Mathf.Max(seconds, critHitSeconds) : seconds,
+                        t => SetFills(Mathf.Lerp(fromBlue, toBlue, t), Mathf.Lerp(fromRed, toRed, t)), UiTween.EaseOutCubic);
                 }
             }
 
-            // 3) 엔딩 → 4) 안내
+            // 3) 엔딩 → 4) 안내. 마지막 컷인이 아직 떠 있으면 끝난 뒤에 결과를 띄운다(게이지는 이미 다 움직였다).
+            while (cutinBusy) yield return null;
             yield return Ending(night != null ? night.Grade : OutcomeGrade.Success);
         }
 
@@ -229,16 +291,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             switch (grade)
             {
                 case OutcomeGrade.GreatSuccess:
-                    yield return Crossfade(SkinKeys.CombatWin, Color.white);
+                    // 결과가 나와도 기본 그림(CombatMain)은 그대로 둔다.
                     yield return PopBanner("대성공!", true);
                     break;
                 case OutcomeGrade.Success:
-                    yield return Crossfade(SkinKeys.CombatStandoff, Color.white);
                     StartCoroutine(PopBanner("성공", true));
                     yield return UiTween.Run(dawnSeconds, t => artFront.color = Color.Lerp(Color.white, DawnTint, t));
                     break;
                 default:
-                    yield return Crossfade(SkinKeys.CombatLose, Color.white);
                     StartCoroutine(RedFlash());
                     yield return PopBanner("실패…", false);
                     break;
@@ -293,14 +353,180 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             });
         }
 
-        IEnumerator Shake()
+        IEnumerator Shake(float strength = 1f)
         {
-            yield return UiTween.Run(shakeSeconds, t =>
+            yield return UiTween.Run(shakeSeconds * Mathf.Max(1f, strength * 0.8f), t =>
             {
                 float fall = 1f - t;
-                SetShake(new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * (shakeAmount * fall));
+                SetShake(new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * (shakeAmount * strength * fall));
             });
             SetShake(Vector2.zero);
+        }
+
+        // 크리티컬로 깎인 쪽 게이지를 잠깐 하얗게 번쩍인다.
+        IEnumerator CritFlash(CombatCrit crit)
+        {
+            var fill = crit == CombatCrit.Monster ? blueFill : redFill;
+            if (fill == null) yield break;
+            yield return UiTween.Run(0.45f, t => fill.color = Color.Lerp(new Color(1f, 0.45f, 0.4f, 1f), Color.white, t));
+            fill.color = Color.white;
+        }
+
+        // ── 크리티컬 컷인 ───────────────────────────────────────
+
+        // 모험가 크리티컬 = 왼쪽에서 모험가(Cutin_01), 몬스터 크리티컬 = 오른쪽에서 몬스터(Cutin_02).
+        // 들어옴 → 머무름(천천히 흐름) → 나감. 게이지와 따로 돈다. 크리티컬 턴 간격은 겹치지 않게 잡혀 있지만,
+        // 그래도 앞 컷인이 떠 있거나 간격(cutinGapSeconds)이 덜 지났으면 이번 컷인은 건너뛴다(게이지 크리티컬은 그대로).
+        IEnumerator PlayCutin(CombatCrit crit)
+        {
+            if (cutinBusy || Time.unscaledTime < lastCutinEnd + cutinGapSeconds) yield break;
+            if (!EnsureCutin()) yield break;
+            cutinBusy = true;
+
+            bool adventurer = crit == CombatCrit.Adventurer;
+            var provider = SkinProvider.Current;
+            var sprite = provider != null ? provider.Get(adventurer ? SkinKeys.CutinAdventurer : SkinKeys.CutinMonster) : null;
+            cutinArt.sprite = sprite;
+            cutinArt.enabled = sprite != null;
+
+            var stage = (RectTransform)cutinRoot.parent;
+            float w = stage.rect.width, h = stage.rect.height;
+            float stripH = h * cutinStripRatio;
+            cutinBand.sizeDelta = new Vector2(0f, stripH);
+            float border = Mathf.Max(12f, stripH * cutinBorderRatio);
+            SetBorder(cutinBorderTop, border, provider);
+            SetBorder(cutinBorderBottom, border, provider);
+            float artH = stripH * 1.35f;
+            float aspect = sprite != null && sprite.rect.height > 0f ? sprite.rect.width / sprite.rect.height : 1.33f;
+            float artW = artH * aspect;
+            cutinArt.rectTransform.sizeDelta = new Vector2(artW, artH);
+
+            float side = adventurer ? -1f : 1f; // 들어오는 쪽
+            float enterX = side * (w + artW) * 0.5f;
+            float holdFrom = side * w * 0.06f;
+            float holdTo = -side * w * 0.02f;
+            float exitX = -side * (w + artW) * 0.5f;
+
+            cutinStripImage.color = adventurer ? new Color(0.08f, 0.16f, 0.4f, 0.82f) : new Color(0.4f, 0.06f, 0.06f, 0.82f);
+
+            cutinsShownTotal++;
+            cutinRoot.gameObject.SetActive(true);
+            SetCutinArtX(enterX);
+            cutinBand.localScale = new Vector3(1f, 0f, 1f);
+
+            yield return UiTween.Run(cutinInSeconds, t =>
+            {
+                cutinBand.localScale = new Vector3(1f, Mathf.Clamp01(t * 1.6f), 1f);
+                SetCutinArtX(Mathf.Lerp(enterX, holdFrom, UiTween.EaseOutCubic(t)));
+            });
+            yield return UiTween.Run(cutinHoldSeconds, t => SetCutinArtX(Mathf.Lerp(holdFrom, holdTo, t)));
+            yield return UiTween.Run(cutinOutSeconds, t =>
+            {
+                SetCutinArtX(Mathf.Lerp(holdTo, exitX, t * t));
+                cutinBand.localScale = new Vector3(1f, 1f - Mathf.Clamp01((t - 0.4f) / 0.6f), 1f);
+            });
+            HideCutin();
+            lastCutinEnd = Time.unscaledTime;
+        }
+
+        // 보더: 흰 거친 질감 스프라이트(ui_cutin_border)를 가로로 타일링한다. 한 장 높이 = 보더 두께.
+        static void SetBorder(Image image, float thickness, SkinProvider provider)
+        {
+            if (image == null) return;
+            var rect = image.rectTransform;
+            rect.sizeDelta = new Vector2(0f, thickness);
+            var sprite = provider != null ? provider.Get(SkinKeys.CutinBorder) : null;
+            image.sprite = sprite;
+            if (sprite != null && sprite.rect.height > 0f)
+            {
+                image.type = Image.Type.Tiled;
+                // 타일 크기 = 스프라이트 px / (스프라이트 PPU / 캔버스 기준 PPU × 배수). 한 장 높이가 두께와 같도록 배수를 잡는다.
+                var canvas = image.canvas;
+                float reference = canvas != null ? canvas.referencePixelsPerUnit : 100f;
+                image.pixelsPerUnitMultiplier = sprite.rect.height * reference / (sprite.pixelsPerUnit * thickness);
+                image.color = Color.white;
+            }
+            else
+            {
+                image.type = Image.Type.Simple; // 스프라이트가 없으면 흰 띠로 대신한다.
+                image.color = new Color(0.95f, 0.93f, 0.89f, 1f);
+            }
+        }
+
+        void SetCutinArtX(float x)
+        {
+            if (cutinArt != null) cutinArt.rectTransform.anchoredPosition = new Vector2(x, 0f);
+        }
+
+        void HideCutin()
+        {
+            cutinBusy = false;
+            if (cutinRoot != null) cutinRoot.gameObject.SetActive(false);
+        }
+
+        // 컷인 UI를 무대(Band: 흔들림 래퍼의 부모, RectMask2D로 잘린다) 맨 위에 만든다. 씬을 다시 빌드하지 않아도 된다.
+        // 구조: Cutin(전체) → CutinBand(가운데 띠, 스케일로 열고 닫음) → Strip(배경색·마스크 → Art) · BorderTop · BorderBottom.
+        bool EnsureCutin()
+        {
+            if (cutinRoot != null) return true;
+            var stage = shaker != null ? shaker.parent as RectTransform : transform as RectTransform;
+            if (stage == null) return false;
+
+            cutinRoot = NewUiRect("Cutin", stage);
+            cutinRoot.anchorMin = Vector2.zero;
+            cutinRoot.anchorMax = Vector2.one;
+            cutinRoot.offsetMin = cutinRoot.offsetMax = Vector2.zero;
+            cutinRoot.SetAsLastSibling();
+
+            cutinBand = NewUiRect("CutinBand", cutinRoot);
+            cutinBand.anchorMin = new Vector2(0f, 0.5f);
+            cutinBand.anchorMax = new Vector2(1f, 0.5f);
+            cutinBand.pivot = new Vector2(0.5f, 0.5f);
+            cutinBand.anchoredPosition = Vector2.zero;
+
+            cutinStrip = NewUiRect("Strip", cutinBand);
+            cutinStrip.anchorMin = Vector2.zero;
+            cutinStrip.anchorMax = Vector2.one;
+            cutinStrip.offsetMin = cutinStrip.offsetMax = Vector2.zero;
+            cutinStripImage = cutinStrip.gameObject.AddComponent<Image>();
+            cutinStripImage.raycastTarget = false;
+            cutinStrip.gameObject.AddComponent<RectMask2D>(); // 그림을 띠 안으로 잘라 컷인처럼 보이게 한다.
+
+            var art = NewUiRect("Art", cutinStrip);
+            art.anchorMin = art.anchorMax = new Vector2(0.5f, 0.5f);
+            art.pivot = new Vector2(0.5f, 0.5f);
+            cutinArt = art.gameObject.AddComponent<Image>();
+            cutinArt.preserveAspect = true;
+            cutinArt.raycastTarget = false;
+
+            cutinBorderTop = NewBorder("BorderTop", cutinBand, 1f);
+            cutinBorderBottom = NewBorder("BorderBottom", cutinBand, 0f);
+            cutinBorderBottom.rectTransform.localScale = new Vector3(1f, -1f, 1f); // 아래 보더는 뒤집어 거친 쪽이 바깥을 보게 한다.
+
+            cutinRoot.gameObject.SetActive(false);
+            return true;
+        }
+
+        // 띠 가장자리(edgeY: 1 = 위, 0 = 아래)에 걸친 가로 보더. 두께는 PlayCutin이 정한다.
+        static Image NewBorder(string name, RectTransform band, float edgeY)
+        {
+            var rect = NewUiRect(name, band);
+            rect.anchorMin = new Vector2(0f, edgeY);
+            rect.anchorMax = new Vector2(1f, edgeY);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            var image = rect.gameObject.AddComponent<Image>();
+            image.raycastTarget = false;
+            return image;
+        }
+
+        static RectTransform NewUiRect(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = parent.gameObject.layer;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            return rect;
         }
 
         IEnumerator PotionFlash()
@@ -467,21 +693,22 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetFlash(0f);
             SetShake(Vector2.zero);
             blueFill.color = Color.white;
+            if (redFill != null) redFill.color = Color.white;
             string label;
             SetBannerArt(grade == OutcomeGrade.GreatSuccess || grade == OutcomeGrade.Success);
             SetResultDim(ResultDimAlpha);
             switch (grade)
             {
                 case OutcomeGrade.GreatSuccess:
-                    SetFront(SkinKeys.CombatWin, Color.white);
+                    SetFront(SkinKeys.CombatMain, Color.white);
                     label = "대성공!";
                     break;
                 case OutcomeGrade.Success:
-                    SetFront(SkinKeys.CombatStandoff, DawnTint);
+                    SetFront(SkinKeys.CombatMain, DawnTint);
                     label = "성공";
                     break;
                 default:
-                    SetFront(SkinKeys.CombatLose, Color.white);
+                    SetFront(SkinKeys.CombatMain, Color.white);
                     label = "실패…";
                     break;
             }
@@ -503,8 +730,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void StopAnimation()
         {
             main = null;
-            StopAllCoroutines(); // 걸어 둔 트윈(흔들림·번쩍임·깜빡임·드롭)도 함께 멈춘다.
+            StopAllCoroutines(); // 걸어 둔 트윈(흔들림·번쩍임·깜빡임·드롭·컷인)도 함께 멈춘다.
             ClearDrops();
+            HideCutin();
+            if (redFill != null) redFill.color = Color.white;
             if (tapButton != null) tapButton.interactable = true;
         }
 
@@ -518,7 +747,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             session = null; // 터치해도 세션에 아무 일도 없다.
             if (dayText != null) dayText.text = "DAY " + (night != null ? night.Day : 1);
             ResetVisuals();
-            SetFront(SkinKeys.CombatFight, Color.white);
+            SetFront(SkinKeys.CombatMain, Color.white);
             SetFills(0.6f, 0.35f);
             if (skipButton != null) skipButton.gameObject.SetActive(false);
             main = StartCoroutine(Ending(grade));
