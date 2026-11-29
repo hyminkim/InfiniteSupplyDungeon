@@ -81,6 +81,7 @@ namespace InfiniteSupplyDungeon.App
             // 저장 기록기는 재생이 끝난 뒤에 붙인다(재생 명령이 다시 쌓이지 않게). 플레이 기록기·뷰 바인딩보다 먼저.
             saveRecorder = new SaveRecorder(Session, useSeed, paramsHash, loaded?.Actions);
             saveRecorder.Committed += SaveStore.Write;
+            SaveSlot.SaveNow = SaveNow;
 
             if (playLog != null) playLog.Attach(Session, useSeed, parameters);
 
@@ -110,8 +111,17 @@ namespace InfiniteSupplyDungeon.App
             return new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
         }
 
+        // 옵션의 "저장하고 종료": 오늘 준비한 것까지 저장한다(영업을 열었으면 영업 직전까지).
+        bool SaveNow()
+        {
+            if (saveRecorder == null) return false;
+            SaveStore.Write(saveRecorder.CurrentForQuit);
+            return SaveStore.Exists();
+        }
+
         void OnDestroy()
         {
+            if (SaveSlot.SaveNow == (System.Func<bool>)SaveNow) SaveSlot.SaveNow = null;
             if (saveRecorder != null)
             {
                 saveRecorder.Committed -= SaveStore.Write;

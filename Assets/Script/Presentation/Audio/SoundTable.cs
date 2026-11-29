@@ -23,7 +23,15 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
 
         [SerializeField] Entry[] entries = new Entry[0];
 
+        [Header("사용자 음량 기본값(첫 실행, 옵션에서 바꾸기 전)")]
+        [Tooltip("배경음 기본 음량. 옵션 슬라이더의 처음 위치다.")]
+        [Range(0f, 1f)] [SerializeField] float defaultBgmVolume = 1f;
+        [Tooltip("효과음 기본 음량. 옵션 슬라이더의 처음 위치다.")]
+        [Range(0f, 1f)] [SerializeField] float defaultSfxVolume = 1f;
+
         public Entry[] Entries => entries;
+        public float DefaultBgmVolume => defaultBgmVolume;
+        public float DefaultSfxVolume => defaultSfxVolume;
 
         public Entry Find(string key)
         {

@@ -11,6 +11,12 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>타이틀이 켠다. 게임 부트스트랩이 <see cref="ConsumeContinueRequest"/>로 읽고 끈다.</summary>
         public static bool ContinueRequested { get; set; }
 
+        /// <summary>
+        /// 지금 판을 바로 저장하는 함수. 게임 씬의 부트스트랩이 시작할 때 넣고 끝날 때 비운다(옵션의 "저장하고 종료"가 부른다).
+        /// 성공하면 true. 게임 씬 밖이면 null이다.
+        /// </summary>
+        public static System.Func<bool> SaveNow { get; set; }
+
         public static bool ConsumeContinueRequest()
         {
             bool value = ContinueRequested;

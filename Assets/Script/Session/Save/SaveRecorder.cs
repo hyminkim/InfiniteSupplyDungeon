@@ -38,6 +38,24 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>지금까지 모은 명령으로 만든 저장(확정되지 않은 오늘 명령까지 포함한다).</summary>
         public SaveGame Current => new SaveGame(SaveGame.CurrentVersion, seed, paramsHash, committedDay, actions);
 
+        /// <summary>
+        /// "저장하고 종료"용 저장: 오늘 준비(매입·가공·진열 등)까지 담는다. 오늘 영업을 이미 열었으면 영업 개시부터는 빼서
+        /// 불러오면 영업 직전 준비 화면으로 돌아간다(결과는 시드로 정해져 있어 다시 열어도 같다). 이미 확정된 날이면 <see cref="Current"/>와 같다.
+        /// </summary>
+        public SaveGame CurrentForQuit
+        {
+            get
+            {
+                int lastCommit = -1;
+                for (int i = actions.Count - 1; i >= 0; i--)
+                    if (actions[i].Kind == PlayActionKind.Continue && actions[i].Phase == GamePhase.Settlement) { lastCommit = i; break; }
+                int end = actions.Count;
+                for (int i = lastCommit + 1; i < actions.Count; i++)
+                    if (actions[i].Kind == PlayActionKind.OpenBusiness) { end = i; break; }
+                return new SaveGame(SaveGame.CurrentVersion, seed, paramsHash, committedDay, actions.GetRange(0, end));
+            }
+        }
+
         void OnAction(PlayAction action)
         {
             actions.Add(action);

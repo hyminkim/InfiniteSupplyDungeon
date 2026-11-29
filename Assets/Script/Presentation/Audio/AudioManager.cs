@@ -8,7 +8,8 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
     /// 배경음악 + 효과음. DontDestroyOnLoad 싱글턴이며 씬에 놓지 않는다 — 어느 씬을 먼저 열어도
     /// <see cref="Ensure"/>(첫 씬 로드 직전 자동 호출)가 <c>Resources/SoundTable</c>을 읽어 만든다. 중복은 스스로 지운다.
     /// 배경음악은 AudioSource 둘로 크로스페이드하고(약 0.8초, 실시간), 같은 곡을 다시 부르면 아무 일도 하지 않는다.
-    /// 모든 시간은 unscaled라 일시정지와 상관없다. 음량 설정 UI는 없다.
+    /// 모든 시간은 unscaled라 일시정지와 상관없다. 사용자 음량(배경음·효과음 따로, 0~1)은 PlayerPrefs에 남아 다음 실행에도 유지된다
+    /// (<see cref="BgmVolume"/>, <see cref="SfxVolume"/>). 처음 실행 기본값은 SoundTable 에셋의 인스펙터에서 정한다.
     /// </summary>
     public sealed class AudioManager : MonoBehaviour
     {
@@ -16,6 +17,10 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
         public const float DuckFactor = 0.5f;
         const float DuckSeconds = 0.3f;
         const int SfxVoices = 6;
+
+        /// <summary>사용자 음량 저장 키(PlayerPrefs, 0~1).</summary>
+        public const string BgmVolumeKey = "isd.audio.bgm";
+        public const string SfxVolumeKey = "isd.audio.sfx";
 
         sealed class Channel
         {
@@ -39,6 +44,9 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
         float duck = 1f;
         float duckTarget = 1f;
 
+        float bgmVolume = 1f;
+        float sfxVolume = 1f;
+
         AudioSource[] sfxVoices;
         int nextVoice;
         readonly Dictionary<string, float> lastPlayed = new Dictionary<string, float>();
@@ -50,6 +58,33 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
         public string CurrentBgmKey => bgmKey;
         public int CurrentBgmVariant => bgmVariant;
         public bool IsDucked => duckTarget < 1f;
+
+        /// <summary>배경음 사용자 음량(0~1). 바꾸면 바로 들리고 저장된다.</summary>
+        public static float BgmVolume
+        {
+            get => instance != null ? instance.bgmVolume : PlayerPrefs.GetFloat(BgmVolumeKey, 1f);
+            set
+            {
+                float v = Mathf.Clamp01(value);
+                if (instance != null) instance.bgmVolume = v;
+                PlayerPrefs.SetFloat(BgmVolumeKey, v);
+            }
+        }
+
+        /// <summary>효과음 사용자 음량(0~1). 다음 효과음부터 적용되고 저장된다.</summary>
+        public static float SfxVolume
+        {
+            get => instance != null ? instance.sfxVolume : PlayerPrefs.GetFloat(SfxVolumeKey, 1f);
+            set
+            {
+                float v = Mathf.Clamp01(value);
+                if (instance != null) instance.sfxVolume = v;
+                PlayerPrefs.SetFloat(SfxVolumeKey, v);
+            }
+        }
+
+        /// <summary>음량 조절을 끝냈을 때 디스크에 확정한다(슬라이더를 놓을 때, 옵션 창을 닫을 때).</summary>
+        public static void SaveVolumes() => PlayerPrefs.Save();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void AutoCreate() => Ensure();
@@ -75,6 +110,10 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
 
             if (table == null) table = Resources.Load<SoundTable>(SoundTable.ResourceName);
             if (table == null) Debug.LogWarning("[AudioManager] Resources/SoundTable 을 찾지 못했다. ISD/Audio/Build Sound Table 을 실행하세요. 소리 없이 진행한다.");
+
+            // 저장된 사용자 음량. 없으면(첫 실행) 소리 표의 기본값.
+            bgmVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(BgmVolumeKey, table != null ? table.DefaultBgmVolume : 1f));
+            sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SfxVolumeKey, table != null ? table.DefaultSfxVolume : 1f));
 
             channels = new Channel[2];
             for (int i = 0; i < channels.Length; i++)
@@ -184,7 +223,7 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
             {
                 if (channel.source.clip == null) continue;
                 channel.gain = Mathf.MoveTowards(channel.gain, channel.targetGain, dt / channel.fadeSeconds);
-                channel.source.volume = channel.entryVolume * channel.gain * duck;
+                channel.source.volume = channel.entryVolume * channel.gain * duck * bgmVolume;
                 if (channel.gain <= 0f && channel.targetGain <= 0f && channel.source.isPlaying)
                 {
                     channel.source.Stop();
@@ -203,9 +242,10 @@ namespace InfiniteSupplyDungeon.Presentation.Audio
             if (entry == null || entry.clips == null || entry.clips.Length == 0) return;
             var clip = entry.clips[entry.clips.Length == 1 ? 0 : Random.Range(0, entry.clips.Length)];
             if (clip == null) return;
+            if (sfxVolume <= 0f) return;
             var voice = sfxVoices[nextVoice];
             nextVoice = (nextVoice + 1) % sfxVoices.Length;
-            voice.PlayOneShot(clip, entry.volume);
+            voice.PlayOneShot(clip, entry.volume * sfxVolume);
         }
 
         /// <summary>같은 키를 <paramref name="minInterval"/>초(실시간) 안에 다시 부르면 무시한다(슬라이더 틱 등).</summary>
