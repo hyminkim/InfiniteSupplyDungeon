@@ -1,5 +1,6 @@
 # InfiniteSupplyDungeon
 <img width="128" height="128" alt="512x512 전체" src="https://github.com/user-attachments/assets/fe05c848-70dc-4c19-ace2-febce5b4bd58" />
+
 Mobile casual economic simulation tycoon
 
 ## Uity version
