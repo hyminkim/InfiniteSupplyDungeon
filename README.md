@@ -1,5 +1,5 @@
 # InfiniteSupplyDungeon
-<img width="2357" height="1414" alt="mergepictures net-merged-1796193615" src="https://github.com/user-attachments/assets/2a355603-97f2-4ae3-b74c-31939ea079a5" />
+<img width="512" height="512" alt="512x512 전체" src="https://github.com/user-attachments/assets/fe05c848-70dc-4c19-ace2-febce5b4bd58" />
 Mobile casual economic simulation tycoon
 
 ## Uity version
