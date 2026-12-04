@@ -15,6 +15,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// Final/Title의 title_bg_*·title_logo(리샘플된 공식 아트, 비정수 배율)도 Bilinear.
     /// Final/Combat의 전투 연출 큰 그림(Cutin_*, Battle_*, Scene_Battle_*, 비정수 배율)도 Bilinear. ui_*·icon_*은 Point.
     /// 파일명이 _soft로 끝나는 PNG(부드러운 그라데이션, 예: loading_smith_shadow_soft)는 어느 폴더든 Bilinear.
+    /// 압축은 기본 없음. 단 Android에서는 Bilinear로 그리는 512px 이상 그림만 ASTC 6x6(<see cref="ApplyAndroidCompression"/>).
     /// 9-slice 보더는 Tools/ArtCrop/slices.json(Sample)·slices_final.json(Final) (키 = 루트 아래 경로, 값 = [L,B,R,T])에서 읽는다.
     /// </summary>
     public static class ArtImportSettings
@@ -81,11 +82,33 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 importer.maxTextureSize = 2048;
                 importer.spritePixelsPerUnit = 100f;
                 importer.spriteBorder = border;
+                ApplyAndroidCompression(importer, path);
 
                 importer.SaveAndReimport();
                 count++;
             }
             return count;
+        }
+
+        // 큰 일러스트는 압축 없이 RGBA32로 두면 한 장이 수 MB라, 씬이 전부 참조하는 지금 구조에선 시작이 느리고 폰 메모리가 빠듯하다.
+        // 그래서 Android에서만 ASTC로 압축한다. 도트 아트(Point)는 블록 압축에 픽셀이 뭉개지므로 Bilinear로 그리는 그림 중
+        // 한 변이 LargeIllustrationMinSide 이상인 것만 대상이다(256px 아이콘은 여기서 빠진다). 다른 플랫폼은 건드리지 않는다.
+        const int LargeIllustrationMinSide = 512;
+
+        static void ApplyAndroidCompression(TextureImporter importer, string path)
+        {
+            importer.GetSourceTextureWidthAndHeight(out int width, out int height);
+            bool large = UsesBilinear(path) && Mathf.Max(width, height) >= LargeIllustrationMinSide;
+
+            var android = importer.GetPlatformTextureSettings("Android");
+            android.overridden = large;
+            if (large)
+            {
+                android.maxTextureSize = importer.maxTextureSize;
+                android.format = TextureImporterFormat.ASTC_6x6;
+                android.compressionQuality = (int)TextureCompressionQuality.Best;
+            }
+            importer.SetPlatformTextureSettings(android);
         }
 
         static bool UsesBilinear(string path)
