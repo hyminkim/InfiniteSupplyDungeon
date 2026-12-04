@@ -15,6 +15,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         const float Tolerance = 0.5f;
 
+        [Tooltip("뷰포트 폭이 이보다 좁으면(폰) 축소하지 않고 스크롤에 맡긴다. 0이면 항상 맞춘다.")]
+        [SerializeField] float minViewportWidth;
+
+        public float MinViewportWidth { get => minViewportWidth; set => minViewportWidth = value; }
+
         ScrollRect scroll;
         float lastViewportHeight = -1f;
         float lastViewportWidth = -1f;
@@ -42,7 +47,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             lastContentHeight = ch;
 
             float s = 1f;
-            if (ch > 0f && ch > vh + Tolerance) s = Mathf.Min(1f, vh / ch);
+            if (vw >= minViewportWidth && ch > 0f && ch > vh + Tolerance) s = Mathf.Min(1f, vh / ch);
             content.localScale = new Vector3(s, s, 1f);
             // Content는 좌우 스트레치(anchor x 0~1)라 sizeDelta.x만큼 폭이 늘어난다. 축소 후 폭 = (vw + 늘린 폭) × s = vw.
             var size = content.sizeDelta;

@@ -23,6 +23,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         const float CardHeight = 240f;
         const float CompactCardHeight = 190f; // 매입·가공·진열 공용 카드 높이. 매입은 넘치면 스크롤한다.
         const float SummaryHeight = 140f;
+        // 폰 탭 뷰포트 폭은 1080 열 - 패널 여백 68 = 1012, iPad(Expand 1440 폭)는 1372. 그 사이를 경계로 둔다.
+        const float TabletViewportWidth = 1100f;
 
         // ── 탭 호스트 ───────────────────────────────────────────
 
@@ -37,7 +39,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var rumourCardPrefab = BuildRumourCardPrefab();
 
             var info = BuildInfoTab(tabHost, dayBannerPrefab, rumourCardPrefab, contractCardPrefab);
-            var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, compactCardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _, 8f, fitToViewport: false); // 카드 크기를 다른 탭과 같게 두고 넘치면 스크롤
+            var trade = BuildCardTab<TradeTab>("TradeTab", tabHost, compactCardPrefab, summaryPrefab, ShopCatalog.TradeMaterials.Count, out _, 8f, fitMinViewportWidth: TabletViewportWidth); // 폰은 카드 크기를 다른 탭과 같게 두고 넘치면 스크롤, 태블릿(넓은 뷰포트)은 5장이 다 보이게 축소
             AddFuturesToTradeTab(trade, BuildFuturesCardPrefab());
             var workshop = BuildCardTab<WorkshopTab>("WorkshopTab", tabHost, compactCardPrefab, summaryPrefab, ShopCatalog.CraftMaterials.Count, out _);
             var counter = BuildCardTab<CounterTab>("CounterTab", tabHost, compactCardPrefab, summaryPrefab, ItemIds.Products.Length, out _);
@@ -49,7 +51,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         }
 
         /// <summary>카드 N장이 든 스크롤 + 아래에 붙는 요약 줄. 탭 컴포넌트의 cards/summary 필드를 배선한다.</summary>
-        static GameObject BuildCardTab<T>(string name, RectTransform tabHost, GameObject cardPrefab, GameObject summaryPrefab, int cardCount, out QuantityCard[] cards, float spacing = 8f, bool fitToViewport = true)
+        static GameObject BuildCardTab<T>(string name, RectTransform tabHost, GameObject cardPrefab, GameObject summaryPrefab, int cardCount, out QuantityCard[] cards, float spacing = 8f, float fitMinViewportWidth = 0f)
             where T : ShopTabView
         {
             var tab = NewRect(name, tabHost);
@@ -57,7 +59,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var component = tab.gameObject.AddComponent<T>();
 
             var content = BuildScroll(tab, "Scroll", 0f, SummaryHeight + 10f, 0f, 0f, out var cardScroll);
-            if (fitToViewport) cardScroll.gameObject.AddComponent<FitContentToViewport>(); // 카드 목록이 뷰포트보다 높으면 균등 축소해 스크롤 없이 맞춘다
+            // 카드 목록이 뷰포트보다 높으면 균등 축소해 스크롤 없이 맞춘다(뷰포트가 fitMinViewportWidth보다 좁으면 스크롤).
+            cardScroll.gameObject.AddComponent<FitContentToViewport>().MinViewportWidth = fitMinViewportWidth;
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = spacing;
             vlg.padding = new RectOffset(16, 16, 6, 6);
