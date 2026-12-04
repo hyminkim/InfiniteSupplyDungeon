@@ -81,25 +81,42 @@ namespace InfiniteSupplyDungeon.Data
         [Tooltip("D0 — 1일 차 던전 위험도(§4.3.4).")]
         [SerializeField] double initialDanger = 250.0;
 
-        [Tooltip("BaseRegen — 일일 위험도 자연 회복량(§5.9-3).")]
-        [SerializeField] double baseRegen = 10.0;
 
-        [Tooltip("RegenAcceleration — 난이도 가속 계수(§5.9-3).")]
-        [SerializeField] double regenAcceleration = 1.0;
-
-
-        [Header("채굴·위험도 변동")]
+        [Header("채굴")]
         [Tooltip("α — Supply_value = α × D (§5.1). 원정 결과 배율은 없다.")]
         [SerializeField] double supplyValueAlpha = 20.0;
 
-        [Tooltip("대성공의 위험도 변동 ΔD(§5.8-3).")]
-        [SerializeField] double dangerDeltaGreat = -20;
 
-        [Tooltip("성공·실패 공통 위험도 변동의 기저값. ΔD = base + coef × (1 - p) (§5.8-3).")]
-        [SerializeField] double dangerDeltaBase = 10;
+        [Header("던전 노르마")]
+        [Tooltip("던전 기한(일). 이 안에 체력을 0으로 못 만들면 마을 멸망.")]
+        [SerializeField] int dungeonDeadlineDays = 7;
 
-        [Tooltip("성공·실패 공통 위험도 변동의 진격률 계수. ΔD = base + coef × (1 - p) (§5.8-3).")]
-        [SerializeField] double dangerDeltaProgressCoef = 5;
+        [Tooltip("던전 체력 = 이 값 × 위험도.")]
+        [SerializeField] double dungeonHpPerDanger = 36;
+
+        [Tooltip("첫 던전의 체력 = 이 값 × 위험도.")]
+        [SerializeField] double firstDungeonHpPerDanger = 32;
+
+        [Tooltip("실패한 밤의 장비 파손률 배수.")]
+        [SerializeField] double failBreakMultiplier = 3;
+
+        [Tooltip("대성공 다음 날 추가 채굴량 비율(하루 채굴량 × 이 값).")]
+        [SerializeField] double clearBonusSupplyRate = 0.5;
+
+        [Tooltip("추가 채굴량 중 마석에 남기는 비율.")]
+        [SerializeField] double clearBonusManaShare = 0.25;
+
+        [Tooltip("던전 공략 시 다음 위험도에 더하는 기본 증가분.")]
+        [SerializeField] double dangerStepOnClear = 110;
+
+        [Tooltip("이번 던전의 실패 밤 1회당 다음 위험도 가산.")]
+        [SerializeField] double dangerPerFail = 20;
+
+        [Tooltip("공략 시 남은 일수 1일당 다음 위험도 감산.")]
+        [SerializeField] double dangerPerDayLeft = 20;
+
+        [Tooltip("습격 뒤 수리비를 못 내는 패배를 게임 오버로 칠지.")]
+        [SerializeField] bool repairDefeatEndsGame = true;
 
 
         [Header("파손·습격·원정")]
@@ -111,9 +128,6 @@ namespace InfiniteSupplyDungeon.Data
 
         [Tooltip("P_raid — 원정 실패 시 습격 확률(§5.9-2).")]
         [SerializeField] double raidChanceOnFail = 1.0;
-
-        [Tooltip("k — 목표 심도 계수. D_target = k × D (§5.8-1).")]
-        [SerializeField] double targetDepthCoef = 13.0;
 
         [Tooltip("인구 1명당 방어력 기준 계수. 흡수 비율 = (계수 × N) / (계수 × N + DEF_total) (§5.8-1).")]
         [SerializeField] double defenseCoefPerPop = 3.75;
@@ -314,20 +328,26 @@ namespace InfiniteSupplyDungeon.Data
         public int InitialPopulation => initialPopulation;
         public double PopGrowthPerSuccess => popGrowthPerSuccess;
         public double InitialDanger => initialDanger;
-        public double BaseRegen => baseRegen;
-        public double RegenAcceleration => regenAcceleration;
 
-        // 채굴·위험도 변동
+        // 채굴
         public double SupplyValueAlpha => supplyValueAlpha;
-        public double DangerDeltaGreat => dangerDeltaGreat;
-        public double DangerDeltaBase => dangerDeltaBase;
-        public double DangerDeltaProgressCoef => dangerDeltaProgressCoef;
+
+        // 던전 노르마
+        public int DungeonDeadlineDays => dungeonDeadlineDays;
+        public double DungeonHpPerDanger => dungeonHpPerDanger;
+        public double FirstDungeonHpPerDanger => firstDungeonHpPerDanger;
+        public double FailBreakMultiplier => failBreakMultiplier;
+        public double ClearBonusSupplyRate => clearBonusSupplyRate;
+        public double ClearBonusManaShare => clearBonusManaShare;
+        public double DangerStepOnClear => dangerStepOnClear;
+        public double DangerPerFail => dangerPerFail;
+        public double DangerPerDayLeft => dangerPerDayLeft;
+        public bool RepairDefeatEndsGame => repairDefeatEndsGame;
 
         // 파손·습격·원정
         public double BreakRateWeapon => breakRateWeapon;
         public double BreakRateArmor => breakRateArmor;
         public double RaidChanceOnFail => raidChanceOnFail;
-        public double TargetDepthCoef => targetDepthCoef;
         public double DefenseCoefPerPop => defenseCoefPerPop;
         public int PotionHeal => potionHeal;
         public int MaxTurns => maxTurns;

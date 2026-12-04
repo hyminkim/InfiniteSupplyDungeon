@@ -13,45 +13,92 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         #region DungeonState
 
         [Test]
-        public void Dungeon_StartsAtInitialDanger_WithNoLastResult()
+        public void Dungeon_StartsAtInitialDanger_WithFirstDungeonHp_AndNoLastResult()
         {
             var d = new DungeonState(P);
 
             Assert.AreEqual(250.0, d.Danger);
+            Assert.AreEqual(8000.0, d.MaxHp, 1e-9, "32 × 250");
+            Assert.AreEqual(8000.0, d.Hp, 1e-9);
+            Assert.AreEqual(1, d.DungeonNumber);
+            Assert.AreEqual(1, d.DayInDungeon);
+            Assert.AreEqual(0, d.FailsThisDungeon);
+            Assert.AreEqual(6, d.DaysLeft, "7 − 1");
+            Assert.IsFalse(d.IsCleared);
             Assert.IsNull(d.LastResult);
-            Assert.IsNull(d.LastProgress);
         }
 
         [Test]
-        public void Dungeon_ApplyNight_StoresResultProgressAndNextDanger()
+        public void Dungeon_ApplyNight_ReducesHp_StoresResult_AndCountsFails()
         {
             var d = new DungeonState(P);
 
-            d.ApplyNight(OutcomeGrade.Success, 0.75, 260.0);
-
+            d.ApplyNight(OutcomeGrade.Success, 3000);
             Assert.AreEqual(OutcomeGrade.Success, d.LastResult);
-            Assert.AreEqual(0.75, d.LastProgress.Value, 1e-12);
-            Assert.AreEqual(260.0, d.Danger);
+            Assert.AreEqual(5000.0, d.Hp, 1e-9);
+            Assert.AreEqual(0, d.FailsThisDungeon);
+
+            d.ApplyNight(OutcomeGrade.Fail, 100);
+            Assert.AreEqual(4900.0, d.Hp, 1e-9, "실패한 밤도 간 거리만큼 깎인다");
+            Assert.AreEqual(1, d.FailsThisDungeon);
+            Assert.AreEqual(250.0, d.Danger, "위험도는 던전 안에서 바뀌지 않는다");
         }
 
         [Test]
-        public void Dungeon_ApplyNight_ClampsDangerAtOne()
+        public void Dungeon_ApplyNight_ClampsAtZero_AndGreatSuccessZeroesExactly()
+        {
+            var d = new DungeonState(P);
+            d.ApplyNight(OutcomeGrade.Success, 1e9);
+            Assert.AreEqual(0.0, d.Hp);
+            Assert.IsTrue(d.IsCleared);
+
+            var g = new DungeonState(P);
+            g.ApplyNight(OutcomeGrade.GreatSuccess, 1.0);
+            Assert.AreEqual(0.0, g.Hp, "대성공이면 피해량과 무관하게 정확히 0");
+            Assert.IsTrue(g.IsCleared);
+        }
+
+        [Test]
+        public void Dungeon_ApplyNight_RejectsNegativeOrNonFiniteDamage()
         {
             var d = new DungeonState(P);
 
-            d.ApplyNight(OutcomeGrade.GreatSuccess, 1.0, -50.0);
+            Assert.Throws<ArgumentOutOfRangeException>(() => d.ApplyNight(OutcomeGrade.Success, -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => d.ApplyNight(OutcomeGrade.Success, double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => d.ApplyNight(OutcomeGrade.Success, double.PositiveInfinity));
+        }
 
+        [Test]
+        public void Dungeon_AdvanceDay_CountsDown_DaysLeft()
+        {
+            var d = new DungeonState(P);
+
+            for (int i = 0; i < 6; i++) d.AdvanceDay();
+
+            Assert.AreEqual(7, d.DayInDungeon);
+            Assert.AreEqual(0, d.DaysLeft);
+        }
+
+        [Test]
+        public void Dungeon_OpenNext_ResetsHpDayAndFails_AndClampsDangerAtOne()
+        {
+            var d = new DungeonState(P);
+            d.ApplyNight(OutcomeGrade.Fail, 10);
+            d.AdvanceDay();
+
+            d.OpenNext(320.0, 11520.0);
+
+            Assert.AreEqual(320.0, d.Danger);
+            Assert.AreEqual(11520.0, d.MaxHp);
+            Assert.AreEqual(11520.0, d.Hp);
+            Assert.AreEqual(2, d.DungeonNumber);
+            Assert.AreEqual(1, d.DayInDungeon);
+            Assert.AreEqual(0, d.FailsThisDungeon);
+
+            d.OpenNext(-50.0, 36.0);
             Assert.AreEqual(1.0, d.Danger, "§6: D ≥ 1.0");
-        }
-
-        [Test]
-        public void Dungeon_ApplyNight_RejectsProgressOutsideZeroToOne()
-        {
-            var d = new DungeonState(P);
-
-            Assert.Throws<ArgumentOutOfRangeException>(() => d.ApplyNight(OutcomeGrade.Success, 1.5, 250));
-            Assert.Throws<ArgumentOutOfRangeException>(() => d.ApplyNight(OutcomeGrade.Success, -0.1, 250));
-            Assert.Throws<ArgumentOutOfRangeException>(() => d.ApplyNight(OutcomeGrade.Success, 0.5, double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => d.OpenNext(100, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => d.OpenNext(double.NaN, 100));
         }
 
         #endregion

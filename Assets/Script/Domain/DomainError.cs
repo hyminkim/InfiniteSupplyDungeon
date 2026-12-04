@@ -54,6 +54,8 @@ namespace InfiniteSupplyDungeon.Domain
         FuturesNoSuchContract,
         /// <summary>선택을 기다리는 계약이 아니다.</summary>
         FuturesNotAwaitingChoice,
+        /// <summary>게임이 끝났다(마을 멸망 또는 수리비 패배). 모든 명령이 가장 먼저 이 값으로 거절된다.</summary>
+        GameOver,
     }
 
     /// <summary>CanXxx가 돌려준 <see cref="DomainError"/>를 Xxx의 예외로 바꾼다.</summary>

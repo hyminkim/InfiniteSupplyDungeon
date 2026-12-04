@@ -40,6 +40,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case DomainError.ResearchLocked: return "선행 연구가 필요합니다";
                 case DomainError.ResearchCompleted: return "이미 완료된 연구입니다";
                 case DomainError.ResearchMaxLevel: return "최대 레벨입니다";
+                case DomainError.GameOver: return "게임이 끝났습니다";
                 default: return error.ToString();
             }
         }

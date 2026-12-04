@@ -65,9 +65,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         /// <summary>
         /// 크리티컬 턴을 고르고 게이지 값을 재배분한다. 같은 입력·시드면 같은 결과다.
+        /// <paramref name="startRed"/>는 빨강의 시작값(밤이 오기 전 던전 체력 비율 — 지난밤에 깎였으면 1보다 낮다).
         /// 양쪽 각각 1~<see cref="MaxPerSide"/>번을 노리되, 조건을 만족하는 턴이 없으면 그만큼 덜 넣는다.
         /// </summary>
-        public static CombatCritPlan Build(float startBlue, IReadOnlyList<CombatTurnView> turns, int seed, int minTurnGap = MinTurnGap)
+        public static CombatCritPlan Build(float startBlue, IReadOnlyList<CombatTurnView> turns, int seed, int minTurnGap = MinTurnGap, float startRed = 1f)
         {
             var plain = Plain(turns);
             int n = plain.Count;
@@ -101,7 +102,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 bool isAdv = side == CombatCrit.Adventurer;
                 // 모험가 크리티컬은 빨강(몬스터 체력), 몬스터 크리티컬은 파랑(모험가 체력)을 깎는다.
-                float start = isAdv ? 1f : startBlue;
+                float start = isAdv ? startRed : startBlue;
                 float[] orig = isAdv ? origRed : origBlue;
                 var set = isAdv ? advSet : monSet;
 

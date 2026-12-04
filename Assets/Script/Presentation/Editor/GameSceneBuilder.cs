@@ -388,6 +388,34 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dayText = AddText(dayLabel, "DAY 1", 32, Bright, TextAlignmentOptions.Midline, true);
             SetRef(status, "dayLabel", dayText);
 
+            // 던전 판(날짜 판 오른쪽): "던전 n" · 체력 비율 막대(수치 없음) · D-n. 같은 판 배경과 기존 게이지 스킨을 쓴다.
+            var dungeon = NewRect("DungeonPlate", bar);
+            dungeon.anchorMin = dungeon.anchorMax = new Vector2(0f, 0f);
+            dungeon.pivot = new Vector2(0f, 1f);
+            dungeon.anchoredPosition = new Vector2(34f + 300f + 14f, -2f);
+            dungeon.sizeDelta = new Vector2(480f, 60f);
+            AddImage(dungeon, SkinKeys.DayBanner, true);
+            var dungeonName = NewRect("Name", dungeon);
+            Anchor(dungeonName, 0.05f, 0f, 0.30f, 1f);
+            var dungeonNameText = AddText(dungeonName, "던전 1", 26, Cream, TextAlignmentOptions.MidlineLeft, false);
+            var dungeonTrack = NewRect("HpTrack", dungeon);
+            Anchor(dungeonTrack, 0.31f, 0.32f, 0.74f, 0.68f);
+            AddImage(dungeonTrack, SkinKeys.GaugeTrack, true);
+            var dungeonFillRect = NewRect("HpFill", dungeonTrack);
+            Stretch(dungeonFillRect, 3f, 3f, 3f, 3f);
+            var dungeonFillImage = AddImage(dungeonFillRect, SkinKeys.GaugeFillYellow, false);
+            dungeonFillImage.type = Image.Type.Filled;
+            dungeonFillImage.fillMethod = Image.FillMethod.Horizontal;
+            dungeonFillImage.fillOrigin = 0;
+            dungeonFillImage.fillAmount = 1f;
+            var dDay = NewRect("DDay", dungeon);
+            Anchor(dDay, 0.75f, 0f, 0.97f, 1f);
+            var dDayText = AddText(dDay, "D-6", 28, Bright, TextAlignmentOptions.Midline, true);
+            SetRef(status, "dungeonLabel", dungeonNameText);
+            SetRef(status, "dDayLabel", dDayText);
+            SetRef(status, "dungeonFill", dungeonFillImage);
+            SetRef(status, "dungeonFillSkin", dungeonFillRect.GetComponent<SkinImage>());
+
             return status;
         }
 

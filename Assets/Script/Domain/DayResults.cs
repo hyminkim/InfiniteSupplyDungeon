@@ -64,7 +64,7 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly double PopulationDelta;
         /// <summary>D_t — 이 원정에 쓰인 위험도(갱신 전).</summary>
         public readonly double DangerBefore;
-        /// <summary>D_{t+1} — 갱신 후 위험도.</summary>
+        /// <summary>밤이 끝난 뒤 던전의 위험도. 위험도는 던전을 공략했을 때만 바뀌므로 공략한 밤에만 DangerBefore와 다르다.</summary>
         public readonly double DangerAfter;
         /// <summary>S_0 — 포션 복용 전 시작 기력(연출용).</summary>
         public readonly double StartStamina;
@@ -78,12 +78,38 @@ namespace InfiniteSupplyDungeon.Domain
         public readonly long RepairPaid;
         /// <summary>습격을 맞았는데 수리비를 못 내 패배했는가(창고는 손상된 채 남는다).</summary>
         public readonly bool Defeated;
+        /// <summary>원정 전 던전 남은 체력.</summary>
+        public readonly double HpBefore;
+        /// <summary>원정 후 던전 남은 체력. 공략했으면 0(다음 던전을 열기 전 값).</summary>
+        public readonly double HpAfter;
+        /// <summary>싸운 던전의 최대 체력.</summary>
+        public readonly double MaxHp;
+        /// <summary>이 밤에 던전 체력에 입힌 피해.</summary>
+        public readonly double HpDamage;
+        /// <summary>싸운 던전의 번호(1부터).</summary>
+        public readonly int DungeonNumber;
+        /// <summary>싸운 던전의 며칠째였는가(1부터).</summary>
+        public readonly int DayInDungeon;
+        /// <summary>이 밤에 던전을 공략했는가(다음 날 새 던전이 열렸다).</summary>
+        public readonly bool Cleared;
+        /// <summary>이 밤으로 게임이 끝났다면 그 사유. 아니면 None.</summary>
+        public readonly DefeatReason Defeat;
 
         public NightResult(int day, OutcomeGrade grade, double depth, double progress, int turns, int potionsUsed,
             int weaponsBroken, int armorsBroken, bool raided, RaidLoss raid, double populationDelta, double dangerBefore, double dangerAfter,
             double startStamina, double maxStamina, double targetDepth, IReadOnlyList<ExpeditionTurn> turnLog,
-            long repairPaid = 0, bool defeated = false)
+            long repairPaid = 0, bool defeated = false,
+            double hpBefore = 0, double hpAfter = 0, double maxHp = 0, double hpDamage = 0, int dungeonNumber = 0, int dayInDungeon = 0,
+            bool cleared = false, DefeatReason defeat = DefeatReason.None)
         {
+            HpBefore = hpBefore;
+            HpAfter = hpAfter;
+            MaxHp = maxHp;
+            HpDamage = hpDamage;
+            DungeonNumber = dungeonNumber;
+            DayInDungeon = dayInDungeon;
+            Cleared = cleared;
+            Defeat = defeat;
             RepairPaid = repairPaid;
             Defeated = defeated;
             Day = day;

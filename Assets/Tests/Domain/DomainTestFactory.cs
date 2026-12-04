@@ -10,11 +10,16 @@ namespace InfiniteSupplyDungeon.Tests.Domain
     // "Domain 폴더만 떼어내 콘솔 프로젝트에서 컴파일된다"(스크립트_구조.md §③)는 기준은 그대로다.
     internal static class DomainTestFactory
     {
+        /// <summary>사실상 기한 없음. 일반 테스트가 마을 멸망에 걸리지 않게 하는 값.</summary>
+        public const int NoDeadline = 100000;
+
         // 명세 v1.1 §7.1 기본값 그대로의 파라미터(검증을 거친다). 단 전투 노이즈와 거짓 소문은 꺼 둔다 —
         // 기존 검증은 "정해진 입력 → 정해진 결과"를 전제로 쓰였고, 두 확률 요소는 전용 테스트가 따로 다룬다.
         public static SimulationParameters Params()
         {
-            var p = new SimulationParameters { CombatNoise = 0, RumourFalseRate = 0 };
+            // 던전 노르마: 기한(마을 멸망)과 수리비 패배 종료는 꺼 둔다 — 장기 시뮬레이션·원장 검증은 게임 오버와 무관하게 며칠이든 돌려야 하고,
+            // 게임 오버 규칙은 그것만 다루는 전용 테스트가 켠 파라미터로 따로 검증한다.
+            var p = new SimulationParameters { CombatNoise = 0, RumourFalseRate = 0, DungeonDeadlineDays = NoDeadline, RepairDefeatEndsGame = false };
             p.Validate();
             return p;
         }

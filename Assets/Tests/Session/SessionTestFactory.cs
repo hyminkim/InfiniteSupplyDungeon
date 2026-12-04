@@ -39,7 +39,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
         }
 
         // 기본 파라미터에서 전투 노이즈·거짓 소문만 끈 것 — 옛 검증은 "정해진 입력 → 정해진 결과"를 전제로 쓰였다.
-        public static SimulationParameters NoiseFree() => new SimulationParameters { CombatNoise = 0, RumourFalseRate = 0 };
+        // 던전 노르마의 게임 오버(기한 멸망·수리비 패배 종료)도 꺼 둔다 — 이 테스트들은 며칠이든 진행할 수 있어야 한다.
+        public static SimulationParameters NoiseFree() => new SimulationParameters { CombatNoise = 0, RumourFalseRate = 0, DungeonDeadlineDays = 100000, RepairDefeatEndsGame = false };
 
         // 플레이어 시작 재고를 버려 빈 창고에서 시작하게 한다(통화는 움직이지 않는다).
         static void DomainClearStartStock(EconomySimulation sim)
@@ -88,11 +89,11 @@ namespace InfiniteSupplyDungeon.Tests.Session
         // 매일 원정이 실패하고 습격이 나는 세계(P_raid 기본 1.0). 위험도만 키우면 목표 심도만 멀어질 뿐 20턴을 버티면 성공이라
         // (새 밸런스: 환경 피로도 0.04, 방어 흡수 3.75N/(3.75N+DEF)) 환경 피로도를 키워 기력이 바닥나게 한다.
         public static SimulationParameters Hostile(long playerGold = 2000) =>
-            new SimulationParameters { InitialDanger = 100000, EnvFatigueRate = 0.2, InitialPlayerGold = playerGold, CombatNoise = 0, RumourFalseRate = 0 };
+            new SimulationParameters { InitialDanger = 100000, EnvFatigueRate = 0.2, InitialPlayerGold = playerGold, CombatNoise = 0, RumourFalseRate = 0, DungeonDeadlineDays = 100000, RepairDefeatEndsGame = false };
 
         // 위험도는 기본값 그대로 두고 환경 피로도만 키워 1일 차 원정이 기력 탈진으로 실패하고 습격이 나는 세계. 시세·물량은 기본 세계와 같은 규모다.
         public static SimulationParameters Raided(long playerGold = 2000) =>
-            new SimulationParameters { EnvFatigueRate = 0.2, InitialPlayerGold = playerGold, CombatNoise = 0, RumourFalseRate = 0 };
+            new SimulationParameters { EnvFatigueRate = 0.2, InitialPlayerGold = playerGold, CombatNoise = 0, RumourFalseRate = 0, DungeonDeadlineDays = 100000, RepairDefeatEndsGame = false };
 
         // 창고 과적이 풀릴 때까지 아무 품목이나 버린다(정확히 필요한 만큼만).
         public static void ClearOverflow(GameSession session)

@@ -17,6 +17,10 @@ These two are the only places a day advances, so a day can never advance twice. 
 
 Any command called in the wrong phase returns `WrongStage`, changes nothing and raises no `Changed`.
 
+**Game over.** `session.IsGameOver` / `session.Defeat` (`DefeatReason`: `None`, `RepairUnpaid`, `TownDestroyed`) mirror the Domain. The game ends on the night the town is destroyed (the 7-day deadline ran out with HP left) or the repair bill could not be paid
+(`RepairDefeatEndsGame`). From then on every command that reaches the Domain returns `GameOver` (`OpenBusiness`, buy/craft/discard/repair/research, ...; phase rules still win where a command never reaches the Domain, e.g. `Continue` out of Night).
+The finished night is still played out and its morning report is still built, so the UI can show the game-over popup from `Morning.Defeat`. `IsDefeated` (the older repair-unpaid flag) is kept and can be true while the game goes on if `RepairDefeatEndsGame` is off.
+
 ## Commands (all return `CommandResult { Ok, Error }`; player mistakes never throw)
 
 | Command | Legal in | Notes |
@@ -43,7 +47,8 @@ Drafts start each ShopOps at buy = 0, craft = 0 and display = current counter. A
 
 | Property | Valid | Contents |
 |---|---|---|
-| `Morning` | from ShopOps of day 2 until the next night ends (null on day 1) | `Grade` (the only combat info), `Raid` (exact per-item losses, newly damaged), `Rumours` (this morning's, all `IsNew`), `PreviousRumours` (the previous revealed day's, `IsNew = false`; on day 2 that is the day-1 welcome rumour), `YesterdayRevenue` |
+| `Morning` | from ShopOps of day 2 until the next night ends (null on day 1) | `Grade` (the only combat info), `Raid` (exact per-item losses, newly damaged), `Rumours` (this morning's, all `IsNew`), `PreviousRumours` (the previous revealed day's, `IsNew = false`; on day 2 that is the day-1 welcome rumour), `YesterdayRevenue`, `DungeonCleared` (last night cleared the dungeon), `DungeonNumber` (current), `DaysLeft` (current), `Defeat` (`DefeatReason`) |
+| `Dungeon` | always (during Night: the state from before the night) | `DungeonView`: `HpRatio` (0..1, **no HP number**), `DaysLeft` (0 = today is the deadline, "D-Day"), `DungeonNumber`. Danger and HP values stay out (hidden info; HP is shown as a ratio bar + D-day only) |
 | `Quote` | always | Per item: price, delta, `AvailableToBuy` (materials: remaining quota) |
 | `QuoteHistory` | always | `Days`: index 0 = today, 1 = yesterday, 2 = day before; max 3 days (day 1 has one) |
 | `RumourBoard` | always | `Days`: every revealed day (`RumourDay { Day, Rumours, RaidOccurred }`), oldest -> newest; only the latest day is `IsNew`. Day 1 already holds the welcome rumour `RUM-000` (`IsNew`). A quiet day (0 events) still adds a day with no rumours. Nothing from the coming morning is on the board during Night. See *Rumours* below |
@@ -53,7 +58,7 @@ Drafts start each ShopOps at buy = 0, craft = 0 and display = current counter. A
 | `DisplayDraft` | ShopOps and Settlement (else null) | Lines with Max, totals, `CanConfirm` |
 | `Business` | after OpenBusiness until the next ShopOps (else null) | Player sales per product + total, `CustomerCount` (animation only, see below) |
 | `Settlement` | Settlement only | Revenue, PurchaseCost, Upkeep, `OtherCost` (repair today), NetProfit (= Revenue - PurchaseCost - UpkeepPaid - OtherCost), GoldNow, `Sales` and `Purchases` (per-item quantity / cost), `Crafted` (`CraftedRow` = {Product, Quantity}), `Overflow` |
-| `Night` | Night only | Grade only (the v1.1 expedition has no per-round log, so `Rounds` is empty). The raid is **not** revealed here; the next day's `Morning` report does |
+| `Night` | Night only | `Grade`, `StartBlue` / `StartRed` (gauge starts: stamina ratio and the dungeon's HP ratio before the night) and `Turns` (`CombatTurnView`: `Blue`, `Advance` = x/target used for the drop effect, `PotionUsed`, and a stored `Red` = (HpBefore - HpDamage x depth_t / depth_last) / MaxHp, i.e. StartRed -> HpAfter/MaxHp and 0 on a great success; with no depth progress it stays at StartRed). The raid, the clear and the game over are **not** revealed here; the next day's `Morning` report does |
 | `Upgrades` | always | Repair only: `Damaged`, `Cost`, `CanAfford` |
 | `ResearchBoard` | always | `ManaStone` (warehouse count), `IsFuturesUnlocked`, `FuturesMaxLeverage` (0 until unlocked), `Rows` (8 `ResearchRow`s in RND-001..008 order; `RowOf(id)`): `Id`, `Code`, `Tab` (Expansion / Quality / Contract), `Level` (completed), `IsRepeatable`, `IsCompleted`, `Cost` (next step, 0 when done), `Current` / `Next` (value in that research's own unit), `IsLocked`, `CanResearch`, `Reason` (a `DomainError`). Player-visible values only. |
 | `Debug` | always | **Dev/balancing only** (see below) |
@@ -152,7 +157,7 @@ writes one JSON object per line (`PlayLogJson`, no System.Text.Json in Unity). O
 | `morning` | entering ShopOps (also at construction) | `day, gold, wh{used,cap,base,damaged,repairCost}, counter{used,cap}, workshop{used,cap}, items{Item:[warehouse,counter,workshop]}, quote{Item:[price,availableToBuy]}, mana` |
 | `act` | each `ActionApplied` | `day, phase, k (PlayActionKind), items{Item:qty}, cost, research (only Research), ms` (ms = since entering the current phase) |
 | `result` | entering Settlement | `day, revenue, purchaseCost, upkeepPaid, upkeepUnpaid, otherCost, gold, sold{}, crafted{}` |
-| `night` | entering Night (then `sink.Flush()`) | `day, grade` |
+| `night` | entering Night (then `sink.Flush()`) | `day, grade, cleared, defeat` (`cleared` = the dungeon was cleared tonight, `defeat` = `DefeatReason` name; both are what the next morning shows) |
 | `end` | `WriteEnd(reason)` | `day, phase, reason` (then flush) |
 
 `PlayLogHeader.ComputeParamsHash(SimulationParameters)` fingerprints all public parameters (FNV-1a 64-bit hex) so logs from different balance builds can be told apart.
@@ -162,7 +167,8 @@ writes one JSON object per line (`PlayLogJson`, no System.Text.Json in Unity). O
 
 Iron-man, single slot. A save (`SaveGame`) is the seed, the params hash and **every confirmed `PlayAction` so far** (the same stream as `ActionApplied`); no state is serialized, because the simulation is deterministic.
 
-- **Saving:** `new SaveRecorder(session, seed, paramsHash, prior = null)` collects the actions and raises `Committed(SaveGame)` on each Settlement→Night `Continue` — the moment `EndDay` fixes the night and the next morning (events included) with the seeded RNG, so quitting during the night cannot undo it. The Session does no IO; App's `SaveStore` writes the file (`SaveSlot.FileName` = `save.json`).
+- **Saving:** `new SaveRecorder(session, seed, paramsHash, prior = null)` collects the actions and raises `Committed(SaveGame)` on each Settlement→Night `Continue` — the moment `EndDay` fixes the night and the next morning (events included) with the seeded RNG, so quitting during the night cannot undo it. **It does not raise `Committed` when that night ended the game** (`session.IsGameOver`): a finished game must not be resumable. App's `GameBootstrap` also deletes the save file on game over.
+  `SaveGame.CurrentVersion` is **2** (dungeon norma rules): a version-1 save would replay into a different world, so `SaveStore` refuses it and the game starts new. The Session does no IO; App's `SaveStore` writes the file (`SaveSlot.FileName` = `save.json`).
 - **Loading:** build a new session with the saved seed and call `SaveReplayer.Replay(session, save)`. It re-applies the actions in order (same mapping as `ReplayBot`), stops at the first rejected command and returns that `CommandResult` (no exceptions: tampered or unknown actions just fail), then does one `Continue` so the session lands on the next morning's `ShopOps`.
 - **Order:** `Replay` requires a fresh day-1 `ShopOps` session (otherwise `WrongStage`) and must run **before** views, `SaveRecorder` and `PlayLogRecorder` attach, so replayed commands are neither re-recorded nor play-logged. Pass the replayed actions as `prior` to the new `SaveRecorder` so later commits keep stacking on them.
 - **Mid-day loss:** progress after the last commit is not saved; quitting mid-day replays that day from its morning.

@@ -106,5 +106,58 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0, r.Total[(int)ItemId.Herb]);
             Assert.AreEqual(0, r.Market[(int)ItemId.Herb]);
         }
+
+        // ── 대성공 다음 날 추가 채굴 (던전 노르마 §4) ─────────────
+
+        [Test]
+        public void ClearBonus_AddsHalfOfTheDailyMining_ManaStoneOnlyAQuarterOfThat()
+        {
+            var r = MiningModel.Compute(5000, P, null, null, clearBonus: true);
+
+            Assert.AreEqual(16, r.Total[(int)ItemId.ManaStone], "15 + ⌊15 × 0.5 × 0.25⌋ = 15 + 1");
+            Assert.AreEqual(10, r.Total[(int)ItemId.Foodstuff], "7 + ⌊3.5⌋");
+            Assert.AreEqual(15, r.Total[(int)ItemId.Herb], "10 + 5");
+            Assert.AreEqual(9, r.Total[(int)ItemId.IronOre], "6 + 3");
+            Assert.AreEqual(10, r.Total[(int)ItemId.Leather], "7 + 3");
+        }
+
+        [Test]
+        public void ClearBonus_ManaStone_IsFloorOfTotalTimesHalfTimesQuarter()
+        {
+            var plain = MiningModel.Compute(40000, P, null, null);
+            var bonus = MiningModel.Compute(40000, P, null, null, clearBonus: true);
+
+            Assert.AreEqual(120, plain.Total[(int)ItemId.ManaStone]);
+            Assert.AreEqual(135, bonus.Total[(int)ItemId.ManaStone], "120 × 1.125");
+            foreach (var raw in ItemIds.Materials)
+            {
+                double rate = raw == ItemId.ManaStone ? 0.5 * 0.25 : 0.5;
+                int i = (int)raw;
+                Assert.AreEqual(plain.Total[i] + (int)System.Math.Floor(plain.Total[i] * rate), bonus.Total[i], raw.ToString());
+            }
+        }
+
+        [Test]
+        public void ClearBonus_FlowsIntoAvailAndMarket_OnTopOfTheBacklog()
+        {
+            var backlog = Arr.Ints((ItemId.Herb, 5), (ItemId.ManaStone, 2));
+
+            var r = MiningModel.Compute(5000, P, backlog, null, clearBonus: true);
+
+            Assert.AreEqual(15, r.Total[(int)ItemId.Herb]);
+            Assert.AreEqual(20, r.Avail[(int)ItemId.Herb], "Total 15 + 이월 5");
+            Assert.AreEqual(20, r.Market[(int)ItemId.Herb]);
+            Assert.AreEqual(18, r.Avail[(int)ItemId.ManaStone]);
+        }
+
+        [Test]
+        public void ClearBonus_FollowsTheParameters()
+        {
+            var p = new SimulationParameters { ClearBonusSupplyRate = 1.0, ClearBonusManaShare = 1.0 };
+            var none = new SimulationParameters { ClearBonusSupplyRate = 0.0 };
+
+            Assert.AreEqual(30, MiningModel.Compute(5000, p, null, null, clearBonus: true).Total[(int)ItemId.ManaStone], "15 + 15");
+            Assert.AreEqual(15, MiningModel.Compute(5000, none, null, null, clearBonus: true).Total[(int)ItemId.ManaStone]);
+        }
     }
 }

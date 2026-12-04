@@ -34,9 +34,9 @@ namespace InfiniteSupplyDungeon.Tests.App
 
         // ── 리플렉션 도우미 ──────────────────────────────────────
 
-        static bool IsScalar(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(double);
+        static bool IsScalar(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(double) || type == typeof(bool);
 
-        // init 설정자가 있는 int/long/double 프로퍼티(배열·계산 프로퍼티는 빠진다).
+        // init 설정자가 있는 int/long/double/bool 프로퍼티(배열·계산 프로퍼티는 빠진다).
         static List<PropertyInfo> ScalarParameterProperties() =>
             typeof(SimulationParameters).GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .Where(p => p.SetMethod != null && p.SetMethod.IsPublic && IsScalar(p.PropertyType))
@@ -133,6 +133,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             if (value is int i) return i + 7;
             if (value is long l) return l + 7;
             if (value is double d) return d + 0.123;
+            if (value is bool flag) return !flag;
             throw new InvalidOperationException(value.GetType().Name);
         }
 

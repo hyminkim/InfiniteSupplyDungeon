@@ -80,7 +80,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 16~17 전투
             new TutorialStep(Adv, "모험가들은 여러분에게서 산 물건을 가지고 던전을 공략하러 가요.",
                 TutorialTarget.NightScreen),
-            new TutorialStep(Adv, "이 두 게이지는 모험가와 몬스터의 체력이에요. 몬스터 체력이 먼저 떨어지면 대성공, 모험가 체력이 먼저 떨어지면 실패, 그 외에는 성공이에요.",
+            new TutorialStep(Adv, "이 두 게이지는 모험가와 던전의 체력이에요. 던전 체력을 0으로 만들면 대성공, 모험가 체력이 먼저 떨어지면 실패, 그 외에는 성공이에요. 남은 던전 체력은 다음 날로 이어지고, 7일 안에 못 깨면 마을이 멸망해요.",
                 TutorialTarget.NightGauges),
             // 18 다음 날 아침
             new TutorialStep(Adv, "아침이 오면 또 하루가 시작돼요. 이렇게 하루가 반복돼요. 이제 튜토리얼은 끝이에요, 행운을 빌어요!",

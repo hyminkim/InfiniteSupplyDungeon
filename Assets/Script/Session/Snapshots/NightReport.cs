@@ -3,7 +3,10 @@ using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Session
 {
-    /// <summary>밤 연출의 한 턴. Blue는 파랑 채움(기력 S_t/S_max), Advance는 진격률(x_t/D_target)이며 둘 다 0..1이다(연출 전용).</summary>
+    /// <summary>
+    /// 밤 연출의 한 턴. Blue는 파랑 채움(기력 S_t/S_max), Advance는 진격률(x_t/D_target, 떨어지는 효과용), Red는 빨강 채움(남은 던전 체력 비율)이며
+    /// 모두 0..1이다(연출 전용). 던전 체력은 밤을 넘어 이어지므로 Red는 Advance로 못 구하고 저장해 둔다.
+    /// </summary>
     public readonly struct CombatTurnView
     {
         public int Turn { get; }
@@ -12,15 +15,16 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>턴 종료 시 진격률 = x_t / D_target.</summary>
         public float Advance { get; }
         public bool PotionUsed { get; }
-        /// <summary>빨강 채움 = 남은 던전 = 1 − Advance.</summary>
-        public float Red => 1f - Advance;
+        /// <summary>턴 종료 시 빨강 채움 = 남은 던전 체력 / 최대 체력. 밤의 <see cref="NightReport.StartRed"/>에서 시작해 마지막 턴에 밤이 끝난 뒤의 값에 닿는다.</summary>
+        public float Red { get; }
 
-        public CombatTurnView(int turn, float blue, float progress, bool potionUsed)
+        public CombatTurnView(int turn, float blue, float progress, bool potionUsed, float red = -1f)
         {
             Turn = turn;
             Blue = blue;
             Advance = progress;
             PotionUsed = potionUsed;
+            Red = red < 0f ? 1f - progress : red; // 값을 안 주면(옛 호출·테스트) 던전이 매 밤 새로 시작한다고 보고 1 − 진격률.
         }
     }
 
@@ -35,13 +39,16 @@ namespace InfiniteSupplyDungeon.Session
         public OutcomeGrade Grade { get; }
         /// <summary>해 질 녘에 파랑이 차오르는 목표(S_0 / S_max, 0..1). 식량을 덜 팔았으면 1보다 낮다.</summary>
         public float StartBlue { get; }
+        /// <summary>해 질 녘에 빨강이 차오르는 목표(밤이 오기 전 던전 체력 비율, 0..1). 지난밤에 깎인 만큼 1보다 낮다.</summary>
+        public float StartRed { get; }
         public IReadOnlyList<CombatTurnView> Turns { get; }
 
-        public NightReport(int day, OutcomeGrade grade, float startBlue, IReadOnlyList<CombatTurnView> turns)
+        public NightReport(int day, OutcomeGrade grade, float startBlue, float startRed, IReadOnlyList<CombatTurnView> turns)
         {
             Day = day;
             Grade = grade;
             StartBlue = startBlue;
+            StartRed = startRed;
             Turns = turns;
         }
     }

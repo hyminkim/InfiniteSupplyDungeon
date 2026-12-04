@@ -411,6 +411,12 @@ namespace Sim.Runner
                         maxActiveEvents = Math.Max(maxActiveEvents, eventsActive);
                     }
                     csv?.WriteLine(Row(sim, night, business, quoteToday) + (director != null ? "," + eventsStarted + "," + eventsActive : ""));
+                    // 게임 오버(마을 멸망·수리비 패배)면 모든 명령이 거절되므로 더 돌리지 않는다.
+                    if (sim.IsGameOver)
+                    {
+                        Console.WriteLine($"GAME OVER on day {night.Day}: {sim.Defeat}");
+                        break;
+                    }
                 }
                 recorder?.WriteEnd("completed");
                 if (replay != null) return ReportReplay(replay, options.Days, options.Days);
@@ -484,7 +490,7 @@ namespace Sim.Runner
 
         static string Header(bool withEvents)
         {
-            var sb = new StringBuilder("day,grade,progress,depth,turns,danger,dangerAfter,population,populationDelta,marketCash,weapons,armors,potions,potionsUsed,weaponsBroken,armorsBroken," +
+            var sb = new StringBuilder("day,grade,progress,depth,turns,danger,dangerAfter,hpBefore,hpAfter,dungeon,dayInDungeon,cleared,population,populationDelta,marketCash,weapons,armors,potions,potionsUsed,weaponsBroken,armorsBroken," +
                                        "playerGold,guildGold,totalGold,expectedTotalGold,magicIssuedTotal,raid,warehouseDamaged");
             foreach (var item in AllItems) sb.Append(",price_").Append(item);
             foreach (var product in ItemIds.Products) sb.Append(",playerSold_").Append(product);
@@ -510,6 +516,11 @@ namespace Sim.Runner
               .Append(night.Turns).Append(',')
               .Append(night.DangerBefore.ToString("0.##", inv)).Append(',')
               .Append(night.DangerAfter.ToString("0.##", inv)).Append(',')
+              .Append(night.HpBefore.ToString("0.#", inv)).Append(',')
+              .Append(night.HpAfter.ToString("0.#", inv)).Append(',')
+              .Append(night.DungeonNumber).Append(',')
+              .Append(night.DayInDungeon).Append(',')
+              .Append(night.Cleared ? 1 : 0).Append(',')
               .Append(sim.Adventurers.Population.ToString("0.#", inv)).Append(',')
               .Append(night.PopulationDelta.ToString("0.#", inv)).Append(',')
               .Append(sim.Adventurers.Cash).Append(',')

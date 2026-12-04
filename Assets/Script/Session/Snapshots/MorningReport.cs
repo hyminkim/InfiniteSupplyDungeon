@@ -70,11 +70,24 @@ namespace InfiniteSupplyDungeon.Session
         public long YesterdayRevenue { get; }
         /// <summary>선물 알림(레버리지 만기 결과, 오늘 만기인 리버스, 선택 대기). 없으면 비어 있는 알림.</summary>
         public FuturesMorningNotice Futures { get; }
+        /// <summary>어젯밤 던전을 공략했는가(새 던전이 열렸다).</summary>
+        public bool DungeonCleared { get; }
+        /// <summary>지금 던전의 번호(밤이 끝난 뒤, 1부터).</summary>
+        public int DungeonNumber { get; }
+        /// <summary>지금 던전의 기한까지 남은 날(0이면 오늘이 마지막 날).</summary>
+        public int DaysLeft { get; }
+        /// <summary>어젯밤으로 게임이 끝났다면 그 사유. 아니면 None. None이 아니면 이어서 할 수 있는 것이 없다.</summary>
+        public DefeatReason Defeat { get; }
 
         public MorningReport(int day, OutcomeGrade grade, RaidReport raid,
             IReadOnlyList<RumourView> rumours, IReadOnlyList<RumourView> previousRumours, long yesterdayRevenue,
-            FuturesMorningNotice futures = null)
+            FuturesMorningNotice futures = null, bool dungeonCleared = false, int dungeonNumber = 1, int daysLeft = 0,
+            DefeatReason defeat = DefeatReason.None)
         {
+            DungeonCleared = dungeonCleared;
+            DungeonNumber = dungeonNumber;
+            DaysLeft = daysLeft;
+            Defeat = defeat;
             YesterdayRevenue = yesterdayRevenue;
             Futures = futures ?? new FuturesMorningNotice(new FuturesSettlementView[0], new FuturesReverseDue[0], new FuturesChoiceView[0]);
             Day = day;

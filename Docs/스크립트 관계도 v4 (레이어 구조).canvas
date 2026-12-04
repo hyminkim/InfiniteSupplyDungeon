@@ -90,7 +90,7 @@
     {
       "id": "s_morning",
       "type": "text",
-      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고(`YesterdayRevenue` 포함). `RumourView`는 `Id`·`Text`(자리표시자 치환 완료)·`IsNew` 셋뿐 — 사건·종류·연결 정보 없음. 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보.",
+      "text": "**MorningReport** (+`RumourView`, `RaidReport`)\n`Snapshots/MorningReport.cs`\n아침 보고(`YesterdayRevenue` 포함). `RumourView`는 `Id`·`Text`(자리표시자 치환 완료)·`IsNew` 셋뿐 — 사건·종류·연결 정보 없음. 습격 손실은 **정확한 수치**를 밝히는 유일한 밤 정보. 던전 노르마: `DungeonCleared`(어젯밤 공략)·`DungeonNumber`·`DaysLeft`·`Defeat`(게임 오버 사유).",
       "x": 30,
       "y": 1728,
       "width": 440,
@@ -160,7 +160,7 @@
     {
       "id": "s_night",
       "type": "text",
-      "text": "**NightReport** (+`CombatRoundView`)\n`Snapshots/NightReport.cs`\n밤 연출: 등급이 전부(v1.1 원정은 라운드 로그가 없어 `Rounds`는 비어 있다). ★습격 여부는 담지 않는다(다음 날 아침에 공개).",
+      "text": "**NightReport** (+`CombatTurnView`)\n`Snapshots/NightReport.cs`\n밤 연출: 등급, `StartBlue`·`StartRed`(밤 전 기력·던전 체력 비율), 턴별 `Blue`·`Advance`(떨어지는 연출)·저장된 `Red`(던전 체력 비율, 마지막 턴이 밤 뒤 체력·대성공이면 0). ★습격·공략·게임 오버는 담지 않는다(다음 날 아침에 공개). 체력·위험도 수치 없음.",
       "x": 1410,
       "y": 1960,
       "width": 440,
@@ -220,7 +220,7 @@
     {
       "id": "s_snapcs",
       "type": "text",
-      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 14개: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `ResearchBoard` `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다.",
+      "text": "**GameSession.Snapshots.cs**\n스냅샷 프로퍼티 15개: `Morning` `Quote` `QuoteHistory` `RumourBoard` `Shop` `BuyDraft` `CraftDraft` `DisplayDraft` `Business` `Settlement` `Night` `Upgrades` `ResearchBoard` `Dungeon`(`DungeonView`: `HpRatio`·`DaysLeft`·`DungeonNumber`, 숫자 없이 비율·D-day만) `Debug`. 밤 동안은 밤이 오기 전 모습(frozen)을 보여 준다. 게임 오버는 `IsGameOver`·`Defeat` 통과(`IsDefeated`도 유지).",
       "x": 1410,
       "y": 2340,
       "width": 440,
@@ -240,7 +240,7 @@
     {
       "id": "d_sim",
       "type": "text",
-      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs` · `DayResults.cs`\n**진입점이자 하루 순서의 유일한 소유자**(명세 §2.2 ①~⑪). `Initialize()`(1일 차 아침) → Trading(⑥ 매입 `Buy`·작업장 투입 `LoadWorkshop`·진열 `SetCounter`) → `OpenBusiness()`(⑦~⑨, 작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()`(⑩~⑪ → Day++ → 다음 날 아침 ①~⑤) → `NightResult`. 연구(`CanResearch` / `PerformResearch`, 마석 소멸·용량 즉시 반영·품질은 익일 아침부터)도 이 클래스가 통과시킨다. 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 통화 원장(플레이어 + 길드 + 모험가 합계 = 초기 + 마석 발행 − 수리비 − 유지비)을 검증한다. `Random`은 `EndDay`에서만 뽑아 시드가 고정된다.",
+      "text": "**EconomySimulation** (+`DayStage`, `BusinessResult`, `NightResult`)\n`Domain/EconomySimulation.cs` · `DayResults.cs`\n**진입점이자 하루 순서의 유일한 소유자**(명세 §2.2 ①~⑪). `Initialize()`(1일 차 아침) → Trading(⑥ 매입 `Buy`·작업장 투입 `LoadWorkshop`·진열 `SetCounter`) → `OpenBusiness()`(⑦~⑨, 작업장 안의 재료만 제작) → `BusinessResult` → Settlement(진열·폐기·수리) → `EndDay()`(⑩~⑪ — 던전 체력 갱신·공략 시 새 던전(`DungeonModel`)·기한 초과 시 마을 멸망 → Day++ → 다음 날 아침 ①~⑤) → `NightResult`. 연구(`CanResearch` / `PerformResearch`, 마석 소멸·용량 즉시 반영·품질은 익일 아침부터)도 이 클래스가 통과시킨다. 명령은 `CanXxx` / `Xxx` 쌍이고 거절 사유는 `DomainError`. 통화 원장(플레이어 + 길드 + 모험가 합계 = 초기 + 마석 발행 − 수리비 − 유지비)을 검증한다. `Random`은 `EndDay`에서만 뽑아 시드가 고정된다. 게임 오버(`Defeat`: `RepairUnpaid`/`TownDestroyed`, `IsGameOver`)가 되면 모든 명령이 `GameOver`로 거절된다.",
       "x": 30,
       "y": 3172,
       "width": 1820,
@@ -250,7 +250,7 @@
     {
       "id": "d_dungeon",
       "type": "text",
-      "text": "**DungeonState**\n`Domain/DungeonState.cs`\n던전. 위험도 D와 전날 원정 결과·진격률 p. 상태만 들고 공식은 모른다(갱신값은 `PostExpedition`이 계산). D ≥ 1.",
+      "text": "**DungeonState**\n`Domain/DungeonState.cs`\n던전 노르마: 위험도 D(한 던전 안에서는 고정)·던전 체력 `Hp`/`MaxHp`·던전 번호·기한 안 며칠째(`DayInDungeon`, `DaysLeft`)·이번 던전의 실패 수·전날 원정 결과. `ApplyNight`가 체력을 깎고(대성공이면 0) `AdvanceDay`/`OpenNext`(공략 시 새 던전)로 넘어간다. 상태만 들고 공식은 `DungeonModel`이 안다. D ≥ 1.",
       "x": 50,
       "y": 3458,
       "width": 420,
@@ -280,7 +280,7 @@
     {
       "id": "d_loop",
       "type": "text",
-      "text": "**순환계 (명세 §1.2, §2.2)**\n원정(⑩) → 파손·습격·위험도·인구(⑪) → 채굴 입고(①) → 시세(②④) → 길드 매입·마석 납품(③) → 플레이어 매입·가공·진열(⑥) → 모험가 구매(⑦). 통화의 **발행처는 마석 왕국 납품 하나**, 소멸처는 수리비·창고 유지비뿐이다.",
+      "text": "**순환계 (명세 §1.2, §2.2)**\n원정(⑩, 던전 체력 감소) → 파손·습격·인구(⑪) + 공략 시 새 던전·다음 위험도 → 채굴 입고(①, 공략 다음 날 보너스) → 시세(②④) → 길드 매입·마석 납품(③) → 플레이어 매입·가공·진열(⑥) → 모험가 구매(⑦). 통화의 **발행처는 마석 왕국 납품 하나**, 소멸처는 수리비·창고 유지비뿐이다. 7일 안에 못 깨면 마을 멸망.",
       "x": 50,
       "y": 3866,
       "width": 420,
@@ -342,7 +342,7 @@
     {
       "id": "d_params",
       "type": "text",
-      "text": "**SimulationParameters**\n`Domain/SimulationParameters.cs`\n명세 §7.1 파라미터의 코드 표현(`init` 프로퍼티, 기본값 = 명세 기본값, 명세 공백은 `판단` 주석). `Validate()`가 정합성 검사. `BalanceTable`이 거울.",
+      "text": "**SimulationParameters**\n`Domain/SimulationParameters.cs`\n명세 §7.1 파라미터의 코드 표현(`init` 프로퍼티, 기본값 = 명세 기본값, 명세 공백은 `판단` 주석). `Validate()`가 정합성 검사. `BalanceTable`이 거울. 던전 노르마 파라미터(기한 7일·체력/위험도 36·첫 던전 32·실패 파손 ×3·공략 보너스·다음 위험도 110/20/20·`RepairDefeatEndsGame`).",
       "x": 50,
       "y": 4948,
       "width": 430,
@@ -352,7 +352,7 @@
     {
       "id": "d_error",
       "type": "text",
-      "text": "**DomainError** · `DomainErrors`\n`Domain/DomainError.cs`\n명령 거절 사유(연구: `NotEnoughManaStone` `ResearchLocked` `ResearchCompleted` `ResearchMaxLevel` 포함). `CanXxx`가 돌려주고 `Xxx`는 같은 조건에서 예외를 던진다.",
+      "text": "**DomainError** · `DomainErrors`\n`Domain/DomainError.cs`\n명령 거절 사유(연구: `NotEnoughManaStone` `ResearchLocked` `ResearchCompleted` `ResearchMaxLevel` 포함; `GameOver` = 게임이 끝난 뒤 모든 명령). `CanXxx`가 돌려주고 `Xxx`는 같은 조건에서 예외를 던진다.",
       "x": 500,
       "y": 4948,
       "width": 430,
@@ -393,7 +393,7 @@
     {
       "id": "a_boot",
       "type": "text",
-      "text": "**GameBootstrap** · MonoBehaviour · ✅ Step 5 / v1.1 단계 3 · 저장 흐름 2026-11-07\n`App/GameBootstrap.cs`\n`Start`: 변환 → `SaveSlot.ConsumeContinueRequest()`가 참이고 `SaveStore.TryLoad`가 되면 저장 시드로 세션 생성(`ContentTable`이 있으면 `EventDirector`) → `SaveReplayer.Replay`(실패 시 에러 로그·`save.broken.json`으로 치우고 새 게임; 지문 불일치는 경고만). 새 게임이면 이전 저장 삭제. 붙이는 순서: 재생 → `SaveRecorder`(`Committed`→`SaveStore.Write`) → `PlayLogService.Attach` → 씬의 `ISessionView` 전부 `Bind`. `OnDestroy`에서 `Unbind`. 시드 20260911 / `randomizeSeed`, 읽기 전용 `Session`.",
+      "text": "**GameBootstrap** · MonoBehaviour · ✅ Step 5 / v1.1 단계 3 · 저장 흐름 2026-11-07\n`App/GameBootstrap.cs`\n`Start`: 변환 → `SaveSlot.ConsumeContinueRequest()`가 참이고 `SaveStore.TryLoad`가 되면 저장 시드로 세션 생성(`ContentTable`이 있으면 `EventDirector`) → `SaveReplayer.Replay`(실패 시 에러 로그·`save.broken.json`으로 치우고 새 게임; 지문 불일치는 경고만). 새 게임이면 이전 저장 삭제. 붙이는 순서: 재생 → `SaveRecorder`(`Committed`→`SaveStore.Write`) → `PlayLogService.Attach` → 씬의 `ISessionView` 전부 `Bind`. `session.Changed`를 구독해 게임 오버가 되면 저장을 한 번 지운다(끝난 판은 이어할 수 없다). `OnDestroy`에서 구독 해제·`Unbind`. 시드 20260911 / `randomizeSeed`, 읽기 전용 `Session`.",
       "x": 1990,
       "y": 446,
       "width": 460,
@@ -513,7 +513,7 @@
     {
       "id": "p_shopops",
       "type": "text",
-      "text": "**ShopOps 화면** · ✅ 완료(Step 6c, v1.1 단계 5 갱신)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바 + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(하위 탭 2개: 시장 가격 공시 — **마석 시세 포함, 마지막 줄** · 길드 게시판 — 소문 글만) · `TradeTab`(원재료 5장, **마석 카드가 마지막**, `ShopCatalog.TradeMaterials`) · `WorkshopTab` · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기) · **`LabTab`**(연구소: 하위 탭 확장·품질·계약 + 보유 마석 + `ResearchCard` 목록, [연구]는 확인 창 후 `Research`; 문구는 `LabText`, 순수 C#). 지난 밤 결과는 새 날 팝업(`MorningNotice`). 내비 순서(6칸): 정보·거래·공방·매대·창고·연구소.",
+      "text": "**ShopOps 화면** · ✅ 완료(Step 6c, v1.1 단계 5 갱신)\n`MobileUI/ShopOpsScreen.cs` · `TopStatusBar.cs` · `BottomNav.cs` · `Tabs/*`\n상단 바(창고·매대·공방·소지금 + 날짜 판 옆 **던전 판**: \"던전 n\"·체력 비율 막대(숫자 없음, 기한 1일 이하는 빨강)·D-n/D-Day) + 일러스트 + 탭 호스트 + 하단 내비. 탭: `InfoTab`(하위 탭 2개: 시장 가격 공시 — **마석 시세 포함, 마지막 줄** · 길드 게시판 — 소문 글만) · `TradeTab`(원재료 5장, **마석 카드가 마지막**, `ShopCatalog.TradeMaterials`) · `WorkshopTab` · `CounterTab`(CTA 매대 확정) · `WarehouseTab`(CTA 영업 개시/정리하기) · **`LabTab`**(연구소: 하위 탭 확장·품질·계약 + 보유 마석 + `ResearchCard` 목록, [연구]는 확인 창 후 `Research`; 문구는 `LabText`, 순수 C#). 새 날 팝업(`MorningNotice`): 던전(공략 완료/기한 임박) → 습격 → (게임 오버면 게임 오버 팝업 → 타이틀 씬, 소문·시세·선물 생략) → 소문 → 시세 → 선물. 내비 순서(6칸): 정보·거래·공방·매대·창고·연구소.",
       "x": 490,
       "y": 446,
       "width": 440,
@@ -533,7 +533,7 @@
     {
       "id": "p_night",
       "type": "text",
-      "text": "**NightScreen** · ✅ 완료(Step 6e)\n`MobileUI/NightScreen.cs`\n밤 전투 연출: 대치 → 라운드별 줄다리기 → 등급별 엔딩 → \"터치하여 계속\"(`Continue`). 게이지에 숫자 없음, 습격 여부는 밝히지 않는다(다음 날 아침 결과). `NightReport`만 읽는다.",
+      "text": "**NightScreen** · ✅ 완료(Step 6e)\n`MobileUI/NightScreen.cs`\n밤 전투 연출: 대치 → 라운드별 줄다리기 → 등급별 엔딩 → \"터치하여 계속\"(`Continue`). 게이지에 숫자 없음(빨강은 `StartRed`까지 차올라 턴마다 `Red`를 따른다), 습격 여부는 밝히지 않는다(다음 날 아침 결과). `NightReport`만 읽는다.",
       "x": 1410,
       "y": 446,
       "width": 440,
@@ -543,8 +543,7 @@
     {
       "id": "p_front",
       "type": "text",
-      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16, 저장 UI 2026-11-07)\n`MobileUI/Help/*`: `HelpPopup`(ConfirmPopup과 별개 모달, 확인 창 위에 겹침) · `HelpButton`([?], 튜토리얼 중 숨김) · `HelpText`(기획서 §3.2 문구)
-MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 저장 파일이 있을 때만 켜져 이어하기를 요청(`SaveSlot.ContinueRequested`). 저장이 있는 채로 화면을 터치하면 '새 게임 시작' 확인 팝업([새로 시작]/[취소], 저장이 지워짐)이 먼저 뜨고, 저장이 없으면 바로 새 게임. 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
+      "text": "**타이틀·로딩·크레딧** · ✅ 완료(Step 6f, 크레딧 2026-10-16, 저장 UI 2026-11-07)\n`MobileUI/Help/*`: `HelpPopup`(ConfirmPopup과 별개 모달, 확인 창 위에 겹침) · `HelpButton`([?], 튜토리얼 중 숨김) · `HelpText`(기획서 §3.2 문구)\nMobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `CreditsContent` · `SceneNames`\nBuild Settings 순서 Title → Loading → Game → Credits → SampleScene. 타이틀 터치 → 로딩(Game 비동기 로드, 최소 1.5초) → Game. 타이틀 '크레딧' 버튼 → Credits 씬 → '돌아가기' → Title. '저장된 게임 불러오기' 버튼은 저장 파일이 있을 때만 켜져 이어하기를 요청(`SaveSlot.ContinueRequested`). 저장이 있는 채로 화면을 터치하면 '새 게임 시작' 확인 팝업([새로 시작]/[취소], 저장이 지워짐)이 먼저 뜨고, 저장이 없으면 바로 새 게임. 크레딧 글은 `CreditsContent` 한 곳(PlayOnLoop CC BY 4.0 표기 필수).",
       "x": 30,
       "y": 726,
       "width": 440,
@@ -634,7 +633,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_mining",
       "type": "text",
-      "text": "**MiningModel** ①\n`Domain/Engine/MiningModel.cs`\n채굴 입고(§5.1): `Supply_value = α·D`, 품목별 수량, 이월(길드가 어제 못 산 원재료) 합산, 전량이 시장 물량(쿼터 폐지). 훅 E^mine. D는 갱신 전 D_t.",
+      "text": "**MiningModel** ①\n`Domain/Engine/MiningModel.cs`\n채굴 입고(§5.1): `Supply_value = α·D`, 품목별 수량, 이월(길드가 어제 못 산 원재료) 합산, 전량이 시장 물량(쿼터 폐지). 훅 E^mine. D는 갱신 전 D_t(공략한 다음 날 아침도 공략한 던전의 D). 공략 다음 날 아침은 `clearBonus`로 품목별 +`floor(Total×0.5)`(마석 ×0.25).",
       "x": 970,
       "y": 3450,
       "width": 420,
@@ -682,6 +681,16 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
       "color": "4"
     },
     {
+      "id": "d_dungeonmodel",
+      "type": "text",
+      "text": "**DungeonModel** (노르마)\n`Domain/Engine/DungeonModel.cs`\n던전 노르마 공식(정적 순수): 던전 체력 = 계수(첫 던전 32, 이후 36) × D, 공략 시 다음 위험도 = D + 110 + 20×실패 − 20×남은 일수(최소 1), 공략 다음 날 추가 채굴 비율. 상태·난수 없음.",
+      "x": 1410,
+      "y": 4370,
+      "width": 420,
+      "height": 170,
+      "color": "4"
+    },
+    {
       "id": "d_effects",
       "type": "text",
       "text": "**IEffectModifiers** (+`NoEffects`)\n`Domain/Engine/IEffectModifiers.cs`\n사건 효과 배율 E의 읽기 창구(§5.12): `Mining` `GuildOutput` `Break` `Fatigue` `Inflow` 5개. 효과가 없으면 전부 1.0. 나머지 4종 E는 모델의 선택 인자(고정 1.0).",
@@ -714,7 +723,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_exped",
       "type": "text",
-      "text": "**ExpeditionSimulator** ⑩\n`Domain/Engine/ExpeditionSimulator.cs`\n야간 원정 진격(§5.8): 기력·포션·심도의 턴제 시뮬레이션, 난수 없음(전투 노이즈 ε는 호출자가 뽑아 넘긴다). 등급(대성공/성공/실패)과 진격률 p. 훅 E^fatigue. 마지막 턴 소모는 탈진 판정에서 제외(판단, Q20).",
+      "text": "**ExpeditionSimulator** ⑩\n`Domain/Engine/ExpeditionSimulator.cs`\n야간 원정 진격(§5.8, 노르마 §1-6): 기력·포션·심도의 턴제 시뮬레이션, 난수 없음(전투 노이즈 ε는 호출자가 뽑아 넘긴다). 목표 심도 = **던전 남은 체력** × (1+ε), 결과에 체력 피해 `HpDamage`(= 이동 거리 ÷ (1+ε), 대성공이면 남은 체력 전부). 등급(대성공/성공/실패)과 진격률 p(연출용). 훅 E^fatigue. 마지막 턴 소모는 탈진 판정에서 제외(판단, Q20).",
       "x": 1410,
       "y": 4002,
       "width": 420,
@@ -724,7 +733,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "d_post",
       "type": "text",
-      "text": "**PostExpedition** ⑪\n`Domain/Engine/PostExpedition.cs`\n원정 후처리(§5.9): 개별 장비 파손 시행 → 습격 판정 → 위험도·인구 갱신. 난수는 이 순서로만 소비(철검 → 갑옷 → 습격 0~1회). 훅 E^break.",
+      "text": "**PostExpedition** ⑪\n`Domain/Engine/PostExpedition.cs`\n원정 후처리(§5.9): 개별 장비 파손 시행(실패한 밤은 `FailBreakMultiplier`배, 상한 1) → 습격 판정 → 인구 갱신. 위험도는 매일 갱신하지 않는다(공략 때만 `DungeonModel.DangerOnClear`). 난수는 이 순서로만 소비(철검 → 갑옷 → 습격 0~1회) — 노르마로 바뀌지 않았다. 훅 E^break.",
       "x": 970,
       "y": 4186,
       "width": 420,
@@ -862,7 +871,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "s_save",
       "type": "text",
-      "text": "**저장(철인 모드)** · ✅ 2026-11-07\n`Session/Save/*`: `SaveGame` · `SaveRecorder` · `SaveReplayer` · `SaveSlot`\n저장 = 시드 + 매개변수 지문(`ComputeParamsHash`) + 지금까지 확정한 `PlayAction` 전부. `SaveRecorder.Committed`가 정산→밤 `Continue`(밤 결과와 다음 날 아침이 정해지는 순간)마다 저장을 낸다. 불러오기 = 같은 시드의 새 세션에 `SaveReplayer.Replay`로 명령을 다시 적용한 뒤 `Continue` 한 번 → 다음 날 아침 ShopOps. 낮 진행(마지막 확정 이후)은 잃는다. `SaveSlot.ContinueRequested`(정적, 기본 false=새 게임)가 타이틀→게임 요청을 나른다. IO 없음(순수 C#).",
+      "text": "**저장(철인 모드)** · ✅ 2026-11-07\n`Session/Save/*`: `SaveGame` · `SaveRecorder` · `SaveReplayer` · `SaveSlot`\n저장 = 시드 + 매개변수 지문(`ComputeParamsHash`) + 지금까지 확정한 `PlayAction` 전부. `SaveRecorder.Committed`가 정산→밤 `Continue`(밤 결과와 다음 날 아침이 정해지는 순간)마다 저장을 낸다(그 밤으로 게임이 끝났으면 내지 않는다). `SaveGame.CurrentVersion` = 2(던전 노르마 규칙). 불러오기 = 같은 시드의 새 세션에 `SaveReplayer.Replay`로 명령을 다시 적용한 뒤 `Continue` 한 번 → 다음 날 아침 ShopOps. 낮 진행(마지막 확정 이후)은 잃는다. `SaveSlot.ContinueRequested`(정적, 기본 false=새 게임)가 타이틀→게임 요청을 나른다. IO 없음(순수 C#).",
       "x": 950,
       "y": 2772,
       "width": 900,
@@ -872,7 +881,7 @@ MobileUI/Front/*`: `TitleScreen` · `LoadingScreen` · `CreditsScreen` · `Credi
     {
       "id": "a_save",
       "type": "text",
-      "text": "**SaveStore** · static · ✅ 2026-11-07\n`App/SaveStore.cs`\n`persistentDataPath/save.json` 한 칸 입출력, `SaveGame` ↔ `JsonUtility` DTO. `.tmp`에 쓴 뒤 옮겨 원자적으로 저장(`TryLoad`는 남은 `.tmp`로 복구). 깨진 파일·버전 불일치는 false. `Delete`, `MoveAsideBroken`(→ `save.broken.json`). IO 오류는 경고만.",
+      "text": "**SaveStore** · static · ✅ 2026-11-07\n`App/SaveStore.cs`\n`persistentDataPath/save.json` 한 칸 입출력, `SaveGame` ↔ `JsonUtility` DTO. `.tmp`에 쓴 뒤 옮겨 원자적으로 저장(`TryLoad`는 남은 `.tmp`로 복구). 깨진 파일·버전 불일치(v1 저장 포함)는 false. `Delete`, `MoveAsideBroken`(→ `save.broken.json`). IO 오류는 경고만.",
       "x": 1990,
       "y": 1260,
       "width": 460,

@@ -29,6 +29,11 @@ namespace Sim.Runner
         double progressSum;
         int maxBacklog;
         double foodCoverageSum;
+        int recordedDays;          // 실제로 기록한 날 수(게임 오버로 일찍 끝나면 days보다 작다) — 평균의 분모
+        int dungeonsCleared;
+        long daysLeftOnClearSum;
+        int gameOverDay;           // 게임 오버가 난 날(없으면 0)
+        DefeatReason defeat = DefeatReason.None;
 
         public RunMetrics(int days)
         {
@@ -43,7 +48,18 @@ namespace Sim.Runner
         public void Record(int dayNumber, EconomySimulation sim, NightResult night, BusinessResult business, int adventurersBeforeBusiness)
         {
             int segment = dayNumber <= boundary1 ? 0 : dayNumber <= boundary2 ? 1 : 2;
+            recordedDays++;
             daysInSegment[segment]++;
+            if (night.Cleared)
+            {
+                dungeonsCleared++;
+                daysLeftOnClearSum += Math.Max(0, sim.Parameters.DungeonDeadlineDays - night.DayInDungeon); // 공략한 날 기준 기한까지 남은 날
+            }
+            if (night.Defeat != DefeatReason.None && defeat == DefeatReason.None)
+            {
+                defeat = night.Defeat;
+                gameOverDay = dayNumber;
+            }
             if (night.Grade == OutcomeGrade.Fail) failsInSegment[segment]++;
             if (night.Grade == OutcomeGrade.GreatSuccess) greatCount++;
             if (night.Raided) raids++;
@@ -81,7 +97,11 @@ namespace Sim.Runner
                 Add("failRate_" + labels[i], daysInSegment[i] == 0 ? "na" : Fixed((double)failsInSegment[i] / daysInSegment[i]));
 
             Add("greatCount", greatCount.ToString(inv));
-            Add("avgProgress", days == 0 ? "na" : Fixed(progressSum / days));
+            Add("avgProgress", recordedDays == 0 ? "na" : Fixed(progressSum / recordedDays));
+            Add("defeat", defeat.ToString());
+            Add("gameOverDay", gameOverDay.ToString(inv));
+            Add("dungeonsCleared", dungeonsCleared.ToString(inv));
+            Add("avgDaysLeftOnClear", dungeonsCleared == 0 ? "na" : Fixed((double)daysLeftOnClearSum / dungeonsCleared, "0.00"));
             Add("finalDanger", Fixed(sim.Dungeon.Danger, "0.##"));
             Add("dangerDay100", dangerDay100 < 0 ? "na" : Fixed(dangerDay100, "0.##"));
             Add("dangerDay500", dangerDay500 < 0 ? "na" : Fixed(dangerDay500, "0.##"));
@@ -101,7 +121,7 @@ namespace Sim.Runner
             Add("guildBacklogMax", maxBacklog.ToString(inv));
             Add("magicIssuedTotal", sim.MagicIssuedTotal.ToString(inv));
             Add("marketCashFinal", sim.Adventurers.Cash.ToString(inv));
-            Add("averageRationCoverage", days == 0 ? "na" : Fixed(foodCoverageSum / days));
+            Add("averageRationCoverage", recordedDays == 0 ? "na" : Fixed(foodCoverageSum / recordedDays));
             return sb.ToString();
         }
     }

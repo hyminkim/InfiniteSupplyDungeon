@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -33,7 +33,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             Assert.IsNotNull(content);
             Assert.IsNotNull(balance);
             specs = ContentTableConverter.Convert(content);
-            parameters = BalanceTableConverter.ToParameters(balance);
+            parameters = EndlessParameters(balance);
 
             highPriorityIds = new HashSet<string>(specs.Events.Select(e => e.Id));
             rumourIdsOfEvent = specs.Events.ToDictionary(e => e.Id, e => new HashSet<string>());
@@ -202,6 +202,19 @@ namespace InfiniteSupplyDungeon.Tests.App
             }
 
             Assert.AreEqual(Run(), Run());
+        }
+
+        // 판단: 출하 수치로 수십~수천 일을 도는 테스트라 던전 기한·수리비 패배로 게임이 끝나지 않게 복제본에서만 끈다(출하 자산은 건드리지 않는다).
+        static SimulationParameters EndlessParameters(BalanceTable balance)
+        {
+            var copy = UnityEngine.Object.Instantiate(balance);
+            var so = new SerializedObject(copy);
+            so.FindProperty("dungeonDeadlineDays").intValue = 100000;
+            so.FindProperty("repairDefeatEndsGame").boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var parameters = BalanceTableConverter.ToParameters(copy);
+            UnityEngine.Object.DestroyImmediate(copy);
+            return parameters;
         }
     }
 }

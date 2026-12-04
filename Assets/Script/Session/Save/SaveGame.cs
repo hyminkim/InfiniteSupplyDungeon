@@ -9,8 +9,8 @@ namespace InfiniteSupplyDungeon.Session
     /// </summary>
     public sealed class SaveGame
     {
-        /// <summary>저장 형식 버전. 읽는 쪽이 모르는 버전이면 불러오지 않는다.</summary>
-        public const int CurrentVersion = 1;
+        /// <summary>저장 형식 버전. 읽는 쪽이 모르는 버전이면 불러오지 않는다. 2: 던전 노르마 규칙 — 1판의 명령 재생은 새 규칙에서 같은 세계를 만들지 못한다.</summary>
+        public const int CurrentVersion = 2;
 
         public int Version { get; }
         public int Seed { get; }

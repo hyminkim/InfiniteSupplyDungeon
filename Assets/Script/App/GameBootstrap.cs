@@ -31,6 +31,7 @@ namespace InfiniteSupplyDungeon.App
         [SerializeField] PlayLogService playLog;
 
         SaveRecorder saveRecorder;
+        bool gameOverHandled;
         readonly List<ISessionView> boundViews = new List<ISessionView>();
 
         /// <summary>지금 돌고 있는 세션. 개발 도구·검증용 읽기 전용 접근이다. Start 전이거나 꺼졌으면 null.</summary>
@@ -83,6 +84,9 @@ namespace InfiniteSupplyDungeon.App
             saveRecorder.Committed += SaveStore.Write;
             SaveSlot.SaveNow = SaveNow;
 
+            // 게임이 끝나면 저장을 지운다(끝난 판은 이어할 수 없다). 저장 기록기보다 나중에 구독해 같은 전이의 저장 쓰기 뒤에 돈다.
+            Session.Changed += OnSessionChanged;
+
             if (playLog != null) playLog.Attach(Session, useSeed, parameters);
 
             foreach (var behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -111,10 +115,18 @@ namespace InfiniteSupplyDungeon.App
             return new GameSession(simulation, useSeed); // 같은 시드를 연출용 난수(손님 수)에도 쓴다. 시뮬레이션 난수와는 별개다.
         }
 
+        // 게임 오버가 되는 전이에서 한 번만 저장을 지운다. (SaveRecorder도 그 밤에는 저장을 내지 않으므로 방어선이다.)
+        void OnSessionChanged()
+        {
+            if (gameOverHandled || Session == null || !Session.IsGameOver) return;
+            gameOverHandled = true;
+            SaveStore.Delete();
+        }
+
         // 옵션의 "저장하고 종료": 오늘 준비한 것까지 저장한다(영업을 열었으면 영업 직전까지).
         bool SaveNow()
         {
-            if (saveRecorder == null) return false;
+            if (saveRecorder == null || (Session != null && Session.IsGameOver)) return false; // 끝난 판은 저장하지 않는다.
             SaveStore.Write(saveRecorder.CurrentForQuit);
             return SaveStore.Exists();
         }
@@ -122,6 +134,7 @@ namespace InfiniteSupplyDungeon.App
         void OnDestroy()
         {
             if (SaveSlot.SaveNow == (System.Func<bool>)SaveNow) SaveSlot.SaveNow = null;
+            if (Session != null) Session.Changed -= OnSessionChanged;
             if (saveRecorder != null)
             {
                 saveRecorder.Committed -= SaveStore.Write;

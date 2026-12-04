@@ -46,6 +46,9 @@ namespace InfiniteSupplyDungeon.Presentation
         BusinessReport business;
         SettlementReport settlement;
         NightReport night;
+        DungeonView dungeon;
+        bool gameOver;
+        Domain.DefeatReason defeat;
         UpgradeBoard upgrades;
         string debugText;
 
@@ -96,6 +99,9 @@ namespace InfiniteSupplyDungeon.Presentation
             business = session.Business;
             settlement = session.Settlement;
             night = session.Night;
+            dungeon = session.Dungeon;
+            gameOver = session.IsGameOver;
+            defeat = session.Defeat;
             upgrades = session.Upgrades;
             debugText = showDebug ? DumpDebug(session.Debug) : null;
         }
@@ -278,6 +284,8 @@ namespace InfiniteSupplyDungeon.Presentation
             }
 
             Line($"전날 밤 결과: <b>{GradeLabel(morning.Grade)}</b> · 어제 매출 {Money(morning.YesterdayRevenue)}G");
+            Line($"던전 {morning.DungeonNumber} · 기한 {MobileUI.MorningNotice.DaysLeftText(morning.DaysLeft)}" + (morning.DungeonCleared ? " · <b>어젯밤 공략 완료</b>" : ""));
+            if (morning.Defeat != Domain.DefeatReason.None) ErrorLine($"게임 오버 — {morning.Defeat}");
 
             var raid = morning.Raid;
             if (raid != null && raid.Occurred)
@@ -532,6 +540,9 @@ namespace InfiniteSupplyDungeon.Presentation
             }
 
             Line($"결과: <b>{GradeLabel(night.Grade)}</b>");
+            Line($"빨강(던전 체력 비율) 시작 {night.StartRed:0.00}" + (night.Turns.Count > 0 ? $" → 끝 {night.Turns[night.Turns.Count - 1].Red:0.00}" : ""));
+            if (dungeon != null) Line($"던전 {dungeon.DungeonNumber} · 기한 {MobileUI.MorningNotice.DaysLeftText(dungeon.DaysLeft)} · 체력 {dungeon.HpRatio:0.00} (밤 전)");
+            if (gameOver) ErrorLine($"게임 오버 확정 — {defeat}");
 
             GUILayout.Space(6);
             ContinueButton();
@@ -541,6 +552,7 @@ namespace InfiniteSupplyDungeon.Presentation
 
         void DrawShopStatus()
         {
+            if (dungeon != null) Line($"던전 {dungeon.DungeonNumber} · 체력 {dungeon.HpRatio:0.00} · {MobileUI.MorningNotice.DaysLeftText(dungeon.DaysLeft)}" + (gameOver ? $" · 게임 오버({defeat})" : ""));
             Heading("상점");
             if (shop == null) return;
 

@@ -34,7 +34,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         // 거짓 소문(기본 10%)은 효과 등록을 건너뛰어 이 파일의 훅 검증을 흔드니 끈다.
         static SimulationParameters NoFalseRumours()
         {
-            var p = new SimulationParameters { RumourFalseRate = 0 };
+            var p = new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, RumourFalseRate = 0 };
             p.Validate();
             return p;
         }
@@ -190,7 +190,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             // 원재료가 넘치게(α 크게) 해서 길드 가공이 목표 재고에만 막히게 한 뒤, 철광석 계열(철검) 목표를 2배로 올리는 효과를 비교한다.
             // 1일 차 길드 철검 재고는 전부 팔려 0이므로 필요량 = 목표 = ⌊수요 × GuildStockRatio × E^output⌋.
-            var rich = new SimulationParameters { RumourFalseRate = 0, CombatNoise = 0, SupplyValueAlpha = 2000.0, InitialGuildGold = 2_000_000_000L };
+            var rich = new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, RumourFalseRate = 0, CombatNoise = 0, SupplyValueAlpha = 2000.0, InitialGuildGold = 2_000_000_000L };
             var fx = new StubEffects();
             var ctrl = DomainTestFactory.Sim(1, rich, new StubEffects());
             fx.OutputBy[(int)ItemId.IronOre] = 2.0;

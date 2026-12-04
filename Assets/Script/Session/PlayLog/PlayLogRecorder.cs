@@ -154,11 +154,14 @@ namespace InfiniteSupplyDungeon.Session
         {
             var night = session.Night;
             if (night == null) return;
-            sink.Append(new PlayLogJson()
+            var json = new PlayLogJson()
                 .Str("t", "night")
                 .Int("day", night.Day)
-                .Str("grade", night.Grade.ToString())
-                .ToString());
+                .Str("grade", night.Grade.ToString());
+            var pending = session.PendingMorningForLog;
+            if (pending != null)
+                json.Bool("cleared", pending.DungeonCleared).Str("defeat", pending.Defeat.ToString());
+            sink.Append(json.ToString());
         }
     }
 }

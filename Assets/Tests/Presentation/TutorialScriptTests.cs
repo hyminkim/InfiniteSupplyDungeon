@@ -102,7 +102,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         public void StepSeventeen_ExplainsTheThreeOutcomes()
         {
             string text = Step(17).Text;
-            StringAssert.Contains("몬스터 체력이 먼저 떨어지면 대성공", text);
+            StringAssert.Contains("던전 체력을 0으로 만들면 대성공", text);
             StringAssert.Contains("모험가 체력이 먼저 떨어지면 실패", text);
             StringAssert.Contains("그 외", text);
         }

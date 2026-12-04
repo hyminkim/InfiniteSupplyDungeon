@@ -41,7 +41,9 @@ namespace InfiniteSupplyDungeon.Domain
     /// 효과 시점(경제 개편): ⑤에서 뽑은 기간 L의 효과는 그날에는 적용되지 않고(소문만 돈다), 이튿날 아침 ①부터 L일 동안(t+1 ~ t+L) 아침·영업·야간에 적용된다.
     /// 아침 처리 맨 앞에서 <see cref="EventDirector.BeginMorning"/>이 기간을 차감하고 대기 효과를 켠다. 거짓 소문이면 효과가 등록되지 않는다.
     /// 경제 개편 요약: 길드는 선배정 없이 영업(⑦) 뒤에 플레이어가 사고 남은 원재료 중 목표 재고에 필요한 만큼(마석은 전량)만 사고(<see cref="RunGuildRawPurchase"/>),
-    /// 목표 재고까지만 가공하며 남은 원재료는 길드 재고에 보관한다. 습격 뒤 수리는 밤에 자동 결제되며 돈이 모자라면 패배(<see cref="IsDefeated"/>)다.
+    /// 목표 재고까지만 가공하며 남은 원재료는 길드 재고에 보관한다. 습격 뒤 수리는 밤에 자동 결제되며 돈이 모자라면 패배(<see cref="IsDefeated"/>, 기본 설정에서는 게임 오버)다.
+    /// 던전 노르마: 던전은 체력과 기한(7일)이 있다. 매일 밤 원정이 간 거리만큼 체력이 줄고(<see cref="DungeonState"/>), 0이 되면 공략 — 위험도는 이때만 갱신되고 새 던전이 열린다(<see cref="DungeonModel"/>).
+    /// 기한 마지막 날 밤에도 체력이 남으면 마을 멸망(<see cref="DefeatReason.TownDestroyed"/>)이며 이후 모든 명령은 <see cref="DomainError.GameOver"/>다.
     /// 판단(명세 공백): 결산 단계(Settlement)에서도 창고→매대 이동(SetCounter)을 허용한다 — §5.7-2 창고 정리의 1단계가 "매대 이동"이기 때문이다.
     /// 매입과 작업장 투입은 Trading 전용이다.
     ///
@@ -79,8 +81,15 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary><see cref="Initialize"/>(1일 차 아침)를 이미 불렀는가. Session이 "이미 시작한 시뮬레이션인가"를 가리는 데 쓴다.
         public bool IsInitialized => initialized;
 
-        /// <summary>습격을 맞고도 수리비를 못 내 패배했는가. 한 번 참이 되면 되돌아가지 않는다(게임 오버 UI는 아직 없어 명령을 막지는 않는다).</summary>
+        /// <summary>습격을 맞고도 수리비를 못 내 패배했는가(플래그). 한 번 참이 되면 되돌아가지 않는다. 게임 오버는 <see cref="Defeat"/>가 따로 가린다 —
+        /// <see cref="SimulationParameters.RepairDefeatEndsGame"/>가 false면 이 플래그만 서고 게임은 계속된다.</summary>
         public bool IsDefeated { get; private set; }
+
+        /// <summary>게임 오버 사유. None이면 진행 중이다. 한 번 정해지면 바뀌지 않는다(같은 밤에 둘 다면 마을 멸망이 우선).</summary>
+        public DefeatReason Defeat { get; private set; }
+
+        /// <summary>게임이 끝났는가. 끝나면 모든 CanXxx가 <see cref="DomainError.GameOver"/>를 돌려준다.</summary>
+        public bool IsGameOver => Defeat != DefeatReason.None;
 
         public int Day { get; private set; } = 1;
         public DayStage Stage { get; private set; } = DayStage.Trading;
@@ -263,6 +272,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanSetCounter(ItemId product, int target)
         {
+            if (IsGameOver) return DomainError.GameOver;
             if (!initialized) return DomainError.WrongStage;
             return Shop.CanSetCounter(product, target);
         }
@@ -292,6 +302,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanDiscard(ItemId item, int quantity)
         {
+            if (IsGameOver) return DomainError.GameOver;
             if (!initialized) return DomainError.WrongStage;
             return Shop.CanDiscard(item, quantity);
         }
@@ -305,6 +316,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanRepair()
         {
+            if (IsGameOver) return DomainError.GameOver;
             if (!initialized) return DomainError.WrongStage;
             return Shop.CanRepair();
         }
@@ -450,6 +462,7 @@ namespace InfiniteSupplyDungeon.Domain
 
         public DomainError CanEndDay()
         {
+            if (IsGameOver) return DomainError.GameOver;
             if (!initialized || Stage != DayStage.Settlement) return DomainError.WrongStage;
             if (Shop.Overflow > 0) return DomainError.OverflowNotCleared;
             return DomainError.None;
@@ -464,13 +477,17 @@ namespace InfiniteSupplyDungeon.Domain
             var p = Parameters;
 
             int dayDone = Day;
-            double dangerBefore = Dungeon.Danger; // D_t — 갱신 전 값(§5.1: Supply_value 기준)
+            double dangerBefore = Dungeon.Danger; // D_t — 이 던전의 위험도(§5.1: Supply_value 기준). 던전 안에서는 변하지 않는다.
+            double hpBefore = Dungeon.Hp;
+            double maxHp = Dungeon.MaxHp;
+            int dungeonNumber = Dungeon.DungeonNumber;
+            int dayInDungeon = Dungeon.DayInDungeon;
             double populationBefore = Adventurers.Population;
 
             // ⑩ 원정 진격: 장비·보유 식량·보유 포션으로 시뮬레이션한다. 이 밤의 첫 난수는 전투 노이즈 ε다(CombatNoise가 0이어도 항상 뽑는다).
             double eps = (2 * rng.NextDouble() - 1) * p.CombatNoise;
             // 마지막 턴 탈진 유예는 1일 차(기준선)만, 2일 차부터는 명세 §5.8 원문대로.
-            var expedition = ExpeditionSimulator.SimulateFromEquipment(p, dangerBefore, populationBefore,
+            var expedition = ExpeditionSimulator.SimulateFromEquipment(p, hpBefore, populationBefore,
                 Adventurers.EquippedWeapons, Adventurers.EquippedArmors, Adventurers.HeldRations, Adventurers.HeldPotion, Effects.Fatigue(),
                 ResearchModel.AtkPerSword(Research.LevelOf(ResearchId.Weapon), p),
                 ResearchModel.DefPerArmor(Research.LevelOf(ResearchId.Armor), p),
@@ -480,9 +497,9 @@ namespace InfiniteSupplyDungeon.Domain
             // 식량은 인구 1명당 1개씩 소모된다(충족률은 시뮬레이터가 보유량 / N으로 1에서 자른다). 모자라면 있는 만큼만 쓴다.
             Adventurers.UseRations(Math.Min(Adventurers.HeldRations, EngineMath.PopulationFloor(populationBefore)));
 
-            // ⑪ 원정 후처리: 철검 파손 → 갑옷 파손 → 습격 판정(난수는 이 순서로만 소비) → 위험도·인구.
-            var post = PostExpedition.Resolve(p, expedition.Grade, expedition.Progress, Adventurers.EquippedWeapons,
-                Adventurers.EquippedArmors, dangerBefore, populationBefore, rng, Effects);
+            // ⑪ 원정 후처리: 철검 파손 → 갑옷 파손 → 습격 판정(난수는 이 순서로만 소비) → 인구. 실패한 밤은 파손률에 배수가 붙는다.
+            var post = PostExpedition.Resolve(p, expedition.Grade, Adventurers.EquippedWeapons,
+                Adventurers.EquippedArmors, populationBefore, rng, Effects);
             Adventurers.Break(post.BrokenWeapons, post.BrokenArmors);
 
             // 습격 직후 수리: 돈이 있으면 즉시 자동 결제(소멸), 모자라면 패배하고 창고는 손상된 채 남는다.
@@ -501,10 +518,29 @@ namespace InfiniteSupplyDungeon.Domain
                 {
                     IsDefeated = true;
                     defeatedTonight = true;
+                    if (p.RepairDefeatEndsGame) Defeat = DefeatReason.RepairUnpaid;
                 }
             }
 
-            Dungeon.ApplyNight(expedition.Grade, expedition.Progress, post.NextDanger);
+            // 던전 체력: 이동한 거리만큼 줄고(실패한 밤도 포함) 남은 체력은 다음 날로 이어진다. 체력 0이면 공략 → 다음 던전 개시.
+            Dungeon.ApplyNight(expedition.Grade, expedition.HpDamage);
+            double hpAfter = Dungeon.Hp;
+            bool cleared = Dungeon.IsCleared;
+            if (cleared)
+            {
+                // 판단: 다음 위험도 공식의 "남은 일수"는 공략한 날 기준(7일째에 깨면 0). 새 던전은 일반 체력 계수(first: false)를 쓴다.
+                double newDanger = DungeonModel.DangerOnClear(p, dangerBefore, Dungeon.FailsThisDungeon, Dungeon.DaysLeft);
+                Dungeon.OpenNext(newDanger, DungeonModel.DungeonMaxHp(p, newDanger, first: false));
+            }
+            else if (Dungeon.DayInDungeon >= p.DungeonDeadlineDays)
+            {
+                // 기한 마지막 날 밤에도 체력이 남았다 → 던전 폭주, 마을 멸망(같은 밤 수리비 패배와 겹치면 멸망이 우선).
+                Defeat = DefeatReason.TownDestroyed;
+            }
+            else
+            {
+                Dungeon.AdvanceDay();
+            }
             Adventurers.SetPopulation(post.NextPopulation);
 
             Day++;
@@ -512,18 +548,21 @@ namespace InfiniteSupplyDungeon.Domain
 
             var night = new NightResult(dayDone, expedition.Grade, expedition.Depth, expedition.Progress, expedition.Turns,
                 expedition.PotionsUsed, post.BrokenWeapons, post.BrokenArmors, post.Raid, raidLoss,
-                post.NextPopulation - populationBefore, dangerBefore, post.NextDanger,
+                post.NextPopulation - populationBefore, dangerBefore, Dungeon.Danger,
                 expedition.StartStamina, expedition.MaxStamina, expedition.TargetDepth, expedition.TurnLog,
-                repairPaid, defeatedTonight);
+                repairPaid, defeatedTonight,
+                hpBefore, hpAfter, maxHp, expedition.HpDamage, dungeonNumber, dayInDungeon, cleared, Defeat);
             LastNight = night;
 
-            StartNextMorning(MiningModel.SupplyValue(dangerBefore, p));
+            // 판단: 공략 다음 날 아침의 공급 가치도 공략한 던전의 위험도(dangerBefore)로 산출한다(새 던전 위험도가 아니다). 추가 채굴은 clearedTonight일 때만 붙는다.
+            // 게임 오버여도 스냅샷이 남도록 아침 처리는 그대로 돈다.
+            StartNextMorning(MiningModel.SupplyValue(dangerBefore, p), cleared);
             return night;
         }
 
         // ── 아침 처리 (2일 차 이후, ①~⑤) ────────────────────────
 
-        void StartNextMorning(double supplyValue)
+        void StartNextMorning(double supplyValue, bool clearBonus)
         {
             var p = Parameters;
 
@@ -540,8 +579,8 @@ namespace InfiniteSupplyDungeon.Domain
             // ⑤-0 사건 기간 차감·대기 효과 개시: 어제 뽑은 효과가 오늘 ①부터 켜지도록 ①보다 먼저 부른다.
             events?.BeginMorning();
 
-            // ① 채굴 입고: 전날 밤 결과로 산출한 Supply_value(갱신 전 D_t 기준) + 길드가 어제 못 산 원재료 이월분을 전량 시장 물량으로 낸다.
-            mining = MiningModel.Compute(supplyValue, p, Guild.BacklogArray, Effects);
+            // ① 채굴 입고: 전날 밤 결과로 산출한 Supply_value(공략한 던전의 D_t 기준; 대성공이면 추가 채굴 포함, 노르마 §4) + 길드가 어제 못 산 원재료 이월분을 전량 시장 물량으로 낸다.
+            mining = MiningModel.Compute(supplyValue, p, Guild.BacklogArray, Effects, clearBonus);
 
             // ② 원재료 시세는 ④에서 완제품 시세와 함께 고시한다(③-1 뒤의 잔고로 지수를 구해야 하므로).
 
@@ -678,6 +717,7 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>레버리지 상단 물량 부족 선택 가능 여부. 선택을 기다리는 계약(AwaitingChoice)만 대상이다.</summary>
         public DomainError CanChooseFuturesShortfall(int contractId, FuturesShortfallChoice choice)
         {
+            if (IsGameOver) return DomainError.GameOver;
             if (!InTrading) return DomainError.WrongStage;
             var contract = Futures.Find(contractId);
             if (contract == null) return DomainError.FuturesNoSuchContract;
@@ -901,6 +941,7 @@ namespace InfiniteSupplyDungeon.Domain
         /// </summary>
         DomainError TradingGate()
         {
+            if (IsGameOver) return DomainError.GameOver;
             if (!InTrading) return DomainError.WrongStage;
             if (Futures.HasAwaitingChoice) return DomainError.FuturesChoicePending;
             return DomainError.None;

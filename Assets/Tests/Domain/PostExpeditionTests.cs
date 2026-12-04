@@ -96,26 +96,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         #endregion
 
-        #region 위험도 · 인구
-
-        [Test]
-        public void NextDanger_FollowsSpecSection59()
-        {
-            Assert.AreEqual(240.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.GreatSuccess, 1.0), 1e-9, "250 + 10 − 20");
-            Assert.AreEqual(272.5, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 0.5), 1e-9, "250 + 10 + (10 + 5 × 0.5)");
-            Assert.AreEqual(270.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0), 1e-9, "목표 직전까지 밀어도 회복 10 + 기저 10");
-            Assert.AreEqual(273.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Fail, 0.4), 1e-9, "250 + 10 + (10 + 5 × 0.6)");
-        }
-
-        [Test]
-        public void NextDanger_ClampsToOne_AndHonoursRegenParameters()
-        {
-            Assert.AreEqual(1.0, PostExpedition.NextDanger(P, 5, OutcomeGrade.GreatSuccess, 1.0), 1e-12, "5 + 10 − 20 < 1");
-
-            var p = new SimulationParameters { BaseRegen = 10, RegenAcceleration = 2.0 };
-            Assert.AreEqual(280.0, PostExpedition.NextDanger(p, 250, OutcomeGrade.Success, 1.0), 1e-9, "250 + 10 × 2 + 10");
-            Assert.AreEqual(290.0, PostExpedition.NextDanger(P, 250, OutcomeGrade.Success, 1.0, eRegen: 3.0), 1e-9, "250 + 10 × 3 + 10");
-        }
+        #region 인구
 
         [Test]
         public void NextPopulation_GrowsOnlyOnVictory()
@@ -151,12 +132,11 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             // 철검 1: 0.0 → 파손 / 갑옷 1: 0.99 → 무사 / 습격: 0.1 < 0.5 → 발동
             var rng = new ScriptedRandom(0.0, 0.99, 0.1);
 
-            var r = PostExpedition.Resolve(p, OutcomeGrade.Fail, 0.4, 1, 1, 250, 20, rng);
+            var r = PostExpedition.Resolve(p, OutcomeGrade.Fail, 1, 1, 20, rng);
 
             Assert.AreEqual(1, r.BrokenWeapons);
             Assert.AreEqual(0, r.BrokenArmors);
             Assert.IsTrue(r.Raid);
-            Assert.AreEqual(273.0, r.NextDanger, 1e-9, "250 + 10 + (10 + 5 × 0.6)");
             Assert.AreEqual(20.0, r.NextPopulation, 1e-12);
         }
 
@@ -167,7 +147,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             fx.BreakBy[(int)ItemId.IronSword] = 0.0;      // 철검은 절대 안 깨진다
             fx.BreakBy[(int)ItemId.LeatherArmor] = 100.0; // 갑옷은 전부 깨진다
 
-            var r = PostExpedition.Resolve(P, OutcomeGrade.Success, 0.9, 10, 4, 250, 20, new Random(5), fx);
+            var r = PostExpedition.Resolve(P, OutcomeGrade.Success, 10, 4, 20, new Random(5), fx);
 
             Assert.AreEqual(0, r.BrokenWeapons);
             Assert.AreEqual(4, r.BrokenArmors);
@@ -179,27 +159,63 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void Resolve_DrawCount_DependsOnlyOnEquipmentAndTheRaidBranch()
         {
             var failCertain = new DrawCountingRandom(3);
-            PostExpedition.Resolve(P, OutcomeGrade.Fail, 0.2, 20, 20, 250, 20, failCertain);
+            PostExpedition.Resolve(P, OutcomeGrade.Fail, 20, 20, 20, failCertain);
             Assert.AreEqual(40, failCertain.Draws, "P_raid = 1.0이면 습격에 난수를 쓰지 않는다");
 
             var pHalf = new SimulationParameters { RaidChanceOnFail = 0.5 };
             var failHalf = new DrawCountingRandom(3);
-            PostExpedition.Resolve(pHalf, OutcomeGrade.Fail, 0.2, 20, 20, 250, 20, failHalf);
+            PostExpedition.Resolve(pHalf, OutcomeGrade.Fail, 20, 20, 20, failHalf);
             Assert.AreEqual(41, failHalf.Draws);
 
             var winHalf = new DrawCountingRandom(3);
-            PostExpedition.Resolve(pHalf, OutcomeGrade.Success, 0.2, 20, 20, 250, 20, winHalf);
+            PostExpedition.Resolve(pHalf, OutcomeGrade.Success, 20, 20, 20, winHalf);
             Assert.AreEqual(40, winHalf.Draws, "승리면 습격 판정 자체를 안 한다");
         }
 
         [Test]
         public void Resolve_SameSeed_SameOutcome()
         {
-            var a = PostExpedition.Resolve(P, OutcomeGrade.Success, 0.8, 20, 20, 250, 20, new Random(42));
-            var b = PostExpedition.Resolve(P, OutcomeGrade.Success, 0.8, 20, 20, 250, 20, new Random(42));
+            var a = PostExpedition.Resolve(P, OutcomeGrade.Success, 20, 20, 20, new Random(42));
+            var b = PostExpedition.Resolve(P, OutcomeGrade.Success, 20, 20, 20, new Random(42));
 
             Assert.AreEqual(a.BrokenWeapons, b.BrokenWeapons);
             Assert.AreEqual(a.BrokenArmors, b.BrokenArmors);
+        }
+
+        [Test]
+        public void Break_FailMultiplier_TriplesTheRate_ButStillDrawsOncePerItem()
+        {
+            // 0.08 × 3 = 0.24: 0.2는 파손, 0.24는 아님(엄격한 <), 0.5는 아님.
+            Assert.AreEqual(1, PostExpedition.BreakCount(3, 0.08, 1.0, new ScriptedRandom(0.2, 0.24, 0.5), 3.0));
+            Assert.AreEqual(0, PostExpedition.BreakCount(1, 0.08, 1.0, new ScriptedRandom(0.2)), "배수 1이면 0.08이라 0.2는 안 깨진다");
+
+            var counting = new DrawCountingRandom(1);
+            PostExpedition.BreakCount(20, 0.08, 1.0, counting, 3.0);
+            Assert.AreEqual(20, counting.Draws);
+        }
+
+        [Test]
+        public void Break_FailMultiplier_IsCappedAtOne()
+        {
+            Assert.AreEqual(5, PostExpedition.BreakCount(5, 0.08, 1.0, new ScriptedRandom(0.999), 100.0));
+        }
+
+        [Test]
+        public void Resolve_FailNight_UsesFailBreakMultiplier_ButSuccessDoesNot()
+        {
+            var p = new SimulationParameters { RaidChanceOnFail = 0.0 };
+            // 철검 0.2 → 실패 밤(0.24)엔 파손 / 갑옷 0.2 → 실패 밤(0.15)엔 무사.
+            var fail = PostExpedition.Resolve(p, OutcomeGrade.Fail, 1, 1, 20, new ScriptedRandom(0.2, 0.2));
+            Assert.AreEqual(1, fail.BrokenWeapons, "0.08 × 3 = 0.24 > 0.2");
+            Assert.AreEqual(0, fail.BrokenArmors, "0.05 × 3 = 0.15 < 0.2");
+
+            var win = PostExpedition.Resolve(p, OutcomeGrade.Success, 1, 1, 20, new ScriptedRandom(0.2, 0.2));
+            Assert.AreEqual(0, win.BrokenWeapons, "성공한 밤은 평소 0.08");
+
+            var big = new SimulationParameters { RaidChanceOnFail = 0.0, FailBreakMultiplier = 100 };
+            var capped = PostExpedition.Resolve(big, OutcomeGrade.Fail, 4, 4, 20, new ScriptedRandom(0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999));
+            Assert.AreEqual(4, capped.BrokenWeapons);
+            Assert.AreEqual(4, capped.BrokenArmors);
         }
 
         #endregion

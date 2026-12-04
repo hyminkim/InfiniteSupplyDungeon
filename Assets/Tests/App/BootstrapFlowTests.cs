@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using InfiniteSupplyDungeon.App;
 using InfiniteSupplyDungeon.Data;
@@ -26,7 +26,7 @@ namespace InfiniteSupplyDungeon.Tests.App
             Assert.IsNotNull(content);
 
             // GameBootstrap과 같은 조립: ContentTable -> 변환 -> EventDirector(사건·소문 선정 + 효과 배율).
-            var parameters = BalanceTableConverter.ToParameters(balance);
+            var parameters = EndlessParameters(balance);
             var specs = ContentTableConverter.Convert(content);
             var simulation = new EconomySimulation(
                 parameters,
@@ -201,6 +201,19 @@ namespace InfiniteSupplyDungeon.Tests.App
             var text = morning.Grade + ":" + morning.Raid.TotalLost;
             text += ":" + string.Join("+", morning.Rumours.Select(r => r.Id + "=" + r.Text));
             return text;
+        }
+
+        // 판단: 출하 수치로 수십~수천 일을 도는 테스트라 던전 기한·수리비 패배로 게임이 끝나지 않게 복제본에서만 끈다(출하 자산은 건드리지 않는다).
+        static SimulationParameters EndlessParameters(BalanceTable balance)
+        {
+            var copy = UnityEngine.Object.Instantiate(balance);
+            var so = new SerializedObject(copy);
+            so.FindProperty("dungeonDeadlineDays").intValue = 100000;
+            so.FindProperty("repairDefeatEndsGame").boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var parameters = BalanceTableConverter.ToParameters(copy);
+            UnityEngine.Object.DestroyImmediate(copy);
+            return parameters;
         }
     }
 }

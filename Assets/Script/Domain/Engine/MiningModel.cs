@@ -58,8 +58,10 @@ namespace InfiniteSupplyDungeon.Domain
         ///   Qty_market,i = Qty_avail,i
         /// backlog는 <see cref="GuildPurchaseModel"/>이 남긴 "어제 길드가 못 산 원재료"(ItemId 인덱스, null이면 0) — 오늘 시장에 다시 나온다. effects가 null이면 효과 없음.
         /// 마석도 같은 식을 쓴다(5종 모두).
+        /// ★ Formula 노르마 §4(대성공 다음 날 아침, clearBonus가 true일 때): Qty_total,i += ⌊Qty_total,i × <see cref="DungeonModel.ClearBonusRate"/>⌋
+        /// (마석은 비율이 ClearBonusManaShare배). 추가분은 Total에 들어가므로 Avail·Market에 포함되고, 안 팔리면 길드 이월 경로를 그대로 탄다.
         /// </summary>
-        public static MiningResult Compute(double supplyValue, SimulationParameters p, int[] backlog, IEffectModifiers effects)
+        public static MiningResult Compute(double supplyValue, SimulationParameters p, int[] backlog, IEffectModifiers effects, bool clearBonus = false)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
             effects = effects ?? NoEffects.Instance;
@@ -74,6 +76,8 @@ namespace InfiniteSupplyDungeon.Domain
                 double eMine = EngineMath.NonNegative(effects.Mining(raw));
 
                 total[i] = EngineMath.FloorQty(supplyValue * p.MaterialRatio[i] / p.BaseBuyPrice[i] * eMine);
+                if (clearBonus)
+                    total[i] = (int)Math.Min(int.MaxValue, (long)total[i] + EngineMath.FloorQty(total[i] * DungeonModel.ClearBonusRate(p, raw)));
 
                 long carried = backlog == null ? 0 : Math.Max(0, backlog[i]);
                 avail[i] = (int)Math.Min(int.MaxValue, total[i] + carried);

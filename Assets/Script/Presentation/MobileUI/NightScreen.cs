@@ -180,7 +180,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 같은 밤이면 같은 배치가 나오도록 날짜로 시드를 정한다. 시뮬레이션 난수와는 무관하다.
             // 게이지는 컷인 중에도 멈추지 않으므로, 컷인(+간격)이 끝나기 전에 다음 크리티컬 턴이 오지 않게 턴 간격을 잡는다.
             critPlan = night != null
-                ? CombatCritPlan.Build(night.StartBlue, night.Turns, night.Day * 7919 + 17, CritTurnGap(night.Turns.Count))
+                ? CombatCritPlan.Build(night.StartBlue, night.Turns, night.Day * 7919 + 17, CritTurnGap(night.Turns.Count), night.StartRed)
                 : CombatCritPlan.Plain(null);
             cutinsShownTotal = 0;
             lastCutinEnd = float.NegativeInfinity;
@@ -189,7 +189,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (BeforeStart != null && BeforeStart(() => { if (id == beginId && isActiveAndEnabled) StartRun(); }))
             {
                 // 보류: 게이지가 보이는 첫 모습으로 멈춰 둔다(안내 중에 게이지가 비어 보이지 않게).
-                SetFills(night != null ? night.StartBlue : 1f, 1f);
+                SetFills(night != null ? night.StartBlue : 1f, night != null ? night.StartRed : 1f);
                 if (skipButton != null) skipButton.gameObject.SetActive(false);
                 return;
             }
@@ -228,11 +228,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             return Mathf.Max(CombatCritPlan.MinTurnGap, Mathf.CeilToInt(span / RoundSeconds(turnCount)));
         }
 
-        // 턴 기록 마지막 값으로 게이지의 최종 높이를 구한다(건너뛰기용). 턴이 없으면 파랑은 시작값, 빨강은 가득.
+        // 턴 기록 마지막 값으로 게이지의 최종 높이를 구한다(건너뛰기용). 턴이 없으면 파랑·빨강 모두 시작값(빨강은 밤이 오기 전 던전 체력).
         void ComputeFinals()
         {
             finalBlue = night != null ? night.StartBlue : 1f;
-            finalRed = 1f;
+            finalRed = night != null ? night.StartRed : 1f;
             if (night == null || night.Turns.Count == 0) return;
             var last = night.Turns[night.Turns.Count - 1];
             finalBlue = last.Blue;
@@ -243,12 +243,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         IEnumerator Run()
         {
-            // 1) 해 질 녘 → 밤: 대치 그림의 색이 따뜻한 노을빛에서 흰색으로, 파랑은 0에서 시작 기력까지, 빨강은 0에서 가득.
+            // 1) 해 질 녘 → 밤: 대치 그림의 색이 따뜻한 노을빛에서 흰색으로, 파랑은 0에서 시작 기력까지, 빨강은 0에서 남은 던전 체력까지.
             float startBlue = night != null ? night.StartBlue : 1f;
+            float startRed = night != null ? night.StartRed : 1f;
             yield return UiTween.Run(duskSeconds, t =>
             {
                 artFront.color = Color.Lerp(DuskTint, Color.white, t);
-                SetFills(t * startBlue, t);
+                SetFills(t * startBlue, t * startRed);
             }, UiTween.EaseOutCubic);
 
             // 2) 격돌: 턴마다 두 게이지가 줄다리기(파랑 = 기력, 빨강 = 남은 던전). 진행도 5%마다 산출물이 튀어 나간다(한 턴 최대 3개).
@@ -271,7 +272,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     StartCoroutine(Shake(isCrit ? 2.5f : 1f));
                     if (isCrit) StartCoroutine(CritFlash(crit));
                     if (turn.PotionUsed) StartCoroutine(PotionFlash());
-                    int reached = Mathf.Min(20, Mathf.FloorToInt((1f - toRed) * 20f + 1e-4f));
+                    int reached = Mathf.Min(20, Mathf.FloorToInt(turn.Advance * 20f + 1e-4f)); // 산출물은 이 밤의 진격률(Advance)을 따른다 — 빨강은 던전 체력이라 밤마다 시작이 다르다.
                     int count = Mathf.Min(isCrit ? 5 : 3, reached - dropsDone);
                     for (int i = 0; i < count; i++) SpawnDrop(i * dropStagger);
                     dropsDone = Mathf.Max(dropsDone, reached);

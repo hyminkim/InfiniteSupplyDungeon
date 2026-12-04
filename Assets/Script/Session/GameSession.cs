@@ -61,6 +61,7 @@ namespace InfiniteSupplyDungeon.Session
         UpgradeBoard frozenUpgrades;
         FuturesBoard frozenFuturesBoard;
         FuturesContractsBoard frozenFuturesContracts;
+        DungeonView frozenDungeon;
 
         /// <summary>성공한 명령·전이마다 정확히 한 번. 거절된 명령에서는 터지지 않는다.</summary>
         public event Action Changed;
@@ -104,6 +105,9 @@ namespace InfiniteSupplyDungeon.Session
         }
 
         public GamePhase Phase => phase;
+
+        // 밤에 만들어 둔 아침 보고(플레이 기록용). 밤 동안에만 있다 — 화면에는 밤이 끝난 뒤 <see cref="Morning"/>으로만 공개한다.
+        internal MorningReport PendingMorningForLog => pendingMorning;
 
         /// <summary>
         /// 지금 단계가 속한 날. 밤은 방금 끝난 날의 일부로 센다(Domain은 밤 안에서 이미 날짜를 넘겼으므로 여기서 하나 빼 준다).
@@ -232,6 +236,7 @@ namespace InfiniteSupplyDungeon.Session
             frozenUpgrades = BuildUpgrades();
             frozenFuturesBoard = BuildFuturesBoard();
             frozenFuturesContracts = BuildFuturesContractsBoard();
+            frozenDungeon = BuildDungeon();
 
             var result = sim.EndDay();
             night = BuildNightReport(result);
@@ -251,6 +256,7 @@ namespace InfiniteSupplyDungeon.Session
             frozenUpgrades = null;
             frozenFuturesBoard = null;
             frozenFuturesContracts = null;
+            frozenDungeon = null;
 
             // 새 아침의 기록: 소문은 하루치를 (비어 있어도) 덧붙이고, 시세표는 오늘 것을 맨 앞에 넣는다(최대 3일).
             rumourDays.Add(pendingRumourDay);

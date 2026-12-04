@@ -17,16 +17,20 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(20, p.InitialPopulation);
             Assert.AreEqual(2.0, p.PopGrowthPerSuccess);
             Assert.AreEqual(250.0, p.InitialDanger);
-            Assert.AreEqual(10.0, p.BaseRegen);
-            Assert.AreEqual(1.0, p.RegenAcceleration);
             Assert.AreEqual(20.0, p.SupplyValueAlpha);
-            Assert.AreEqual(-20.0, p.DangerDeltaGreat);
-            Assert.AreEqual(10.0, p.DangerDeltaBase);
-            Assert.AreEqual(5.0, p.DangerDeltaProgressCoef);
             Assert.AreEqual(0.08, p.BreakRateWeapon);
             Assert.AreEqual(0.05, p.BreakRateArmor);
             Assert.AreEqual(1.0, p.RaidChanceOnFail);
-            Assert.AreEqual(13.0, p.TargetDepthCoef);
+            Assert.AreEqual(7, p.DungeonDeadlineDays);
+            Assert.AreEqual(36.0, p.DungeonHpPerDanger);
+            Assert.AreEqual(32.0, p.FirstDungeonHpPerDanger);
+            Assert.AreEqual(3.0, p.FailBreakMultiplier);
+            Assert.AreEqual(0.5, p.ClearBonusSupplyRate);
+            Assert.AreEqual(0.25, p.ClearBonusManaShare);
+            Assert.AreEqual(110.0, p.DangerStepOnClear);
+            Assert.AreEqual(20.0, p.DangerPerFail);
+            Assert.AreEqual(20.0, p.DangerPerDayLeft);
+            Assert.IsTrue(p.RepairDefeatEndsGame);
             Assert.AreEqual(3.75, p.DefenseCoefPerPop);
             Assert.AreEqual(0.0475, p.EnvFatigueRate);
             Assert.AreEqual(40, p.PotionHeal);
@@ -105,17 +109,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         }
 
         [Test]
-        public void DangerDelta_FollowsSpecSection58()
+        public void Validate_RejectsBadDungeonNormaValues()
         {
-            var p = SimulationParameters.Default;
-
-            Assert.AreEqual(-20, p.DangerDeltaOf(OutcomeGrade.GreatSuccess, 1.0), 1e-12);
-            Assert.AreEqual(13.5, p.DangerDeltaOf(OutcomeGrade.Fail, 0.3), 1e-12, "10 + 5 · (1 - 0.3)");
-            Assert.AreEqual(12.5, p.DangerDeltaOf(OutcomeGrade.Success, 0.5), 1e-12, "10 + 5 · (1 - 0.5)");
-            Assert.AreEqual(10, p.DangerDeltaOf(OutcomeGrade.Success, 1.0), 1e-12, "목표 직전까지 밀어도 기저 +10");
-            Assert.AreEqual(15, p.DangerDeltaOf(OutcomeGrade.Success, 0.0), 1e-12);
-            Assert.AreEqual(15, p.DangerDeltaOf(OutcomeGrade.Fail, 0.0), 1e-12);
-            Assert.AreEqual(10, p.DangerDeltaOf(OutcomeGrade.Success, 5.0), 1e-12, "p는 1로 클램프");
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { DungeonDeadlineDays = 0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { DungeonHpPerDanger = 0 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { FirstDungeonHpPerDanger = -1 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { FailBreakMultiplier = -0.1 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { ClearBonusSupplyRate = -1 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { ClearBonusManaShare = 1.5 }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { DangerStepOnClear = double.NaN }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { DangerPerFail = double.PositiveInfinity }.Validate());
+            Assert.Throws<ArgumentException>(() => new SimulationParameters { DangerPerDayLeft = double.NaN }.Validate());
         }
 
         [Test]

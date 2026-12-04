@@ -32,6 +32,22 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             return ((float)(s0 / sMax), turns);
         }
 
+        // 던전 체력이 지난밤에 깎여 빨강이 1보다 낮게 시작하는 밤: 빨강은 시작값에서 끝값까지 0..시작값 안에서만 움직이고 마지막 값은 그대로다.
+        [Test]
+        public void RedStartingBelowOne_StaysWithinStartAndKeepsTheFinalValue()
+        {
+            const float startRed = 0.6f;
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var turns = new List<CombatTurnView>();
+                for (int t = 1; t <= 12; t++) turns.Add(new CombatTurnView(t, 1f - 0.05f * t, 0.05f * t, false, startRed - 0.03f * t));
+                var plan = CombatCritPlan.Build(1f, turns, seed, CombatCritPlan.MinTurnGap, startRed);
+
+                Assert.AreEqual(turns[11].Red, plan.Red[11], 0f, "마지막 빨강은 그대로");
+                for (int i = 0; i < 12; i++) Assert.That(plan.Red[i], Is.InRange(0f, startRed + 1e-4f));
+            }
+        }
+
         [Test]
         public void KeepsFinalValues_GapsAndRange()
         {

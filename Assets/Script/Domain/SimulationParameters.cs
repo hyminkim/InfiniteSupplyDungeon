@@ -27,21 +27,36 @@ namespace InfiniteSupplyDungeon.Domain
         public double PopGrowthPerSuccess { get; init; } = 2;
         /// <summary>D0 — 1일 차 던전 위험도(§4.3.4: 250.0).</summary>
         public double InitialDanger { get; init; } = 250.0;
-        /// <summary>BaseRegen — 일일 위험도 자연 회복량(§5.9-3: 10.0).</summary>
-        public double BaseRegen { get; init; } = 10.0;
-        /// <summary>RegenAcceleration — 난이도 가속 계수(§5.9-3: 1.0).</summary>
-        public double RegenAcceleration { get; init; } = 1.0;
 
         // ── 던전 보상 (§5.1, §5.8-3) ─────────────────────────────
         /// <summary>α — Supply_value = α × D (경제 개편: 20.0). 원정 결과(대성공/성공/실패)에 따른 배율은 없다.</summary>
         public double SupplyValueAlpha { get; init; } = 20.0;
 
-        /// <summary>대성공의 위험도 변동 ΔD(경제 개편: -20).</summary>
-        public double DangerDeltaGreat { get; init; } = -20;
-        /// <summary>성공·실패 공통 위험도 변동의 기저값. ΔD = Base + Coef × (1 - p) (§5.8-3: 10).</summary>
-        public double DangerDeltaBase { get; init; } = 10;
-        /// <summary>성공·실패 공통 위험도 변동의 진격률 계수. ΔD = Base + Coef × (1 - p) (§5.8-3: 5).</summary>
-        public double DangerDeltaProgressCoef { get; init; } = 5;
+
+        // ── 던전 노르마 (던전 노르마 문서 §1, §3~§5) ─────────────
+        /// <summary>던전 기한(일). 이 날수 안에 체력을 0으로 못 만들면 마을이 멸망한다(노르마 §1-1: 7).</summary>
+        public int DungeonDeadlineDays { get; init; } = 7;
+        /// <summary>던전 체력 = 이 값 × 위험도(노르마 §1-5: 36). 첫 던전은 <see cref="FirstDungeonHpPerDanger"/>.</summary>
+        public double DungeonHpPerDanger { get; init; } = 36;
+        /// <summary>첫 던전의 체력 = 이 값 × 위험도(노르마 §1-5: 32).</summary>
+        public double FirstDungeonHpPerDanger { get; init; } = 32;
+        /// <summary>실패한 밤의 장비 파손률 배수(노르마 §3: 3). 파손률 = min(1, 평소 × E^break × 이 값).</summary>
+        public double FailBreakMultiplier { get; init; } = 3;
+        /// <summary>대성공 다음 날 아침 추가 채굴량 비율 = 하루 채굴량 × 이 값(노르마 §4: 0.5).</summary>
+        public double ClearBonusSupplyRate { get; init; } = 0.5;
+        /// <summary>추가 채굴량 중 마석에 남기는 비율(노르마 §4-2: 0.25).</summary>
+        public double ClearBonusManaShare { get; init; } = 0.25;
+        /// <summary>던전 공략 시 다음 위험도에 더하는 기본 증가분(노르마 §5-2: 110).</summary>
+        public double DangerStepOnClear { get; init; } = 110;
+        /// <summary>이번 던전의 실패 밤 1회당 다음 위험도 가산(노르마 §5-2: 20).</summary>
+        public double DangerPerFail { get; init; } = 20;
+        /// <summary>공략 시 남은 일수 1일당 다음 위험도 감산(노르마 §5-2: 20).</summary>
+        public double DangerPerDayLeft { get; init; } = 20;
+        /// <summary>
+        /// 습격 뒤 수리비를 못 내는 패배를 게임 오버로 칠 것인가(기본 true). false면 <see cref="EconomySimulation.IsDefeated"/> 플래그만 서고 게임은 계속된다 —
+        /// 시뮬레이터가 기획자의 수치를 재현하기 위한 스위치다.
+        /// </summary>
+        public bool RepairDefeatEndsGame { get; init; } = true;
 
         // ── 품목 (§4.2 표, §5.1 배분율) ──────────────────────────
         /// <summary>
@@ -69,8 +84,6 @@ namespace InfiniteSupplyDungeon.Domain
         public double BreakRateArmor { get; init; } = 0.05;
         /// <summary>P_raid — 원정 실패 시 습격 확률(§5.9-2: 1.0).</summary>
         public double RaidChanceOnFail { get; init; } = 1.0;
-        /// <summary>k — 목표 심도 계수. D_target = k × D (§5.8-1: 경제 개편으로 13.0).</summary>
-        public double TargetDepthCoef { get; init; } = 13.0;
         /// <summary>인구 1명당 방어력 기준 계수. 흡수 비율 = (계수 × N) / (계수 × N + DEF_total) (§5.8-1: 3.75).</summary>
         public double DefenseCoefPerPop { get; init; } = 3.75;
         /// <summary>Heal — 포션 1개당 기력 회복량(§5.8-2: 40).</summary>
@@ -220,17 +233,6 @@ namespace InfiniteSupplyDungeon.Domain
 
         // ── 등급별 조회 ──────────────────────────────────────────
 
-        /// <summary>★ Formula §5.8-3 ΔD_result: 대성공 -40, 성공·실패 = 10 + 5 × (1 - p). p는 [0,1]로 클램프한다.</summary>
-        public double DangerDeltaOf(OutcomeGrade grade, double progress)
-        {
-            double p = Math.Min(1.0, Math.Max(0.0, progress));
-            switch (grade)
-            {
-                case OutcomeGrade.GreatSuccess: return DangerDeltaGreat;
-                default: return DangerDeltaBase + DangerDeltaProgressCoef * (1.0 - p); // 성공·실패 공통
-            }
-        }
-
         /// <summary>장비(철검/가죽 갑옷)의 개별 파손 확률 기본값(§5.9-1). 장비가 아니면 0(식량·포션은 파손이 아니라 소모).</summary>
         public double BreakRateOf(ItemId equipment)
         {
@@ -259,15 +261,19 @@ namespace InfiniteSupplyDungeon.Domain
             Require(InitialPopulation >= 1, nameof(InitialPopulation), "1 이상이어야 한다(§6: N ≥ 1).");
             Require(IsFinite(PopGrowthPerSuccess) && PopGrowthPerSuccess >= 0, nameof(PopGrowthPerSuccess), "음수·NaN일 수 없다.");
             Require(IsFinite(InitialDanger) && InitialDanger >= 1, nameof(InitialDanger), "1 이상이어야 한다(§6: D ≥ 1).");
-            Require(IsFinite(BaseRegen) && IsFinite(RegenAcceleration), nameof(BaseRegen), "NaN·무한일 수 없다.");
 
             Require(IsFinite(SupplyValueAlpha) && SupplyValueAlpha >= 0, nameof(SupplyValueAlpha), "음수·NaN일 수 없다.");
-            Require(IsFinite(DangerDeltaGreat) && IsFinite(DangerDeltaBase) && IsFinite(DangerDeltaProgressCoef), nameof(DangerDeltaGreat), "NaN·무한일 수 없다.");
 
             Require(BreakRateWeapon >= 0 && BreakRateWeapon <= 1, nameof(BreakRateWeapon), "0..1이어야 한다.");
             Require(BreakRateArmor >= 0 && BreakRateArmor <= 1, nameof(BreakRateArmor), "0..1이어야 한다.");
             Require(RaidChanceOnFail >= 0 && RaidChanceOnFail <= 1, nameof(RaidChanceOnFail), "0..1이어야 한다.");
-            Require(TargetDepthCoef > 0, nameof(TargetDepthCoef), "0보다 커야 한다.");
+            Require(DungeonDeadlineDays >= 1, nameof(DungeonDeadlineDays), "1 이상이어야 한다.");
+            Require(IsFinite(DungeonHpPerDanger) && DungeonHpPerDanger > 0, nameof(DungeonHpPerDanger), "0보다 커야 한다.");
+            Require(IsFinite(FirstDungeonHpPerDanger) && FirstDungeonHpPerDanger > 0, nameof(FirstDungeonHpPerDanger), "0보다 커야 한다.");
+            Require(IsFinite(FailBreakMultiplier) && FailBreakMultiplier >= 0, nameof(FailBreakMultiplier), "음수·NaN일 수 없다.");
+            Require(IsFinite(ClearBonusSupplyRate) && ClearBonusSupplyRate >= 0, nameof(ClearBonusSupplyRate), "음수·NaN일 수 없다.");
+            Require(IsFinite(ClearBonusManaShare) && ClearBonusManaShare >= 0 && ClearBonusManaShare <= 1, nameof(ClearBonusManaShare), "0..1이어야 한다.");
+            Require(IsFinite(DangerStepOnClear) && IsFinite(DangerPerFail) && IsFinite(DangerPerDayLeft), nameof(DangerStepOnClear), "NaN·무한일 수 없다.");
             Require(DefenseCoefPerPop > 0, nameof(DefenseCoefPerPop), "0보다 커야 한다(0 나누기 방지).");
             Require(PotionHeal >= 0, nameof(PotionHeal), "음수일 수 없다.");
             Require(MaxTurns >= 1, nameof(MaxTurns), "1 이상이어야 한다.");

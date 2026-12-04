@@ -61,8 +61,17 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>선택을 기다리는 레버리지 계약(선물 거래 §6-1) — 지금 이 순간의 목록. 비어 있지 않으면 매입·제작·연구·영업 개시·새 계약이 막혀 있다.</summary>
         public IReadOnlyList<FuturesChoiceView> FuturesPendingChoices => phase == GamePhase.Night ? new FuturesChoiceView[0] : BuildPendingChoices();
 
-        /// <summary>습격 뒤 수리비를 못 내 패배했는가(게임 오버 UI는 아직 없어 명령은 막지 않는다).</summary>
+        /// <summary>던전 체력 비율·기한·번호(던전 노르마). 밤 동안은 밤이 오기 전 모습이다.</summary>
+        public DungeonView Dungeon => phase == GamePhase.Night ? frozenDungeon : BuildDungeon();
+
+        /// <summary>습격 뒤 수리비를 못 내 패배했는가(플래그). 게임이 끝났는지는 <see cref="IsGameOver"/>가 가린다.</summary>
         public bool IsDefeated => sim.IsDefeated;
+
+        /// <summary>게임이 끝났는가(마을 멸망 또는 수리비 미납 패배). 끝나면 모든 명령이 <see cref="DomainError.GameOver"/>로 거절된다.</summary>
+        public bool IsGameOver => sim.IsGameOver;
+
+        /// <summary>게임 오버 사유. 진행 중이면 None. 밤 동안에도 이미 정해져 있지만 UI는 아침 보고(<see cref="MorningReport.Defeat"/>)에서 공개한다.</summary>
+        public DefeatReason Defeat => sim.Defeat;
 
         /// <summary>★ 개발·밸런싱 전용(<see cref="DebugSnapshot"/>). 출시 UI는 읽지 않는다.</summary>
         public DebugSnapshot Debug => BuildDebug();
@@ -227,17 +236,34 @@ namespace InfiniteSupplyDungeon.Session
         NightReport BuildNightReport(NightResult result)
         {
             var views = new List<CombatTurnView>();
-            if (result.TurnLog != null)
+            float startRed = Ratio01(result.HpBefore, result.MaxHp);
+            if (result.TurnLog != null && result.TurnLog.Count > 0)
             {
+                // 빨강 = 밤 시작 체력에서 이 밤의 피해를 심도 비율만큼 나눠 깎은 값. 마지막 턴이 (HpBefore − HpDamage) / MaxHp(대성공이면 0)에 닿는다.
+                double depthLast = result.TurnLog[result.TurnLog.Count - 1].Depth;
                 foreach (var t in result.TurnLog)
-                    views.Add(new CombatTurnView(t.Turn, Ratio01(t.Stamina, result.MaxStamina), Ratio01(t.Depth, result.TargetDepth), t.PotionUsed));
+                {
+                    float red = startRed;
+                    if (depthLast > 0)
+                    {
+                        double hp = Math.Max(0.0, result.HpBefore - result.HpDamage * (t.Depth / depthLast));
+                        red = Ratio01(hp, result.MaxHp);
+                    }
+                    views.Add(new CombatTurnView(t.Turn, Ratio01(t.Stamina, result.MaxStamina), Ratio01(t.Depth, result.TargetDepth), t.PotionUsed, red));
+                }
             }
             if (result.Grade == OutcomeGrade.Success && views.Count > 0 && views[views.Count - 1].Blue < SuccessMinBlue)
             {
                 var last = views[views.Count - 1];
-                views[views.Count - 1] = new CombatTurnView(last.Turn, SuccessMinBlue, last.Advance, last.PotionUsed);
+                views[views.Count - 1] = new CombatTurnView(last.Turn, SuccessMinBlue, last.Advance, last.PotionUsed, last.Red);
             }
-            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), views.AsReadOnly());
+            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), startRed, views.AsReadOnly());
+        }
+
+        DungeonView BuildDungeon()
+        {
+            var d = sim.Dungeon;
+            return new DungeonView(Ratio01(d.Hp, d.MaxHp), d.DaysLeft, d.DungeonNumber);
         }
 
         // value / max를 0..1로 자른다. max ≤ 0이면 0.
@@ -278,7 +304,8 @@ namespace InfiniteSupplyDungeon.Session
                 result.RepairPaid, result.Defeated);
 
             return new MorningReport(sim.Day, result.Grade, raid, today, previous.AsReadOnly(),
-                business != null ? business.TotalRevenue : 0, BuildFuturesMorningNotice());
+                business != null ? business.TotalRevenue : 0, BuildFuturesMorningNotice(),
+                result.Cleared, sim.Dungeon.DungeonNumber, sim.Dungeon.DaysLeft, result.Defeat);
         }
 
         UpgradeBoard BuildUpgrades()

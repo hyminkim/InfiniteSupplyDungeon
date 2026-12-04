@@ -14,9 +14,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
         static SimulationParameters[] Variants() => new[]
         {
-            SimulationParameters.Default,
+            DomainTestFactory.Params(),
             // 수리비가 실제로 나가도록 플레이어 금고를 넉넉히, 유지비도 켠다(§5.7-3, §5.9-2).
-            new SimulationParameters { InitialPlayerGold = 60000, MaintBase = 20, MaintPerSlot = 1 },
+            new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 60000, MaintBase = 20, MaintPerSlot = 1 },
         };
 
         static void AssertLedger(EconomySimulation sim, string where)
@@ -78,7 +78,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             // 마석이 아예 채굴되지 않으면(배분율 0) 납품도 발행도 없다 — 총량은 초기값 이하로만 움직인다.
             var ratio = new double[ItemIds.Count];
             ratio[(int)ItemId.IronOre] = 0.3; ratio[(int)ItemId.Leather] = 0.25; ratio[(int)ItemId.Herb] = 0.25; ratio[(int)ItemId.Foodstuff] = 0.2;
-            var p = new SimulationParameters { MaterialRatio = ratio, MaintBase = 10 };
+            var p = new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, MaterialRatio = ratio, MaintBase = 10 };
             var sim = DomainTestFactory.Sim(2, p);
             for (int day = 0; day < 30; day++)
             {
@@ -91,7 +91,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Repair_IsPaidAutomaticallyAfterTheRaid_DestroysMoney_AndIsRecordedInTheLedger()
         {
-            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 0, InitialGuildGold = 0, CombatNoise = 0 });
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialMarketCash = 0, InitialGuildGold = 0, CombatNoise = 0 });
             sim.OpenBusiness();
             long before = sim.TotalGold;
 
@@ -112,7 +112,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Repair_WithTooLittleGold_MeansDefeat_AndTheWarehouseStaysDamaged_LedgerStillBalances()
         {
-            var sim = DomainTestFactory.Sim(1, new SimulationParameters { InitialMarketCash = 0, InitialGuildGold = 0, InitialPlayerGold = 499, CombatNoise = 0 });
+            var sim = DomainTestFactory.Sim(1, new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialMarketCash = 0, InitialGuildGold = 0, InitialPlayerGold = 499, CombatNoise = 0 });
             sim.OpenBusiness();
 
             var night = sim.EndDay();

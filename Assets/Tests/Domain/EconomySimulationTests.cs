@@ -131,7 +131,9 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(1, sim.Day);
             Assert.AreEqual(DayStage.Trading, sim.Stage);
             Assert.IsNull(sim.Dungeon.LastResult);
-            Assert.IsNull(sim.Dungeon.LastProgress);
+            Assert.AreEqual(8000.0, sim.Dungeon.Hp, 1e-9, "첫 던전: 32 × 250");
+            Assert.AreEqual(1, sim.Dungeon.DungeonNumber);
+            Assert.IsFalse(sim.IsGameOver);
             Assert.IsNull(sim.LastBusiness);
             Assert.AreEqual(0, sim.LastNight.Day);
             Assert.AreEqual(0, sim.TodayRumourSpecs.Count, "사건 레이어가 없으면 공시도 없다");
@@ -488,7 +490,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(1, night.Day);
             Assert.AreEqual(night.Day, sim.LastNight.Day);
             Assert.AreEqual(night.Grade, sim.Dungeon.LastResult);
-            Assert.AreEqual(night.Progress, sim.Dungeon.LastProgress.Value, 1e-12);
+            Assert.AreEqual(sim.Dungeon.Hp, night.HpAfter, 1e-9, "공략하지 못했으면 남은 체력이 그대로 이어진다");
             Assert.AreEqual(250.0, night.DangerBefore);
             Assert.AreEqual(sim.Dungeon.Danger, night.DangerAfter, 1e-12);
             Assert.AreEqual(sim.LastBusiness.Day, 1);
@@ -535,13 +537,17 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             Assert.AreEqual(0, night.RepairPaid);
             Assert.AreEqual(20.0, sim.Adventurers.Population, "실패면 인구 정체");
             Assert.AreEqual(0.0, night.PopulationDelta);
-            Assert.AreEqual(250.0 + 10.0 + 15.0, night.DangerAfter, 1e-9, "250 + 회복 10 + 실패 15(10 + 5 · (1 - 0))");
+            Assert.AreEqual(250.0, night.DangerAfter, "위험도는 던전을 공략할 때만 바뀐다");
+            Assert.AreEqual(1, sim.Dungeon.FailsThisDungeon);
+            Assert.AreEqual(2, sim.Dungeon.DayInDungeon);
+            Assert.IsTrue(sim.IsDefeated);
+            Assert.AreEqual(DefeatReason.RepairUnpaid, sim.Defeat, "수리비 패배는 기본 설정에서 게임 오버");
         }
 
         [Test]
-        public void EndDay_Day2Supply_UsesTheDangerBeforeTheUpdate()
+        public void EndDay_Day2Supply_UsesTheDungeonDanger()
         {
-            // 판단(§5.1): Supply_value = α × D_t, D_t는 원정을 수행한 당일(갱신 전) 위험도.
+            // 판단(§5.1): Supply_value = α × D_t. 위험도는 던전 안에서 안 바뀌므로 2일 차도 같은 D다(공략 못 한 밤).
             // α를 키우고 길드 금고를 넉넉히 줘서 이월(Backlog)이 끼지 않게 한 뒤, 2일 차 시장 물량을 식으로 재계산해 맞춘다.
             var p = new SimulationParameters { SupplyValueAlpha = 2000.0, InitialGuildGold = 2_000_000_000L };
             var sim = DomainTestFactory.Sim(1, p);
@@ -549,12 +555,13 @@ namespace InfiniteSupplyDungeon.Tests.Domain
 
             var night = sim.EndDay();
 
-            Assert.AreNotEqual(night.DangerBefore, night.DangerAfter, "갱신 전후 값이 달라야 이 테스트가 의미가 있다");
+            Assert.IsFalse(night.Cleared);
+            Assert.AreEqual(night.DangerBefore, night.DangerAfter, "공략 전엔 위험도가 같다");
             double supply = p.SupplyValueAlpha * night.DangerBefore;
             foreach (var raw in ItemIds.Materials)
             {
                 int total = (int)Math.Floor(supply * p.MaterialRatio[(int)raw] / p.BaseBuyPrice[(int)raw] + 1e-9);
-                Assert.AreEqual(total, sim.TodayMining.Total[(int)raw], raw + ": 채굴량이 갱신 전 D로 정해진다");
+                Assert.AreEqual(total, sim.TodayMining.Total[(int)raw], raw + ": 채굴량이 D로 정해진다");
                 Assert.GreaterOrEqual(sim.RemainingMarketSupplyOf(raw), total, raw + ": 시장 물량 = 채굴량 + 이월분");
             }
         }
@@ -665,8 +672,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             high.Initialize();
             high.OpenBusiness();
 
-            Assert.AreEqual(3250 * 0.75, low.EndDay().TargetDepth, 1e-9, "D_target(13 × 250) × (1 − 0.25)");
-            Assert.AreEqual(3250 * 1.25, high.EndDay().TargetDepth, 1e-9, "D_target × (1 + 0.25)");
+            Assert.AreEqual(8000 * 0.75, low.EndDay().TargetDepth, 1e-9, "D_target(첫 던전 체력 32 × 250) × (1 − 0.25)");
+            Assert.AreEqual(8000 * 1.25, high.EndDay().TargetDepth, 1e-9, "D_target × (1 + 0.25)");
         }
 
         [Test]
@@ -681,7 +688,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
             var night = sim.EndDay();
 
             Assert.AreEqual(gear + 1, rng.Draws, "ε는 CombatNoise가 0이어도 뽑는다(난수 소비 수가 설정과 무관하게 같다)");
-            Assert.AreEqual(3250.0, night.TargetDepth, 1e-9);
+            Assert.AreEqual(8000.0, night.TargetDepth, 1e-9, "목표 심도 = 남은 던전 체력");
         }
 
         [Test]

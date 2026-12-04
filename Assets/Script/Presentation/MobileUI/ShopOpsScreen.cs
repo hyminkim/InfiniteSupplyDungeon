@@ -1,14 +1,16 @@
 using System;
 using InfiniteSupplyDungeon.Data;
+using InfiniteSupplyDungeon.Domain;
 using InfiniteSupplyDungeon.Session;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// ShopOps 화면. 상단 바·하단 내비·일러스트·탭 호스트를 이어 준다. 현재 탭은 이 컴포넌트가 가지고 있고,
     /// 활성 탭에만 <c>Refresh</c>를 부른다(상단 바는 항상). 일러스트 키는 활성 탭이 정한다(정보 탭은 하위 탭을 따라 바뀐다).
-    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 팝업을 차례로 띄운다(습격 → 오늘의 소문 → 선물). 전투 결과는 밤 화면에서 이미 보여 주므로 아침에 다시 띄우지 않는다.
+    /// 새 하루가 시작되면(<see cref="GameScreenRouter.DayStarted"/>) 정보 탭으로 돌아가고, 아침 팝업을 차례로 띄운다(던전 → 습격 → 오늘의 소문 → 시세 → 선물; 게임 오버면 던전 → 습격 → 게임 오버에서 끝나고 타이틀로 돌아간다). 전투 결과는 밤 화면에서 이미 보여 주므로 아침에 다시 띄우지 않는다.
     /// 탭이 다른 탭으로 보내 달라고 요청하면(<see cref="ShopTabView.TabRequested"/>) 그 탭으로 옮긴다.
     /// </summary>
     public sealed class ShopOpsScreen : MonoBehaviour
@@ -174,7 +176,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (morning != null && morning.Day == session.Day && popup != null)
             {
                 morningChain = true;
-                ShowRaidPopup(session, items, morning);
+                ShowDungeonPopup(session, items, morning);
                 return;
             }
 
@@ -199,14 +201,49 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             return null;
         }
 
+        // 던전: 어젯밤 공략했거나 기한이 임박했을 때만(문구가 null이면 건너뛴다).
+        void ShowDungeonPopup(GameSession session, ItemTable items, MorningReport morning)
+        {
+            var popup = ConfirmPopup.Instance;
+            string body = MorningNotice.DungeonBody(morning);
+            if (popup == null || body == null) { ShowRaidPopup(session, items, morning); return; }
+            popup.Show(MorningNotice.DungeonTitle, body, () => ShowRaidPopup(session, items, morning), "확인", false);
+        }
+
+        // 게임 오버: 확인 버튼 하나. 저장은 App이 이미 지웠다 — 타이틀 씬으로 돌아간다. 소문·시세·선물은 보여 주지 않는다.
+        void ShowGameOverPopup(MorningReport morning)
+        {
+            var popup = ConfirmPopup.Instance;
+            string body = MorningNotice.GameOverBody(morning.Defeat);
+            morningChain = true; // 이후 선택 창이 뜨지 않게 한다.
+            if (popup == null || body == null) { SceneManager.LoadScene(SceneNames.Title); return; }
+            popup.Show(MorningNotice.GameOverTitle, body, () => SceneManager.LoadScene(SceneNames.Title), "확인", false);
+        }
+
         void ShowRaidPopup(GameSession session, ItemTable items, MorningReport morning)
         {
             var popup = ConfirmPopup.Instance;
-            if (popup == null) { ShowFuturesMorning(session, items, morning); return; }
+            bool gameOver = morning.Defeat != DefeatReason.None;
+            if (popup == null)
+            {
+                if (gameOver) ShowGameOverPopup(morning); else ShowFuturesMorning(session, items, morning);
+                return;
+            }
 
             bool occurred = morning.Raid != null && morning.Raid.Occurred;
             // 습격이 없던 날은 습격 팝업 자체를 띄우지 않는다.
-            if (!occurred) { ShowRumourPopup(session, items, morning); return; }
+            if (!occurred)
+            {
+                if (gameOver) ShowGameOverPopup(morning); else ShowRumourPopup(session, items, morning);
+                return;
+            }
+            // 게임이 끝났으면 수리 선택 없이 습격 결과만 보여 주고 게임 오버로 넘어간다.
+            if (gameOver)
+            {
+                popup.Show(MorningNotice.RaidTitle, MorningNotice.RaidBody(morning.Raid, 0L, false, id => NameOfItem(items, id)),
+                    () => ShowGameOverPopup(morning), "확인", false);
+                return;
+            }
             bool damaged = session.Shop.Warehouse.Damaged;
             string body = MorningNotice.RaidBody(morning.Raid, damaged ? session.Shop.Warehouse.RepairCost : 0L, damaged, id => NameOfItem(items, id));
             if (!damaged)

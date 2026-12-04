@@ -54,7 +54,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         // 장비가 없어 매 밤 습격이 나므로(수리비 500G) 플레이어에게 넉넉한 소지금(기본 5,000G)을 준다. 안 그러면 만기 아침의 잔금을 못 내 계약이 취소된다.
         static EconomySimulation AwaitingScenario(out FuturesContract contract, SimulationParameters p = null)
         {
-            var sim = Unlocked(p ?? new SimulationParameters { InitialPlayerGold = 5000 });
+            var sim = Unlocked(p ?? new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 5000 });
             contract = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 5);
             DrainGuild(sim, 2000);              // 1일 차: 길드 예산 2000 → 시장 철광석 8 중 일부만 산다
             IdleDay(sim);                       // 영업 뒤 적립 시작
@@ -141,12 +141,12 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Open_RejectsWhenMarginPlusFeeExceedsGold()
         {
-            var sim = Unlocked(new SimulationParameters { InitialPlayerGold = 50 });
+            var sim = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 50 });
             Assert.AreEqual(DomainError.NotEnoughGold, sim.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 1), "증거금 75G > 50G");
             Assert.AreEqual(0, sim.FuturesQMax(FuturesType.Leverage, Ore, 20, 2));
 
             // 증거금만으로는 되지만 수수료까지 더하면 모자란다.
-            var fee = Unlocked(new SimulationParameters { InitialPlayerGold = 76, FuturesFeeRate = 0.1 });
+            var fee = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 76, FuturesFeeRate = 0.1 });
             Assert.AreEqual(DomainError.NotEnoughGold, fee.CanOpenFutures(FuturesType.Leverage, Ore, 20, 2, 1), "M 75 + fee 15 > 76");
         }
 
@@ -230,7 +230,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Open_ChargesTheFee_AndTheFeeLeavesTheLedgerAsDestroyedCurrency()
         {
-            var sim = Unlocked(new SimulationParameters { FuturesFeeRate = 0.01 });
+            var sim = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, FuturesFeeRate = 0.01 });
             long gold = sim.Shop.Gold;
             long expectedBefore = sim.ExpectedTotalGold;
 
@@ -249,8 +249,8 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void QMax_ShrinksWhenTheFeeRateIsPositive()
         {
             // 철광석 305G(소지금 1700G 세계의 1일 차 시세), 2배, 만기 5일: 현금 한도 11개(증거금 1,678G). 수수료 5%면 11개는 1,678 + 168 > 1700이라 줄어든다.
-            var plain = Unlocked(new SimulationParameters { InitialPlayerGold = 1700, FuturesLevCapRatio = 1.0 });
-            var fee = Unlocked(new SimulationParameters { InitialPlayerGold = 1700, FuturesLevCapRatio = 1.0, FuturesFeeRate = 0.05 });
+            var plain = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 1700, FuturesLevCapRatio = 1.0 });
+            var fee = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 1700, FuturesLevCapRatio = 1.0, FuturesFeeRate = 0.05 });
             Assert.AreEqual(11, plain.FuturesQMax(FuturesType.Leverage, Ore, 20, 5));
             Assert.AreEqual(10, fee.FuturesQMax(FuturesType.Leverage, Ore, 20, 5));
         }
@@ -349,7 +349,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         public void LeverageMaturity_CancelledNoCash_ForfeitsTheMarginAndReturnsTheReserveToTheGuild()
         {
             // 소지금 300G: Q=2 증거금(= 계약가 F, 이 세계에선 278G)을 내면 22G가 남아 잔금 F를 못 낸다.
-            var sim = Unlocked(new SimulationParameters { InitialPlayerGold = 300 });
+            var sim = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 300 });
             var c = sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 2);
             long margin = c.Margin;
             long leftGold = sim.Shop.Gold;
@@ -422,7 +422,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void ShortfallChoice_DeliverPartial_CancelsWhenThePlayerCannotPay()
         {
-            var sim = AwaitingScenario(out var c, new SimulationParameters { InitialPlayerGold = 800 });
+            var sim = AwaitingScenario(out var c, new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, InitialPlayerGold = 800 });
             Assert.Less(sim.Shop.Gold, FuturesModel.PartialPayment(c.ContractPrice, sim.Futures.ReserveOf(Ore), c.Margin, c.Quantity));
 
             sim.ChooseFuturesShortfall(c.Id, FuturesShortfallChoice.DeliverPartial);
@@ -662,7 +662,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         [Test]
         public void Ledger_HoldsAtEveryStep_WithAFee()
         {
-            var sim = Unlocked(new SimulationParameters { FuturesFeeRate = 0.01 });
+            var sim = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, FuturesFeeRate = 0.01 });
             AssertLedger(sim, "start");
             sim.OpenFutures(FuturesType.Leverage, Ore, 20, 2, 2);
             AssertLedger(sim, "open lev");
@@ -687,7 +687,7 @@ namespace InfiniteSupplyDungeon.Tests.Domain
         {
             foreach (int seed in new[] { 1, 2, 3 })
             {
-                var sim = Unlocked(new SimulationParameters { FuturesFeeRate = 0.02, InitialPlayerGold = 6000 }, seed, leverageLevels: 2);
+                var sim = Unlocked(new SimulationParameters { DungeonDeadlineDays = DomainTestFactory.NoDeadline, RepairDefeatEndsGame = false, FuturesFeeRate = 0.02, InitialPlayerGold = 6000 }, seed, leverageLevels: 2);
                 int outcomes = 0;
                 for (int day = 0; day < 40; day++)
                 {
