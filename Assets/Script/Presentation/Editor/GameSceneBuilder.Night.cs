@@ -75,6 +75,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             dimImage.color = new Color(0f, 0f, 0f, 0.8f);
             dimImage.raycastTarget = false;
 
+            // 던전 공략 연출용 분출 층: 결과 어둠 위·콘텐츠 열 아래(어둠에 눌리지 않고 배너·카드 뒤로 지나간다). 터치를 막지 않는다.
+            var celebration = NewRect("Celebration", root);
+            Stretch(celebration);
+
             // 콘텐츠 열
             var column = NewRect("Column", root);
             Stretch(column);
@@ -122,6 +126,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             bannerText.fontSizeMax = 56f;
             bannerText.fontSizeMin = 30f;
 
+            // 모험가 보급률 카드(UX-018): 배너 바로 아래. 제목 36 · 캡션 24 · 칸마다 아이콘 + 게이지 + %(32).
+            BuildSupplyCard(column, "SupplyCard", new Vector2(0f, 117f), out var supplyCard, out var supplyCardGroup, out var supplyCardView);
+
             // 게이지 판: 모험가(파랑) · 몬스터(빨강). 숫자는 두지 않는다.
             var board = NewRect("GaugePanel", column);
             board.anchorMin = board.anchorMax = new Vector2(0.5f, 0f);
@@ -135,9 +142,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 안내(배너 아래, 깜빡임)
             var promptRect = NewRect("Prompt", column);
-            promptRect.anchorMin = promptRect.anchorMax = new Vector2(0.5f, 0.5f);
-            promptRect.pivot = new Vector2(0.5f, 0.5f);
-            promptRect.anchoredPosition = new Vector2(0f, 90f);
+            promptRect.anchorMin = promptRect.anchorMax = new Vector2(0.5f, 0f);
+            promptRect.pivot = new Vector2(0.5f, 0f);
+            promptRect.anchoredPosition = new Vector2(0f, 350f); // 게이지 판 바로 위(와이어프레임: 카드 아래, 하단 게이지 위)
             promptRect.sizeDelta = new Vector2(620f, 84f);
             // 그림 위에서도 읽히도록 어두운 받침(정산 팝업의 어둡게 깔기와 같은 예외 — 스킨 스프라이트 없음).
             var promptPlate = promptRect.gameObject.AddComponent<Image>();
@@ -177,7 +184,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("banner", banner), ("bannerGroup", bannerGroup), ("bannerText", bannerText),
                 ("promptRoot", promptRect.gameObject), ("promptText", promptText), ("flash", flashImage),
                 ("skipButton", skipButton), ("tapButton", tapButton),
-                ("dropLayer", drops), ("dropTemplate", dropImage), ("helpButton", nightHelp));
+                ("dropLayer", drops), ("dropTemplate", dropImage), ("helpButton", nightHelp),
+                ("supplyCard", supplyCard), ("supplyCardGroup", supplyCardGroup), ("supplyCardView", supplyCardView),
+                ("celebrationLayer", celebration));
 
             // 평소엔 꺼 두는 것들(NightScreen이 켠다)
             layerB.gameObject.SetActive(false);
@@ -185,9 +194,73 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             banner.gameObject.SetActive(false);
             resultDim.gameObject.SetActive(false);
             promptRect.gameObject.SetActive(false);
+            supplyCard.gameObject.SetActive(false);
             tap.gameObject.SetActive(false);
 
             return SavePrefab(root.gameObject, "NightScreen");
+        }
+
+        /// <summary>
+        /// 모험가 보급률 카드(2x2). parent 가운데 위쪽 기준으로 놓는다(top = 부모 가운데에서 위로 몇 px). 폭 940 · 높이 270.
+        /// 칸마다 아이콘 56 + 게이지(높이 22) + %(32). 제목 '모험가 보급률'(36) 왼쪽, 캡션 '오늘 밤 출정'(24) 오른쪽.
+        /// </summary>
+        static void BuildSupplyCard(RectTransform parent, string name, Vector2 anchoredTop, out RectTransform card, out CanvasGroup group,
+            out AdventurerSupplyCard view)
+        {
+            card = NewRect(name, parent);
+            card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
+            card.pivot = new Vector2(0.5f, 1f);
+            card.anchoredPosition = anchoredTop;
+            card.sizeDelta = new Vector2(940f, 270f);
+            AddImage(card, SkinKeys.PopupFrame, true);
+            group = card.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            view = card.gameObject.AddComponent<AdventurerSupplyCard>();
+
+            Label(card, "Title", 44f, 26f, 500f, 50f, "모험가 보급률", 36, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            var caption = NewRect("Caption", card);
+            TR(caption, 44f, 32f, 300f, 40f);
+            AddText(caption, "오늘 밤 출정", 24, UiColors.Cream, TextAlignmentOptions.MidlineRight, false);
+
+            var icons = new Object[4];
+            var fills = new Object[4];
+            var fillSkins = new Object[4];
+            var percents = new Object[4];
+            for (int i = 0; i < 4; i++)
+            {
+                float cellX = 44f + (i % 2) * 436f;
+                float cellY = 100f + (i / 2) * 76f;
+                var cell = NewRect("Cell_" + i, card);
+                TL(cell, cellX, cellY, 412f, 64f);
+
+                var icon = NewRect("Icon", cell);
+                TL(icon, 0f, 4f, 56f, 56f);
+                var iconImage = AddImage(icon, SkinKeys.Icon(ItemId.IronSword), false);
+                iconImage.preserveAspect = true;
+                icons[i] = icon.GetComponent<SkinImage>();
+
+                var track = NewRect("Track", cell);
+                TL(track, 68f, 21f, 222f, 22f);
+                AddImage(track, SkinKeys.GaugeTrack, true);
+                var fillRect = NewRect("Fill", track);
+                Stretch(fillRect, 3f, 3f, 3f, 3f);
+                var fill = AddImage(fillRect, SkinKeys.GaugeFillYellow, false);
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Horizontal;
+                fill.fillOrigin = 0;
+                fill.fillAmount = 0.5f;
+                fills[i] = fill;
+                fillSkins[i] = fillRect.GetComponent<SkinImage>();
+
+                var pct = NewRect("Percent", cell);
+                TL(pct, 296f, 0f, 116f, 64f);
+                percents[i] = AddText(pct, "0%", 32, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+            }
+            SetObjectArray(view, "icons", icons);
+            SetObjectArray(view, "fills", fills);
+            SetObjectArray(view, "fillSkins", fillSkins);
+            SetObjectArray(view, "percents", percents);
         }
 
         /// <summary>게이지 한 줄: 아이콘 + 트랙 + 채움(가로 Filled). 채움이 반환된다.</summary>

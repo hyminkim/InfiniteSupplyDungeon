@@ -146,7 +146,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var popup = ConfirmPopup.Instance;
             if (popup == null) return;
-            popup.Show("영업 개시", BuildSummary(), OpenBusiness, "영업 개시", true, confirmSound: null);
+            var shopNow = session.Shop;
+            popup.Show("영업 개시", BuildSummary() + UiText.RepairWarningLine(shopNow.Gold, shopNow.Warehouse.RepairCost), OpenBusiness, "영업 개시", true, confirmSound: null);
         }
 
         void OpenCleanup()

@@ -16,7 +16,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     public static class MorningNotice
     {
         public const string DungeonTitle = "던전";
-        public const string GameOverTitle = "게임 오버";
         public const string RaidTitle = "습격";
         public const string RumourTitle = "오늘의 소문";
         public const string QuoteTitle = "오늘의 시세";
@@ -28,11 +27,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>기한 표기: 남은 날이 0이면 "D-Day", 아니면 "D-n".</summary>
         public static string DaysLeftText(int daysLeft) => daysLeft <= 0 ? "D-Day" : "D-" + daysLeft;
 
+        /// <summary>폭주까지 남은 날(오늘 포함): 기한 마지막 날(남은 날 0)이 1일.</summary>
+        public static int RampageDays(int daysLeft) => System.Math.Max(1, daysLeft + 1);
+
         /// <summary>던전 이름표: "던전 n".</summary>
         public static string DungeonLabel(int dungeonNumber) => "던전 " + dungeonNumber;
 
         /// <summary>
-        /// 아침 던전 팝업 문구. 어젯밤 공략했으면 "공략 완료" 문구, 아니면 기한(D-n). 공략했거나 기한이 이틀 이하로 남았을 때만 띄우고
+        /// 아침 던전 팝업 문구. 어젯밤 공략했으면 "공략 완료" 문구, 아니면 "던전 폭주까지 N일". 공략했거나 폭주까지 이틀 이하로 남았을 때만 띄우고
         /// 그 밖의 날과 게임 오버(<see cref="MorningReport.Defeat"/>)에서는 null(팝업을 건너뛴다) — 평소 기한은 상단 바가 보여 준다.
         /// </summary>
         public static string DungeonBody(MorningReport morning)
@@ -40,21 +42,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (morning == null || morning.Defeat != DefeatReason.None) return null;
             if (morning.DungeonCleared) return "<align=center>던전 공략 완료! 새 던전이 열렸습니다.</align>";
             if (morning.DaysLeft > 2) return null;
-            return "<align=center>던전 공략 기한: " + DaysLeftText(morning.DaysLeft) + "</align>";
-        }
-
-        /// <summary>게임 오버 사유별 본문. None이면 null.</summary>
-        public static string GameOverBody(DefeatReason reason)
-        {
-            switch (reason)
-            {
-                case DefeatReason.TownDestroyed:
-                    return "<align=center>기한 안에 던전을 공략하지 못했습니다.\n던전이 폭주해 마을이 멸망했습니다.</align>";
-                case DefeatReason.RepairUnpaid:
-                    return "<align=center>창고 수리비를 낼 돈이 없습니다.\n가게가 문을 닫았습니다.</align>";
-                default:
-                    return null;
-            }
+            return "<align=center>던전 폭주까지 " + RampageDays(morning.DaysLeft) + "일</align>";
         }
 
         /// <summary>

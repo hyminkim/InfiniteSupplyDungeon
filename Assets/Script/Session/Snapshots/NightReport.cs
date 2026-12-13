@@ -42,9 +42,16 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>해 질 녘에 빨강이 차오르는 목표(밤이 오기 전 던전 체력 비율, 0..1). 지난밤에 깎인 만큼 1보다 낮다.</summary>
         public float StartRed { get; }
         public IReadOnlyList<CombatTurnView> Turns { get; }
+        /// <summary>오늘 밤 출정하는 모험가의 보급률(밤이 오기 전, EndDay 전 값).</summary>
+        public AdventurerSupplyView Supply { get; }
+        /// <summary>이 밤에 던전을 공략했는가(등급과 무관).</summary>
+        public bool Cleared { get; }
 
-        public NightReport(int day, OutcomeGrade grade, float startBlue, float startRed, IReadOnlyList<CombatTurnView> turns)
+        public NightReport(int day, OutcomeGrade grade, float startBlue, float startRed, IReadOnlyList<CombatTurnView> turns,
+            AdventurerSupplyView supply = null, bool cleared = false)
         {
+            Supply = supply ?? AdventurerSupplyView.Uniform(1f);
+            Cleared = cleared;
             Day = day;
             Grade = grade;
             StartBlue = startBlue;

@@ -102,6 +102,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             BuildConfirmPopup(safeArea);
             BuildHelpPopup(safeArea); // 확인 창 위(소문 팝업 [?]), 튜토리얼 층 아래
             BuildOptionsPopup(safeArea); // 도움말 위, 튜토리얼 층 아래
+            BuildGameOverScreen(safeArea); // 게임 오버 덮개: 옵션 위, 튜토리얼 층 아래
 
             // ── 라우터 ──────────────────────────────────────────
             var routerObject = new GameObject("GameScreenRouter");
@@ -275,6 +276,48 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             return SavePrefab(root.gameObject, "ShopOpsScreen");
         }
 
+        // 좌하단 기준 절대 배치(상단 바 칸 안). 피벗은 (0,0)이라 x,y가 왼쪽 아래 모서리다.
+        static RectTransform PlaceBL(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = Vector2.zero;
+            rt.anchoredPosition = new Vector2(x, y);
+            rt.sizeDelta = new Vector2(w, h);
+            return rt;
+        }
+
+        // 오른쪽 아래 기준(칸 오른쪽 가장자리에서 right만큼 안쪽).
+        static RectTransform PlaceBR(RectTransform rt, float right, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-right, y);
+            rt.sizeDelta = new Vector2(w, h);
+            return rt;
+        }
+
+        // 가로로 채우는 게이지(트랙 + 채움). 채움은 Filled 이미지다.
+        static Image BuildBarGauge(RectTransform parent, string name, string fillKey, out RectTransform track)
+        {
+            track = NewRect(name, parent);
+            AddImage(track, SkinKeys.GaugeTrack, true);
+            var fill = NewRect("GaugeFill", track);
+            Stretch(fill, 3f, 3f, 3f, 3f);
+            var image = AddImage(fill, fillKey, false);
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Horizontal;
+            image.fillOrigin = 0;
+            image.fillAmount = 0.5f;
+            return image;
+        }
+
+        // 상단 바(UX-005): 가로 3등분(칸마다 1080/3 = 360). ① 창고 ② 던전 ③ 소지금. 칸 사이 구분선은 ui_topbar_divider.
+        const float TopBarCellWidth = 360f;
+        const float TopBarGaugeHeight = 16f;
+        const float TopBarGaugeY = 34f;     // 두 게이지의 같은 세로 위치(칸 아래에서)
+        const float TopBarTopLineY = 56f;   // 윗줄 글자 상자의 아래 y
+        const float TopBarTopLineHeight = 44f;
+
         static TopStatusBar BuildTopBar(RectTransform parent)
         {
             var bar = NewRect("TopBar", parent);
@@ -285,92 +328,71 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(frame, SkinKeys.TopbarFrame, true);
 
             var sections = NewRect("Sections", bar);
-            Stretch(sections, 36f, 24f, 36f, 24f);
-
-            string[] names = { "창고", "매대", "공방", "소지금" };
-            string[] icons = { SkinKeys.IconTopbarWarehouse, SkinKeys.IconTopbarCounter, SkinKeys.IconTopbarWorkshop, SkinKeys.IconGold };
-            string[] fields = { "warehouse", "counter", "workshop", "gold" };
-
-            for (int i = 0; i < 4; i++)
+            Stretch(sections, 0f, 12f, 0f, 12f); // 칸은 캔버스 전체 폭을 3등분한다(칸 폭 360)
+            for (int i = 0; i < 3; i++)
             {
-                bool isGold = i == 3;
-                var section = NewRect("Section_" + fields[i], sections);
-                Anchor(section, i / 4f, 0f, (i + 1) / 4f, 1f);
+                var cell = NewRect("Cell_" + i, sections);
+                Anchor(cell, i / 3f, 0f, (i + 1) / 3f, 1f);
+                cell.name = new[] { "Section_warehouse", "Section_dungeon", "Section_gold" }[i];
+            }
+            var warehouse = (RectTransform)sections.GetChild(0);
+            var dungeon = (RectTransform)sections.GetChild(1);
+            var gold = (RectTransform)sections.GetChild(2);
 
-                var icon = NewRect("Icon", section);
-                icon.anchorMin = icon.anchorMax = new Vector2(0f, 0.5f);
-                icon.pivot = new Vector2(0f, 0.5f);
-                icon.anchoredPosition = new Vector2(8f, 0f);
-                icon.sizeDelta = new Vector2(isGold ? 52f : 64f, isGold ? 52f : 68f);
-                AddImage(icon, icons[i], false).preserveAspect = true;
+            // ① 창고: 왼쪽 아이콘 · 윗줄 '창고'(좌) + 'used / cap'(우) · 아랫줄 용량 게이지
+            var warehouseIcon = PlaceBL(NewRect("Icon", warehouse), 36f, 36f, 64f, 68f);
+            AddImage(warehouseIcon, SkinKeys.IconTopbarWarehouse, false).preserveAspect = true;
+            const float textLeft = 116f;
+            float textWidth = TopBarCellWidth - textLeft - 22f;
+            var nameRect = PlaceBL(NewRect("Name", warehouse), textLeft, TopBarTopLineY, 100f, TopBarTopLineHeight);
+            AddText(nameRect, "창고", 28, Cream, TextAlignmentOptions.MidlineLeft, false);
+            var valueRect = PlaceBL(NewRect("Value", warehouse), textLeft + 70f, TopBarTopLineY, textWidth - 70f, TopBarTopLineHeight);
+            var valueText = AddText(valueRect, "0 / 0", 32, Bright, TextAlignmentOptions.MidlineRight, false);
+            var warehouseFill = BuildBarGauge(warehouse, "GaugeTrack", SkinKeys.GaugeFillYellow, out var warehouseTrack);
+            PlaceBL(warehouseTrack, textLeft, TopBarGaugeY, textWidth, TopBarGaugeHeight);
+            var warehouseButton = AddCellButton(warehouse);
 
-                var nameLabel = NewRect("Name", section);
-                Anchor(nameLabel, 0.30f, 0.60f, 1f, 1f);
-                var nameText = AddText(nameLabel, names[i], 26, Cream, TextAlignmentOptions.MidlineLeft, false);
+            // ② 던전: 윗줄 '던전 폭주까지 N일'(리치 텍스트) · 아랫줄 던전 체력 게이지(빨강 채움, 수치 없음)
+            const float dungeonPad = 26f;
+            var captionRect = PlaceBL(NewRect("Caption", dungeon), dungeonPad, TopBarTopLineY, TopBarCellWidth - dungeonPad * 2f, TopBarTopLineHeight);
+            var captionText = AddText(captionRect, "던전 폭주까지 6일", 28, Cream, TextAlignmentOptions.MidlineLeft, false);
+            captionText.richText = true;
+            var dungeonFill = BuildBarGauge(dungeon, "HpTrack", SkinKeys.GaugeFillRed, out var dungeonTrack);
+            PlaceBL(dungeonTrack, dungeonPad, TopBarGaugeY, TopBarCellWidth - dungeonPad * 2f, TopBarGaugeHeight);
+            var dungeonButton = AddCellButton(dungeon);
 
-                var valueLabel = NewRect("Value", section);
-                TextMeshProUGUI valueText;
-                if (isGold)
-                {
-                    Anchor(valueLabel, 0.30f, 0.05f, 1f, 0.60f);
-                    valueText = AddText(valueLabel, "0G", 32, Bright, TextAlignmentOptions.MidlineLeft, true);
-                }
-                else
-                {
-                    Anchor(valueLabel, 0.30f, 0f, 1f, 0.42f);
-                    valueText = AddText(valueLabel, "0 / 0", 26, Bright, TextAlignmentOptions.Midline, false);
-                }
+            // ③ 소지금: 세로 2줄 오른쪽 정렬. 경고 아이콘은 창고 아이콘과 같은 자리·크기(평소엔 꺼 둔다).
+            var goldWarning = PlaceBL(NewRect("Warning", gold), 36f, 36f, 64f, 68f);
+            AddImage(goldWarning, SkinKeys.IconWarning, false).preserveAspect = true;
+            goldWarning.gameObject.SetActive(false);
+            var goldRect = PlaceBR(NewRect("Value", gold), 44f, 50f, 250f, 64f);
+            var goldText = AddText(goldRect, "0 G", 48, Bright, TextAlignmentOptions.MidlineRight, true);
+            var repairRect = PlaceBR(NewRect("Repair", gold), 44f, 18f, 250f, 34f);
+            var repairText = AddText(repairRect, "수리비 0 G", 24, Cream, TextAlignmentOptions.MidlineRight, false);
 
-                // 경고 아이콘(구역 오른쪽 위)
-                GameObject warning = null;
-                if (!isGold)
-                {
-                    var warn = NewRect("Warning", section);
-                    warn.anchorMin = warn.anchorMax = new Vector2(1f, 1f);
-                    warn.pivot = new Vector2(1f, 1f);
-                    warn.anchoredPosition = new Vector2(-6f, -2f);
-                    warn.sizeDelta = new Vector2(34f, 34f);
-                    AddImage(warn, SkinKeys.IconWarning, false).preserveAspect = true;
-                    warning = warn.gameObject;
-                    warning.SetActive(false);
-                }
-
-                Image fillImage = null;
-                SkinImage fillSkin = null;
-                if (!isGold)
-                {
-                    var track = NewRect("GaugeTrack", section);
-                    Anchor(track, 0.30f, 0.44f, 0.97f, 0.58f);
-                    AddImage(track, SkinKeys.GaugeTrack, true);
-                    var fill = NewRect("GaugeFill", track);
-                    Stretch(fill, 3f, 3f, 3f, 3f);
-                    fillImage = AddImage(fill, SkinKeys.GaugeFillYellow, false);
-                    fillImage.type = Image.Type.Filled;
-                    fillImage.fillMethod = Image.FillMethod.Horizontal;
-                    fillImage.fillOrigin = 0;
-                    fillImage.fillAmount = 0.5f;
-                    fillSkin = fill.GetComponent<SkinImage>();
-                }
-
-                if (i < 3)
-                {
-                    var divider = NewRect("Divider", section);
-                    divider.anchorMin = divider.anchorMax = new Vector2(1f, 0.5f);
-                    divider.pivot = new Vector2(0.5f, 0.5f);
-                    divider.anchoredPosition = Vector2.zero;
-                    divider.sizeDelta = new Vector2(6f, 70f);
-                    AddImage(divider, SkinKeys.TopbarDivider, false);
-                }
-
-                string p = fields[i];
-                SetRef(status, p + ".nameLabel", nameText);
-                SetRef(status, p + ".valueLabel", valueText);
-                SetRef(status, p + ".gaugeFill", fillImage);
-                SetRef(status, p + ".gaugeFillSkin", fillSkin);
-                SetRef(status, p + ".warningIcon", warning);
+            // 칸 사이 구분선(왼쪽 두 칸의 오른쪽 가장자리)
+            for (int i = 0; i < 2; i++)
+            {
+                var divider = NewRect("Divider", sections.GetChild(i));
+                divider.anchorMin = divider.anchorMax = new Vector2(1f, 0.5f);
+                divider.pivot = new Vector2(0.5f, 0.5f);
+                divider.anchoredPosition = Vector2.zero;
+                divider.sizeDelta = new Vector2(6f, 90f);
+                AddImage(divider, SkinKeys.TopbarDivider, false);
             }
 
-            // 날짜 판(바 왼쪽 아래)
+            SetRef(status, "warehouseButton", warehouseButton);
+            SetRef(status, "warehouseValue", valueText);
+            SetRef(status, "warehouseFill", warehouseFill);
+            SetRef(status, "warehouseFillSkin", warehouseFill.GetComponent<SkinImage>());
+            SetRef(status, "dungeonButton", dungeonButton);
+            SetRef(status, "dungeonText", captionText);
+            SetRef(status, "dungeonFill", dungeonFill);
+            SetRef(status, "goldValue", goldText);
+            SetRef(status, "repairValue", repairText);
+            SetRef(status, "goldWarningIcon", goldWarning.gameObject);
+
+            // 날짜 판(바 왼쪽 아래). 헤더에는 DAY · 옵션 · [?]만 남는다.
             var day = NewRect("DayPlate", bar);
             day.anchorMin = day.anchorMax = new Vector2(0f, 0f);
             day.pivot = new Vector2(0f, 1f);
@@ -388,35 +410,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dayText = AddText(dayLabel, "DAY 1", 32, Bright, TextAlignmentOptions.Midline, true);
             SetRef(status, "dayLabel", dayText);
 
-            // 던전 판(날짜 판 오른쪽): "던전 n" · 체력 비율 막대(수치 없음) · D-n. 같은 판 배경과 기존 게이지 스킨을 쓴다.
-            var dungeon = NewRect("DungeonPlate", bar);
-            dungeon.anchorMin = dungeon.anchorMax = new Vector2(0f, 0f);
-            dungeon.pivot = new Vector2(0f, 1f);
-            dungeon.anchoredPosition = new Vector2(34f + 300f + 14f, -2f);
-            dungeon.sizeDelta = new Vector2(480f, 60f);
-            AddImage(dungeon, SkinKeys.DayBanner, true);
-            var dungeonName = NewRect("Name", dungeon);
-            Anchor(dungeonName, 0.05f, 0f, 0.30f, 1f);
-            var dungeonNameText = AddText(dungeonName, "던전 1", 26, Cream, TextAlignmentOptions.MidlineLeft, false);
-            var dungeonTrack = NewRect("HpTrack", dungeon);
-            Anchor(dungeonTrack, 0.31f, 0.32f, 0.74f, 0.68f);
-            AddImage(dungeonTrack, SkinKeys.GaugeTrack, true);
-            var dungeonFillRect = NewRect("HpFill", dungeonTrack);
-            Stretch(dungeonFillRect, 3f, 3f, 3f, 3f);
-            var dungeonFillImage = AddImage(dungeonFillRect, SkinKeys.GaugeFillYellow, false);
-            dungeonFillImage.type = Image.Type.Filled;
-            dungeonFillImage.fillMethod = Image.FillMethod.Horizontal;
-            dungeonFillImage.fillOrigin = 0;
-            dungeonFillImage.fillAmount = 1f;
-            var dDay = NewRect("DDay", dungeon);
-            Anchor(dDay, 0.75f, 0f, 0.97f, 1f);
-            var dDayText = AddText(dDay, "D-6", 28, Bright, TextAlignmentOptions.Midline, true);
-            SetRef(status, "dungeonLabel", dungeonNameText);
-            SetRef(status, "dDayLabel", dDayText);
-            SetRef(status, "dungeonFill", dungeonFillImage);
-            SetRef(status, "dungeonFillSkin", dungeonFillRect.GetComponent<SkinImage>());
-
             return status;
+        }
+
+        // 칸 전체를 덮는 투명 버튼(레이캐스트만 받는다).
+        static Button AddCellButton(RectTransform cell)
+        {
+            var hit = NewRect("Hit", cell);
+            Stretch(hit);
+            var image = hit.gameObject.AddComponent<Image>();
+            image.color = new Color(1f, 1f, 1f, 0f);
+            image.raycastTarget = true;
+            var button = hit.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.None;
+            return button;
         }
 
         // ui_nav_frame 아트에서 잰 칸 구분선 x 위치(바 너비 대비): 왼쪽 바, 구분선 5개, 오른쪽 바.

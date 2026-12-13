@@ -34,9 +34,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>공방 요약 줄의 [가공 확정].</summary>
         WorkshopConfirm,
         CounterCardList,
-        NavWarehouse,
-        WarehouseTable,
-        NavLab,
         LabCardList,
         /// <summary>매대 탭 요약 줄의 [영업 개시].</summary>
         CounterOpen,

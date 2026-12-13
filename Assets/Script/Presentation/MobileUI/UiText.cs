@@ -1,4 +1,5 @@
 using System.Globalization;
+using UnityEngine;
 using InfiniteSupplyDungeon.Domain;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
@@ -8,6 +9,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         /// <summary>"12,480G".</summary>
         public static string Gold(long value) => value.ToString("N0", CultureInfo.InvariantCulture) + "G";
+
+        public const string RepairWarningText = "확정하면 소지금이 수리비보다 적어집니다";
+
+        /// <summary>
+        /// UX-013: 확정 뒤 소지금(<paramref name="goldAfter"/>)이 수리비보다 적으면 확인 창 본문에 덧붙일 빨간 경고 줄(앞에 빈 줄 포함), 아니면 "".
+        /// </summary>
+        public static string RepairWarningLine(long goldAfter, long repairCost) =>
+            goldAfter < repairCost ? "\n\n<color=#" + ColorUtility.ToHtmlStringRGB(UiColors.Warning) + ">" + RepairWarningText + "</color>" : "";
+
+        /// <summary>"12,480 G"(G 앞에 공백, UI 개편 표기).</summary>
+        public static string GoldSpaced(long value) => value.ToString("N0", CultureInfo.InvariantCulture) + " G";
 
         /// <summary>"+5" / "−5"(유니코드 마이너스) / "0".</summary>
         public static string Signed(int value)

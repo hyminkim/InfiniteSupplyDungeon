@@ -255,6 +255,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.None:
                     Finish();
                     break;
+                case TutorialTarget.RumourPopup when index + 1 < TutorialScript.Count && TutorialScript.Steps[index + 1].Target == TutorialTarget.RumourPopup:
+                    GoTo(index + 1); // 0단계(목표) → 1단계(소문 팝업 안내): 팝업은 그대로 열어 둔다.
+                    break;
                 default:
                     // 소문 팝업·매입 확정: 확인 창이 떠 있으면 닫힐 때까지 기다렸다가 다음 단계로 넘어간다.
                     if (popupOpen) BeginWait(Wait.PopupClosed, index + 1);
@@ -398,12 +401,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.NavInfo:
                     Add(list, shopOps.Nav != null ? shopOps.Nav.CellRect(ShopTab.Info) : null);
                     break;
-                case TutorialTarget.NavWarehouse:
-                    Add(list, shopOps.Nav != null ? shopOps.Nav.CellRect(ShopTab.Warehouse) : null);
-                    break;
-                case TutorialTarget.NavLab:
-                    Add(list, shopOps.Nav != null ? shopOps.Nav.CellRect(ShopTab.Lab) : null);
-                    break;
                 case TutorialTarget.TradeCardList:
                     Add(list, Tab<TradeTab>()?.CardListRect);
                     break;
@@ -433,9 +430,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
                 case TutorialTarget.CounterCardList:
                     Add(list, Tab<CounterTab>()?.CardListRect);
-                    break;
-                case TutorialTarget.WarehouseTable:
-                    Add(list, Tab<WarehouseTab>()?.TableRect);
                     break;
                 case TutorialTarget.LabCardList:
                     Add(list, Tab<LabTab>()?.CardListRect);

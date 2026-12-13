@@ -62,6 +62,16 @@ namespace InfiniteSupplyDungeon.Session
         FuturesBoard frozenFuturesBoard;
         FuturesContractsBoard frozenFuturesContracts;
         DungeonView frozenDungeon;
+        AdventurerSupplyView frozenSupply;
+
+        // 지금 도전 중인 던전의 원정 기록. 오늘 밤 줄은 밤이 끝날 때(EndNight) 붙고, 공략한 밤이면 대신 비운다.
+        readonly List<ExpeditionLogRow> expeditionLog = new List<ExpeditionLogRow>();
+        ExpeditionLogRow? pendingLogRow;
+        bool pendingLogCleared;
+
+        // 끝 화면 통계. 명령 재생으로 다시 쌓이므로 저장하지 않는다.
+        long maxGold;
+        int endedOnDay; // 게임이 끝난 밤의 날. 0이면 아직 안 끝남.
 
         /// <summary>성공한 명령·전이마다 정확히 한 번. 거절된 명령에서는 터지지 않는다.</summary>
         public event Action Changed;
@@ -84,6 +94,7 @@ namespace InfiniteSupplyDungeon.Session
             if (sim.Stage != DayStage.Trading)
                 throw new ArgumentException("세션은 거래 단계의 시뮬레이션에서만 시작할 수 있다.", nameof(sim));
             presentationRng = new Random(presentationSeed);
+            maxGold = sim.Shop.Gold;
             this.villageName = string.IsNullOrEmpty(villageName) ? DefaultVillageName : villageName;
             this.shopName = string.IsNullOrEmpty(shopName) ? DefaultShopName : shopName;
 
@@ -237,9 +248,14 @@ namespace InfiniteSupplyDungeon.Session
             frozenFuturesBoard = BuildFuturesBoard();
             frozenFuturesContracts = BuildFuturesContractsBoard();
             frozenDungeon = BuildDungeon();
+            frozenSupply = BuildAdventurerSupply();
 
             var result = sim.EndDay();
-            night = BuildNightReport(result);
+            night = BuildNightReport(result, frozenSupply);
+            float hpDamageRatio = result.MaxHp > 0 ? (float)(result.HpDamage / result.MaxHp) : 0f;
+            pendingLogRow = new ExpeditionLogRow(result.Day, result.Grade, frozenSupply, hpDamageRatio);
+            pendingLogCleared = result.Cleared;
+            if (result.Defeat != DefeatReason.None) endedOnDay = result.Day;
             pendingMorning = BuildMorningReport(result);
 
             pendingRumourDay = new RumourDay(sim.Day, BuildTodayRumours(), result.Raided);
@@ -257,6 +273,12 @@ namespace InfiniteSupplyDungeon.Session
             frozenFuturesBoard = null;
             frozenFuturesContracts = null;
             frozenDungeon = null;
+            frozenSupply = null;
+
+            if (pendingLogCleared) expeditionLog.Clear();
+            else if (pendingLogRow.HasValue) expeditionLog.Add(pendingLogRow.Value);
+            pendingLogRow = null;
+            pendingLogCleared = false;
 
             // 새 아침의 기록: 소문은 하루치를 (비어 있어도) 덧붙이고, 시세표는 오늘 것을 맨 앞에 넣는다(최대 3일).
             rumourDays.Add(pendingRumourDay);
@@ -346,6 +368,8 @@ namespace InfiniteSupplyDungeon.Session
         // 성공한 명령의 마무리: Changed를 정확히 한 번 알리고 성공을 돌려준다.
         CommandResult Succeed()
         {
+            long gold = sim.Shop.Gold;
+            if (gold > maxGold) maxGold = gold;
             Changed?.Invoke();
             return CommandResult.Success;
         }

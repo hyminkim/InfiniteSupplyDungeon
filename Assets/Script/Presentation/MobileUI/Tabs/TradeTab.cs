@@ -343,6 +343,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (line.Quantity > 0)
                     sb.Append(NameOf(items, line.Material)).Append(' ').Append(line.Quantity).Append("개 — ").Append(UiText.Gold(line.Cost)).Append('\n');
             sb.Append("\n<b>총 ").Append(UiText.Gold(draft.TotalCost)).Append("</b>\n\n매입 후에는 되돌릴 수 없습니다.");
+            sb.Append(UiText.RepairWarningLine(session.Shop.Gold - draft.TotalCost, session.Shop.Warehouse.RepairCost)); // UX-013
 
             var popup = ConfirmPopup.Instance;
             if (popup == null) return;

@@ -32,8 +32,8 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         public void DungeonBody_ShowsTheDeadlineOnlyWhenItIsClose()
         {
             Assert.IsNull(MorningNotice.DungeonBody(Morning(false, 5)));
-            StringAssert.Contains("던전 공략 기한: D-2", MorningNotice.DungeonBody(Morning(false, 2)));
-            StringAssert.Contains("던전 공략 기한: D-Day", MorningNotice.DungeonBody(Morning(false, 0)));
+            StringAssert.Contains("던전 폭주까지 3일", MorningNotice.DungeonBody(Morning(false, 2)));
+            StringAssert.Contains("던전 폭주까지 1일", MorningNotice.DungeonBody(Morning(false, 0)));
             Assert.IsNull(MorningNotice.DungeonBody(null));
         }
 
@@ -44,12 +44,45 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         }
 
         [Test]
-        public void GameOverBody_FollowsTheReason()
+        public void RampageDays_CountsTodayAndNeverDropsBelowOne()
         {
-            StringAssert.Contains("마을이 멸망했습니다", MorningNotice.GameOverBody(DefeatReason.TownDestroyed));
-            StringAssert.Contains("가게가 문을 닫았습니다", MorningNotice.GameOverBody(DefeatReason.RepairUnpaid));
-            Assert.IsNull(MorningNotice.GameOverBody(DefeatReason.None));
-            Assert.AreEqual("게임 오버", MorningNotice.GameOverTitle);
+            Assert.AreEqual(1, MorningNotice.RampageDays(0));
+            Assert.AreEqual(7, MorningNotice.RampageDays(6));
+            Assert.AreEqual(1, MorningNotice.RampageDays(-3));
+        }
+
+        [Test]
+        public void GameOverScreen_TitleAndCauseFollowTheReason()
+        {
+            Assert.AreEqual("패배", GameOverScreen.TitleOf(DefeatReason.RepairUnpaid));
+            Assert.AreEqual("멸망", GameOverScreen.TitleOf(DefeatReason.TownDestroyed));
+            Assert.AreEqual("수리비 1,000 G를 내지 못했습니다", GameOverScreen.CauseOf(DefeatReason.RepairUnpaid, 1000));
+            StringAssert.Contains("폭주", GameOverScreen.CauseOf(DefeatReason.TownDestroyed, 1000));
+            Assert.AreEqual("", GameOverScreen.CauseOf(DefeatReason.None, 1000));
+        }
+
+        [Test]
+        public void SupplyCard_LowThresholdIsThirtyPercent()
+        {
+            Assert.IsTrue(AdventurerSupplyCard.IsLow(0.29f));
+            Assert.IsFalse(AdventurerSupplyCard.IsLow(0.30f));
+            Assert.AreEqual("82%", AdventurerSupplyCard.PercentText(0.82f));
+            Assert.AreEqual("100%", AdventurerSupplyCard.PercentText(1.4f));
+        }
+
+        [Test]
+        public void TopBar_RampageDaysIncludesToday()
+        {
+            Assert.AreEqual(7, TopStatusBar.RampageDays(new DungeonView(1f, 6, 1, 7, 1)));
+            Assert.AreEqual(1, TopStatusBar.RampageDays(new DungeonView(1f, 0, 1, 7, 7)));
+        }
+
+        [Test]
+        public void UiText_GoldSpacedAndRepairWarning()
+        {
+            Assert.AreEqual("2,000 G", UiText.GoldSpaced(2000));
+            Assert.AreEqual("", UiText.RepairWarningLine(1000, 1000));
+            StringAssert.Contains(UiText.RepairWarningText, UiText.RepairWarningLine(999, 1000));
         }
 
         [Test]

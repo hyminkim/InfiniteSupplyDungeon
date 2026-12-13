@@ -34,7 +34,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case HelpTopic.Warehouse: return "가진 물건을 확인합니다.";
                 case HelpTopic.Lab: return "마석으로 시설 확장, 물건 품질 향상, 선물 거래를 연구합니다.";
                 case HelpTopic.Settlement: return "그날의 영업 결과입니다.";
-                case HelpTopic.Night: return "모험가가 산 물건으로 던전을 공략합니다. 원정에서 나아간 만큼 던전 체력이 줄고, 남은 체력은 다음 날로 이어집니다. 던전 체력을 0으로 만들면 대성공, 모험가 체력이 먼저 떨어지면 실패, 그 외는 성공입니다. 7일 기한 안에 공략하지 못하면 마을이 멸망합니다.";
+                case HelpTopic.Night: return "모험가가 산 물건으로 던전을 공략합니다. 원정에서 나아간 만큼 던전 체력이 줄고, 남은 체력은 다음 날로 이어집니다. 던전 체력을 0으로 만들면 대성공, 모험가 체력이 먼저 떨어지면 실패, 그 외는 성공입니다. 7일 기한 안에 공략하지 못하면 던전이 폭주합니다.";
                 default: return "";
             }
         }

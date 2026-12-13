@@ -14,8 +14,15 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>던전 번호(1부터).</summary>
         public int DungeonNumber { get; }
 
-        public DungeonView(float hpRatio, int daysLeft, int dungeonNumber)
+        /// <summary>던전 기한(일). SimulationParameters.DungeonDeadlineDays.</summary>
+        public int DeadlineDays { get; }
+        /// <summary>이 던전의 며칠째인가(1부터).</summary>
+        public int DayInDungeon { get; }
+
+        public DungeonView(float hpRatio, int daysLeft, int dungeonNumber, int deadlineDays = 0, int dayInDungeon = 0)
         {
+            DeadlineDays = deadlineDays;
+            DayInDungeon = dayInDungeon;
             HpRatio = hpRatio < 0f ? 0f : hpRatio > 1f ? 1f : hpRatio;
             DaysLeft = daysLeft;
             DungeonNumber = dungeonNumber;

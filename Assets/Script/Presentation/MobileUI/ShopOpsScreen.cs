@@ -84,12 +84,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
 
             if (nav != null) nav.TabSelected += SetTab;
+            if (topBar != null)
+            {
+                topBar.WarehouseTapped += () => SetTab(ShopTab.Warehouse);
+                topBar.DungeonTapped += OpenDungeonInfo;
+            }
             if (helpButton != null) helpButton.Resolve = ResolveHelp;
 
             // 프레임 애니메이터는 layered와 같은 오브젝트에 있다(없어도 동작한다).
             if (layered != null) animator = layered.GetComponent<LayerAnimator>();
 
             SetTab(current);
+        }
+
+        /// <summary>상단 바 던전 칸을 눌렀을 때: 정보 탭으로. (정보 탭의 던전 하위 탭은 2단계에서 생기며 그때 여기서 하위 탭을 고른다.)</summary>
+        public void OpenDungeonInfo()
+        {
+            SetTab(ShopTab.Info);
         }
 
         // [?] 내용: 지금 탭의 설명. 정보 탭은 하위 탭 문구가 덧붙는다.
@@ -210,14 +221,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             popup.Show(MorningNotice.DungeonTitle, body, () => ShowRaidPopup(session, items, morning), "확인", false);
         }
 
-        // 게임 오버: 확인 버튼 하나. 저장은 App이 이미 지웠다 — 타이틀 씬으로 돌아간다. 소문·시세·선물은 보여 주지 않는다.
-        void ShowGameOverPopup(MorningReport morning)
+        // 게임 오버: 끝 화면(패배/멸망) 덮개를 띄운다. 저장은 App이 이미 지웠다. 소문·시세·선물은 보여 주지 않는다.
+        void ShowGameOverPopup(GameSession session, MorningReport morning)
         {
-            var popup = ConfirmPopup.Instance;
-            string body = MorningNotice.GameOverBody(morning.Defeat);
+            var screen = GameOverScreen.Instance;
             morningChain = true; // 이후 선택 창이 뜨지 않게 한다.
-            if (popup == null || body == null) { SceneManager.LoadScene(SceneNames.Title); return; }
-            popup.Show(MorningNotice.GameOverTitle, body, () => SceneManager.LoadScene(SceneNames.Title), "확인", false);
+            if (screen == null) { SceneManager.LoadScene(SceneNames.Title); return; }
+            screen.Show(session, morning.Defeat);
         }
 
         void ShowRaidPopup(GameSession session, ItemTable items, MorningReport morning)
@@ -226,7 +236,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             bool gameOver = morning.Defeat != DefeatReason.None;
             if (popup == null)
             {
-                if (gameOver) ShowGameOverPopup(morning); else ShowFuturesMorning(session, items, morning);
+                if (gameOver) ShowGameOverPopup(session, morning); else ShowFuturesMorning(session, items, morning);
                 return;
             }
 
@@ -234,14 +244,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 습격이 없던 날은 습격 팝업 자체를 띄우지 않는다.
             if (!occurred)
             {
-                if (gameOver) ShowGameOverPopup(morning); else ShowRumourPopup(session, items, morning);
+                if (gameOver) ShowGameOverPopup(session, morning); else ShowRumourPopup(session, items, morning);
                 return;
             }
             // 게임이 끝났으면 수리 선택 없이 습격 결과만 보여 주고 게임 오버로 넘어간다.
             if (gameOver)
             {
                 popup.Show(MorningNotice.RaidTitle, MorningNotice.RaidBody(morning.Raid, 0L, false, id => NameOfItem(items, id)),
-                    () => ShowGameOverPopup(morning), "확인", false);
+                    () => ShowGameOverPopup(session, morning), "확인", false);
                 return;
             }
             bool damaged = session.Shop.Warehouse.Damaged;

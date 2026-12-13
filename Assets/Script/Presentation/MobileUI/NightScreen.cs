@@ -43,6 +43,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text promptText;
         [SerializeField] Image flash;
 
+        [Header("모험가 보급률 카드(UX-018)")]
+        [SerializeField] RectTransform supplyCard;
+        [SerializeField] CanvasGroup supplyCardGroup;
+        [SerializeField] AdventurerSupplyCard supplyCardView;
+
+        [Header("던전 공략 연출(UX-018): 배너 어둠 위에 그리는 대량 분출 층")]
+        [SerializeField] RectTransform celebrationLayer;
+        [SerializeField] int clearDropCount = 40;
+        [SerializeField] float clearDropSeconds = 3f;
+
         [Header("버튼")]
         [SerializeField] Button skipButton;
         [SerializeField] Button tapButton;
@@ -101,6 +111,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         GameSession session;
         NightReport night;
         bool wired;
+        bool clearedNight; // 지금 연출 중인 밤이 던전을 공략한 밤인가(배너 '던전 공략!' + 대량 분출)
+        AdventurerSupplyView supplyShown;
         Coroutine main;
         string frontKey = SkinKeys.CombatMain;
         float finalBlue = 1f;
@@ -139,6 +151,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public Button TapButton => tapButton;
         public float BlueFill => blueFill != null ? blueFill.fillAmount : 0f;
         public float RedFill => redFill != null ? redFill.fillAmount : 0f;
+        /// <summary>보급률 카드가 보이는지(검증용).</summary>
+        public bool IsSupplyCardShowing => supplyCard != null && supplyCard.gameObject.activeSelf;
         public string BannerLabel => banner != null && banner.gameObject.activeSelf ? bannerText.text : "";
         public string FrontKey => frontKey;
         /// <summary>화면에 남아 있는 드롭 수(검증용).</summary>
@@ -175,6 +189,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             session = s;
             dropsSpawnedTotal = 0;
             night = s.Night;
+            clearedNight = night != null && night.Cleared;
+            supplyShown = night != null ? night.Supply : null;
             if (dayText != null) dayText.text = "DAY " + (night != null ? night.Day : s.Day);
             ComputeFinals();
             // 같은 밤이면 같은 배치가 나오도록 날짜로 시드를 정한다. 시뮬레이션 난수와는 무관하다.
@@ -212,6 +228,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (redFill != null) redFill.color = Color.white;
             if (banner != null) banner.gameObject.SetActive(false);
             if (resultDim != null) resultDim.gameObject.SetActive(false);
+            if (supplyCard != null) supplyCard.gameObject.SetActive(false);
+            if (bannerText != null) bannerText.color = UiColors.Bright;
             if (promptRoot != null) promptRoot.SetActive(false);
             if (tapButton != null) tapButton.gameObject.SetActive(false);
             SetFlash(0f);
@@ -284,29 +302,69 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             // 3) 엔딩 → 4) 안내. 마지막 컷인이 아직 떠 있으면 끝난 뒤에 결과를 띄운다(게이지는 이미 다 움직였다).
             while (cutinBusy) yield return null;
-            yield return Ending(night != null ? night.Grade : OutcomeGrade.Success);
+            yield return Ending(night != null ? night.Grade : OutcomeGrade.Success, clearedNight);
         }
 
-        IEnumerator Ending(OutcomeGrade grade)
+        // 던전을 공략한 밤(등급과 무관)은 '던전 공략!'(금색) + 대량 분출, 아니면 등급별 배너. 어느 쪽이든 배너 → 보급률 카드 → 안내 순이다.
+        IEnumerator Ending(OutcomeGrade grade, bool cleared)
         {
-            switch (grade)
+            if (cleared)
             {
-                case OutcomeGrade.GreatSuccess:
-                    // 결과가 나와도 기본 그림(CombatMain)은 그대로 둔다.
-                    yield return PopBanner("대성공!", true);
-                    break;
-                case OutcomeGrade.Success:
-                    StartCoroutine(PopBanner("성공", true));
-                    yield return UiTween.Run(dawnSeconds, t => artFront.color = Color.Lerp(Color.white, DawnTint, t));
-                    break;
-                default:
-                    StartCoroutine(RedFlash());
-                    yield return PopBanner("실패…", false);
-                    break;
+                StartCoroutine(ClearDropShower());
+                yield return PopBanner(ClearedLabel, true);
             }
+            else
+            {
+                switch (grade)
+                {
+                    case OutcomeGrade.GreatSuccess:
+                        // 결과가 나와도 기본 그림(CombatMain)은 그대로 둔다.
+                        yield return PopBanner("대성공!", true);
+                        break;
+                    case OutcomeGrade.Success:
+                        StartCoroutine(PopBanner("성공", true));
+                        yield return UiTween.Run(dawnSeconds, t => artFront.color = Color.Lerp(Color.white, DawnTint, t));
+                        break;
+                    default:
+                        StartCoroutine(RedFlash());
+                        yield return PopBanner("실패…", false);
+                        break;
+                }
+            }
+            yield return PopSupplyCard();
             yield return new WaitForSecondsRealtime(0.3f);
             main = null;
             ShowPrompt();
+        }
+
+        const string ClearedLabel = "던전 공략!";
+
+        // 배너 아래 보급률 카드: 살짝 올라오며 나타난다.
+        IEnumerator PopSupplyCard()
+        {
+            if (supplyCard == null) yield break;
+            if (supplyCardView != null) supplyCardView.SetData(supplyShown ?? AdventurerSupplyView.Uniform(1f));
+            supplyCardGroup.alpha = 0f;
+            supplyCard.gameObject.SetActive(true);
+            var rest = supplyCard.anchoredPosition;
+            yield return UiTween.Run(0.3f, t =>
+            {
+                supplyCardGroup.alpha = t;
+                supplyCard.anchoredPosition = rest + new Vector2(0f, Mathf.Lerp(-40f, 0f, UiTween.EaseOutCubic(t)));
+            });
+            supplyCard.anchoredPosition = rest;
+            supplyCardGroup.alpha = 1f;
+        }
+
+        // 던전 공략: 수십 개의 산출물을 몇 초에 걸쳐 쏟아 낸다(연출 전용 — 개수·품목은 실제 생산량과 무관, 수량 문구 없음).
+        IEnumerator ClearDropShower()
+        {
+            var layer = celebrationLayer != null ? celebrationLayer : dropLayer;
+            for (int i = 0; i < clearDropCount; i++)
+            {
+                SpawnDrop(0f, layer, 1.7f);
+                yield return new WaitForSecondsRealtime(clearDropSeconds / Mathf.Max(1, clearDropCount));
+            }
         }
 
         // 크로스페이드: 뒤 그림을 위에 올려 0.3초 동안 드러낸 뒤 앞 그림으로 확정한다.
@@ -340,6 +398,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         IEnumerator PopBanner(string label, bool win)
         {
             bannerText.text = label;
+            bannerText.color = label == ClearedLabel ? UiColors.Gold : UiColors.Bright;
             SetBannerArt(win);
             SetResultDim(0f);
             bannerGroup.alpha = 0f;
@@ -605,41 +664,42 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // ── 아이템 드롭(연출 전용) ──────────────────────────────
 
-        void SpawnDrop(float delay)
+        void SpawnDrop(float delay, RectTransform layer = null, float peakScale = 1f)
         {
-            if (dropLayer == null || dropTemplate == null) return;
-            var go = Instantiate(dropTemplate.gameObject, dropLayer);
+            layer = layer != null ? layer : dropLayer;
+            if (layer == null || dropTemplate == null) return;
+            var go = Instantiate(dropTemplate.gameObject, layer);
             go.SetActive(false); // 대기 중에 구름 한가운데 멈춰 보이지 않게, 날아갈 때 켠다.
             var skin = go.GetComponent<SkinImage>();
             var pool = ShopCatalog.TradeMaterials;
             if (skin != null) skin.SetKey(SkinKeys.Icon(pool[Random.Range(0, pool.Count)]));
             drops.Add(go);
             dropsSpawnedTotal++;
-            StartCoroutine(DropRoutine(go, (RectTransform)go.transform, delay));
+            StartCoroutine(DropRoutine(go, (RectTransform)go.transform, delay, layer, peakScale));
         }
 
         // 전투 구름 중심을 드롭 층의 anchoredPosition(가운데 앵커 기준)으로 바꾼다.
         // 그림은 CoverImage로 기기마다 다르게 잘리므로, 고정 좌표가 아니라 그림 위의 지점으로 잡아야 구름을 따라간다.
-        Vector2 CloudOrigin()
+        Vector2 CloudOrigin(RectTransform layer)
         {
             var art = artFront != null ? artFront.rectTransform : null;
             if (art == null) return Vector2.zero;
             Vector3 world = art.TransformPoint(Rect.NormalizedToPoint(art.rect, cloudUv));
-            return (Vector2)dropLayer.InverseTransformPoint(world) - dropLayer.rect.center;
+            return (Vector2)layer.InverseTransformPoint(world) - layer.rect.center;
         }
 
         // 구름 중심 타원 안 무작위 지점에서 포물선으로 튀어 나간다(중력 적용).
         // 무대 아래나 양옆 밖으로 나가면 끝난다. 무대(Band)의 RectMask2D가 가장자리를 잘라 준다.
-        IEnumerator DropRoutine(GameObject go, RectTransform rect, float delay)
+        IEnumerator DropRoutine(GameObject go, RectTransform rect, float delay, RectTransform layer, float peakScale)
         {
             if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
-            var area = dropLayer.rect;
+            var area = layer.rect;
             float w = area.width, h = area.height;
 
             Vector2 jitter = Random.insideUnitCircle;
-            Vector2 origin = CloudOrigin() + new Vector2(jitter.x * cloudRadius.x, jitter.y * cloudRadius.y) * w;
+            Vector2 origin = CloudOrigin(layer) + new Vector2(jitter.x * cloudRadius.x, jitter.y * cloudRadius.y) * w;
             float g = dropGravity * h;
-            float peak = Random.Range(dropPeakRange.x, dropPeakRange.y) * h;
+            float peak = Random.Range(dropPeakRange.x, dropPeakRange.y) * h * peakScale;
             float vy = Mathf.Sqrt(2f * g * peak);
             float vx = Random.Range(dropSideSpeedRange.x, dropSideSpeedRange.y) * w * (Random.value < 0.5f ? -1f : 1f);
             float spin = Random.Range(-dropSpinMax, dropSpinMax);
@@ -683,12 +743,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (main == null) return; // 이미 안내가 떴거나 연출이 없다.
             var grade = night != null ? night.Grade : OutcomeGrade.Success;
             StopAnimation();
-            ShowEndingFinal(grade);
+            ShowEndingFinal(grade, clearedNight);
             SetFills(finalBlue, finalRed);
         }
 
         // 엔딩의 마지막 상태를 한 번에 놓고 안내를 띄운다.
-        void ShowEndingFinal(OutcomeGrade grade)
+        void ShowEndingFinal(OutcomeGrade grade, bool cleared)
         {
             HideBack();
             SetFlash(0f);
@@ -696,13 +756,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             blueFill.color = Color.white;
             if (redFill != null) redFill.color = Color.white;
             string label;
-            SetBannerArt(grade == OutcomeGrade.GreatSuccess || grade == OutcomeGrade.Success);
+            SetBannerArt(cleared || grade == OutcomeGrade.GreatSuccess || grade == OutcomeGrade.Success);
             SetResultDim(ResultDimAlpha);
-            switch (grade)
+            switch (cleared ? OutcomeGrade.GreatSuccess : grade)
             {
                 case OutcomeGrade.GreatSuccess:
                     SetFront(SkinKeys.CombatMain, Color.white);
-                    label = "대성공!";
+                    label = cleared ? ClearedLabel : "대성공!";
                     break;
                 case OutcomeGrade.Success:
                     SetFront(SkinKeys.CombatMain, DawnTint);
@@ -714,9 +774,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
             }
             bannerText.text = label;
+            bannerText.color = cleared ? UiColors.Gold : UiColors.Bright;
             bannerGroup.alpha = 1f;
             banner.localScale = Vector3.one;
             banner.gameObject.SetActive(true);
+            if (supplyCard != null)
+            {
+                if (supplyCardView != null) supplyCardView.SetData(supplyShown ?? AdventurerSupplyView.Uniform(1f));
+                supplyCardGroup.alpha = 1f;
+                supplyCard.gameObject.SetActive(true);
+            }
             ShowPrompt();
         }
 
@@ -740,7 +807,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>검증용: 세션을 건드리지 않고 지정한 등급의 엔딩 부분만 다시 재생한다(화면이 꺼져 있으면 켠다).</summary>
-        public void DebugPlayEnding(OutcomeGrade grade)
+        public void DebugPlayEnding(OutcomeGrade grade, bool cleared = false)
         {
             gameObject.SetActive(true);
             Wire();
@@ -751,7 +818,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetFront(SkinKeys.CombatMain, Color.white);
             SetFills(0.6f, 0.35f);
             if (skipButton != null) skipButton.gameObject.SetActive(false);
-            main = StartCoroutine(Ending(grade));
+            clearedNight = cleared;
+            supplyShown = night != null ? night.Supply : AdventurerSupplyView.Uniform(0.6f); // 밤 기록이 없으면 가짜 보급률
+            main = StartCoroutine(Ending(grade, cleared));
         }
 #endif
     }

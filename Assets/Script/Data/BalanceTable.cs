@@ -88,7 +88,7 @@ namespace InfiniteSupplyDungeon.Data
 
 
         [Header("던전 노르마")]
-        [Tooltip("던전 기한(일). 이 안에 체력을 0으로 못 만들면 마을 멸망.")]
+        [Tooltip("던전 기한(일). 이 안에 체력을 0으로 못 만들면 던전 폭주(마을 멸망).")]
         [SerializeField] int dungeonDeadlineDays = 7;
 
         [Tooltip("던전 체력 = 이 값 × 위험도.")]

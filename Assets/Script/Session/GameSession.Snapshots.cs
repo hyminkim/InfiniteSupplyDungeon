@@ -64,6 +64,18 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>던전 체력 비율·기한·번호(던전 노르마). 밤 동안은 밤이 오기 전 모습이다.</summary>
         public DungeonView Dungeon => phase == GamePhase.Night ? frozenDungeon : BuildDungeon();
 
+        /// <summary>모험가 보급률(무기·방어구·포션·식량). 밤 동안은 EndDay 전(오늘 밤 출정하는 모험가) 값이다.</summary>
+        public AdventurerSupplyView AdventurerSupply => phase == GamePhase.Night ? frozenSupply : BuildAdventurerSupply();
+
+        /// <summary>지금 도전 중인 던전의 원정 기록(오래된 날 → 최근). 던전을 공략한 밤이 끝나면 비워진다. 밤 동안은 오늘 밤을 뺀 값이다.</summary>
+        public IReadOnlyList<ExpeditionLogRow> ExpeditionLog => expeditionLog.ToArray();
+
+        /// <summary>이 판에서 가장 많이 가졌던 소지금(확정 명령마다 갱신).</summary>
+        public long MaxGold => maxGold;
+
+        /// <summary>게임이 끝난 날(밤에 끝났으면 그 밤의 날, 아니면 지금 날). 끝 화면의 '버틴 일수'.</summary>
+        public int DaysSurvived => endedOnDay > 0 ? endedOnDay : Day;
+
         /// <summary>습격 뒤 수리비를 못 내 패배했는가(플래그). 게임이 끝났는지는 <see cref="IsGameOver"/>가 가린다.</summary>
         public bool IsDefeated => sim.IsDefeated;
 
@@ -233,7 +245,7 @@ namespace InfiniteSupplyDungeon.Session
         const float SuccessMinBlue = 0.04f;
 
         // 턴 기록(ExpeditionResult.TurnLog)을 연출용 0..1 게이지 값으로 바꾼다. 연출 전용이라 float로 충분하다.
-        NightReport BuildNightReport(NightResult result)
+        NightReport BuildNightReport(NightResult result, AdventurerSupplyView supply)
         {
             var views = new List<CombatTurnView>();
             float startRed = Ratio01(result.HpBefore, result.MaxHp);
@@ -257,13 +269,27 @@ namespace InfiniteSupplyDungeon.Session
                 var last = views[views.Count - 1];
                 views[views.Count - 1] = new CombatTurnView(last.Turn, SuccessMinBlue, last.Advance, last.PotionUsed, last.Red);
             }
-            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), startRed, views.AsReadOnly());
+            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), startRed, views.AsReadOnly(), supply, result.Cleared);
+        }
+
+        // 모험가 보급률. 최대치는 MarketClearing.Demands와 같다(장비·포션 = n, 식량 = n × max(1, RationStockDays)). 인구 자체는 내보내지 않는다.
+        AdventurerSupplyView BuildAdventurerSupply()
+        {
+            var a = sim.Adventurers;
+            int n = a.Count;
+            int rationMax = n * Math.Max(1, sim.Parameters.RationStockDays);
+            var r = sim.Research;
+            return new AdventurerSupplyView(
+                new AdventurerSupplyRow(ItemId.IronSword, r.LevelOf(ResearchId.Weapon), AdventurerSupplyView.RatioOf(a.EquippedWeapons, n)),
+                new AdventurerSupplyRow(ItemId.LeatherArmor, r.LevelOf(ResearchId.Armor), AdventurerSupplyView.RatioOf(a.EquippedArmors, n)),
+                new AdventurerSupplyRow(ItemId.Potion, r.LevelOf(ResearchId.Potion), AdventurerSupplyView.RatioOf(a.HeldPotion, n)),
+                new AdventurerSupplyRow(ItemId.Rations, -1, AdventurerSupplyView.RatioOf(a.HeldRations, rationMax)));
         }
 
         DungeonView BuildDungeon()
         {
             var d = sim.Dungeon;
-            return new DungeonView(Ratio01(d.Hp, d.MaxHp), d.DaysLeft, d.DungeonNumber);
+            return new DungeonView(Ratio01(d.Hp, d.MaxHp), d.DaysLeft, d.DungeonNumber, sim.Parameters.DungeonDeadlineDays, d.DayInDungeon);
         }
 
         // value / max를 0..1로 자른다. max ≤ 0이면 0.
