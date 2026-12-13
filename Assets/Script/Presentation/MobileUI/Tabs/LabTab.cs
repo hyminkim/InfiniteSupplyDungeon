@@ -24,6 +24,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text[] subTabLabels;
         [SerializeField] SkinImage manaIcon;
         [SerializeField] TMP_Text manaText;
+        [Tooltip("UX-012: 보유 마석 줄 오른쪽의 [매입하러 가기] — 거래 탭으로 간다")]
+        [SerializeField] Button buyManaButton;
         [SerializeField] RectTransform content;
         [SerializeField] ResearchCard cardPrefab;
 
@@ -80,8 +82,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var tab = (ResearchTab)i;
                 subTabButtons[i].onClick.AddListener(() => SelectSubTab(tab));
             }
+            if (buyManaButton != null) buyManaButton.onClick.AddListener(() => RequestTab(ShopTab.Trade));
             ApplyVisual();
         }
+
+        public Button BuyManaButton => buyManaButton;
 
         public void SelectSubTab(ResearchTab tab)
         {

@@ -11,6 +11,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         Quote,
         Board,
+        /// <summary>모험가 보급률과 지금 던전의 원정 기록(UX-006).</summary>
+        Dungeon,
         /// <summary>진행 중인 선물 계약 목록. 선물 거래 해금 전에는 버튼을 숨긴다.</summary>
         Contract,
     }
@@ -22,8 +24,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     }
 
     /// <summary>
-    /// 정보 탭: 위쪽 하위 탭 바(오늘의 시세 | 길드 게시판 | 계약)와 하위 패널 3개. 계약 탭은 선물 거래 해금 후에만 보인다.
-    /// 일러스트: 오늘의 시세 = 상점 배경 + 점원 레이어, 길드 게시판·계약 = 게시판 장면 한 장.
+    /// 정보 탭: 위쪽 하위 탭 바(시세 | 소문 | 던전 | 계약)와 하위 패널 4개. 계약 탭은 선물 거래 해금 후에만 보인다.
+    /// 일러스트: 오늘의 시세 = 상점 배경 + 점원 레이어, 길드 게시판·던전·계약 = 게시판 장면 한 장(던전 하위 탭도 같은 헤더 일러스트를 쓴다).
     /// 하루가 시작되면 ShopOpsScreen이 <see cref="SelectSubTab"/>으로 오늘의 시세를 골라 준다.
     /// </summary>
     public sealed class InfoTab : ShopTabView

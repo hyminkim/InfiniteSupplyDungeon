@@ -90,6 +90,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var draft = session.DisplayDraft;
             if (draft == null) return;
             var quote = session.Quote;
+            var shopNow = session.Shop;
 
             for (int i = 0; i < cards.Length && i < ItemIds.Products.Length; i++)
             {
@@ -101,8 +102,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 card.Configure(SkinKeys.Tile(product), NameOf(items, product));
                 // 거래 카드와 같은 정보 줄: 현재 시세(전일 대비 등락) + 보유 수량.
                 var row = quote?.RowOf(product);
-                card.SetInfoLines("시세", row.HasValue ? UiText.Gold(row.Value.Price) : "-", "보유 수량", owned.ToString());
+                card.SetInfoLines("시세", row.HasValue ? UiText.GoldSpaced(row.Value.Price) : "-", "보유 수량", owned.ToString());
                 card.SetDelta(row?.Delta ?? 0);
+                card.SetNote(AverageCostNote(shopNow.ItemOf(product).AverageCost));
                 card.HideMiddle();
                 card.SetCaption("진열 수량");
                 card.SetRange(owned, 1);
@@ -112,11 +114,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (summary != null)
             {
-                summary.HideLeft(); // 진열 수량은 가운데 게이지가 대신 보여 준다.
+                // UX-011/UI-019: 예상 매출(왼쪽 큰 값) + 예상 이익(가운데 오른쪽). 진열 수량 초안 × 오늘 판매가 기준.
+                var estimate = Estimate(draft, shopNow);
+                summary.SetLeft("예상 매출", UiText.GoldSpaced(estimate.revenue), false);
+                summary.SetExtra("예상 이익", SignedGold(estimate.profit), ProfitColor(estimate.profit));
 
-                var shop = session.Shop;
+                var shop = shopNow;
                 if (shop.Warehouse.Overflow > 0)
+                {
                     summary.SetMiddle(SkinKeys.IconWarning, "창고 초과분을 먼저 정리하세요", "", -1f, false);
+                    summary.HideExtra();
+                }
                 else
                 {
                     int used = draft.CounterUsedAfter, cap = draft.CounterCapacity;
@@ -128,6 +136,27 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 summary.SetCtaInteractable(shop.Warehouse.Overflow > 0 || session.CanOpenBusiness().Ok);
             }
         }
+
+        /// <summary>"평단가 320 G", 평단가가 없으면(0) "평단가 -".</summary>
+        public static string AverageCostNote(int average) => "평단가 " + (average > 0 ? UiText.GoldSpaced(average) : "-");
+
+        /// <summary>진열 초안의 예상 매출 = Σ 목표 수량 × 오늘 판매가, 예상 이익 = Σ 목표 수량 × (판매가 − 평단가).</summary>
+        public static (long revenue, long profit) Estimate(DisplayPreview draft, ShopSnapshot shop)
+        {
+            long revenue = 0, profit = 0;
+            foreach (var line in draft.Lines)
+            {
+                revenue += (long)line.Target * line.Price;
+                profit += (long)line.Target * (line.Price - shop.ItemOf(line.Product).AverageCost);
+            }
+            return (revenue, profit);
+        }
+
+        /// <summary>"+1,234 G" / "−1,234 G" / "0 G". 화살표 없이 부호만.</summary>
+        public static string SignedGold(long value) =>
+            value > 0 ? "+" + UiText.GoldSpaced(value) : value < 0 ? "−" + UiText.GoldSpaced(-value) : UiText.GoldSpaced(0);
+
+        public static Color ProfitColor(long value) => value > 0 ? UiColors.ProfitOnDark : value < 0 ? UiColors.Warning : UiColors.Cream;
 
         void OnCta()
         {

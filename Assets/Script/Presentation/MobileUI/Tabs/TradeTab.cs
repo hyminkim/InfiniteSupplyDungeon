@@ -269,6 +269,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             RedrawFutures();
             var draft = session.BuyDraft;
             var quote = session.Quote;
+            var craft = session.CraftDraft;
             if (draft == null || quote == null) return;
 
             for (int i = 0; i < cards.Length && i < ShopCatalog.TradeMaterials.Count; i++)
@@ -279,8 +280,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 var card = cards[i];
 
                 card.Configure(SkinKeys.Tile(material), NameOf(items, material));
-                card.SetInfoLines("시세", UiText.Gold(line.Price), "남은 물량", line.AvailableToBuy.ToString());
+                card.SetInfoLines("시세", UiText.GoldSpaced(line.Price), "남은 물량", line.AvailableToBuy.ToString());
                 card.SetDelta(row.Delta);
+                card.SetNote(RecipeNote(material, quote, craft));
                 card.HideMiddle();
                 card.SetCaption(line.Confirmed > 0 ? "매입 수량 (확정 " + line.Confirmed + ")" : "매입 수량");
                 card.SetRange(line.AvailableToBuy, 1);
@@ -291,13 +293,28 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (summary != null)
             {
                 float fill = draft.WarehouseCapacity > 0 ? draft.WarehouseUsedAfter / (float)draft.WarehouseCapacity : 0f;
-                summary.SetLeft("총 매입 비용", UiText.Gold(draft.TotalCost), true);
+                summary.SetLeft("총 매입 비용", UiText.GoldSpaced(draft.TotalCost), true);
                 summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "구매 후 창고",
                     draft.WarehouseUsedAfter + " / " + draft.WarehouseCapacity, fill, fill >= 0.9f);
                 summary.SetCta("매입 확정 →");
                 summary.SetCtaInteractable(draft.CanConfirm.Ok);
             }
         }
+
+        /// <summary>UX-008: "→ 철검 4,936 G"(이 재료로 만드는 완제품과 오늘 판매가). 레시피가 없는 재료(마석)는 빈 글자.</summary>
+        string RecipeNote(ItemId material, QuoteBoard quote, CraftPreview craft)
+        {
+            if (craft == null) return "";
+            foreach (var recipe in craft.Lines)
+            {
+                if (recipe.Material != material) continue;
+                var product = quote.RowOf(recipe.Product);
+                return RecipeNoteText(NameOf(items, recipe.Product), product.Price);
+            }
+            return "";
+        }
+
+        public static string RecipeNoteText(string productName, int price) => "→ " + productName + " " + UiText.GoldSpaced(price);
 
         void RedrawFutures()
         {

@@ -474,7 +474,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(0, f.MarginDeposited, "계약은 1일 차에 맺었다");
             Assert.AreEqual(FuturesOutcome.Delivered, f.Lines.Single().Outcome);
             Assert.AreEqual(f.Received, f.NetEffect);
-            Assert.AreEqual(r.Revenue - r.PurchaseCost - r.UpkeepPaid - r.OtherCost + f.Received, r.NetProfit);
+            Assert.AreEqual(r.Revenue - r.Expenses + r.FuturesMoney, r.NetProfit);
+            Assert.AreEqual(c.Notional + c.Margin, r.FuturesExpiredMoney, "대금 + 반환 증거금");
         }
 
         [Test]
@@ -493,7 +494,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.AreEqual(c.Fee, r.Futures.Fee);
             Assert.AreEqual(c.Margin, r.Futures.MarginDeposited);
             Assert.AreEqual(-c.Fee, r.Futures.NetEffect);
-            Assert.AreEqual(r.Revenue - r.PurchaseCost - r.UpkeepPaid - r.OtherCost - c.Fee, r.NetProfit);
+            Assert.AreEqual(-(c.Margin + c.Fee), r.FuturesOpenedMoney, "체결 계약: 증거금과 수수료가 나간다");
+            Assert.AreEqual(r.Revenue - r.Expenses + r.FuturesMoney, r.NetProfit);
         }
 
         [Test]
@@ -512,7 +514,8 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Continue().Ok);
             var r = s.Settlement;
             Assert.AreEqual(c.Notional, r.Futures.GoodsCost);
-            Assert.AreEqual(r.Revenue - r.PurchaseCost - r.UpkeepPaid - r.OtherCost - c.Notional, r.NetProfit);
+            Assert.AreEqual(-c.Remainder, r.FuturesExpiredMoney, "아침 잔금");
+            Assert.AreEqual(r.Revenue - r.Expenses + r.FuturesMoney, r.NetProfit);
         }
 
         // ── 저장 / 복원 ──────────────────────────────────────────

@@ -97,10 +97,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SetTab(current);
         }
 
-        /// <summary>상단 바 던전 칸을 눌렀을 때: 정보 탭으로. (정보 탭의 던전 하위 탭은 2단계에서 생기며 그때 여기서 하위 탭을 고른다.)</summary>
+        /// <summary>상단 바 던전 칸을 눌렀을 때: 정보 탭의 던전 하위 탭으로.</summary>
         public void OpenDungeonInfo()
         {
             SetTab(ShopTab.Info);
+            var info = GetTab<InfoTab>();
+            if (info != null) info.SelectSubTab(InfoSubTab.Dungeon);
         }
 
         // [?] 내용: 지금 탭의 설명. 정보 탭은 하위 탭 문구가 덧붙는다.

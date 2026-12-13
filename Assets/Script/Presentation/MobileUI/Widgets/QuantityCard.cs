@@ -26,6 +26,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text deltaText;
         [SerializeField] TMP_Text info2Label;
         [SerializeField] TMP_Text info2Value;
+        [Tooltip("정보 줄 아래의 보조 한 줄(24): 거래 '→ 철검 4,936 G', 공방 '철광석 2개 → 철검 1개', 매대 '평단가 320 G'")]
+        [SerializeField] TMP_Text note;
         [Tooltip("설명 모드(가공·진열): 두 줄 말줄임")]
         [SerializeField] TMP_Text description;
 
@@ -103,6 +105,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (info1Value != null) info1Value.text = value1;
             if (info2Label != null) info2Label.text = label2;
             if (info2Value != null) info2Value.text = value2;
+        }
+
+        /// <summary>정보 줄 아래 보조 한 줄. 빈 글자면 숨긴다.</summary>
+        public void SetNote(string text)
+        {
+            if (note == null) return;
+            note.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            note.text = text ?? "";
         }
 
         /// <summary>전일 대비 등락(양수 빨간 ▲, 음수 파란 ▼). 0이면 "-"만 보이고 화살표는 숨긴다.</summary>

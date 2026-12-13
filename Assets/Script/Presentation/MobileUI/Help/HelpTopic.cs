@@ -13,5 +13,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Lab,
         Settlement,
         Night,
+        Dungeon,
     }
 }

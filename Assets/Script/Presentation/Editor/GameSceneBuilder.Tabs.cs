@@ -156,19 +156,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var tile = AddImage(tileRect, SkinKeys.Tile(ItemId.IronOre), false);
             tile.preserveAspect = true;
 
-            var title = Label(root, "Title", 172f, compact ? 34f : 14f, 400f, compact ? 42f : 46f, "", compact ? 32 : 40, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var title = Label(root, "Title", 172f, compact ? 20f : 14f, 400f, compact ? 42f : 46f, "", compact ? 32 : 40, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
 
             // 정보 줄 모드(매입·가공·진열): 라벨 24 / 값 28 굵게
             var infoGroup = NewRect("InfoGroup", root);
             Stretch(infoGroup);
-            var info1Label = Label(infoGroup, "Info1Label", 172f, compact ? 82f : 74f, 130f, compact ? 34f : 36f, "시세", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var info1Value = Label(infoGroup, "Info1Value", 288f, compact ? 82f : 74f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var info1Label = Label(infoGroup, "Info1Label", 172f, compact ? 60f : 74f, 130f, compact ? 34f : 36f, "시세", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var info1Value = Label(infoGroup, "Info1Value", 288f, compact ? 60f : 74f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
             var arrowRect = NewRect("DeltaArrow", infoGroup);
-            if (compact) TL(arrowRect, 404f, 87f, 28f, 24f); else TL(arrowRect, 404f, 79f, 28f, 26f);
+            if (compact) TL(arrowRect, 404f, 65f, 28f, 24f); else TL(arrowRect, 404f, 79f, 28f, 26f);
             AddImage(arrowRect, SkinKeys.ArrowUp, false).preserveAspect = true;
-            var deltaText = Label(infoGroup, "DeltaText", 438f, compact ? 82f : 74f, 100f, compact ? 34f : 36f, "", 28, UiColors.Rise, TextAlignmentOptions.MidlineLeft, true);
-            var info2Label = Label(infoGroup, "Info2Label", 172f, compact ? 122f : 116f, 130f, compact ? 34f : 36f, "남은 물량", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var info2Value = Label(infoGroup, "Info2Value", 288f, compact ? 122f : 116f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+            var deltaText = Label(infoGroup, "DeltaText", 438f, compact ? 60f : 74f, 100f, compact ? 34f : 36f, "", 28, UiColors.Rise, TextAlignmentOptions.MidlineLeft, true);
+            var info2Label = Label(infoGroup, "Info2Label", 172f, compact ? 94f : 116f, 130f, compact ? 34f : 36f, "남은 물량", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var info2Value = Label(infoGroup, "Info2Value", 288f, compact ? 94f : 116f, 104f, compact ? 34f : 36f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
+
+            // 정보 줄 아래 보조 한 줄(24, 가운데 블록 앞까지): 거래 '→ 철검 4,936 G' · 공방 '철광석 2개 → 철검 1개' · 매대 '평단가 320 G'
+            var note = Label(infoGroup, "Note", 172f, compact ? 130f : 158f, 396f, 32f, "", 24, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
+            note.gameObject.SetActive(false);
 
             // 설명 모드: 두 줄 말줄임
             var descRect = NewRect("Description", root);
@@ -224,7 +228,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("info1Label", info1Label), ("info1Value", info1Value),
                 ("deltaArrow", arrowRect.GetComponent<SkinImage>()), ("deltaText", deltaText),
                 ("info2Label", info2Label), ("info2Value", info2Value),
-                ("description", description),
+                ("note", note), ("description", description),
                 ("middleGroup", middle.gameObject),
                 ("middleIcon", middleIconRect.GetComponent<SkinImage>()),
                 ("middleLine1", middleLine1), ("middleLine2", middleLine2),
@@ -436,6 +440,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             fillImage.fillOrigin = 0;
             fillImage.fillAmount = 0.5f;
 
+            // 가운데 오른쪽 보조 두 줄(캡션 24 / 값 28): 매대 '예상 이익', 공방 '내일부터 판매'. 평소엔 꺼 둔다.
+            var extra = NewRect("Extra", middle);
+            extra.anchorMin = new Vector2(1f, 0f);
+            extra.anchorMax = new Vector2(1f, 1f);
+            extra.pivot = new Vector2(1f, 0.5f);
+            extra.anchoredPosition = Vector2.zero;
+            extra.sizeDelta = new Vector2(230f, 0f);
+            var extraCaption = Label(extra, "Caption", 0f, 0f, 0f, 0f, "", 24, UiColors.Cream, TextAlignmentOptions.MidlineRight, false);
+            InsetRow(extraCaption.rectTransform, 14f, 32f, 0f);
+            var extraValue = Label(extra, "Value", 0f, 0f, 0f, 0f, "", 28, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+            InsetRow(extraValue.rectTransform, 52f, 26f, 0f);
+            extra.gameObject.SetActive(false);
+
             // 오른쪽: CTA
             var cta = NewRect("Cta", root);
             TR(cta, 20f, 22f, 300f, 96f);
@@ -453,6 +470,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("middleGroup", middle.gameObject), ("middleIcon", middleIconRect.GetComponent<SkinImage>()),
                 ("middleCaption", middleCaption), ("middleValue", middleValue),
                 ("gaugeGroup", gauge.gameObject), ("gaugeFill", fillImage), ("gaugeFillSkin", fillRect.GetComponent<SkinImage>()),
+                ("extraGroup", extra.gameObject), ("extraCaption", extraCaption), ("extraValue", extraValue),
                 ("ctaButton", ctaButton), ("ctaLabel", ctaLabel), ("ctaGroup", ctaGroup));
 
             return SaveWidgetPrefab(root.gameObject, "SummaryBar");
@@ -743,11 +761,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(tab);
             var component = tab.gameObject.AddComponent<InfoTab>();
 
-            // 하위 탭 바(시세 | 게시판 | 계약). 계약 버튼을 해금 전에 끄면 나머지 둘이 폭을 채운다.
-            string[] labels = { "오늘의 시세", "길드 게시판", "계약" };
-            var buttons = new Button[3];
-            var images = new SkinImage[3];
-            var texts = new TMP_Text[3];
+            // 하위 탭 바(시세 | 소문 | 던전 | 계약). 계약 버튼을 해금 전에 끄면 나머지 둘이 폭을 채운다.
+            string[] labels = { "시세", "소문", "던전", "계약" };
+            int subTabCount = labels.Length;
+            var buttons = new Button[subTabCount];
+            var images = new SkinImage[subTabCount];
+            var texts = new TMP_Text[subTabCount];
             var bar = NewRect("SubTabBar", tab);
             // 패널 틀 안쪽으로 들인다(좌우 SubTabInsetX, 위 SubTabInsetTop): 탭 3개가 틀의 나무 테두리·모서리 장식을 넘지 않게.
             bar.anchorMin = new Vector2(0f, 1f);
@@ -761,7 +780,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             barLayout.childControlHeight = true;
             barLayout.childForceExpandWidth = true;
             barLayout.childForceExpandHeight = true;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < subTabCount; i++)
             {
                 var rect = NewRect("SubTab_" + i, bar);
                 var flex = rect.gameObject.AddComponent<LayoutElement>();
@@ -779,19 +798,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 images[i] = rect.GetComponent<SkinImage>();
                 texts[i] = text;
             }
-            buttons[2].gameObject.SetActive(false); // 선물 거래 해금 전에는 숨긴다(InfoTab.Refresh가 켠다).
+            buttons[(int)InfoSubTab.Contract].gameObject.SetActive(false); // 선물 거래 해금 전에는 숨긴다(InfoTab.Refresh가 켠다).
 
             var area = NewRect("Panels", tab);
             Stretch(area, 0f, 0f, 0f, SubTabInsetTop + SubTabHeight + 10f);
 
             var quote = BuildQuotePanel(area);
             var board = BuildBoardPanel(area, dayBannerPrefab, rumourCardPrefab);
+            var dungeon = BuildDungeonPanel(area, BuildExpeditionLogRowPrefab());
             var contract = BuildContractPanel(area, contractCardPrefab);
 
             SetObjectArray(component, "subTabButtons", buttons);
             SetObjectArray(component, "subTabImages", images);
             SetObjectArray(component, "subTabLabels", texts);
-            SetObjectArray(component, "panels", new UnityEngine.Object[] { quote, board, contract });
+            SetObjectArray(component, "panels", new UnityEngine.Object[] { quote, board, dungeon, contract });
             return tab.gameObject;
         }
 

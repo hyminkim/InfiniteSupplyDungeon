@@ -69,7 +69,8 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
                 Assert.IsNotNull(settlement.GetComponentInChildren<HelpButton>(true), "SettlementPopup에 [?]가 없다.");
 
                 var panelHelp = (HelpButton)new SerializedObject(shopOps).FindProperty("helpButton").objectReferenceValue;
-                Assert.AreEqual("Panel", panelHelp.transform.parent.name, "ShopOps [?]는 Panel 아래에 있어야 한다.");
+                // 빌더는 [?]를 콘텐츠 열(Column) 아래에 둔다(일러스트 위에 그려지도록). 예전 "Panel" 기대는 낡은 것이었고 앞선 단언이 먼저 실패해 가려져 있었다.
+                Assert.AreEqual("Column", panelHelp.transform.parent.name, "ShopOps [?]는 Column 아래에 있어야 한다.");
                 var settleHelp = settlement.GetComponentInChildren<HelpButton>(true);
                 var so = new SerializedObject(settleHelp);
                 Assert.IsTrue(so.FindProperty("useFixed").boolValue);

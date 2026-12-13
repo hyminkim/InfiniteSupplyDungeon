@@ -27,6 +27,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] Image gaugeFill;
         [SerializeField] SkinImage gaugeFillSkin;
 
+        [Header("가운데 오른쪽(선택)")]
+        [Tooltip("가운데 블록 오른쪽 끝에 붙는 보조 두 줄(예: 매대 '예상 이익', 공방 '내일부터 판매')")]
+        [SerializeField] GameObject extraGroup;
+        [SerializeField] TMP_Text extraCaption;
+        [SerializeField] TMP_Text extraValue;
+
         [Header("오른쪽")]
         [SerializeField] Button ctaButton;
         [SerializeField] TMP_Text ctaLabel;
@@ -70,6 +76,28 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 gaugeFill.fillAmount = Mathf.Clamp01(fill);
                 if (gaugeFillSkin != null) gaugeFillSkin.SetKey(red ? SkinKeys.GaugeFillRed : SkinKeys.GaugeFillYellow);
             }
+        }
+
+        /// <summary>가운데 블록 오른쪽 끝의 보조 두 줄(캡션 24 / 값 28 굵게; 값이 비면 캡션 한 줄만). 다음 <see cref="HideExtra"/>까지 보인다.</summary>
+        public void SetExtra(string caption, string value, Color valueColor)
+        {
+            if (extraGroup != null) extraGroup.SetActive(true);
+            if (extraCaption != null)
+            {
+                extraCaption.text = caption;
+                extraCaption.color = string.IsNullOrEmpty(value) ? valueColor : UiColors.Cream; // 캡션만 쓸 때는 그 글자가 강조색을 받는다
+            }
+            if (extraValue != null)
+            {
+                extraValue.gameObject.SetActive(!string.IsNullOrEmpty(value));
+                extraValue.text = value;
+                extraValue.color = valueColor;
+            }
+        }
+
+        public void HideExtra()
+        {
+            if (extraGroup != null) extraGroup.SetActive(false);
         }
 
         public void HideMiddle()

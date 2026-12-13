@@ -236,9 +236,68 @@ namespace InfiniteSupplyDungeon.Session
             long revenue = result.Market.PlayerRevenue;
             long purchaseCost = PurchaseCostToday;
             var futures = BuildFuturesReceipt();
-            long netProfit = revenue - purchaseCost - result.MaintPaid - otherCostToday + futures.NetEffect; // ★ 매입·유지비·수리비를 빼고 선물 실현 손익을 더한다.
+            long goldNow = sim.Shop.Gold;
+            long netProfit = goldNow - dayStartGold; // ★ 정의: 오늘 소지금 변화. = 매출 − 지출 + 선물 거래 합계(SettlementReport.FuturesMoney).
+
+            var extras = BuildSettlementExtras(result, crafted);
             return new SettlementReport(sim.Day, revenue, purchaseCost, result.MaintPaid, result.MaintUnpaid, netProfit,
-                sim.Shop.Gold, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday, futures);
+                goldNow, crafted.AsReadOnly(), sim.Shop.Overflow, business.PlayerSold, Array.AsReadOnly(purchases), otherCostToday, futures, extras);
+        }
+
+        SettlementExtras BuildSettlementExtras(BusinessResult result, List<CraftedRow> crafted)
+        {
+            // 오늘 맺은 계약
+            var opened = new List<FuturesOpenedRow>();
+            foreach (var c in sim.Futures.Contracts)
+                if (c.StartDay == sim.Day) opened.Add(new FuturesOpenedRow(c.Id, c.Type, c.ItemId, c.MaturityDay, c.Margin, c.Fee));
+
+            // 오늘 만료 처리된 계약: 아침(선매입 만기) + 선택 결과 + 영업 개시 때(선매도 만기)의 기록. 선택 대기 알림은 최종 결과가 아니라 뺀다.
+            var expired = new List<FuturesExpiredRow>();
+            foreach (var s in sim.Futures.Settlements)
+            {
+                if (s.Outcome == FuturesOutcome.AwaitingChoice) continue;
+                var c = sim.Futures.Find(s.ContractId);
+                int held = 0;
+                reverseHeldAtExpiry.TryGetValue(s.ContractId, out held);
+                expired.Add(new FuturesExpiredRow(s.ContractId, s.Type, s.ItemId, s.Outcome, s.QuantityDelivered, c != null ? c.Quantity : 0, held,
+                    s.GoldPaid, s.GoldReceived, s.MarginReturned, s.MarginForfeited));
+            }
+
+            // 평가 손익: 판 품목(판매가 − 평단가) + 오늘 인도된 선매도(판매가 = 계약 단가)
+            var profits = new List<SaleProfitRow>();
+            foreach (var row in business.PlayerSold)
+            {
+                if (row.Quantity <= 0) continue;
+                profits.Add(MakeProfitRow(row.Product, row.Quantity, (int)(row.Revenue / row.Quantity), row.Revenue, false));
+            }
+            foreach (var e in expired)
+            {
+                if (e.Type != FuturesType.Reverse || e.Outcome != FuturesOutcome.Delivered || e.QuantityDelivered <= 0) continue;
+                var c = sim.Futures.Find(e.ContractId);
+                profits.Add(MakeProfitRow(e.Item, e.QuantityDelivered, c.ContractPrice, e.GoldReceived, true));
+            }
+
+            // 공방 가공 결과
+            var details = new List<CraftedDetailRow>();
+            foreach (var row in crafted)
+            {
+                var material = sim.Recipes.MaterialOf(row.Product);
+                var recipe = sim.Recipes.OfMaterial(material);
+                int batches = row.Quantity / Math.Max(1, recipe.OutputCount);
+                double unitCost = averageCost[(int)material] * recipe.InputCount / recipe.OutputCount;
+                details.Add(new CraftedDetailRow(row.Product, row.Quantity, material, batches * recipe.InputCount,
+                    (int)Math.Round(unitCost, MidpointRounding.AwayFromZero)));
+            }
+
+            return new SettlementExtras(dayStartGold, raidRepairToday, profits.AsReadOnly(), details.AsReadOnly(),
+                workshopUsedToday, workshopCapacityToday, opened.AsReadOnly(), expired.AsReadOnly());
+        }
+
+        SaleProfitRow MakeProfitRow(ItemId product, int quantity, int unitPrice, long revenue, bool futuresSale)
+        {
+            double avg = saleAverageCost[(int)product];
+            long cost = (long)Math.Round(avg * quantity, MidpointRounding.AwayFromZero);
+            return new SaleProfitRow(product, quantity, unitPrice, revenue, (int)Math.Round(avg, MidpointRounding.AwayFromZero), revenue - cost, futuresSale);
         }
 
         // 성공인데 게이지가 텅 비어 보이면 "기력이 다 닳았는데 이겼다"로 읽힌다. 연출 전용 값.

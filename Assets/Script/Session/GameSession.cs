@@ -39,6 +39,14 @@ namespace InfiniteSupplyDungeon.Session
         readonly int[] purchaseQuantityByMaterial = new int[ItemIds.Count];
         long otherCostToday;
 
+        // 결산(UX-015)이 쓰는 하루 장부. 정산일은 24시간 — 어제 결산(Settlement → Night) 직후부터 오늘 결산까지다.
+        // dayStartGold는 BeginNight에서 EndDay 직전 소지금으로 갈아 끼운다(1일 차는 시작 소지금). 저장은 명령 재생이라 불러올 때 같은 값으로 다시 쌓인다.
+        long dayStartGold;
+        long raidRepairToday;                                  // 어젯밤 습격 자동 수리비(밤 결과의 RepairPaid)
+        readonly double[] saleAverageCost = new double[ItemIds.Count]; // 영업 개시 때의 평단가(오늘 가공품이 들어오기 전 — 판매 원가 기준)
+        int workshopUsedToday, workshopCapacityToday;          // 영업 개시 직전의 공방 사용량(가공 횟수)과 용량
+        readonly Dictionary<int, int> reverseHeldAtExpiry = new Dictionary<int, int>(); // 오늘 만기인 리버스 계약의 보유 수량(만기 처리 직전)
+
         // 품목별 평균 단가(Session 쪽 장부 — 경제에는 영향 없다). ItemId가 인덱스.
         readonly double[] averageCost = new double[ItemIds.Count];
 
@@ -95,6 +103,7 @@ namespace InfiniteSupplyDungeon.Session
                 throw new ArgumentException("세션은 거래 단계의 시뮬레이션에서만 시작할 수 있다.", nameof(sim));
             presentationRng = new Random(presentationSeed);
             maxGold = sim.Shop.Gold;
+            dayStartGold = sim.Shop.Gold;
             this.villageName = string.IsNullOrEmpty(villageName) ? DefaultVillageName : villageName;
             this.shopName = string.IsNullOrEmpty(shopName) ? DefaultShopName : shopName;
 
@@ -193,6 +202,16 @@ namespace InfiniteSupplyDungeon.Session
             int customers = 1 + n / 100;
 
             var quoteToday = sim.CurrentQuote; // 밤이 지나면 바뀌므로 오늘 것을 잡아 둔다(판매 대금 계산용).
+
+            // 결산용 스냅샷: 오늘 가공품이 창고에 들어와 평단가를 바꾸기 전 값(판매 원가), 공방 사용량, 오늘 만기 리버스 계약의 보유 수량.
+            Array.Copy(averageCost, saleAverageCost, averageCost.Length);
+            workshopUsedToday = sim.Shop.WorkshopUsed;
+            workshopCapacityToday = sim.Shop.CraftCapacity;
+            reverseHeldAtExpiry.Clear();
+            foreach (var contract in sim.Futures.Contracts)
+                if (contract.Type == FuturesType.Reverse && contract.Status == FuturesStatus.Open && contract.MaturityDay == sim.Day)
+                    reverseHeldAtExpiry[contract.Id] = sim.Shop.WarehouseOf(contract.ItemId) + sim.Shop.CounterOf(contract.ItemId);
+
             var result = sim.OpenBusiness();
             UpdateAverageCostAfterCraft(result);
             business = BuildBusinessReport(result, quoteToday, customers);
@@ -250,7 +269,11 @@ namespace InfiniteSupplyDungeon.Session
             frozenDungeon = BuildDungeon();
             frozenSupply = BuildAdventurerSupply();
 
+            // 어제 결산이 여기서 끝난다 — 오늘(다음 날)의 정산 24시간은 이 소지금에서 시작한다. 밤의 습격 수리비도 그 안에 든다.
+            dayStartGold = sim.Shop.Gold;
+
             var result = sim.EndDay();
+            raidRepairToday = result.RepairPaid;
             night = BuildNightReport(result, frozenSupply);
             float hpDamageRatio = result.MaxHp > 0 ? (float)(result.HpDamage / result.MaxHp) : 0f;
             pendingLogRow = new ExpeditionLogRow(result.Day, result.Grade, frozenSupply, hpDamageRatio);

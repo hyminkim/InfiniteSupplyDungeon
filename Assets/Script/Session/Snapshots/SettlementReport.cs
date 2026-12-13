@@ -45,7 +45,7 @@ namespace InfiniteSupplyDungeon.Session
         public long UpkeepPaid { get; }
         /// <summary>골드가 모자라 못 낸 유지비(아직 빚으로 쌓지 않는다).</summary>
         public long UpkeepUnpaid { get; }
-        /// <summary>★ Revenue − PurchaseCost − UpkeepPaid − OtherCost + Futures.NetEffect(리버스 대금 − 레버리지 인도 원재료 값 − 몰수 증거금 − 수수료).</summary>
+        /// <summary>★ 오늘 소지금 변화 = GoldNow − DayStartGold = Revenue − Expenses + FuturesMoney.</summary>
         public long NetProfit { get; }
         public long GoldNow { get; }
         /// <summary>제작된 완제품(0개인 품목은 뺀다).</summary>
@@ -61,10 +61,62 @@ namespace InfiniteSupplyDungeon.Session
         /// <summary>오늘의 선물 거래 줄(없으면 <see cref="FuturesReceipt.Empty"/>). 순수익에는 <see cref="FuturesReceipt.NetEffect"/>가 이미 들어 있다.</summary>
         public FuturesReceipt Futures { get; }
 
+        // ── 결산 3쪽 구성(UX-015) ─────────────────────────────────
+        // 정산일은 24시간이다: 어제 결산 → 밤 → 오늘 아침 → 영업 준비 → 영업 → 오늘 결산. ★ NetProfit = GoldNow − DayStartGold이고,
+        // 그 사이 소지금이 움직이는 길은 전부 아래 줄에 있다: 매출 − 지출(Expenses) + 선물 거래 합계(FuturesMoney).
+        public SettlementExtras Extras { get; }
+        /// <summary>어제 결산이 끝나 밤으로 넘어갈 때(<c>EndDay</c> 직전)의 소지금. 1일 차는 시작 소지금.</summary>
+        public long DayStartGold => Extras.DayStartGold;
+        /// <summary>어젯밤 습격으로 자동 결제된 수리비(없으면 0).</summary>
+        public long RaidRepairPaid => Extras.RaidRepairPaid;
+        /// <summary>지출 합계 = 매입 + 유지비 + 수동 수리비 + 습격 수리비.</summary>
+        public long Expenses => PurchaseCost + UpkeepPaid + OtherCost + RaidRepairPaid;
+        public IReadOnlyList<SaleProfitRow> SaleProfits => Extras.SaleProfits;
+        /// <summary>평가 손익 합계.</summary>
+        public long SaleProfitTotal
+        {
+            get
+            {
+                long total = 0;
+                foreach (var row in Extras.SaleProfits) total += row.Profit;
+                return total;
+            }
+        }
+        public IReadOnlyList<CraftedDetailRow> CraftedDetails => Extras.CraftedDetails;
+        public int WorkshopUsed => Extras.WorkshopUsed;
+        public int WorkshopCapacity => Extras.WorkshopCapacity;
+        public IReadOnlyList<FuturesOpenedRow> FuturesOpened => Extras.FuturesOpened;
+        public IReadOnlyList<FuturesExpiredRow> FuturesExpired => Extras.FuturesExpired;
+        /// <summary>체결 계약 묶음의 합계(음수 또는 0).</summary>
+        public long FuturesOpenedMoney
+        {
+            get
+            {
+                long total = 0;
+                foreach (var row in Extras.FuturesOpened) total += row.MoneyMoved;
+                return total;
+            }
+        }
+        /// <summary>만료 계약 묶음의 합계.</summary>
+        public long FuturesExpiredMoney
+        {
+            get
+            {
+                long total = 0;
+                foreach (var row in Extras.FuturesExpired) total += row.MoneyMoved;
+                return total;
+            }
+        }
+        /// <summary>선물 거래로 오늘 실제 오간 돈의 합(두 묶음 합계).</summary>
+        public long FuturesMoney => FuturesOpenedMoney + FuturesExpiredMoney;
+        /// <summary>선물 쪽(3쪽)에 보여 줄 것이 있는가. 없으면 3쪽을 건너뛴다.</summary>
+        public bool HasFuturesPage => Extras.FuturesOpened.Count > 0 || Extras.FuturesExpired.Count > 0;
+
         public SettlementReport(int day, long revenue, long purchaseCost, long upkeepPaid, long upkeepUnpaid, long netProfit,
             long goldNow, IReadOnlyList<CraftedRow> crafted, int overflow,
-            IReadOnlyList<SoldRow> sales, IReadOnlyList<CostRow> purchases, long otherCost, FuturesReceipt futures = null)
+            IReadOnlyList<SoldRow> sales, IReadOnlyList<CostRow> purchases, long otherCost, FuturesReceipt futures = null, SettlementExtras extras = null)
         {
+            Extras = extras ?? SettlementExtras.Empty;
             Sales = sales;
             Purchases = purchases;
             OtherCost = otherCost;

@@ -218,8 +218,9 @@ namespace InfiniteSupplyDungeon.Tests.Session
             Assert.IsTrue(s.Continue().Ok);
             var report = s.Settlement;
             Assert.AreEqual(500, report.OtherCost);
-            Assert.AreEqual(report.Revenue - report.PurchaseCost - report.UpkeepPaid - 500, report.NetProfit);
-            Assert.AreEqual(gold + report.NetProfit, report.GoldNow);
+            // 순이익 = 어제 결산 직후 소지금 기준이라, 위에서 외부로 넣은 2400이 포함된다(테스트 설정).
+            Assert.AreEqual(report.Revenue - report.Expenses + 2400, report.NetProfit);
+            Assert.AreEqual(report.GoldNow - report.DayStartGold, report.NetProfit);
         }
 
         [Test]

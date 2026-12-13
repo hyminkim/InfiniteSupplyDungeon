@@ -63,8 +63,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var manaIconRect = NewRect("Icon", manaRow);
             TL(manaIconRect, 40f, (ManaRowHeight - 76f) * 0.5f, 76f, 76f);
             AddImage(manaIconRect, SkinKeys.Icon(ItemId.ManaStone), false).preserveAspect = true;
-            var manaText = Label(manaRow, "Text", 136f, 12f, 840f, ManaRowHeight - 24f, "보유 마석 0개", 60, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
+            var manaText = Label(manaRow, "Text", 136f, 12f, 520f, ManaRowHeight - 24f, "보유 마석 0개", 60, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
             manaText.richText = true;
+
+            // UX-012: 마석을 어디서 사는지 — 거래 탭으로 가는 작은 버튼(보유 마석 줄 오른쪽)
+            var buyRect = NewRect("BuyManaButton", manaRow);
+            buyRect.anchorMin = buyRect.anchorMax = new Vector2(1f, 0.5f);
+            buyRect.pivot = new Vector2(1f, 0.5f);
+            buyRect.anchoredPosition = new Vector2(-32f, 0f);
+            buyRect.sizeDelta = new Vector2(250f, 76f);
+            var buyImage = AddImage(buyRect, SkinKeys.BtnGreen, true);
+            buyImage.raycastTarget = true;
+            var buyButton = buyRect.gameObject.AddComponent<Button>();
+            buyButton.targetGraphic = buyImage;
+            AddSoundHook(buyRect.gameObject, UiSoundKind.Switch);
+            var buyLabelRect = NewRect("Label", buyRect);
+            Stretch(buyLabelRect, 10f, 6f, 10f, 6f);
+            AddText(buyLabelRect, "매입하러 가기", 28, UiColors.Bright, TextAlignmentOptions.Midline, true);
 
             // 카드 스크롤
             var content = BuildScroll(tab, "Scroll", 0f, 0f, 0f, manaTop + ManaRowHeight + 10f, out _);
@@ -81,7 +96,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetObjectArray(component, "subTabImages", images);
             SetObjectArray(component, "subTabLabels", texts);
             Refs(component,
-                ("manaIcon", manaIconRect.GetComponent<SkinImage>()), ("manaText", manaText),
+                ("manaIcon", manaIconRect.GetComponent<SkinImage>()), ("manaText", manaText), ("buyManaButton", buyButton),
                 ("content", content), ("cardPrefab", researchCardPrefab.GetComponent<ResearchCard>()));
             return tab.gameObject;
         }

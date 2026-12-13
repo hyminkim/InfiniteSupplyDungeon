@@ -127,8 +127,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 card.Configure(SkinKeys.Tile(line.Product), NameOf(items, line.Product));
                 var product = session.Shop.ItemOf(line.Product);
                 // 매입·진열과 같은 정보 줄: 재료 보유 + (진열과 같은 자리) 제품 보유 수량.
-                card.SetInfoLines("재료 보유", line.InWarehouse.ToString(), "보유 수량", (product.InWarehouse + product.OnCounter).ToString());
+                card.SetInfoLines(NameOf(items, line.Material) + " 보유", line.InWarehouse.ToString(), "보유 수량", (product.InWarehouse + product.OnCounter).ToString());
                 card.HideDelta();
+                card.SetNote(RecipeLine(NameOf(items, line.Material), line.InputCount, NameOf(items, line.Product), line.OutputCount));
                 card.HideMiddle();
                 int queued = line.InWorkshop / line.InputCount; // 이미 확정해 대기열에 든 가공 횟수
                 card.SetCaption(queued > 0 ? "가공 수량 (확정 " + queued + ")" : "가공 수량");
@@ -143,10 +144,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 summary.SetLeft("예상 결과물", ExpectedTotal(draft) + "개", false);
                 summary.SetMiddle(SkinKeys.IconTopbarWorkshop, "공방 사용량",
                     draft.WorkshopUsedAfter + " / " + draft.WorkshopCapacity, fill, fill >= 0.9f);
+                summary.SetExtra("내일부터 판매", "", UiColors.Gold); // UX-010: 가공품은 다음 날부터 팔린다
                 summary.SetCta("가공 확정 →");
                 summary.SetCtaInteractable(draft.CanConfirm.Ok);
             }
         }
+
+        /// <summary>UX-009: "철광석 2개 → 철검 1개".</summary>
+        public static string RecipeLine(string material, int inputCount, string product, int outputCount) =>
+            material + " " + inputCount + "개 → " + product + " " + outputCount + "개";
 
         static int ExpectedTotal(CraftPreview draft)
         {
