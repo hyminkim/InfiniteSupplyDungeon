@@ -10,24 +10,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
     /// </summary>
     public static partial class GameSceneBuilder
     {
-        const float OptionsButtonWidth = 120f;
-
-        /// <summary>[옵션] 버튼. 전용 아이콘이 없어 BtnBlank + "옵션" 글자를 쓴다(크기는 [?]와 같은 높이).</summary>
+        /// <summary>[옵션] 아이콘 버튼(UI-013). BtnBlank 틀 + ⚙(U+2699). Galmuri에 없는 글리프라 전용 정적 폰트 에셋을 이 글자에만 직접 쓴다(전역 폴백 아님). 크기·글자색은 [?]와 같다.</summary>
         static OptionsButton AddOptionsButton(RectTransform parent, Vector2 anchor, Vector2 pivot, Vector2 pos)
         {
             var rect = NewRect("OptionsButton", parent);
             rect.anchorMin = rect.anchorMax = anchor;
             rect.pivot = pivot;
             rect.anchoredPosition = pos;
-            rect.sizeDelta = new Vector2(OptionsButtonWidth, HelpButtonSize);
+            rect.sizeDelta = new Vector2(HelpButtonSize, HelpButtonSize);
             var image = AddImage(rect, SkinKeys.BtnBlank, true);
             image.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             rect.gameObject.AddComponent<CanvasGroup>();
             var labelRect = NewRect("Label", rect);
-            Stretch(labelRect, 4f, 2f, 4f, 2f);
-            AddText(labelRect, "옵션", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
+            Stretch(labelRect);
+            var gear = AddText(labelRect, FontBuilder.SymbolChars, UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
+            var symbolFont = FontBuilder.EnsureSymbolFont();
+            if (symbolFont != null) gear.font = symbolFont;
             return rect.gameObject.AddComponent<OptionsButton>();
         }
 

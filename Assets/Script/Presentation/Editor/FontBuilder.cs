@@ -15,11 +15,40 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         public const string RegularAsset = FontFolder + "/Galmuri11 SDF.asset";
         public const string BoldAsset = FontFolder + "/Galmuri11-Bold SDF.asset";
 
+        public const string SymbolTtf = FontFolder + "/NotoSansSymbols-Regular.ttf";
+        public const string SymbolAsset = FontFolder + "/NotoSansSymbols SDF.asset";
+        public const string SymbolChars = "\u2699"; // 톱니바퀴. Galmuri에 없는 글리프만 굽는다(OFL)
+
+        /// <summary>옵션 버튼의 ⚙ 전용 정적 SDF 폰트 에셋. 없으면 만든다(Static이라 빌드가 원본 TTF 없이도 글리프를 갖는다).</summary>
+        public static TMP_FontAsset EnsureSymbolFont()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SymbolAsset);
+            if (existing != null) return existing;
+            var font = AssetDatabase.LoadAssetAtPath<Font>(SymbolTtf);
+            if (font == null) { Debug.LogError($"[FontBuilder] {SymbolTtf} 를 찾을 수 없다."); return null; }
+
+            var asset = TMP_FontAsset.CreateFontAsset(font, 90, 8, GlyphRenderMode.SDFAA, 256, 256, AtlasPopulationMode.Dynamic, enableMultiAtlasSupport: false);
+            if (asset == null) { Debug.LogError("[FontBuilder] 심볼 폰트 에셋을 만들지 못했다."); return null; }
+            asset.name = "NotoSansSymbols SDF";
+            bool added = asset.TryAddCharacters(SymbolChars, out string missing);
+            if (!added || asset.characterTable.Count == 0) { Debug.LogError("[FontBuilder] 심볼 글리프를 굽지 못했다. 누락: " + missing); return null; }
+            asset.atlasPopulationMode = AtlasPopulationMode.Static;
+            AssetDatabase.CreateAsset(asset, SymbolAsset);
+            asset.atlasTextures[0].name = "NotoSansSymbols SDF Atlas";
+            AssetDatabase.AddObjectToAsset(asset.atlasTextures[0], asset);
+            asset.material.name = "NotoSansSymbols SDF Material";
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            return asset;
+        }
+
         [MenuItem("ISD/Art/Build Font Asset")]
         public static void Build()
         {
             var regular = BuildOne(FontFolder + "/Galmuri11.ttf", RegularAsset);
             BuildOne(FontFolder + "/Galmuri11-Bold.ttf", BoldAsset);
+            EnsureSymbolFont();
             if (regular != null) SetTmpDefault(regular);
             AssetDatabase.SaveAssets();
             Debug.Log("[FontBuilder] Galmuri11 SDF 폰트 에셋을 준비하고 TMP 기본 폰트로 지정했다.");

@@ -251,9 +251,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             BuildToast(panel);
 
             // 도움말 [?]: 일러스트 영역 오른쪽 위(상단 바 150 아래 20). 주제는 ShopOpsScreen이 현재 탭으로 정한다. 콘텐츠 열이 일러스트 형제보다 뒤에 있어 그림 위에 그려지고, 열 자체는 레이캐스트를 막지 않는다.
-            var panelHelp = AddHelpButton(column, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -(150f + 20f)), null);
-            // [옵션]: [?] 바로 왼쪽(같은 줄, 간격 14). 왼쪽 위는 날짜 판 자리라 비워 둔다.
-            AddOptionsButton(column, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-(24f + HelpButtonSize + 14f), -(150f + 20f)));
+            var panelHelp = AddHelpButton(column, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -(150f + 20f + HelpButtonSize + 14f)), null);
+            // [옵션] ⚙: [?] 바로 위(같은 크기·같은 오른쪽 선, 간격 14)로 세로로 쌓는다(UI-013). 맨 위가 옵션, 그 아래가 [?].
+            AddOptionsButton(column, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -(150f + 20f)));
 
             var nav = BuildBottomNav(column);
 
