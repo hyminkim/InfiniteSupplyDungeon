@@ -62,17 +62,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
                 if (row.icon != null) row.icon.SetKey(SkinKeys.Icon(id));
                 if (row.itemName != null) row.itemName.text = items != null ? items.DisplayNameOf(id) : id.ToString();
-                if (row.price != null) row.price.text = UiText.Gold(current.Price);
+                if (row.price != null) row.price.text = UiText.GoldSpaced(current.Price);
 
-                if (row.arrow != null)
-                {
-                    row.arrow.gameObject.SetActive(current.Delta != 0);
-                    if (current.Delta != 0) row.arrow.SetKey(current.Delta > 0 ? SkinKeys.ArrowUp : SkinKeys.ArrowDown);
-                }
+                // 화살표는 글자(▲/▼)로 쓴다: 아이콘 스프라이트는 색이 고정이라 내림이 초록으로 보였다(UI점검 §2.2).
+                if (row.arrow != null) row.arrow.gameObject.SetActive(false);
                 if (row.delta != null)
                 {
-                    row.delta.text = current.Delta == 0 ? "-" : UiText.Signed(current.Delta) + "G";
-                    row.delta.color = current.Delta == 0 ? UiColors.Muted : (current.Delta > 0 ? UiColors.Rise : UiColors.Fall);
+                    // 등락은 부호 없이 화살표(▲▼ 아이콘) + 크기만. 오름 빨강 / 내림 파랑(UI점검 §2.2).
+                    row.delta.text = current.Delta == 0 ? "-" : (current.Delta > 0 ? "▲" : "▼") + UiText.GoldSpaced(System.Math.Abs((long)current.Delta));
+                    row.delta.color = current.Delta == 0 ? UiType.LabelColor.dark : (current.Delta > 0 ? UiColors.PriceUp : UiColors.PriceDown);
                 }
 
                 if (row.previous1 != null) row.previous1.text = PriceAt(days, 1, id);
@@ -82,7 +80,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         static string PriceAt(System.Collections.Generic.IReadOnlyList<QuoteBoard> days, int index, ItemId id)
         {
-            return index < days.Count ? days[index].RowOf(id).Price + "G" : "-";
+            return index < days.Count ? UiText.GoldSpaced(days[index].RowOf(id).Price) : "-";
         }
     }
 }

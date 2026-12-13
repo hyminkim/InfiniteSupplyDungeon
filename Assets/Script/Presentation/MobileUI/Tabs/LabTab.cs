@@ -15,8 +15,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// </summary>
     public sealed class LabTab : ShopTabView
     {
-        static readonly Color SelectedLabel = new Color32(0xFF, 0xE2, 0x9A, 0xFF);
-        static readonly Color NormalLabel = new Color32(0xB8, 0xA6, 0x84, 0xFF);
+        static readonly Color SelectedLabel = UiColors.Ink; // 선택된 하위 탭 판이 밝은 주황이라 진한 글자
+        static readonly Color NormalLabel = UiType.LabelColor.dark; // 선택 안 된 판은 어두운 회색
 
         [Tooltip("ResearchTab 순서(확장, 품질, 계약)")]
         [SerializeField] Button[] subTabButtons;
@@ -122,7 +122,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var board = session.ResearchBoard;
 
             if (manaIcon != null) manaIcon.SetKey(SkinKeys.Icon(ItemId.ManaStone));
-            if (manaText != null) manaText.text = "<size=60%>보유 마석</size>  " + board.ManaStone + "<size=60%>개</size>"; // 숫자를 크게
+            if (manaText != null) manaText.text = "보유 마석  " + board.ManaStone + "개"; // 문장 전체가 큰 수치 계층(UI점검 §2.4)
 
             var rows = LabText.SortedForTab(board, current);
             for (int i = 0; i < rows.Count; i++)

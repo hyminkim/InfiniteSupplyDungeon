@@ -124,7 +124,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             promptImage.raycastTarget = false;
             var promptLabel = NewRect("Label", prompt);
             Stretch(promptLabel, 40f, 10f, 40f, 10f);
-            var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", 40, Bright, TextAlignmentOptions.Midline, true);
+            var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
             promptText.raycastTarget = false;
 
             // 저장이 있을 때만 보이는 [이어하기](초록)와 그 아래 [새 게임](불투명 갈색 판). TitleScreen이 저장 여부로 켜고 끈다.
@@ -139,7 +139,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             loadButton.targetGraphic = loadImage;
             var loadLabel = NewRect("Label", load);
             Stretch(loadLabel, 16f, 6f, 16f, 6f);
-            AddText(loadLabel, "이어하기", 40, Bright, TextAlignmentOptions.Midline, true);
+            AddText(loadLabel, "이어하기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             var newGameRect = NewRect("NewGameButton", safeArea);
             newGameRect.anchorMin = newGameRect.anchorMax = new Vector2(0.5f, 0f);
@@ -152,7 +152,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             newGameOpen.targetGraphic = newGameImage;
             var newGameOpenLabel = NewRect("Label", newGameRect);
             Stretch(newGameOpenLabel, 16f, 6f, 16f, 6f);
-            AddText(newGameOpenLabel, "새 게임", 40, Bright, TextAlignmentOptions.Midline, true);
+            AddText(newGameOpenLabel, "새 게임", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             var credits = NewRect("CreditsButton", safeArea);
             credits.anchorMin = credits.anchorMax = new Vector2(0.5f, 0f);
@@ -165,13 +165,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             creditsButton.targetGraphic = creditsImage;
             var creditsLabel = NewRect("Label", credits);
             Stretch(creditsLabel, 16f, 6f, 16f, 6f);
-            AddText(creditsLabel, "크레딧", 34, Bright, TextAlignmentOptions.Midline, true);
+            AddText(creditsLabel, "크레딧", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             // 플레이 기록 동의 팝업(첫 실행에만 켜진다). 버튼 위, 페이드 아래에 둔다. 처음에는 꺼 둔다.
             var consent = NewRect("ConsentPanel", canvasRect);
             Stretch(consent);
             var consentDim = consent.gameObject.AddComponent<Image>();
-            consentDim.color = new Color(0f, 0f, 0f, 0.7f);
+            consentDim.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             consentDim.raycastTarget = true; // 뒤의 버튼·터치를 막는다.
 
             var consentBox = NewRect("Box", consent);
@@ -183,7 +183,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             consentTitle.pivot = new Vector2(0.5f, 1f);
             consentTitle.offsetMin = new Vector2(50f, -170f);
             consentTitle.offsetMax = new Vector2(-50f, -60f);
-            AddText(consentTitle, "플레이 기록 수집 안내", 46, Bright, TextAlignmentOptions.Midline, true);
+            AutoSize(AddText(consentTitle, "플레이 기록 수집 안내", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true), UiType.PopupTitle);
 
             var consentBody = NewRect("Body", consentBox);
             Stretch(consentBody, 70f, 230f, 70f, 180f);
@@ -192,7 +192,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 "수집 항목: 매일의 거래·제작·진열 선택, 골드와 재고, 결과\n" +
                 "수집하지 않음: 이름, 연락처, 기기 정보, 위치\n\n" +
                 "거부해도 게임은 똑같이 즐길 수 있습니다.",
-                34, Cream, TextAlignmentOptions.TopLeft, false);
+                UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.TopLeft, false);
             consentBodyText.textWrappingMode = TextWrappingModes.Normal;
             consentBodyText.lineSpacing = 10f;
 
@@ -209,7 +209,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 button.targetGraphic = image;
                 var labelRect = NewRect("Label", rect);
                 Stretch(labelRect, 16f, 6f, 16f, 6f);
-                AddText(labelRect, label, 40, Bright, TextAlignmentOptions.Midline, true);
+                AddText(labelRect, label, UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
                 return button;
             }
             var consentAgree = MakeConsentButton("AgreeButton", "동의", -200f);
@@ -220,7 +220,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var newGame = NewRect("NewGamePanel", canvasRect);
             Stretch(newGame);
             var newGameDim = newGame.gameObject.AddComponent<Image>();
-            newGameDim.color = new Color(0f, 0f, 0f, 0.7f);
+            newGameDim.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             newGameDim.raycastTarget = true;
 
             var newGameBox = NewRect("Box", newGame);
@@ -232,13 +232,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             newGameTitle.pivot = new Vector2(0.5f, 1f);
             newGameTitle.offsetMin = new Vector2(50f, -170f);
             newGameTitle.offsetMax = new Vector2(-50f, -60f);
-            AddText(newGameTitle, "새 게임 시작", 46, Bright, TextAlignmentOptions.Midline, true);
+            AutoSize(AddText(newGameTitle, "새 게임 시작", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true), UiType.PopupTitle);
 
             var newGameBody = NewRect("Body", newGameBox);
             Stretch(newGameBody, 70f, 230f, 70f, 180f);
             var newGameBodyText = AddText(newGameBody,
                 "저장된 게임이 있습니다.\n새로 시작하면 저장된 게임이 지워집니다.",
-                34, Cream, TextAlignmentOptions.TopLeft, false);
+                UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.TopLeft, false);
             newGameBodyText.textWrappingMode = TextWrappingModes.Normal;
             newGameBodyText.lineSpacing = 10f;
 
@@ -255,7 +255,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 button.targetGraphic = image;
                 var labelRect = NewRect("Label", rect);
                 Stretch(labelRect, 16f, 6f, 16f, 6f);
-                AddText(labelRect, label, 40, Bright, TextAlignmentOptions.Midline, true);
+                AddText(labelRect, label, UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
                 return button;
             }
             var newGameConfirm = MakeNewGameButton("ConfirmButton", "새로 시작", -200f);
@@ -323,7 +323,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(frame, SkinKeys.PanelFrame, true).raycastTarget = false;
 
             var content = BuildScroll(frame, "BodyScroll", 60f, 50f, 60f, 60f, out var scroll);
-            var body = AddText(content, CreditsContent.Text, 36, Cream, TextAlignmentOptions.Top, false);
+            var body = AddText(content, CreditsContent.Text, UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Top, false);
             body.textWrappingMode = TextWrappingModes.Normal;
             body.richText = true;
             body.lineSpacing = 10f;
@@ -339,7 +339,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true).raycastTarget = false;
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 96f, 8f, 96f, 8f);
-            AddText(titleRect, CreditsContent.Title, 44, Bright, TextAlignmentOptions.Midline, true);
+            AddText(titleRect, CreditsContent.Title, UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true);
 
             var back = NewRect("BackButton", column);
             back.anchorMin = back.anchorMax = new Vector2(0.5f, 0f);
@@ -352,7 +352,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             backButton.targetGraphic = backImage;
             var backLabel = NewRect("Label", back);
             Stretch(backLabel, 30f, 8f, 30f, 8f);
-            AddText(backLabel, "돌아가기", 42, Bright, TextAlignmentOptions.Midline, true);
+            AddText(backLabel, "돌아가기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             var screenObject = new GameObject("CreditsScreen");
             var screen = screenObject.AddComponent<CreditsScreen>();

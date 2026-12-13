@@ -190,7 +190,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 cardItem[used] = id;
                 card.gameObject.SetActive(true);
                 card.Configure(SkinKeys.Tile(id), NameOf(id));
-                card.SetDescription("창고 " + row.InWarehouse + "개 · 평단가 " + (row.AverageCost > 0 ? row.AverageCost + "G" : "-"));
+                card.SetDescription("창고 " + row.InWarehouse + "개 · 평단가 " + (row.AverageCost > 0 ? UiText.GoldSpaced(row.AverageCost) : "-"));
                 card.HideMiddle();
                 card.SetCaption("폐기 수량");
                 card.SetRange(row.InWarehouse, 1);

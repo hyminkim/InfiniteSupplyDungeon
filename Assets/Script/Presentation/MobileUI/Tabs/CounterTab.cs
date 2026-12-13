@@ -153,10 +153,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         /// <summary>"+1,234 G" / "−1,234 G" / "0 G". 화살표 없이 부호만.</summary>
-        public static string SignedGold(long value) =>
-            value > 0 ? "+" + UiText.GoldSpaced(value) : value < 0 ? "−" + UiText.GoldSpaced(-value) : UiText.GoldSpaced(0);
+        public static string SignedGold(long value) => UiText.SignedGold(value);
 
-        public static Color ProfitColor(long value) => value > 0 ? UiColors.ProfitOnDark : value < 0 ? UiColors.Warning : UiColors.Cream;
+        public static Color ProfitColor(long value) => value > 0 ? UiColors.ProfitOnDark : value < 0 ? UiColors.LossOnDark : UiColors.Cream;
 
         void OnCta()
         {

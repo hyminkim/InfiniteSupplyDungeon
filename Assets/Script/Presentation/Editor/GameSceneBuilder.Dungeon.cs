@@ -30,10 +30,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             supply.offsetMin = new Vector2(8f, -SupplyPanelHeight);
             supply.offsetMax = new Vector2(-8f, 0f);
             AddImage(supply, SkinKeys.PopupFrame, true);
-            Label(supply, "Title", 40f, 14f, 400f, 54f, "모험가", 36, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            Label(supply, "Title", 40f, 14f, 400f, 54f, "모험가", UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.MidlineLeft, true);
             var supplyCaption = NewRect("Caption", supply);
             TR(supplyCaption, 40f, 22f, 300f, 40f);
-            AddText(supplyCaption, "보급률", 24, UiColors.Cream, TextAlignmentOptions.MidlineRight, false);
+            AddText(supplyCaption, "보급률", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, false);
 
             var rows = new DungeonPanelSupplyRefs[4];
             for (int i = 0; i < 4; i++)
@@ -50,8 +50,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 var icon = NewRect("Icon", row);
                 TL(icon, 0f, 8f, 48f, 48f);
                 AddImage(icon, SkinKeys.Icon(ItemId.IronSword), false).preserveAspect = true;
-                var itemName = Label(row, "Name", 64f, 0f, 170f, SupplyRowHeight, "", 32, UiColors.Bright, TextAlignmentOptions.MidlineLeft, false);
-                var upgrade = Label(row, "Upgrade", 240f, 0f, 150f, SupplyRowHeight, "", 28, UiColors.Cream, TextAlignmentOptions.MidlineLeft, false);
+                var itemName = Label(row, "Name", 64f, 0f, 170f, SupplyRowHeight, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineLeft, false);
+                var upgrade = Label(row, "Upgrade", 240f, 0f, 150f, SupplyRowHeight, "", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, false);
 
                 var track = NewRect("Track", row);
                 track.anchorMin = new Vector2(0f, 0.5f);
@@ -69,7 +69,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
                 var pct = NewRect("Percent", row);
                 TR(pct, 0f, 0f, 120f, SupplyRowHeight);
-                var pctText = AddText(pct, "0%", 32, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+                var pctText = AddText(pct, "0%", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineRight, true);
 
                 rows[i] = new DungeonPanelSupplyRefs
                 {
@@ -85,12 +85,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             log.offsetMin = new Vector2(8f, 0f);
             log.offsetMax = new Vector2(-8f, -SupplyPanelHeight - 12f);
             AddImage(log, SkinKeys.PopupFrame, true);
-            Label(log, "Title", 40f, 14f, 400f, 54f, "원정 기록", 36, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            Label(log, "Title", 40f, 14f, 400f, 54f, "원정 기록", UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.MidlineLeft, true);
             var logCaptionRect = NewRect("Caption", log);
             TR(logCaptionRect, 40f, 22f, 420f, 40f);
-            var logCaption = AddText(logCaptionRect, "던전 1 · 기한 7일", 24, UiColors.Cream, TextAlignmentOptions.MidlineRight, false);
+            var logCaption = AddText(logCaptionRect, "던전 1 · 기한 7일", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, false);
 
-            var content = BuildScroll(log, "Scroll", 40f, 22f, 40f, 76f, out var scroll);
+            var content = BuildScroll(log, "Scroll", 40f, 22f, 40f, 76f, out var scroll, indicator: false);
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 0f;
             vlg.childControlWidth = true;
@@ -194,15 +194,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             group.blocksRaycasts = false;
             RowLine(root, 0f);
 
-            var day = Label(root, "Day", 0f, 0f, 126f, LogRowHeight, "DAY 1", 32, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            var day = Label(root, "Day", 0f, 0f, 126f, LogRowHeight, "DAY 1", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineLeft, true);
 
             var frame = NewRect("SymbolFrame", root);
             TL(frame, 128f, 30f, 56f, 56f);
             AddImage(frame, SkinKeys.IconSlot, true);
             var symbolRect = NewRect("Symbol", frame);
             Stretch(symbolRect);
-            var symbol = AddText(symbolRect, "○", 36, UiColors.Cream, TextAlignmentOptions.Midline, true);
-            var result = Label(root, "Result", 194f, 0f, 104f, LogRowHeight, "", 28, UiColors.Cream, TextAlignmentOptions.MidlineLeft, true);
+            var symbol = AddText(symbolRect, "○", UiType.SectionTitle, UiColors.Cream, TextAlignmentOptions.Midline, true);
+            var result = Label(root, "Result", 194f, 0f, 104f, LogRowHeight, "", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
 
             // 2x2 보급률 미니 게이지(무기·방어구 / 포션·식량)
             var grid = NewRect("Grid", root);
@@ -234,7 +234,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var damageRect = NewRect("Damage", root);
             TR(damageRect, 0f, 0f, 160f, LogRowHeight);
-            var damage = AddText(damageRect, "+0%", 32, UiColors.ProfitOnDark, TextAlignmentOptions.MidlineRight, true);
+            var damage = AddText(damageRect, "+0%", UiType.Number, UiColors.ProfitOnDark, TextAlignmentOptions.MidlineRight, true);
 
             Refs(view, ("group", group), ("dayLabel", day), ("symbol", symbol),
                 ("resultText", result), ("gridGroup", grid.gameObject), ("damageText", damage));

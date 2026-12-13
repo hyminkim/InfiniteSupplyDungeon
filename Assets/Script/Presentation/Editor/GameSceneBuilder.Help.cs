@@ -27,7 +27,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             rect.gameObject.AddComponent<CanvasGroup>();
             var labelRect = NewRect("Label", rect);
             Stretch(labelRect);
-            AddText(labelRect, "?", 44, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(labelRect, "?", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             var help = rect.gameObject.AddComponent<HelpButton>();
             if (fixedTopic.HasValue)
@@ -50,7 +50,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", modal);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.6f);
+            dimImage.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             dimImage.raycastTarget = true; // 뒤쪽 UI를 막는다
 
             var frame = NewRect("Frame", modal);
@@ -67,13 +67,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 96f, 8f, 96f, 8f);
-            var titleText = AddText(titleRect, "도움말", 44, UiColors.Bright, TextAlignmentOptions.Midline, true);
-            titleText.enableAutoSizing = true;
-            titleText.fontSizeMax = 44f;
-            titleText.fontSizeMin = 26f;
+            var titleText = AddText(titleRect, "도움말", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(titleText, UiType.PopupTitle);
 
             var content = BuildScroll(frame, "BodyScroll", 56f, 190f, 56f, 110f, out var scroll);
-            var bodyText = AddText(content, "", 32, UiColors.Cream, TextAlignmentOptions.TopLeft, false);
+            var bodyText = AddText(content, "", UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.TopLeft, false);
             bodyText.textWrappingMode = TextWrappingModes.Normal;
             bodyText.richText = true;
             bodyText.lineSpacing = 8f;
@@ -91,7 +89,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             confirmButton.targetGraphic = confirmImage;
             var confirmLabelRect = NewRect("Label", confirmRect);
             Stretch(confirmLabelRect, 30f, 8f, 30f, 8f);
-            AddText(confirmLabelRect, "확인", 40, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(confirmLabelRect, "확인", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             Refs(popup,
                 ("modal", modal.gameObject), ("frame", frame), ("titleText", titleText), ("bodyText", bodyText),

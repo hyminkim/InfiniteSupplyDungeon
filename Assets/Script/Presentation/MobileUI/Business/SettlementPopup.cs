@@ -228,15 +228,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 soldRows++;
                 pool1.Next().ShowData(SkinKeys.Icon(sale.Product), NameOf(sale.Product), sale.Quantity + "개", SignedGold(sale.Revenue), UiColors.ProfitOnDark);
             }
-            if (soldRows == 0) pool1.Next().ShowInfo("오늘 판매한 물건이 없어요.", UiColors.Muted);
+            if (soldRows == 0) pool1.Next().ShowInfo("오늘 판매한 물건이 없어요.", UiType.BodyColor.dark, UiType.Body);
             pool1.Next().ShowSpacer(16f);
 
             // 지출(0인 줄은 숨긴다)
-            pool1.Next().ShowHeader(SkinKeys.IconGold, "지출", SignedGold(-report.Expenses), report.Expenses > 0 ? UiColors.Warning : UiColors.Cream);
+            pool1.Next().ShowHeader(SkinKeys.IconGold, "지출", SignedGold(-report.Expenses), report.Expenses > 0 ? UiColors.LossOnDark : UiColors.Cream);
             foreach (var purchase in report.Purchases)
             {
                 if (purchase.Quantity <= 0 && purchase.Cost <= 0) continue;
-                pool1.Next().ShowData(SkinKeys.Icon(purchase.Item), NameOf(purchase.Item), purchase.Quantity + "개", SignedGold(-purchase.Cost), UiColors.Warning);
+                pool1.Next().ShowData(SkinKeys.Icon(purchase.Item), NameOf(purchase.Item), purchase.Quantity + "개", SignedGold(-purchase.Cost), UiColors.LossOnDark);
             }
             ExpenseLine(pool1, "유지비", report.UpkeepPaid);
             if (report.UpkeepUnpaid > 0) pool1.Next().ShowInfo("미납 " + UiText.GoldSpaced(report.UpkeepUnpaid), UiColors.Warning);
@@ -279,7 +279,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         static void ExpenseLine(Pool pool, string name, long amount)
         {
             if (amount <= 0) return;
-            pool.Next().ShowData(SkinKeys.IconGold, name, "", SignedGold(-amount), UiColors.Warning);
+            pool.Next().ShowData(SkinKeys.IconGold, name, "", SignedGold(-amount), UiColors.LossOnDark);
         }
 
         // ── 2쪽: 공방 가공 결과 ──────────────────────────────────
@@ -294,9 +294,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 pool2.Next().ShowData(SkinKeys.Icon(row.Product), NameOf(row.Product) + " +" + row.Quantity,
                     NameOf(row.Material) + " " + row.MaterialQuantity, UiText.GoldSpaced(row.UnitCost), UiColors.Cream);
             }
-            if (report.CraftedDetails.Count == 0) pool2.Next().ShowInfo("오늘 가공한 물건이 없습니다.", UiColors.Muted);
+            if (report.CraftedDetails.Count == 0) pool2.Next().ShowInfo("오늘 가공한 물건이 없습니다.", UiType.BodyColor.dark, UiType.Body);
             pool2.Next().ShowSpacer(12f);
-            pool2.Next().ShowInfo("가공한 물건은 내일부터 팔 수 있어요.", UiColors.Muted);
+            pool2.Next().ShowInfo("가공한 물건은 내일부터 팔 수 있어요.", UiType.LabelColor.dark);
             pool2.End();
         }
 
@@ -308,12 +308,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (report.FuturesOpened.Count > 0)
             {
                 long sum = report.FuturesOpenedMoney;
-                pool2.Next().ShowHeader(SkinKeys.IconGold, "체결 계약", SignedGold(sum), sum < 0 ? UiColors.Warning : UiColors.Cream);
+                pool2.Next().ShowHeader(SkinKeys.IconGold, "체결 계약", SignedGold(sum), sum < 0 ? UiColors.LossOnDark : UiColors.Cream);
                 pool2.Next().ShowColumns("품목", "만기", "증거금");
                 foreach (var c in report.FuturesOpened)
                 {
-                    pool2.Next().ShowData(SkinKeys.Icon(c.Item), NameOf(c.Item) + " " + TypeName(c.Type), c.MaturityDay + "일 차", SignedGold(-c.Margin), UiColors.Warning);
-                    if (c.Fee > 0) pool2.Next().ShowData(null, "   수수료", "", SignedGold(-c.Fee), UiColors.Warning);
+                    pool2.Next().ShowData(SkinKeys.Icon(c.Item), NameOf(c.Item) + " " + TypeName(c.Type), c.MaturityDay + "일 차", SignedGold(-c.Margin), UiColors.LossOnDark);
+                    if (c.Fee > 0) pool2.Next().ShowData(null, "   수수료", "", SignedGold(-c.Fee), UiColors.LossOnDark);
                 }
             }
             if (report.FuturesOpened.Count > 0 && report.FuturesExpired.Count > 0) pool2.Next().ShowSpacer(16f);
@@ -337,11 +337,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 default: outcome = "취소"; break;
             }
             pool2.Next().ShowData(SkinKeys.Icon(e.Item), NameOf(e.Item) + " " + TypeName(e.Type), outcome, "", UiColors.Cream);
-            if (e.GoldPaid > 0) pool2.Next().ShowData(null, "   잔금", "", SignedGold(-e.GoldPaid), UiColors.Warning);
+            if (e.GoldPaid > 0) pool2.Next().ShowData(null, "   잔금", "", SignedGold(-e.GoldPaid), UiColors.LossOnDark);
             if (e.GoldReceived > 0) pool2.Next().ShowData(null, "   대금", "", SignedGold(e.GoldReceived), UiColors.ProfitOnDark);
             if (e.MarginReturned > 0) pool2.Next().ShowData(null, "   반환 증거금", "", SignedGold(e.MarginReturned), UiColors.ProfitOnDark);
             if (e.Outcome == FuturesOutcome.Extended)
-                pool2.Next().ShowInfo("   만기 연장, 내일 다시 확인", UiColors.Muted);
+                pool2.Next().ShowInfo("   만기 연장, 내일 다시 확인", UiType.LabelColor.dark);
             else if (e.Outcome == FuturesOutcome.CancelledNoCash)
                 pool2.Next().ShowInfo("   잔금 부족", UiColors.Warning);
             else if (e.Outcome == FuturesOutcome.CancelledShortStock)
@@ -354,14 +354,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         static string TypeName(FuturesType type) => type == FuturesType.Leverage ? "선매입" : "선매도";
 
-        static Color ProfitColor(long value) => value < 0 ? UiColors.Warning : value > 0 ? UiColors.ProfitOnDark : UiColors.Cream;
+        static Color ProfitColor(long value) => value < 0 ? UiColors.LossOnDark : value > 0 ? UiColors.ProfitOnDark : UiColors.Cream;
 
         /// <summary>"+2,000 G" / "−2,000 G" / "0 G".</summary>
-        static string SignedGold(long value)
-        {
-            if (value == 0) return UiText.GoldSpaced(0);
-            return (value > 0 ? "+" : "−") + UiText.GoldSpaced(Math.Abs(value));
-        }
+        static string SignedGold(long value) => UiText.SignedGold(value);
 
         string NameOf(ItemId id) => items != null ? items.DisplayNameOf(id) : id.ToString();
 

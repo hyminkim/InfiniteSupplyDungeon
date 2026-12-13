@@ -101,7 +101,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (delta > 0) return ("▲" + delta, UiColors.PriceUp);
             if (delta < 0) return ("▼" + (-delta), UiColors.PriceDown);
-            return ("-", UiColors.Muted);
+            return ("-", UiType.LabelColor.dark);
         }
     }
 }

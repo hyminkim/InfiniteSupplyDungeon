@@ -45,7 +45,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 AddSoundHook(rect.gameObject, UiSoundKind.Switch);
                 var labelRect = NewRect("Label", rect);
                 Stretch(labelRect, 8f, 4f, 8f, 4f);
-                var text = AddText(labelRect, labels[i], 26, UiColors.Cream, TextAlignmentOptions.Midline, true);
+                var text = AddText(labelRect, labels[i], UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
                 buttons[i] = button;
                 images[i] = rect.GetComponent<SkinImage>();
                 texts[i] = text;
@@ -63,7 +63,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var manaIconRect = NewRect("Icon", manaRow);
             TL(manaIconRect, 40f, (ManaRowHeight - 76f) * 0.5f, 76f, 76f);
             AddImage(manaIconRect, SkinKeys.Icon(ItemId.ManaStone), false).preserveAspect = true;
-            var manaText = Label(manaRow, "Text", 136f, 12f, 520f, ManaRowHeight - 24f, "보유 마석 0개", 60, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
+            var manaText = Label(manaRow, "Text", 136f, 12f, 470f, ManaRowHeight - 24f, "보유 마석 0개", UiType.BigNumber, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
             manaText.richText = true;
 
             // UX-012: 마석을 어디서 사는지 — 거래 탭으로 가는 작은 버튼(보유 마석 줄 오른쪽)
@@ -71,15 +71,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             buyRect.anchorMin = buyRect.anchorMax = new Vector2(1f, 0.5f);
             buyRect.pivot = new Vector2(1f, 0.5f);
             buyRect.anchoredPosition = new Vector2(-32f, 0f);
-            buyRect.sizeDelta = new Vector2(250f, 76f);
+            buyRect.sizeDelta = new Vector2(340f, 88f); // Button 계층(40) 글자가 들어가는 폭
             var buyImage = AddImage(buyRect, SkinKeys.BtnGreen, true);
             buyImage.raycastTarget = true;
             var buyButton = buyRect.gameObject.AddComponent<Button>();
             buyButton.targetGraphic = buyImage;
             AddSoundHook(buyRect.gameObject, UiSoundKind.Switch);
             var buyLabelRect = NewRect("Label", buyRect);
-            Stretch(buyLabelRect, 10f, 6f, 10f, 6f);
-            AddText(buyLabelRect, "매입하러 가기", 28, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            Stretch(buyLabelRect, 8f, 6f, 8f, 6f);
+            AddText(buyLabelRect, "매입하러 가기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             // 카드 스크롤
             var content = BuildScroll(tab, "Scroll", 0f, 0f, 0f, manaTop + ManaRowHeight + 10f, out _);
@@ -120,25 +120,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(iconRect, SkinKeys.IconRndWarehouse, false).preserveAspect = true;
 
             // 글 크기 위계: 이름(36) > 비용 숫자(32) > 설명(22~24, 흐린 색). 이름·설명은 칸 안에서 자동 축소한다.
-            var title = Label(root, "Title", 186f, 20f, 510f, 48f, "", 36, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-            title.enableAutoSizing = true;
-            title.fontSizeMin = 24f;
-            title.fontSizeMax = 36f;
+            var title = Label(root, "Title", 186f, 20f, 510f, 48f, "", UiType.SectionTitle, UiType.SectionTitleColor.light, TextAlignmentOptions.MidlineLeft, true);
+            AutoSize(title, UiType.SectionTitle);
             title.overflowMode = TextOverflowModes.Ellipsis;
 
             var descRect = NewRect("Description", root);
             TL(descRect, 186f, 72f, 510f, 70f);
-            var description = AddText(descRect, "", 22, InkSoft, TextAlignmentOptions.TopLeft, false);
+            var description = AddText(descRect, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.TopLeft, false);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Ellipsis;
-            description.enableAutoSizing = true;
-            description.fontSizeMin = 16f;
-            description.fontSizeMax = 22f;
+            AutoSize(description, UiType.Minor, 20);
 
-            var note = Label(root, "Note", 186f, 144f, 510f, 26f, "", 20, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            note.enableAutoSizing = true;
-            note.fontSizeMin = 15f;
-            note.fontSizeMax = 20f;
+            var note = Label(root, "Note", 186f, 144f, 510f, 26f, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.MidlineLeft, false);
             note.overflowMode = TextOverflowModes.Ellipsis;
 
             // 오른쪽: 비용 줄(위) + [연구] 버튼(아래), 둘 다 칸 높이(20..170) 안
@@ -147,10 +140,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var costIconRect = NewRect("Icon", costGroup);
             TL(costIconRect, 0f, 4f, 48f, 48f);
             AddImage(costIconRect, SkinKeys.Icon(ItemId.ManaStone), false).preserveAspect = true;
-            var costText = Label(costGroup, "Text", 56f, 4f, 194f, 48f, "", 32, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-            costText.enableAutoSizing = true;
-            costText.fontSizeMin = 22f;
-            costText.fontSizeMax = 32f;
+            var costText = Label(costGroup, "Text", 56f, 4f, 194f, 48f, "", UiType.Number, UiType.NumberColor.light, TextAlignmentOptions.MidlineLeft, true);
+            AutoSize(costText, UiType.Number);
 
             var buttonRect = NewRect("Button", root);
             TR(buttonRect, 18f, 86f, 250f, 84f);
@@ -163,7 +154,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             button.colors = colors;
             var buttonLabelRect = NewRect("Label", buttonRect);
             Stretch(buttonLabelRect, 16f, 8f, 16f, 8f);
-            var buttonLabel = AddText(buttonLabelRect, "연구", 36, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var buttonLabel = AddText(buttonLabelRect, "연구", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             Refs(card,
                 ("icon", iconRect.GetComponent<SkinImage>()), ("title", title), ("description", description), ("note", note),

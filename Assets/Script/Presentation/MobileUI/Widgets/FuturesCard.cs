@@ -116,7 +116,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (tile != null) tile.SetKey(tileKey);
             if (title != null) title.text = FuturesText.Name(itemName, data.Type);
-            if (priceText != null) priceText.text = "계약가 " + UiText.Gold(data.ContractPrice);
+            if (priceText != null) priceText.text = "계약가 " + UiText.GoldSpaced(data.ContractPrice);
 
             suppress = true;
             // 배율: 최솟값 == 최댓값이면 고를 것이 없으므로 모두 끈다.
@@ -171,11 +171,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     if (termLabels != null && i < termLabels.Length && termLabels[i] != null) termLabels[i].text = term + "일";
                     if (termImages != null && i < termImages.Length && termImages[i] != null) termImages[i].color = selected ? TermSelected : TermNormal;
                     if (termLabels != null && i < termLabels.Length && termLabels[i] != null)
-                        termLabels[i].color = selected ? UiColors.Bright : UiColors.Muted;
+                        termLabels[i].color = selected ? UiColors.Bright : UiType.LabelColor.dark;
                 }
 
-            if (marginValue != null) marginValue.text = UiText.Gold(data.Margin);
-            if (amountValue != null) amountValue.text = UiText.Gold(data.ContractAmount);
+            if (marginValue != null) marginValue.text = UiText.GoldSpaced(data.Margin);
+            if (amountValue != null) amountValue.text = UiText.GoldSpaced(data.ContractAmount);
             if (contractButton != null) contractButton.interactable = data.CanConfirm;
         }
     }

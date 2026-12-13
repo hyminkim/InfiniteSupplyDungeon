@@ -38,6 +38,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text ctaLabel;
         [SerializeField] CanvasGroup ctaGroup;
 
+        bool captionRowCached;
+        float captionRowMin, captionRowMax;
+
         public Button CtaButton => ctaButton;
         public RectTransform CtaRect => ctaButton != null ? (RectTransform)ctaButton.transform : null;
         public RectTransform LeftRect => leftArea != null ? leftArea : (leftCaption != null ? (RectTransform)leftCaption.transform.parent : null);
@@ -84,8 +87,27 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (extraGroup != null) extraGroup.SetActive(true);
             if (extraCaption != null)
             {
+                // 값 없이 캡션만 쓰면 아래 줄(값 줄)로 내려 앉는다: 윗줄은 가운데 블록의 캡션이 차지해 글자가 겹치기 때문이다.
+                var captionRect = extraCaption.rectTransform;
+                if (!captionRowCached)
+                {
+                    captionRowCached = true;
+                    captionRowMin = captionRect.offsetMin.y;
+                    captionRowMax = captionRect.offsetMax.y;
+                }
+                if (string.IsNullOrEmpty(value) && extraValue != null)
+                {
+                    var valueRect = extraValue.rectTransform;
+                    captionRect.offsetMin = new Vector2(captionRect.offsetMin.x, valueRect.offsetMin.y);
+                    captionRect.offsetMax = new Vector2(captionRect.offsetMax.x, valueRect.offsetMax.y);
+                }
+                else
+                {
+                    captionRect.offsetMin = new Vector2(captionRect.offsetMin.x, captionRowMin);
+                    captionRect.offsetMax = new Vector2(captionRect.offsetMax.x, captionRowMax);
+                }
                 extraCaption.text = caption;
-                extraCaption.color = string.IsNullOrEmpty(value) ? valueColor : UiColors.Cream; // 캡션만 쓸 때는 그 글자가 강조색을 받는다
+                extraCaption.color = string.IsNullOrEmpty(value) ? valueColor : UiType.LabelColor.dark; // 캡션만 쓸 때는 그 글자가 강조색을 받는다
             }
             if (extraValue != null)
             {

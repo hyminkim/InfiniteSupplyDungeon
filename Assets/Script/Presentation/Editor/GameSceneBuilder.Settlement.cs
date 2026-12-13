@@ -49,7 +49,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             rect.pivot = pivot;
             rect.anchoredPosition = new Vector2(x, 0f);
             rect.sizeDelta = new Vector2(width, 0f);
-            var text = AddText(rect, "", 32, UiColors.Cream, align, false);
+            var text = AddText(rect, "", UiType.Number, UiType.NumberColor.dark, align, false);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             return text;
@@ -80,7 +80,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", root);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.8f);
+            dimImage.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             dimImage.raycastTarget = true;
 
             var frame = NewRect("Frame", root);
@@ -97,10 +97,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 100f, 16f, 100f, 16f);
-            var settleTitle = AddText(titleRect, "영업 결산", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
-            settleTitle.enableAutoSizing = true;
-            settleTitle.fontSizeMax = 48f;
-            settleTitle.fontSizeMin = 28f;
+            var settleTitle = AddText(titleRect, "영업 결산", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(settleTitle, UiType.PopupTitle);
 
             // [?]: 제목판 오른쪽 위 모서리.
             AddHelpButton(frame, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -40f), HelpTopic.Settlement);
@@ -113,7 +111,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(pill, SkinKeys.BtnBlank, true);
             var pillLabel = NewRect("Label", pill);
             Stretch(pillLabel);
-            var dayText = AddText(pillLabel, "DAY 1", 28, UiColors.Cream, TextAlignmentOptions.Midline, true);
+            var dayText = AddText(pillLabel, "DAY 1", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
 
             // 쪽 점 3개(쪽이 2개뿐이면 코드가 마지막 점을 끈다).
             var dotsRect = NewRect("Dots", frame);
@@ -144,7 +142,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // ── 1쪽: 스크롤(매출·지출·평가 손익) + 아래 고정 박스(순이익·소지금) ──
             var page1Root = NewRect("Page1", pages);
             Stretch(page1Root);
-            var content1 = BuildScroll(page1Root, "Scroll", 0f, SettlementProfitHeight + 16f, 0f, 0f, out var scroll1);
+            var content1 = BuildScroll(page1Root, "Scroll", 0f, SettlementProfitHeight + 16f, 0f, 0f, out var scroll1, indicator: false);
             BuildSettlementStack(content1);
             AddScrollIndicator(page1Root, scroll1, new Vector2(0f, SettlementProfitHeight + 16f), new Vector2(0f, 0f), DarkFrameFade);
 
@@ -158,19 +156,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 선물 거래 줄(0이 아닐 때만): 1쪽만 봐도 매출 − 지출 ± 선물 = 순이익이 맞아떨어지게. 숨기면 아래 두 줄을 가운데로 올린다.
             var futuresRow = NewRect("FuturesRow", profit);
             Stretch(futuresRow);
-            Label(futuresRow, "FuturesCaption", 56f, 46f, 300f, 52f, "선물 거래", 28, UiColors.Gold, TextAlignmentOptions.MidlineLeft, false);
-            var futuresValue = Label(futuresRow, "FuturesValue", 300f, 46f, 508f, 52f, "0 G", 32, UiColors.Cream, TextAlignmentOptions.MidlineRight, false);
+            Label(futuresRow, "FuturesCaption", 56f, 46f, 300f, 52f, "선물 거래", UiType.Label, UiColors.Gold, TextAlignmentOptions.MidlineLeft, false);
+            var futuresValue = Label(futuresRow, "FuturesValue", 300f, 46f, 508f, 52f, "0 G", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineRight, false);
             var profitRows = NewRect("Rows", profit);
             Stretch(profitRows);
-            Label(profitRows, "ProfitCaption", 56f, 102f, 300f, 76f, "순이익", 32, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
-            var profitValue = Label(profitRows, "ProfitValue", 300f, 102f, 508f, 76f, "0 G", 48, UiColors.Cream, TextAlignmentOptions.MidlineRight, true);
-            Label(profitRows, "GoldCaption", 56f, 184f, 300f, 76f, "소지금", 32, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
-            var goldValue = Label(profitRows, "GoldValue", 300f, 184f, 508f, 76f, "0 G", 48, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+            Label(profitRows, "ProfitCaption", 56f, 102f, 300f, 76f, "순이익", UiType.Body, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
+            var profitValue = Label(profitRows, "ProfitValue", 300f, 102f, 508f, 76f, "0 G", UiType.BigNumber, UiType.BigNumberColor.dark, TextAlignmentOptions.MidlineRight, true);
+            AutoSize(profitValue, UiType.BigNumber);
+            Label(profitRows, "GoldCaption", 56f, 184f, 300f, 76f, "소지금", UiType.Body, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
+            var goldValue = Label(profitRows, "GoldValue", 300f, 184f, 508f, 76f, "0 G", UiType.BigNumber, UiType.BigNumberColor.dark, TextAlignmentOptions.MidlineRight, true);
 
             // ── 2·3쪽: 스크롤 하나를 같이 쓴다 ──
             var page2Root = NewRect("Page2", pages);
             Stretch(page2Root);
-            var content2 = BuildScroll(page2Root, "Scroll", 0f, 0f, 0f, 0f, out var scroll2);
+            var content2 = BuildScroll(page2Root, "Scroll", 0f, 0f, 0f, 0f, out var scroll2, indicator: false);
             BuildSettlementStack(content2);
             AddScrollIndicator(page2Root, scroll2, new Vector2(0f, 0f), new Vector2(0f, 0f), DarkFrameFade);
             page2Root.gameObject.SetActive(false);
@@ -180,7 +179,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Anchor(errorRect, 0f, 0f, 1f, 0f);
             errorRect.offsetMin = new Vector2(48f, 150f);
             errorRect.offsetMax = new Vector2(-48f, 192f);
-            var errorText = AddText(errorRect, "", 28, UiColors.Warning, TextAlignmentOptions.Midline, false);
+            var errorText = AddText(errorRect, "", UiType.Label, UiColors.Warning, TextAlignmentOptions.Midline, false);
 
             var bar = NewRect("Buttons", frame);
             Anchor(bar, 0f, 0f, 1f, 0f);
@@ -195,10 +194,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             hlg.childForceExpandHeight = false;
 
             // 모든 버튼이 같은 초록 틀(ui_btn_green)이다.
-            var prev = BuildLayoutButton(bar, "PrevButton", SkinKeys.BtnGreen, "◀ 이전", 40, 250f, 110f, out _);
-            var cleanup = BuildLayoutButton(bar, "CleanupButton", SkinKeys.BtnGreen, "정리하기", 40, 270f, 110f, out _);
-            var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.BtnGreen, "확인 ▶", 40, 300f, 110f, out var confirmGroup);
-            var next = BuildLayoutButton(bar, "NextButton", SkinKeys.BtnGreen, "다음 ▶", 40, 400f, 110f, out _);
+            var prev = BuildLayoutButton(bar, "PrevButton", SkinKeys.BtnGreen, "◀ 이전", UiType.Button, 250f, 110f, out _);
+            var cleanup = BuildLayoutButton(bar, "CleanupButton", SkinKeys.BtnGreen, "정리하기", UiType.Button, 270f, 110f, out _);
+            var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.BtnGreen, "확인 ▶", UiType.Button, 300f, 110f, out var confirmGroup);
+            var next = BuildLayoutButton(bar, "NextButton", SkinKeys.BtnGreen, "다음 ▶", UiType.Button, 400f, 110f, out _);
 
             Refs(popup,
                 ("frame", frame), ("dayText", dayText), ("rowPrefab", rowPrefab),

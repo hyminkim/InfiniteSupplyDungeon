@@ -46,7 +46,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         static TextMeshProUGUI NewsSectionHeader(RectTransform parent, string name, string title)
         {
-            var text = NewsText(parent, name, 36, UiColors.Gold, true);
+            var text = NewsText(parent, name, UiType.SectionTitle, UiType.SectionTitleColor.dark, true);
             text.text = title;
             text.rectTransform.gameObject.AddComponent<LayoutElement>().minHeight = 52f;
             return text;
@@ -63,7 +63,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", modal);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.7f);
+            dimImage.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             dimImage.raycastTarget = true; // 뒤쪽 UI를 막는다
 
             var frame = NewRect("Frame", modal);
@@ -80,10 +80,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 100f, 16f, 100f, 16f);
-            var title = AddText(titleRect, MorningNotice.NewsTitle, 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
-            title.enableAutoSizing = true;
-            title.fontSizeMax = 48f;
-            title.fontSizeMin = 28f;
+            var title = AddText(titleRect, MorningNotice.NewsTitle, UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(title, UiType.PopupTitle);
 
             var pill = NewRect("DayPill", frame);
             pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 1f);
@@ -93,34 +91,34 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(pill, SkinKeys.BtnBlank, true);
             var pillLabel = NewRect("Label", pill);
             Stretch(pillLabel);
-            var dayText = AddText(pillLabel, "DAY 1", 28, UiColors.Cream, TextAlignmentOptions.Midline, true);
+            var dayText = AddText(pillLabel, "DAY 1", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
 
             // 본문: 스크롤 + 넘침 표시
             var host = NewRect("Body", frame);
             Stretch(host, 52f, 190f, 52f, 190f);
-            var content = BuildScroll(host, "Scroll", 0f, 0f, 0f, 0f, out var scroll);
+            var content = BuildScroll(host, "Scroll", 0f, 0f, 0f, 0f, out var scroll, indicator: false);
             NewsStack(content, 26f);
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             AddScrollIndicator(host, scroll, new Vector2(0f, 0f), new Vector2(0f, 0f), DarkFrameFade);
 
             // 경고(해당할 때만)
             var warnings = NewsGroup(content, "Warnings");
-            var deadlineLine = NewsText(warnings, "DeadlineLine", 32, UiColors.Warning, true);
-            var clearedLine = NewsText(warnings, "ClearedLine", 32, UiColors.Gold, true);
+            var deadlineLine = NewsText(warnings, "DeadlineLine", UiType.Body, UiColors.Warning, true);
+            var clearedLine = NewsText(warnings, "ClearedLine", UiType.Body, UiColors.Gold, true);
 
             // 어젯밤 결과
             var night = NewsGroup(content, "Night");
             NewsSectionHeader(night, "Header", MorningNotice.NightHeader);
-            var nightLine = NewsText(night, "NightLine", 32, UiColors.Bright, false);
-            var raidLine = NewsText(night, "RaidLine", 32, UiColors.Cream, false);
-            var damagedLine = NewsText(night, "DamagedLine", 32, UiColors.Warning, true);
+            var nightLine = NewsText(night, "NightLine", UiType.Body, UiType.BodyColor.dark, false);
+            var raidLine = NewsText(night, "RaidLine", UiType.Body, UiType.BodyColor.dark, false);
+            var damagedLine = NewsText(night, "DamagedLine", UiType.Body, UiColors.Warning, true);
 
             // 오늘의 소문
             var rumour = NewsGroup(content, "Rumours");
             NewsSectionHeader(rumour, "Header", MorningNotice.RumourHeader);
-            var caption = NewsText(rumour, "Caption", 28, UiColors.Muted, false);
+            var caption = NewsText(rumour, "Caption", UiType.Label, UiType.LabelColor.dark, false);
             caption.text = MorningNotice.RumourCaption;
-            var rumourText = NewsText(rumour, "RumourText", 32, UiColors.Cream, false);
+            var rumourText = NewsText(rumour, "RumourText", UiType.Body, UiType.BodyColor.dark, false);
             rumourText.paragraphSpacing = 14f;
 
             // 오늘의 시세 표(정보 탭 시세 표의 축소판)
@@ -150,10 +148,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 AddImage(tag, material ? SkinKeys.SectionHeaderGreen : SkinKeys.SectionHeaderBlue, true);
                 var tagLabel = NewRect("Label", tag);
                 Stretch(tagLabel, 26f, 4f, 18f, 4f);
-                AddText(tagLabel, material ? "원재료" : "가공품", 28, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
-                Label(header, "TodayHeader", colToday, 0f, 190f, NewsHeaderHeight, "오늘", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
-                Label(header, "ChangeHeader", colChange, 0f, 150f, NewsHeaderHeight, "변동", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
-                Label(header, "PrevHeader", colPrev, 0f, 182f, NewsHeaderHeight, "D-1", 24, UiColors.Cream, TextAlignmentOptions.Midline, false);
+                AddText(tagLabel, material ? "원재료" : "가공품", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
+                Label(header, "TodayHeader", colToday, 0f, 190f, NewsHeaderHeight, "오늘", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
+                Label(header, "ChangeHeader", colChange, 0f, 150f, NewsHeaderHeight, "변동", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
+                Label(header, "PrevHeader", colPrev, 0f, 182f, NewsHeaderHeight, "D-1", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
                 y += NewsHeaderHeight;
 
                 int count = material ? materialCount : productCount;
@@ -166,16 +164,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                     var iconRect = NewRect("Icon", rowRect);
                     TL(iconRect, 4f, 5f, 44f, 44f);
                     AddImage(iconRect, SkinKeys.Icon(ItemId.IronOre), false).preserveAspect = true;
-                    var name = Label(rowRect, "Name", 58f, 0f, 190f, NewsRowHeight, "", 28, UiColors.Bright, TextAlignmentOptions.MidlineLeft, false);
-                    name.enableAutoSizing = true;
-                    name.fontSizeMax = 28f;
-                    name.fontSizeMin = 22f;
+                    var name = Label(rowRect, "Name", 58f, 0f, 190f, NewsRowHeight, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineLeft, false);
                     var markRect = NewRect("EventMark", rowRect);
                     TL(markRect, colToday - 4f, 13f, 28f, 28f);
                     AddImage(markRect, SkinKeys.BannerDiamond, false).preserveAspect = true;
-                    var today = Label(rowRect, "Today", colToday + 24f, 0f, 166f, NewsRowHeight, "", 28, UiColors.Gold, TextAlignmentOptions.MidlineRight, true);
-                    var change = Label(rowRect, "Change", colChange, 0f, 150f, NewsRowHeight, "", 28, UiColors.PriceUp, TextAlignmentOptions.Midline, true);
-                    var prev = Label(rowRect, "Prev", colPrev, 0f, 182f, NewsRowHeight, "", 28, UiColors.Cream, TextAlignmentOptions.Midline, false);
+                    var today = Label(rowRect, "Today", colToday + 24f, 0f, 166f, NewsRowHeight, "", UiType.Number, UiColors.Gold, TextAlignmentOptions.MidlineRight, true);
+                    var change = Label(rowRect, "Change", colChange, 0f, 150f, NewsRowHeight, "", UiType.Number, UiColors.PriceUp, TextAlignmentOptions.Midline, true);
+                    var prev = Label(rowRect, "Prev", colPrev, 0f, 182f, NewsRowHeight, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.Midline, false);
                     rowViews[rowIndex] = new MorningNewsPopup.Row();
                     rowIcons[rowIndex] = iconRect.GetComponent<SkinImage>();
                     // 참조는 아래에서 SerializedObject로 배선한다.
@@ -192,7 +187,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var legendMark = NewRect("Mark", legend);
             TL(legendMark, 8f, 6f, 28f, 28f);
             AddImage(legendMark, SkinKeys.BannerDiamond, false).preserveAspect = true;
-            Label(legend, "Text", 46f, 0f, 500f, 40f, MorningNotice.EventLegend, 28, UiColors.Muted, TextAlignmentOptions.MidlineLeft, false);
+            Label(legend, "Text", 46f, 0f, 500f, 40f, MorningNotice.EventLegend, UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, false);
 
             // 버튼 줄
             var bar = NewRect("Buttons", frame);
@@ -206,9 +201,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
-            var repair = BuildLayoutButton(bar, "RepairButton", SkinKeys.BtnOrange, "수리하기", 40, 270f, 110f, out _);
-            var detail = BuildLayoutButton(bar, "DetailButton", SkinKeys.BtnGray, "자세히", 40, 270f, 110f, out _);
-            var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.CtaGreen, "확인", 40, 330f, 110f, out _);
+            var repair = BuildLayoutButton(bar, "RepairButton", SkinKeys.BtnOrange, "수리하기", UiType.Button, 270f, 110f, out _);
+            var detail = BuildLayoutButton(bar, "DetailButton", SkinKeys.BtnGray, "자세히", UiType.Button, 270f, 110f, out _);
+            var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.CtaGreen, "확인", UiType.Button, 330f, 110f, out _);
 
             Refs(popup,
                 ("modal", modal.gameObject), ("frame", frame), ("dayText", dayText), ("scroll", scroll),

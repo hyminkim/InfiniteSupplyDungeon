@@ -74,7 +74,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.BtnBlank, true);
             var plateLabel = NewRect("Label", plate);
             Stretch(plateLabel, 16f, 4f, 16f, 4f);
-            var nameText = AddText(plateLabel, TutorialText.MerchantName, 32, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var nameText = AddText(plateLabel, TutorialText.MerchantName, UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Midline, true);
 
             var portraitRect = NewRect("Portrait", dialogue);
             TL(portraitRect, 36f, 120f, 210f, 220f);
@@ -87,12 +87,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var body = NewRect("Body", dialogue);
             Stretch(body, 48f, 112f, 48f, 124f);
-            var bodyText = AddText(body, "", 36, UiColors.Cream, TextAlignmentOptions.TopLeft, false);
+            var bodyText = AddText(body, "", UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.TopLeft, false);
             bodyText.textWrappingMode = TextWrappingModes.Normal;
             bodyText.lineSpacing = 6f;
-            bodyText.enableAutoSizing = true;
-            bodyText.fontSizeMin = 26f;
-            bodyText.fontSizeMax = 36f;
+            AutoSize(bodyText, UiType.Body);
 
             var nextRect = NewRect("NextButton", dialogue);
             nextRect.anchorMin = nextRect.anchorMax = new Vector2(1f, 0f);
@@ -105,7 +103,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             nextButton.targetGraphic = nextImage;
             var nextLabelRect = NewRect("Label", nextRect);
             Stretch(nextLabelRect, 16f, 6f, 16f, 6f);
-            var nextLabel = AddText(nextLabelRect, TutorialText.NextLabel, 38, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var nextLabel = AddText(nextLabelRect, TutorialText.NextLabel, UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             // [>> 건너뛰기]: 화면 오른쪽 위에 고정한 글자 버튼(대사창이 어디로 가든 같은 자리). 블록 없이 글자만 보인다.
             var skipRect = NewRect("SkipButton", content);
@@ -120,7 +118,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             skipButton.targetGraphic = skipImage;
             var skipLabelRect = NewRect("Label", skipRect);
             Stretch(skipLabelRect, 8f, 4f, 8f, 4f);
-            var skipLabel = AddText(skipLabelRect, TutorialText.SkipLabel, 34, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+            var skipLabel = AddText(skipLabelRect, TutorialText.SkipLabel, UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, true);
 
             Refs(overlay,
                 ("content", content.gameObject), ("dimRoot", dimRoot), ("dimTemplate", dimImage),

@@ -38,11 +38,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var tileRect = NewRect("Tile", slot);
             Stretch(tileRect, 8f, 8f, 8f, 8f);
             AddImage(tileRect, SkinKeys.Tile(ItemId.IronOre), false).preserveAspect = true;
-            var title = Label(root, "Title", 132f, 10f, 820f, 54f, "", 36, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-            var price = Label(root, "Price", 132f, 62f, 820f, 40f, "", 26, InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var title = Label(root, "Title", 132f, 10f, 820f, 54f, "", UiType.SectionTitle, UiType.SectionTitleColor.light, TextAlignmentOptions.MidlineLeft, true);
+            var price = Label(root, "Price", 132f, 62f, 820f, 40f, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.MidlineLeft, false);
 
             // 배율 줄
-            Label(root, "LeverageCaption", 16f, 114f, 90f, 64f, "배율", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            Label(root, "LeverageCaption", 16f, 114f, 90f, 64f, "배율", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, true);
             var levSlider = BuildSlider(root, 110f, 116f, 430f, 60f);
             var levMinus = BuildRepeatButton(root, "LeverageMinus", SkinKeys.BtnMinus, 556f, 114f, 60f, 64f);
             var levBox = NewRect("LeverageBox", root);
@@ -54,10 +54,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             levInput.characterLimit = 4;
             levInput.text = "2.0";
             var levPlus = BuildRepeatButton(root, "LeveragePlus", SkinKeys.BtnPlus, 756f, 114f, 60f, 64f);
-            Label(root, "LeverageUnit", 824f, 114f, 60f, 64f, "배", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            Label(root, "LeverageUnit", 824f, 114f, 60f, 64f, "배", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, true);
 
             // 수량 줄
-            Label(root, "QuantityCaption", 16f, 188f, 90f, 64f, "수량", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            Label(root, "QuantityCaption", 16f, 188f, 90f, 64f, "수량", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, true);
             var qtySlider = BuildSlider(root, 110f, 190f, 430f, 60f);
             var qtyMinus = BuildRepeatButton(root, "QuantityMinus", SkinKeys.BtnMinus, 556f, 188f, 60f, 64f);
             var qtyBox = NewRect("QuantityBox", root);
@@ -68,7 +68,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var qtyMax = BuildBlankButton(root, "QuantityMax", 824f, 188f, 140f, 64f, "MAX");
 
             // 만기 줄 (2~5일 = FuturesMinTerm..FuturesMaxTerm 기본값 4칸. 카드가 보드의 범위로 숨기거나 보인다)
-            Label(root, "TermCaption", 16f, 262f, 90f, 70f, "만기", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            Label(root, "TermCaption", 16f, 262f, 90f, 70f, "만기", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, true);
             const int termCount = 4;
             var termButtons = new Button[termCount];
             var termLabels = new TMP_Text[termCount];
@@ -82,10 +82,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             }
 
             // 아래 줄: 증거금 / 계약 금액 / [계약]
-            Label(root, "MarginCaption", 16f, 360f, 100f, 40f, "증거금", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var margin = Label(root, "MarginValue", 116f, 356f, 250f, 48f, "", 32, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-            Label(root, "AmountCaption", 380f, 360f, 140f, 40f, "계약 금액", 24, InkSoft, TextAlignmentOptions.MidlineLeft, false);
-            var amount = Label(root, "AmountValue", 520f, 356f, 230f, 48f, "", 32, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            Label(root, "MarginCaption", 16f, 360f, 100f, 40f, "증거금", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, false);
+            var margin = Label(root, "MarginValue", 116f, 356f, 250f, 48f, "", UiType.Number, UiType.NumberColor.light, TextAlignmentOptions.MidlineLeft, true);
+            Label(root, "AmountCaption", 380f, 360f, 140f, 40f, "계약 금액", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, false);
+            var amount = Label(root, "AmountValue", 520f, 356f, 230f, 48f, "", UiType.Number, UiType.NumberColor.light, TextAlignmentOptions.MidlineLeft, true);
 
             var contractRect = NewRect("ContractButton", root);
             TL(contractRect, 770f, 346f, 194f, 72f);
@@ -95,7 +95,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             contractButton.targetGraphic = contractImage;
             var contractLabelRect = NewRect("Label", contractRect);
             Stretch(contractLabelRect, 10f, 6f, 10f, 6f);
-            AddText(contractLabelRect, "계약", 36, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(contractLabelRect, "계약", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             Refs(card,
                 ("tile", tileRect.GetComponent<SkinImage>()), ("title", title), ("priceText", price),
@@ -160,7 +160,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 AddSoundHook(rect.gameObject, UiSoundKind.Switch);
                 var labelRect = NewRect("Label", rect);
                 Stretch(labelRect, 8f, 4f, 8f, 4f);
-                texts[i] = AddText(labelRect, labels[i], 28, UiColors.Cream, TextAlignmentOptions.Midline, true);
+                texts[i] = AddText(labelRect, labels[i], UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
                 buttons[i] = button;
                 images[i] = rect.GetComponent<SkinImage>();
             }
@@ -169,8 +169,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 선물 패널: 품목 칩 2줄(선매입 4 / 선매도 4) + 선택 품목의 카드 1장. 스크롤은 안전장치일 뿐 정상 크기에서는 움직이지 않는다.
             var futures = NewRect("FuturesRoot", tab);
             Stretch(futures);
-            var content = BuildScroll(futures, "Scroll", 0f, 0f, 0f, 0f, out var futuresScroll);
-            futuresScroll.gameObject.AddComponent<FitContentToViewport>();
+            var content = BuildScroll(futures, "Scroll", 0f, 0f, 0f, 0f, out _);
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 6f;
             vlg.padding = new RectOffset(16, 16, 4, 4);
@@ -229,7 +228,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(tag, tagKey, true);
             var tagLabel = NewRect("Label", tag);
             Stretch(tagLabel, 4f, 4f, 4f, 4f);
-            AddText(tagLabel, header, 28, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(tagLabel, header, UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
 
             for (int i = from; i < to; i++)
             {
@@ -250,7 +249,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
                 var labelRect = NewRect("Label", chip);
                 Stretch(labelRect, 66f, 4f, 4f, 4f);
-                var text = AddText(labelRect, "", 26, UiColors.Cream, TextAlignmentOptions.MidlineLeft, true);
+                var text = AddText(labelRect, "", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
 
                 var marker = NewRect("Marker", chip);
                 TR(marker, 8f, 8f, 18f, 18f);
@@ -286,13 +285,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(tileRect, 8f, 8f, 8f, 8f);
             AddImage(tileRect, SkinKeys.Tile(ItemId.IronOre), false).preserveAspect = true;
 
-            var title = Label(root, "Title", 134f, 10f, 560f, 46f, "", 32, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
+            var title = Label(root, "Title", 134f, 10f, 560f, 46f, "", UiType.SectionTitle, UiType.SectionTitleColor.light, TextAlignmentOptions.MidlineLeft, true);
             var status = NewRect("Status", root);
             TR(status, 24f, 10f, 220f, 46f);
-            var statusText = AddText(status, "", 32, UiColors.Ink, TextAlignmentOptions.MidlineRight, true);
-            var priceLine = Label(root, "PriceLine", 134f, 58f, 820f, 36f, "", 26, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
-            var pnlLine = Label(root, "PnlLine", 134f, 94f, 820f, 38f, "", 28, UiColors.Ink, TextAlignmentOptions.MidlineLeft, true);
-            var requirement = Label(root, "RequirementLine", 134f, 134f, 820f, 38f, "", 26, UiColors.Ink, TextAlignmentOptions.MidlineLeft, false);
+            var statusText = AddText(status, "", UiType.Number, UiType.NumberColor.light, TextAlignmentOptions.MidlineRight, true);
+            var priceLine = Label(root, "PriceLine", 134f, 58f, 820f, 36f, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.MidlineLeft, false);
+            var pnlLine = Label(root, "PnlLine", 134f, 94f, 820f, 38f, "", UiType.Label, UiType.LabelColor.light, TextAlignmentOptions.MidlineLeft, true);
+            var requirement = Label(root, "RequirementLine", 134f, 134f, 820f, 38f, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.MidlineLeft, false);
 
             Refs(card, ("tile", tileRect.GetComponent<SkinImage>()), ("background", background), ("title", title), ("status", statusText),
                 ("priceLine", priceLine), ("pnlLine", pnlLine), ("requirementLine", requirement));
@@ -317,7 +316,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var emptyRect = NewRect("Empty", root);
             Stretch(emptyRect, 0f, 300f, 0f, 300f);
-            var empty = AddText(emptyRect, FuturesText.EmptyContracts, 30, UiColors.Cream, TextAlignmentOptions.Midline, false);
+            var empty = AddText(emptyRect, FuturesText.EmptyContracts, UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Midline, false);
 
             SetRef(panel, "scroll", scroll);
             SetRef(panel, "content", content);

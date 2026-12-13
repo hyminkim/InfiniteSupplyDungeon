@@ -71,29 +71,28 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (type == FuturesType.Leverage)
             {
                 sb.Append("상단 행수가 장부를 펼칩니다.\n\n");
-                sb.Append('"').Append(itemName).Append(' ').Append(quantity).Append("개를 개당 ").Append(UiText.Gold(price)).Append("에 잡아 두지요. ");
+                sb.Append('"').Append(itemName).Append(' ').Append(quantity).Append("개를 개당 ").Append(UiText.GoldSpaced(price)).Append("에 잡아 두지요. ");
                 sb.Append(term).Append("일 뒤 아침에 가져다드리겠습니다. ");
-                sb.Append("계약금 ").Append(UiText.Gold(margin)).Append("는 지금 받고, 남은 ").Append(UiText.Gold(remainder)).Append("는 그날 아침에 준비해 두십시오. ");
+                sb.Append("계약금 ").Append(UiText.GoldSpaced(margin)).Append("는 지금 받고, 남은 ").Append(UiText.GoldSpaced(remainder)).Append("는 그날 아침에 준비해 두십시오. ");
                 sb.Append("그때 돈이 모자라면, 아시겠지만 계약금은 돌려드릴 수 없습니다.\"");
             }
             else
             {
                 sb.Append("상단 행수가 장부를 펼칩니다.\n\n");
-                sb.Append('"').Append(itemName).Append(' ').Append(quantity).Append("개를 개당 ").Append(UiText.Gold(price)).Append("에 사 드리지요. ");
+                sb.Append('"').Append(itemName).Append(' ').Append(quantity).Append("개를 개당 ").Append(UiText.GoldSpaced(price)).Append("에 사 드리지요. ");
                 sb.Append(term).Append("일 뒤 저녁 결산 때 받으러 오겠습니다. ");
-                sb.Append("한 개라도 모자라면 거래는 없던 일로 하고, 맡기신 계약금 ").Append(UiText.Gold(margin)).Append("는 저희가 갖겠습니다. ");
-                sb.Append("대신 약속만 지키시면 ").Append(UiText.Gold(contractAmount)).Append("에 계약금까지 얹어 드리지요.\"");
+                sb.Append("한 개라도 모자라면 거래는 없던 일로 하고, 맡기신 계약금 ").Append(UiText.GoldSpaced(margin)).Append("는 저희가 갖겠습니다. ");
+                sb.Append("대신 약속만 지키시면 ").Append(UiText.GoldSpaced(contractAmount)).Append("에 계약금까지 얹어 드리지요.\"");
             }
 
-            sb.Append("\n\n<size=80%><color=#B8A684>");
+            sb.Append("\n\n"); // 마지막 줄들도 본문과 같은 크기(UI점검 §2.4)
             sb.Append(Name(itemName, type)).Append(" · ").Append(Leverage(leverage10)).Append('\n');
-            sb.Append("수량 ").Append(quantity).Append("개 · 계약가 ").Append(UiText.Gold(price))
+            sb.Append("수량 ").Append(quantity).Append("개 · 계약가 ").Append(UiText.GoldSpaced(price))
               .Append(" · 만기 DAY ").Append(today + term).Append(" (").Append(term).Append("일 뒤)\n");
-            sb.Append("증거금 ").Append(UiText.Gold(margin));
-            if (type == FuturesType.Leverage) sb.Append(" · 잔금 ").Append(UiText.Gold(remainder));
-            else sb.Append(" · 계약 금액 ").Append(UiText.Gold(contractAmount));
-            if (fee > 0) sb.Append("\n수수료 ").Append(UiText.Gold(fee)).Append(" (돌려받지 못합니다)");
-            sb.Append("</color></size>");
+            sb.Append("증거금 ").Append(UiText.GoldSpaced(margin));
+            if (type == FuturesType.Leverage) sb.Append(" · 잔금 ").Append(UiText.GoldSpaced(remainder));
+            else sb.Append(" · 계약 금액 ").Append(UiText.GoldSpaced(contractAmount));
+            if (fee > 0) sb.Append("\n수수료 ").Append(UiText.GoldSpaced(fee)).Append(" (돌려받지 못합니다)");
             return sb.ToString();
         }
 
@@ -121,16 +120,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 case FuturesOutcome.Delivered:
                     if (s.Type == FuturesType.Leverage)
-                        return "<b>" + name + "</b>\n" + nameOf(s.Item) + " " + s.QuantityDelivered + "개 인도 완료 (잔금 " + UiText.Gold(s.GoldPaid) + " 지급)";
-                    return "<b>" + name + "</b>\n" + nameOf(s.Item) + " " + s.QuantityDelivered + "개 인도 완료 (대금 " + UiText.Gold(s.GoldReceived) + " 수령)";
+                        return "<b>" + name + "</b>\n" + nameOf(s.Item) + " " + s.QuantityDelivered + "개 인도 완료 (잔금 " + UiText.GoldSpaced(s.GoldPaid) + " 지급)";
+                    return "<b>" + name + "</b>\n" + nameOf(s.Item) + " " + s.QuantityDelivered + "개 인도 완료 (대금 " + UiText.GoldSpaced(s.GoldReceived) + " 수령)";
                 case FuturesOutcome.PartialDelivered:
-                    return "<b>" + name + "</b>\n모인 " + nameOf(s.Item) + " " + s.QuantityDelivered + "개만 인도 (" + UiText.Gold(s.GoldPaid) + " 지급, 증거금 "
-                        + UiText.Gold(s.MarginForfeited) + " 몰수)";
+                    return "<b>" + name + "</b>\n모인 " + nameOf(s.Item) + " " + s.QuantityDelivered + "개만 인도 (" + UiText.GoldSpaced(s.GoldPaid) + " 지급, 증거금 "
+                        + UiText.GoldSpaced(s.MarginForfeited) + " 몰수)";
                 case FuturesOutcome.CancelledNoCash:
-                    return "<b>" + name + "</b>\n잔금이 모자라 계약 취소 (증거금 " + UiText.Gold(s.MarginForfeited) + " 몰수)";
+                    return "<b>" + name + "</b>\n잔금이 모자라 계약 취소 (증거금 " + UiText.GoldSpaced(s.MarginForfeited) + " 몰수)";
                 case FuturesOutcome.CancelledShortStock:
                     return "<b>" + name + "</b>\n" + (s.Type == FuturesType.Reverse ? "넘길 물건이 모자라 계약 불성립" : "물량이 모이지 않아 계약 취소")
-                        + " (증거금 " + UiText.Gold(s.MarginForfeited) + " 몰수)";
+                        + " (증거금 " + UiText.GoldSpaced(s.MarginForfeited) + " 몰수)";
                 case FuturesOutcome.Extended:
                     return "<b>" + name + "</b>\n물량이 아직 모이지 않아 만기를 연장합니다";
                 case FuturesOutcome.AwaitingChoice:
@@ -160,13 +159,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             sb.Append("<b>").Append(DeliverPartialText).Append("</b>\n");
             if (c.CollectedQuantity <= 0)
-                sb.Append("모인 물건이 없어 계약이 취소되고, 증거금 ").Append(UiText.Gold(c.MarginForfeitedIfPartial)).Append("은 돌려받지 못합니다.");
+                sb.Append("모인 물건이 없어 계약이 취소되고, 증거금 ").Append(UiText.GoldSpaced(c.MarginForfeitedIfPartial)).Append("은 돌려받지 못합니다.");
             else
             {
-                sb.Append(item).Append(' ').Append(c.CollectedQuantity).Append("개를 받고 ").Append(UiText.Gold(c.PartialPayment)).Append("을 냅니다.");
-                if (c.MarginForfeitedIfPartial > 0) sb.Append(" 증거금 ").Append(UiText.Gold(c.MarginForfeitedIfPartial)).Append("은 몰수됩니다.");
+                sb.Append(item).Append(' ').Append(c.CollectedQuantity).Append("개를 받고 ").Append(UiText.GoldSpaced(c.PartialPayment)).Append("을 냅니다.");
+                if (c.MarginForfeitedIfPartial > 0) sb.Append(" 증거금 ").Append(UiText.GoldSpaced(c.MarginForfeitedIfPartial)).Append("은 몰수됩니다.");
                 if (!c.CanPayPartial)
-                    sb.Append("\n<color=#E05A4A>지금 소지금(").Append(UiText.Gold(c.PlayerGold)).Append(")으로는 모자라 계약이 취소됩니다.</color>");
+                    sb.Append("\n<color=#E05A4A>지금 소지금(").Append(UiText.GoldSpaced(c.PlayerGold)).Append(")으로는 모자라 계약이 취소됩니다.</color>");
             }
 
             sb.Append("\n\n<b>").Append(ExtendText).Append("</b>\n다 모일 때까지 기다립니다. 매일 아침 다시 확인하며, 그동안 증거금은 묶여 있습니다.");
@@ -190,22 +189,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             Name(itemName, c.Type) + " " + c.Quantity + "개 · " + Leverage(c.Leverage10);
 
         public static string PriceLine(FuturesContractView c) =>
-            "계약가 " + UiText.Gold(c.ContractPrice) + " → 오늘 " + UiText.Gold(c.TodayPrice);
+            "계약가 " + UiText.GoldSpaced(c.ContractPrice) + " → 오늘 " + UiText.GoldSpaced(c.TodayPrice);
 
-        /// <summary>"평가 손익 +1,200G" / "−300G" / "0G".</summary>
+        /// <summary>"평가 손익 +1,200 G" / "−300 G" / "0 G".</summary>
         public static string PnlLine(long pnl) => "평가 손익 " + SignedGold(pnl);
 
-        public static string SignedGold(long value)
-        {
-            if (value > 0) return "+" + UiText.Gold(value);
-            if (value < 0) return "−" + UiText.Gold(-value);
-            return UiText.Gold(0);
-        }
+        public static string SignedGold(long value) => UiText.SignedGold(value);
 
         public static string RequirementLine(FuturesContractView c)
         {
             if (c.Type == FuturesType.Leverage)
-                return "만기 잔금 " + UiText.Gold(c.RequiredGold) + " / 보유 " + UiText.Gold(c.PlayerGold);
+                return "만기 잔금 " + UiText.GoldSpaced(c.RequiredGold) + " / 보유 " + UiText.GoldSpaced(c.PlayerGold);
             return "인도 필요 " + c.RequiredQuantity + "개 / 보유 " + c.HeldQuantity + "개";
         }
 

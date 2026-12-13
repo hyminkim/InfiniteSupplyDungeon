@@ -30,8 +30,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// </summary>
     public sealed class InfoTab : ShopTabView
     {
-        static readonly Color SelectedLabel = new Color32(0xFF, 0xE2, 0x9A, 0xFF);
-        static readonly Color NormalLabel = new Color32(0xB8, 0xA6, 0x84, 0xFF);
+        static readonly Color SelectedLabel = UiColors.Ink; // 선택된 하위 탭 판이 밝은 주황이라 진한 글자
+        static readonly Color NormalLabel = UiType.LabelColor.dark; // 선택 안 된 판은 어두운 회색
 
         [Tooltip("InfoSubTab 순서")]
         [SerializeField] Button[] subTabButtons;

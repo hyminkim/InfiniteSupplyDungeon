@@ -48,7 +48,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (scroll == null || scroll.viewport == null || scroll.content == null) return;
             float view = scroll.viewport.rect.height;
-            float content = scroll.content.rect.height;
+            float content = scroll.content.rect.height * scroll.content.localScale.y; // 거래 탭 태블릿 맞춤 축소를 반영
             bool overflow = content > view + 1f;
             float travel = Mathf.Max(0f, content - view);
             float fromBottom = travel > 0f ? scroll.content.anchoredPosition.y : 0f; // 위 기준 피벗: 내려간 만큼 y가 커진다

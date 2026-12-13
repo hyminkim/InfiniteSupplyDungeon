@@ -84,7 +84,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             bubbleGroup.interactable = false;
             var bubbleLabel = NewRect("Label", bubble);
             Stretch(bubbleLabel, 18f, 40f, 18f, 14f); // 아래 40은 스프라이트 하단 장식선 자리
-            var bubbleText = AddText(bubbleLabel, "", 32, Ink, TextAlignmentOptions.Midline, false);
+            var bubbleText = AddText(bubbleLabel, "", UiType.Body, UiType.BodyColor.light, TextAlignmentOptions.Midline, false);
             bubbleText.textWrappingMode = TextWrappingModes.Normal;
             bubble.gameObject.SetActive(false);
 
@@ -113,16 +113,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             header.anchoredPosition = new Vector2(0f, -40f);
             var titleRect = NewRect("Title", header);
             Anchor(titleRect, 0.2f, 0.47f, 0.8f, 0.9f);
-            var titleText = AddText(titleRect, "영업 중", 68, Bright, TextAlignmentOptions.Midline, true);
-            titleText.enableAutoSizing = true;
-            titleText.fontSizeMax = 48f;
-            titleText.fontSizeMin = 28f;
+            var titleText = AddText(titleRect, "영업 중", UiType.ScreenTitle, UiType.ScreenTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(titleText, UiType.ScreenTitle);
             var subRect = NewRect("Sub", header);
             Anchor(subRect, 0.2f, 0.14f, 0.8f, 0.44f);
-            var subText = AddText(subRect, "DAY 1", 36, Cream, TextAlignmentOptions.Midline, true);
-            subText.enableAutoSizing = true;
-            subText.fontSizeMax = 36f;
-            subText.fontSizeMin = 20f;
+            var subText = AddText(subRect, "DAY 1", UiType.ScreenTitle, UiType.ScreenTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(subText, UiType.ScreenTitle);
 
             // 건너뛰기: 머리글보다 한참 아래, 일러스트 위 오른쪽(회색 버튼). 일러스트 위에 얹는다.
             var skip = NewRect("SkipButton", column);
@@ -133,10 +129,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             skipButton.targetGraphic = skipImage;
             var skipLabel = NewRect("Label", skip);
             Stretch(skipLabel, 10f, 4f, 10f, 4f);
-            var skipText = AddText(skipLabel, "건너뛰기 ▶▶", 28, Bright, TextAlignmentOptions.Midline, true);
-            skipText.enableAutoSizing = true;
-            skipText.fontSizeMax = 28f;
-            skipText.fontSizeMin = 18f;
+            var skipText = AddText(skipLabel, "건너뛰기 ▶▶", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(skipText, UiType.Label);
 
             // 판매 현황 판
             var board = NewRect("SalesBoard", column);
@@ -154,7 +148,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(titlePlate, SkinKeys.SalesBoardTitle, true).pixelsPerUnitMultiplier = 0.75f;
             var boardTitle = NewRect("Label", titlePlate);
             Stretch(boardTitle, 60f, 8f, 60f, 8f);
-            AddText(boardTitle, "오늘의 판매 현황", 36, Cream, TextAlignmentOptions.Midline, true);
+            AddText(boardTitle, "오늘의 판매 현황", UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.Midline, true);
 
             var columnRefs = new (SkinImage tile, TMP_Text name, TMP_Text count, Image fill)[ItemIds.Products.Length];
             for (int i = 0; i < columnRefs.Length; i++)
@@ -165,8 +159,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 var tile = NewRect("Tile", cell);
                 TL(tile, 62f, 0f, 96f, 96f);
                 AddImage(tile, SkinKeys.Tile(ItemIds.Products[i]), false).preserveAspect = true;
-                var name = Label(cell, "Name", 0f, 100f, 220f, 38f, "", 28, Bright, TextAlignmentOptions.Midline, true);
-                var count = Label(cell, "Count", 0f, 138f, 220f, 38f, "", 30, Bright, TextAlignmentOptions.Midline, false);
+                var name = Label(cell, "Name", 0f, 100f, 220f, 38f, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.Midline, true);
+                var count = Label(cell, "Count", 0f, 138f, 220f, 38f, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.Midline, false);
 
                 var gauge = NewRect("Gauge", cell);
                 TL(gauge, 30f, 184f, 160f, 20f);
@@ -243,7 +237,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             button.targetGraphic = image;
             var labelRect = NewRect("Label", rect);
             Stretch(labelRect, 14f, 8f, 14f, 8f);
-            AddText(labelRect, label, fontSize, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(labelRect, label, fontSize, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
             return button;
         }
 
@@ -263,7 +257,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", modal);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.6f);
+            dimImage.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             dimImage.raycastTarget = true;
 
             var frame = NewRect("Frame", modal);
@@ -280,10 +274,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 96f, 8f, 96f, 8f);
-            AddText(titleRect, "창고 정리", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AutoSize(AddText(titleRect, "창고 정리", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true), UiType.PopupTitle);
 
-            var status = Label(frame, "Status", 48f, 100f, 864f, 44f, "", 32, UiColors.Bright, TextAlignmentOptions.Midline, false);
-            var step = Label(frame, "Step", 48f, 148f, 864f, 40f, "", 30, UiColors.Gold, TextAlignmentOptions.Midline, true);
+            var status = Label(frame, "Status", 48f, 100f, 864f, 44f, "", UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Midline, false);
+            var step = Label(frame, "Step", 48f, 148f, 864f, 40f, "", UiType.Body, UiColors.Gold, TextAlignmentOptions.Midline, true);
 
             // 카드 스크롤(재사용 카드 8장)
             var content = BuildScroll(frame, "Cards", 30f, 252f, 30f, 200f, out var scroll);
@@ -308,13 +302,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Anchor(summaryRect, 0f, 0f, 1f, 0f);
             summaryRect.offsetMin = new Vector2(48f, 196f);
             summaryRect.offsetMax = new Vector2(-48f, 244f);
-            var summary = AddText(summaryRect, "", 34, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var summary = AddText(summaryRect, "", UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Midline, true);
 
             var errorRect = NewRect("Error", frame);
             Anchor(errorRect, 0f, 0f, 1f, 0f);
             errorRect.offsetMin = new Vector2(48f, 150f);
             errorRect.offsetMax = new Vector2(-48f, 192f);
-            var error = AddText(errorRect, "", 28, UiColors.Warning, TextAlignmentOptions.Midline, false);
+            var error = AddText(errorRect, "", UiType.Label, UiColors.Warning, TextAlignmentOptions.Midline, false);
 
             var bar = NewRect("Buttons", frame);
             Anchor(bar, 0f, 0f, 1f, 0f);
@@ -328,9 +322,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            var close = BuildLayoutButton(bar, "CloseButton", SkinKeys.BtnGray, "닫기", 36, 180f, 110f, out _);
-            var secondary = BuildLayoutButton(bar, "SecondaryButton", SkinKeys.BtnRed, "폐기로 넘어가기", 34, 340f, 110f, out _);
-            var primary = BuildLayoutButton(bar, "PrimaryButton", SkinKeys.CtaGreen, "매대로 옮기기", 36, 300f, 110f, out var primaryGroup);
+            var close = BuildLayoutButton(bar, "CloseButton", SkinKeys.BtnGray, "닫기", UiType.Button, 180f, 110f, out _);
+            var secondary = BuildLayoutButton(bar, "SecondaryButton", SkinKeys.BtnRed, "폐기로 넘어가기", UiType.Button, 340f, 110f, out _);
+            var primary = BuildLayoutButton(bar, "PrimaryButton", SkinKeys.CtaGreen, "매대로 옮기기", UiType.Button, 300f, 110f, out var primaryGroup);
 
             Refs(popup,
                 ("modal", modal.gameObject), ("stepText", step), ("statusText", status), ("summaryText", summary),

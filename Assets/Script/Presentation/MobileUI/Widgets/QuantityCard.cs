@@ -120,15 +120,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             bool none = delta == 0;
             if (deltaText != null) deltaText.gameObject.SetActive(true);
-            if (deltaArrow != null)
-            {
-                deltaArrow.gameObject.SetActive(!none);
-                if (!none) deltaArrow.SetKey(delta > 0 ? SkinKeys.ArrowUp : SkinKeys.ArrowDown);
-            }
+            if (deltaArrow != null) deltaArrow.gameObject.SetActive(false); // 화살표는 글자(▲/▼)로 쓴다(스프라이트 색이 고정이라)
             if (deltaText != null)
             {
-                deltaText.text = none ? "-" : Math.Abs((long)delta) + "G";
-                deltaText.color = none ? UiColors.Muted : (delta > 0 ? UiColors.Rise : UiColors.FallOnLight);
+                deltaText.text = none ? "-" : (delta > 0 ? "▲" : "▼") + UiText.GoldSpaced(Math.Abs((long)delta));
+                // 카드는 밝은 바탕이라 밝은 원색(PriceUp/Down) 대신 같은 계열의 읽히는 톤을 쓴다.
+                deltaText.color = none ? UiType.LabelColor.light : (delta > 0 ? UiColors.Rise : UiColors.FallOnLight);
             }
         }
 

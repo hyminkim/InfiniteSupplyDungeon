@@ -346,9 +346,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             const float textLeft = 116f;
             float textWidth = TopBarCellWidth - textLeft - 22f;
             var nameRect = PlaceBL(NewRect("Name", warehouse), textLeft, TopBarTopLineY, 100f, TopBarTopLineHeight);
-            AddText(nameRect, "창고", 28, Cream, TextAlignmentOptions.MidlineLeft, false);
+            AddText(nameRect, "창고", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, false);
             var valueRect = PlaceBL(NewRect("Value", warehouse), textLeft + 70f, TopBarTopLineY, textWidth - 70f, TopBarTopLineHeight);
-            var valueText = AddText(valueRect, "0 / 0", 32, Bright, TextAlignmentOptions.MidlineRight, false);
+            var valueText = AddText(valueRect, "0 / 0", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineRight, false);
             var warehouseFill = BuildBarGauge(warehouse, "GaugeTrack", SkinKeys.GaugeFillYellow, out var warehouseTrack);
             PlaceBL(warehouseTrack, textLeft, TopBarGaugeY, textWidth, TopBarGaugeHeight);
             var warehouseButton = AddCellButton(warehouse);
@@ -356,7 +356,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // ② 던전: 윗줄 '던전 폭주까지 N일'(리치 텍스트) · 아랫줄 던전 체력 게이지(빨강 채움, 수치 없음)
             const float dungeonPad = 26f;
             var captionRect = PlaceBL(NewRect("Caption", dungeon), dungeonPad, TopBarTopLineY, TopBarCellWidth - dungeonPad * 2f, TopBarTopLineHeight);
-            var captionText = AddText(captionRect, "던전 폭주까지 6일", 28, Cream, TextAlignmentOptions.MidlineLeft, false);
+            var captionText = AddText(captionRect, "던전 폭주까지 6일", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, false);
             captionText.richText = true;
             var dungeonFill = BuildBarGauge(dungeon, "HpTrack", SkinKeys.GaugeFillRed, out var dungeonTrack);
             PlaceBL(dungeonTrack, dungeonPad, TopBarGaugeY, TopBarCellWidth - dungeonPad * 2f, TopBarGaugeHeight);
@@ -367,9 +367,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(goldWarning, SkinKeys.IconWarning, false).preserveAspect = true;
             goldWarning.gameObject.SetActive(false);
             var goldRect = PlaceBR(NewRect("Value", gold), 44f, 50f, 250f, 64f);
-            var goldText = AddText(goldRect, "0 G", 48, Bright, TextAlignmentOptions.MidlineRight, true);
+            var goldText = AddText(goldRect, "0 G", UiType.BigNumber, UiType.BigNumberColor.dark, TextAlignmentOptions.MidlineRight, true);
             var repairRect = PlaceBR(NewRect("Repair", gold), 44f, 18f, 250f, 34f);
-            var repairText = AddText(repairRect, "수리비 0 G", 24, Cream, TextAlignmentOptions.MidlineRight, false);
+            var repairText = AddText(repairRect, "수리비 0 G", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, false);
 
             // 칸 사이 구분선(왼쪽 두 칸의 오른쪽 가장자리)
             for (int i = 0; i < 2; i++)
@@ -408,7 +408,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(sun, SkinKeys.IconSun, false).preserveAspect = true;
             var dayLabel = NewRect("Label", day);
             Anchor(dayLabel, 0.30f, 0f, 0.90f, 1f);
-            var dayText = AddText(dayLabel, "DAY 1", 32, Bright, TextAlignmentOptions.Midline, true);
+            var dayText = AddText(dayLabel, "DAY 1", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.Midline, true);
             SetRef(status, "dayLabel", dayText);
 
             return status;
@@ -489,7 +489,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 Anchor(label, 0f, 0f, 1f, 0f);
                 label.offsetMin = new Vector2(0f, 26f);
                 label.offsetMax = new Vector2(0f, 73f);
-                var text = AddText(label, names[i], 26, Cream, TextAlignmentOptions.Midline, false);
+                var text = AddText(label, names[i], UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
 
                 SetInt(nav, $"cells.Array.data[{i}].tab", i);
                 SetRef(nav, $"cells.Array.data[{i}].button", button);
@@ -514,7 +514,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             var label = NewRect("Label", toast);
             Stretch(label, 20f, 6f, 20f, 6f);
-            var text = AddText(label, "", 30, Bright, TextAlignmentOptions.Midline, false);
+            var text = AddText(label, "", UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Midline, false);
             SetRef(component, "label", text);
         }
 
@@ -619,6 +619,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.enableAutoSizing = false;
             return tmp;
+        }
+
+        /// <summary>UI점검 §2.4: 자동 크기는 한 계층 아래까지만 줄어든다. 최대 = 계층 크기, 최소 = 한 계층 아래.</summary>
+        static void AutoSize(TextMeshProUGUI tmp, int tierSize, int minOverride = 0)
+        {
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMax = tierSize;
+            tmp.fontSizeMin = minOverride > 0 ? minOverride : UiType.OneTierBelow(tierSize);
         }
 
         static void EnsureFolder(string path)

@@ -40,8 +40,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         /// <summary>현물|선물 바 높이(캔버스 단위). 씬 빌더와 ShopOpsScreen(패널 높이 보정)이 같이 쓴다.</summary>
         public const float ModeBarHeight = 84f;
-        static readonly Color SelectedLabel = new Color32(0xFF, 0xE2, 0x9A, 0xFF);
-        static readonly Color NormalLabel = new Color32(0xB8, 0xA6, 0x84, 0xFF);
+        static readonly Color SelectedLabel = UiColors.Ink; // 선택된 하위 탭 판이 밝은 주황이라 진한 글자
+        static readonly Color NormalLabel = UiType.LabelColor.dark; // 선택 안 된 판은 어두운 회색
 
         bool futuresMode;
         bool barVisible;
@@ -367,8 +367,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var sb = new StringBuilder();
             foreach (var line in draft.Lines)
                 if (line.Quantity > 0)
-                    sb.Append(NameOf(items, line.Material)).Append(' ').Append(line.Quantity).Append("개 — ").Append(UiText.Gold(line.Cost)).Append('\n');
-            sb.Append("\n<b>총 ").Append(UiText.Gold(draft.TotalCost)).Append("</b>\n\n매입 후에는 되돌릴 수 없습니다.");
+                    sb.Append(NameOf(items, line.Material)).Append(' ').Append(line.Quantity).Append("개 — ").Append(UiText.GoldSpaced(line.Cost)).Append('\n');
+            sb.Append("\n<b>총 ").Append(UiText.GoldSpaced(draft.TotalCost)).Append("</b>\n\n매입 후에는 되돌릴 수 없습니다.");
             sb.Append(warning);
             popup.Show("매입 확인", sb.ToString(), ConfirmBuy);
         }

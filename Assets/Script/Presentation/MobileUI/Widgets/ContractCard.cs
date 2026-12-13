@@ -37,7 +37,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (pnlLine != null)
             {
                 pnlLine.text = FuturesText.PnlLine(c.UnrealizedPnl);
-                pnlLine.color = c.UnrealizedPnl > 0 ? UiColors.Rise : (c.UnrealizedPnl < 0 ? UiColors.FallOnLight : UiColors.Ink);
+                pnlLine.color = c.UnrealizedPnl > 0 ? UiColors.ProfitOnLight : (c.UnrealizedPnl < 0 ? UiColors.LossOnLight : UiColors.Ink);
             }
             Highlighted = !c.MeetsCondition;
             if (requirementLine != null)

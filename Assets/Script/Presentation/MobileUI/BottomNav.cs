@@ -31,8 +31,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             public TMP_Text label;
         }
 
-        static readonly Color SelectedLabel = new Color32(0xFF, 0xE2, 0x9A, 0xFF);
-        static readonly Color NormalLabel = new Color32(0xE6, 0xD6, 0xB4, 0xFF);
+        static readonly Color SelectedLabel = UiColors.Gold;
+        static readonly Color NormalLabel = UiType.LabelColor.dark;
 
         [SerializeField] Cell[] cells;
 

@@ -60,7 +60,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         {
             Assert.AreEqual(("▲5", UiColors.PriceUp), MorningNotice.ChangeText(5));
             Assert.AreEqual(("▼3", UiColors.PriceDown), MorningNotice.ChangeText(-3));
-            Assert.AreEqual(("-", UiColors.Muted), MorningNotice.ChangeText(0));
+            Assert.AreEqual(("-", UiType.LabelColor.dark), MorningNotice.ChangeText(0));
         }
 
         [Test]
@@ -101,6 +101,9 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         public void UiText_GoldSpacedAndRepairWarning()
         {
             Assert.AreEqual("2,000 G", UiText.GoldSpaced(2000));
+            Assert.AreEqual("0 G", UiText.SignedGold(0));
+            Assert.AreEqual("+5 G", UiText.SignedGold(5));
+            Assert.AreEqual("−5 G", UiText.SignedGold(-5));
             Assert.AreEqual("", UiText.RepairWarningLine(1000, 1000));
             StringAssert.Contains(UiText.RepairWarningText, UiText.RepairWarningLine(999, 1000));
         }

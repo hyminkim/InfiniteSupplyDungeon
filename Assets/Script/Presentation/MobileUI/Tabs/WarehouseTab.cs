@@ -100,7 +100,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var popup = ConfirmPopup.Instance;
             if (popup == null || session == null) return;
             var s = session;
-            popup.Show("창고 수리", "수리비 " + UiText.Gold(s.Shop.Warehouse.RepairCost) + "를 내고 창고를 수리할까요?", () =>
+            popup.Show("창고 수리", "수리비 " + UiText.GoldSpaced(s.Shop.Warehouse.RepairCost) + "를 내고 창고를 수리할까요?", () =>
             {
                 var result = s.RepairWarehouse();
                 if (result.Ok) Toast.Show("창고를 수리했습니다");
@@ -159,7 +159,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 Set(row.warehouse, data.InWarehouse.ToString());
                 Set(row.counter, material ? "-" : data.OnCounter.ToString());
                 Set(row.workshop, material ? data.InWorkshop.ToString() : "-");
-                Set(row.averageCost, held > 0 ? data.AverageCost + "G" : "-");
+                Set(row.averageCost, held > 0 ? UiText.GoldSpaced(data.AverageCost) : "-");
             }
         }
 
@@ -170,7 +170,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             // 수리비·[창고 수리]는 손상됐을 때만 보인다. 골드 부족은 누른 뒤 세션이 거절하고 토스트로 알린다.
             if (warehouse.Damaged)
             {
-                summary.SetLeft("수리비", UiText.Gold(warehouse.RepairCost), true);
+                summary.SetLeft("수리비", UiText.GoldSpaced(warehouse.RepairCost), true);
                 summary.SetCta("창고 수리 →");
                 summary.SetCtaInteractable(true);
             }

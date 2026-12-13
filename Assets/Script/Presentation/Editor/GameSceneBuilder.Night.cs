@@ -72,7 +72,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var resultDim = NewRect("ResultDim", root);
             Stretch(resultDim);
             var dimImage = resultDim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.8f);
+            dimImage.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             dimImage.raycastTarget = false;
 
             // 던전 공략 연출용 분출 층: 결과 어둠 위·콘텐츠 열 아래(어둠에 눌리지 않고 배너·카드 뒤로 지나간다). 터치를 막지 않는다.
@@ -94,7 +94,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 달·NIGHT 글자는 뺐다: 헤더 안에는 DAY n만 가운데에 둔다.
             var dayRect = NewRect("Day", header);
             Anchor(dayRect, 0.12f, 0.15f, 0.88f, 0.85f);
-            var dayText = AddText(dayRect, "DAY 1", 52, Bright, TextAlignmentOptions.Midline, true);
+            var dayText = AddText(dayRect, "DAY 1", UiType.ScreenTitle, UiType.ScreenTitleColor.dark, TextAlignmentOptions.Midline, true);
 
             // 건너뛰기(머리글 아래 오른쪽)
             var skip = NewRect("SkipButton", column);
@@ -105,7 +105,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             skipButton.targetGraphic = skipImage;
             var skipLabel = NewRect("Label", skip);
             Stretch(skipLabel, 6f, 4f, 6f, 4f);
-            AddText(skipLabel, "건너뛰기 ▶▶", 26, Bright, TextAlignmentOptions.Midline, true);
+            AddText(skipLabel, "건너뛰기 ▶▶", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
 
             // 결과 배너(엔딩에서만)
             var banner = NewRect("Banner", column);
@@ -121,10 +121,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var bannerLabel = NewRect("Label", banner);
             // 나무 이름판 자리: 승/패 스프라이트가 166x84 캔버스를 공유하고 이름판 위치가 같게 맞춰져 있다(Tools/ArtCrop/slice_ui_v2.py).
             Anchor(bannerLabel, 0.27f, 0.17f, 0.73f, 0.42f);
-            var bannerText = AddText(bannerLabel, "", 56, Bright, TextAlignmentOptions.Midline, true);
-            bannerText.enableAutoSizing = true;
-            bannerText.fontSizeMax = 56f;
-            bannerText.fontSizeMin = 30f;
+            var bannerText = AddText(bannerLabel, "", UiType.ScreenTitle, UiType.ScreenTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(bannerText, UiType.ScreenTitle);
 
             // 모험가 보급률 카드(UX-018): 배너 바로 아래. 제목 36 · 캡션 24 · 칸마다 아이콘 + 게이지 + %(32).
             BuildSupplyCard(column, "SupplyCard", new Vector2(0f, 117f), out var supplyCard, out var supplyCardGroup, out var supplyCardView);
@@ -152,7 +150,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             promptPlate.raycastTarget = false;
             var promptLabel = NewRect("Label", promptRect);
             Stretch(promptLabel);
-            var promptText = AddText(promptLabel, "화면을 터치하여 계속", 44, Bright, TextAlignmentOptions.Midline, true);
+            var promptText = AddText(promptLabel, "화면을 터치하여 계속", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
             promptText.outlineWidth = 0.25f;
             promptText.outlineColor = new Color32(0x1B, 0x14, 0x10, 0xFF);
 
@@ -190,9 +188,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             introFrame.pivot = new Vector2(0.5f, 0.5f);
             introFrame.sizeDelta = new Vector2(820f, 440f);
             AddImage(introFrame, SkinKeys.PopupFrame, true).raycastTarget = false;
-            var introTitle = Label(introFrame, "Title", 40f, 90f, 740f, 110f, "던전 2", 48, UiColors.Gold, TextAlignmentOptions.Midline, true);
-            var introLine = Label(introFrame, "Line", 40f, 220f, 740f, 70f, "폭주까지 7일", 32, UiColors.Bright, TextAlignmentOptions.Midline, false);
-            Label(introFrame, "Hint", 40f, 340f, 740f, 50f, "화면을 터치하여 계속", 28, UiColors.Muted, TextAlignmentOptions.Midline, false);
+            var introTitle = Label(introFrame, "Title", 40f, 90f, 740f, 110f, "던전 2", UiType.PopupTitle, UiColors.Gold, TextAlignmentOptions.Midline, true);
+            var introLine = Label(introFrame, "Line", 40f, 220f, 740f, 70f, "폭주까지 7일", UiType.Body, UiType.BodyColor.dark, TextAlignmentOptions.Midline, false);
+            Label(introFrame, "Hint", 40f, 340f, 740f, 50f, "화면을 터치하여 계속", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
             introTitle.raycastTarget = false;
             introLine.raycastTarget = false;
             intro.gameObject.SetActive(false);
@@ -240,10 +238,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             group.interactable = false;
             view = card.gameObject.AddComponent<AdventurerSupplyCard>();
 
-            Label(card, "Title", 44f, 26f, 500f, 50f, "모험가 보급률", 36, UiColors.Bright, TextAlignmentOptions.MidlineLeft, true);
+            Label(card, "Title", 44f, 26f, 500f, 50f, "모험가 보급률", UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.MidlineLeft, true);
             var caption = NewRect("Caption", card);
             TR(caption, 44f, 32f, 300f, 40f);
-            AddText(caption, "오늘 밤 출정", 24, UiColors.Cream, TextAlignmentOptions.MidlineRight, false);
+            AddText(caption, "오늘 밤 출정", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, false);
 
             var icons = new Object[4];
             var fills = new Object[4];
@@ -277,7 +275,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
                 var pct = NewRect("Percent", cell);
                 TL(pct, 296f, 0f, 116f, 64f);
-                percents[i] = AddText(pct, "0%", 32, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+                percents[i] = AddText(pct, "0%", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineRight, true);
             }
             SetObjectArray(view, "icons", icons);
             SetObjectArray(view, "fills", fills);

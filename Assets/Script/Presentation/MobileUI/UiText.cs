@@ -7,9 +7,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>화면들이 공유하는 문구·숫자 서식 도우미.</summary>
     public static class UiText
     {
-        /// <summary>"12,480G".</summary>
-        public static string Gold(long value) => value.ToString("N0", CultureInfo.InvariantCulture) + "G";
-
         public const string RepairWarningText = "확정하면 소지금이 수리비보다 적어집니다";
 
         /// <summary>
@@ -20,6 +17,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         /// <summary>"12,480 G"(G 앞에 공백, UI 개편 표기).</summary>
         public static string GoldSpaced(long value) => value.ToString("N0", CultureInfo.InvariantCulture) + " G";
+
+        /// <summary>"+1,234 G" / "−1,234 G" / "0 G"(0은 부호 없이). 손익 표기: 화살표 없이 부호만.</summary>
+        public static string SignedGold(long value)
+        {
+            if (value == 0) return GoldSpaced(0);
+            return (value > 0 ? "+" : "−") + GoldSpaced(value > 0 ? value : -value);
+        }
 
         /// <summary>"+5" / "−5"(유니코드 마이너스) / "0".</summary>
         public static string Signed(int value)

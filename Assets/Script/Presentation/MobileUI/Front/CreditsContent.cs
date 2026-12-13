@@ -12,7 +12,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string CcByLink = "https://creativecommons.org/licenses/by/4.0/";
 
         public const string Text =
-            "<size=44><b>음악 / Music</b></size>\n" +
+            "<size=36><b>음악 / Music</b></size>\n" +
             "\n" +
             "<color=#FFD36B><b>\"Battle March\" by PlayOnLoop.com</b>\n" +
             "Licensed under Creative Commons:\n" +
@@ -27,13 +27,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             "by RandomMind, OpenGameArt (CC0)\n" +
             "\n" +
             "\n" +
-            "<size=44><b>효과음 / Sound Effects</b></size>\n" +
+            "<size=36><b>효과음 / Sound Effects</b></size>\n" +
             "\n" +
             "Kenney (kenney.nl)\n" +
             "Interface Sounds, UI Audio, RPG Audio (CC0)\n" +
             "\n" +
             "\n" +
-            "<size=44><b>폰트 / Font</b></size>\n" +
+            "<size=36><b>폰트 / Font</b></size>\n" +
             "\n" +
             "Galmuri11 (SIL Open Font License 1.1)\n";
     }

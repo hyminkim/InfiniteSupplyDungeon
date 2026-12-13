@@ -15,8 +15,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// </summary>
     public sealed class TopStatusBar : MonoBehaviour
     {
-        static readonly Color NormalName = UiColors.Cream;
-        static readonly Color NormalValue = UiColors.Bright;
+        static readonly Color NormalName = UiType.LabelColor.dark;
+        static readonly Color NormalValue = UiType.NumberColor.dark;
         static readonly Color WarningColor = UiColors.Warning;
 
         const float BlinkPeriod = 1.0f; // 초. 알파가 1 → 0.35 → 1로 한 번 오간다.
@@ -60,7 +60,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public static int RampageDays(DungeonView dungeon) => dungeon == null ? 0 : Math.Max(1, dungeon.DaysLeft + 1);
 
         /// <summary>'던전 폭주까지 ' + 'N일'(일수만 크게·굵게). 색은 호출하는 쪽이 글자 색으로 준다.</summary>
-        public static string RampageCaption(int days) => "던전 폭주까지 <b><size=32>" + days + "일</size></b>";
+        public static string RampageCaption(int days) => "던전 폭주까지 <b>" + days + "일</b>";
 
         public void Refresh(GameSession session)
         {

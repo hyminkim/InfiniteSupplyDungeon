@@ -27,7 +27,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             rect.gameObject.AddComponent<CanvasGroup>();
             var labelRect = NewRect("Label", rect);
             Stretch(labelRect, 4f, 2f, 4f, 2f);
-            AddText(labelRect, "옵션", 32, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(labelRect, "옵션", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
             return rect.gameObject.AddComponent<OptionsButton>();
         }
 
@@ -43,7 +43,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var dim = NewRect("Dim", modal);
             Stretch(dim);
             var dimImage = dim.gameObject.AddComponent<Image>();
-            dimImage.color = new Color(0f, 0f, 0f, 0.6f);
+            dimImage.color = new Color(0f, 0f, 0f, UiColors.PopupDimAlpha);
             dimImage.raycastTarget = true; // 뒤쪽 UI를 막는다
 
             var frame = NewRect("Frame", modal);
@@ -60,7 +60,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 96f, 8f, 96f, 8f);
-            var titleText = AddText(titleRect, "옵션", 44, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var titleText = AddText(titleRect, "옵션", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(titleText, UiType.PopupTitle);
 
             // 음량 두 줄: [이름 ── 슬라이더 ── 값%]. 틀 위에서 y 150, 270.
             var bgm = BuildVolumeRow(frame, "BgmRow", 150f, "배경음", out var bgmValue);
@@ -78,7 +79,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             saveQuitButton.targetGraphic = saveQuitImage;
             var saveQuitLabel = NewRect("Label", saveQuit);
             Stretch(saveQuitLabel, 20f, 6f, 20f, 6f);
-            AddText(saveQuitLabel, "저장하고 종료", 38, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(saveQuitLabel, "저장하고 종료", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             var closeRect = NewRect("CloseButton", frame);
             closeRect.anchorMin = closeRect.anchorMax = new Vector2(0.5f, 0f);
@@ -91,7 +92,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             closeButton.targetGraphic = closeImage;
             var closeLabelRect = NewRect("Label", closeRect);
             Stretch(closeLabelRect, 30f, 8f, 30f, 8f);
-            AddText(closeLabelRect, "닫기", 40, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            AddText(closeLabelRect, "닫기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             Refs(popup,
                 ("modal", modal.gameObject), ("titleText", titleText),
@@ -108,11 +109,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
         {
             var row = NewRect(name, frame);
             TL(row, 70f, y, 760f, 80f);
-            Label(row, "Caption", 0f, 0f, 170f, 80f, caption, 36, UiColors.Cream, TextAlignmentOptions.MidlineLeft, true);
+            Label(row, "Caption", 0f, 0f, 170f, 80f, caption, UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.MidlineLeft, true);
             var slider = BuildSlider(row, 180f, 0f, 440f, 80f);
             slider.maxValue = 20;
             slider.value = 20;
-            valueText = Label(row, "Value", 640f, 0f, 120f, 80f, "100%", 34, UiColors.Bright, TextAlignmentOptions.MidlineRight, true);
+            valueText = Label(row, "Value", 640f, 0f, 120f, 80f, "100%", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineRight, true);
             return slider;
         }
     }

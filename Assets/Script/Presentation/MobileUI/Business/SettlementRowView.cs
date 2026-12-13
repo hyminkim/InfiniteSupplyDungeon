@@ -32,7 +32,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             label.text = mid.text = value.text = "";
         }
 
-        static void Style(TMP_Text text, float size, Color color, bool bold)
+        static void Style(TMP_Text text, int size, Color color, bool bold)
         {
             text.fontSize = size;
             text.color = color;
@@ -43,8 +43,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public void ShowHeader(string iconKey, string title, string total, Color totalColor)
         {
             Prepare(HeaderHeight, true, iconKey);
-            Style(label, 36f, UiColors.Bright, true);
-            Style(value, 36f, totalColor, true);
+            Style(label, UiType.SectionTitle, UiType.SectionTitleColor.dark, true);
+            Style(value, UiType.SectionTitle, totalColor, true);
             label.text = title;
             value.text = total;
         }
@@ -53,9 +53,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public void ShowColumns(string first, string second, string third)
         {
             Prepare(ColumnHeight, false, null);
-            Style(label, 28f, UiColors.Muted, false);
-            Style(mid, 28f, UiColors.Muted, false);
-            Style(value, 28f, UiColors.Muted, false);
+            Style(label, UiType.Label, UiType.LabelColor.dark, false);
+            Style(mid, UiType.Label, UiType.LabelColor.dark, false);
+            Style(value, UiType.Label, UiType.LabelColor.dark, false);
             label.text = first;
             mid.text = second;
             value.text = third;
@@ -65,19 +65,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public void ShowData(string iconKey, string name, string middle, string amount, Color amountColor)
         {
             Prepare(RowHeight, false, iconKey);
-            Style(label, 32f, UiColors.Cream, false);
-            Style(mid, 32f, UiColors.Cream, false);
-            Style(value, 32f, amountColor, false);
+            Style(label, UiType.Number, UiType.NumberColor.dark, false);
+            Style(mid, UiType.Number, UiType.NumberColor.dark, false);
+            Style(value, UiType.Number, amountColor, false);
             label.text = name;
             mid.text = middle;
             value.text = amount;
         }
 
         /// <summary>안내 줄(몰수 증거금·불성립 사유 등): 아이콘 없이 안쪽으로 들여 쓴 한 줄.</summary>
-        public void ShowInfo(string text, Color color)
+        public void ShowInfo(string text, Color color, int size = UiType.Minor)
         {
             Prepare(InfoHeight, false, null);
-            Style(label, 28f, color, false);
+            Style(label, size, color, false);
             label.text = text;
         }
 

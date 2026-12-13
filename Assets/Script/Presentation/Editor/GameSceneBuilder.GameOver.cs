@@ -38,19 +38,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddImage(plate, SkinKeys.PopupTitle, true);
             var titleRect = NewRect("Title", plate);
             Stretch(titleRect, 96f, 8f, 96f, 8f);
-            var titleText = AddText(titleRect, "패배", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
+            var titleText = AddText(titleRect, "패배", UiType.PopupTitle, UiType.PopupTitleColor.dark, TextAlignmentOptions.Midline, true);
 
             // 원인 한 줄(길면 두 줄로 접힌다)
             var causeRect = NewRect("Cause", frame);
             TL(causeRect, 60f, 150f, 780f, 140f);
-            var causeText = AddText(causeRect, "", 32, UiColors.Warning, TextAlignmentOptions.Midline, true);
+            var causeText = AddText(causeRect, "", UiType.Body, UiColors.Warning, TextAlignmentOptions.Midline, true);
             causeText.textWrappingMode = TextWrappingModes.Normal;
 
             // 통계 두 줄: 라벨(28) 위, 큰 수치(48) 아래
-            Label(frame, "DaysLabel", 60f, 330f, 780f, 40f, "버틴 일수", 28, UiColors.Cream, TextAlignmentOptions.Midline, false);
-            var daysValue = Label(frame, "DaysValue", 60f, 372f, 780f, 70f, "0일", 48, UiColors.Bright, TextAlignmentOptions.Midline, true);
-            Label(frame, "GoldLabel", 60f, 480f, 780f, 40f, "최고 소지금", 28, UiColors.Cream, TextAlignmentOptions.Midline, false);
-            var goldValue = Label(frame, "GoldValue", 60f, 522f, 780f, 70f, "0 G", 48, UiColors.Gold, TextAlignmentOptions.Midline, true);
+            Label(frame, "DaysLabel", 60f, 330f, 780f, 40f, "버틴 일수", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
+            var daysValue = Label(frame, "DaysValue", 60f, 372f, 780f, 70f, "0일", UiType.BigNumber, UiType.BigNumberColor.dark, TextAlignmentOptions.Midline, true);
+            Label(frame, "GoldLabel", 60f, 480f, 780f, 40f, "최고 소지금", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
+            var goldValue = Label(frame, "GoldValue", 60f, 522f, 780f, 70f, "0 G", UiType.BigNumber, UiColors.Gold, TextAlignmentOptions.Midline, true);
 
             // 버튼: [다시 하기](초록) [타이틀로](회색)
             var bar = NewRect("Buttons", frame);
@@ -64,8 +64,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
-            var retry = BuildLayoutButton(bar, "RetryButton", SkinKeys.BtnGreen, "다시 하기", 40, 380f, 120f, out _);
-            var toTitle = BuildLayoutButton(bar, "TitleButton", SkinKeys.BtnGray, "타이틀로", 40, 380f, 120f, out _);
+            var retry = BuildLayoutButton(bar, "RetryButton", SkinKeys.BtnGreen, "다시 하기", UiType.Button, 380f, 120f, out _);
+            var toTitle = BuildLayoutButton(bar, "TitleButton", SkinKeys.BtnGray, "타이틀로", UiType.Button, 380f, 120f, out _);
 
             Refs(screen,
                 ("panel", panel.gameObject), ("titleText", titleText), ("causeText", causeText),

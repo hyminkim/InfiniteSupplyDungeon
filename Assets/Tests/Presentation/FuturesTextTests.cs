@@ -49,14 +49,14 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         [Test]
         public void ConfirmBody_Leverage_HasDialogueAndSummary()
         {
-            // 기획서 예: 150G x 30개, 2.0배 -> 계약금 2,250G, 남은 2,250G, 3일 뒤
+            // 기획서 예: 150 G x 30개, 2.0배 -> 계약금 2,250 G, 남은 2,250 G, 3일 뒤
             string text = FuturesText.ConfirmBody("철광석", FuturesType.Leverage, 30, 150, 3, 2250, 0, 4500, 20, 5);
             StringAssert.Contains("상단 행수가 장부를 펼칩니다.", text);
-            StringAssert.Contains("철광석 30개를 개당 150G에 잡아 두지요. 3일 뒤 아침에 가져다드리겠습니다.", text);
-            StringAssert.Contains("계약금 2,250G는 지금 받고, 남은 2,250G는 그날 아침에 준비해 두십시오.", text);
+            StringAssert.Contains("철광석 30개를 개당 150 G에 잡아 두지요. 3일 뒤 아침에 가져다드리겠습니다.", text);
+            StringAssert.Contains("계약금 2,250 G는 지금 받고, 남은 2,250 G는 그날 아침에 준비해 두십시오.", text);
             StringAssert.Contains("계약금은 돌려드릴 수 없습니다", text);
-            StringAssert.Contains("수량 30개 · 계약가 150G · 만기 DAY 8 (3일 뒤)", text);
-            StringAssert.Contains("증거금 2,250G · 잔금 2,250G", text);
+            StringAssert.Contains("수량 30개 · 계약가 150 G · 만기 DAY 8 (3일 뒤)", text);
+            StringAssert.Contains("증거금 2,250 G · 잔금 2,250 G", text);
             StringAssert.DoesNotContain("수수료", text);
         }
 
@@ -64,10 +64,10 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         public void ConfirmBody_Reverse_HasDialogueAndSummary()
         {
             string text = FuturesText.ConfirmBody("철검", FuturesType.Reverse, 10, 400, 3, 2000, 0, 4000, 20, 1);
-            StringAssert.Contains("철검 10개를 개당 400G에 사 드리지요. 3일 뒤 저녁 결산 때 받으러 오겠습니다.", text);
-            StringAssert.Contains("계약금 2,000G는 저희가 갖겠습니다", text);
-            StringAssert.Contains("4,000G에 계약금까지 얹어 드리지요", text);
-            StringAssert.Contains("증거금 2,000G · 계약 금액 4,000G", text);
+            StringAssert.Contains("철검 10개를 개당 400 G에 사 드리지요. 3일 뒤 저녁 결산 때 받으러 오겠습니다.", text);
+            StringAssert.Contains("계약금 2,000 G는 저희가 갖겠습니다", text);
+            StringAssert.Contains("4,000 G에 계약금까지 얹어 드리지요", text);
+            StringAssert.Contains("증거금 2,000 G · 계약 금액 4,000 G", text);
             StringAssert.DoesNotContain("잔금", text);
         }
 
@@ -75,7 +75,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         public void ConfirmBody_FeeLineOnlyWhenPositive()
         {
             string with = FuturesText.ConfirmBody("철광석", FuturesType.Leverage, 10, 100, 2, 500, 25, 1000, 20, 1);
-            StringAssert.Contains("수수료 25G", with);
+            StringAssert.Contains("수수료 25 G", with);
             string without = FuturesText.ConfirmBody("철광석", FuturesType.Leverage, 10, 100, 2, 500, 0, 1000, 20, 1);
             StringAssert.DoesNotContain("수수료", without);
         }
@@ -103,8 +103,8 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             var notice = new FuturesMorningNotice(settlements, due, new FuturesChoiceView[0]);
             Assert.IsTrue(FuturesText.HasMorningContent(notice));
             string text = FuturesText.MorningBody(notice, NameOf);
-            StringAssert.Contains("철광석 30개 인도 완료 (잔금 2,250G 지급)", text);
-            StringAssert.Contains("잔금이 모자라 계약 취소 (증거금 1,500G 몰수)", text);
+            StringAssert.Contains("철광석 30개 인도 완료 (잔금 2,250 G 지급)", text);
+            StringAssert.Contains("잔금이 모자라 계약 취소 (증거금 1,500 G 몰수)", text);
             StringAssert.Contains("오늘 결산 때 철검 10개 인도 예정 (보유 7개)", text);
             Assert.IsFalse(FuturesText.HasMorningContent(new FuturesMorningNotice(new FuturesSettlementView[0], new FuturesReverseDue[0], new FuturesChoiceView[0])));
         }
@@ -116,8 +116,8 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             string text = FuturesText.ChoiceBody(view, NameOf);
             StringAssert.Contains("철광석 30개", text);
             StringAssert.Contains("지금까지 모인 것은 12개뿐", text);
-            StringAssert.Contains("철광석 12개를 받고 900G을 냅니다", text);
-            StringAssert.Contains("증거금 1,350G은 몰수됩니다", text);
+            StringAssert.Contains("철광석 12개를 받고 900 G을 냅니다", text);
+            StringAssert.Contains("증거금 1,350 G은 몰수됩니다", text);
             StringAssert.Contains(FuturesText.DeliverPartialText, text);
             StringAssert.Contains(FuturesText.ExtendText, text);
             StringAssert.DoesNotContain("소지금", text);
@@ -133,10 +133,10 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
                 600, 2250, 1000, 0, 0, false);
             Assert.AreEqual("D-3", FuturesText.StatusLabel(c));
             Assert.AreEqual("철광석 매입 30개 · 2.0배", FuturesText.ContractTitle(c, "철광석"));
-            Assert.AreEqual("계약가 150G → 오늘 170G", FuturesText.PriceLine(c));
-            Assert.AreEqual("평가 손익 +600G", FuturesText.PnlLine(600));
-            Assert.AreEqual("평가 손익 −300G", FuturesText.PnlLine(-300));
-            Assert.AreEqual("만기 잔금 2,250G / 보유 1,000G", FuturesText.RequirementLine(c));
+            Assert.AreEqual("계약가 150 G → 오늘 170 G", FuturesText.PriceLine(c));
+            Assert.AreEqual("평가 손익 +600 G", FuturesText.PnlLine(600));
+            Assert.AreEqual("평가 손익 −300 G", FuturesText.PnlLine(-300));
+            Assert.AreEqual("만기 잔금 2,250 G / 보유 1,000 G", FuturesText.RequirementLine(c));
 
             var r = new FuturesContractView(2, FuturesType.Reverse, ItemId.IronSword, 10, 400, 380, 20, 2000, 7, 0, FuturesStatus.Extended,
                 200, 0, 0, 10, 7, false);
