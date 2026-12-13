@@ -67,31 +67,31 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var bgm = BuildVolumeRow(frame, "BgmRow", 150f, "배경음", out var bgmValue);
             var sfx = BuildVolumeRow(frame, "SfxRow", 270f, "효과음", out var sfxValue);
 
-            // 아래 버튼 두 줄: [저장하고 종료](위), [닫기](아래, 초록).
+            // 아래 버튼 두 줄: [저장하고 타이틀로](위, 회색), [닫기](아래, 초록). 같은 틀·같은 크기, 색으로만 구분(UI-028).
             var saveQuit = NewRect("SaveQuitButton", frame);
             saveQuit.anchorMin = saveQuit.anchorMax = new Vector2(0.5f, 0f);
             saveQuit.pivot = new Vector2(0.5f, 0f);
             saveQuit.anchoredPosition = new Vector2(0f, 186f);
-            saveQuit.sizeDelta = new Vector2(480f, 100f);
-            var saveQuitImage = AddImage(saveQuit, SkinKeys.BtnBlank, true);
+            saveQuit.sizeDelta = new Vector2(560f, 110f);
+            var saveQuitImage = AddImage(saveQuit, SkinKeys.BtnGray, true);
             saveQuitImage.raycastTarget = true;
             var saveQuitButton = saveQuit.gameObject.AddComponent<Button>();
             saveQuitButton.targetGraphic = saveQuitImage;
             var saveQuitLabel = NewRect("Label", saveQuit);
-            Stretch(saveQuitLabel, 20f, 6f, 20f, 6f);
-            AddText(saveQuitLabel, "저장하고 종료", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
+            Stretch(saveQuitLabel, 16f, 6f, 16f, 6f);
+            AutoSize(AddText(saveQuitLabel, "저장하고 타이틀로", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true), UiType.Button);
 
             var closeRect = NewRect("CloseButton", frame);
             closeRect.anchorMin = closeRect.anchorMax = new Vector2(0.5f, 0f);
             closeRect.pivot = new Vector2(0.5f, 0f);
             closeRect.anchoredPosition = new Vector2(0f, 46f);
-            closeRect.sizeDelta = new Vector2(380f, 110f);
-            var closeImage = AddImage(closeRect, SkinKeys.CtaGreen, true);
+            closeRect.sizeDelta = new Vector2(560f, 110f);
+            var closeImage = AddImage(closeRect, SkinKeys.BtnGreen, true);
             closeImage.raycastTarget = true;
             var closeButton = closeRect.gameObject.AddComponent<Button>();
             closeButton.targetGraphic = closeImage;
             var closeLabelRect = NewRect("Label", closeRect);
-            Stretch(closeLabelRect, 30f, 8f, 30f, 8f);
+            Stretch(closeLabelRect, 16f, 6f, 16f, 6f);
             AddText(closeLabelRect, "닫기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             Refs(popup,

@@ -56,11 +56,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         IEnumerator Blink()
         {
+            var group = promptText.GetComponentInParent<CanvasGroup>();
             while (true)
             {
-                var color = promptText.color;
-                color.a = 0.6f + 0.4f * Mathf.Cos(Time.unscaledTime * 4f);
-                promptText.color = color;
+                float alpha = 0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 2.2f); // 천천히 깜빡임(주기 약 2.9초)
+                if (group != null) group.alpha = alpha;
+                else
+                {
+                    var color = promptText.color;
+                    color.a = alpha;
+                    promptText.color = color;
+                }
                 yield return null;
             }
         }

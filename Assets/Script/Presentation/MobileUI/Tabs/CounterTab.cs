@@ -175,7 +175,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var popup = ConfirmPopup.Instance;
             if (popup == null) return;
             var shopNow = session.Shop;
-            popup.Show("영업 개시", BuildSummary() + UiText.RepairWarningLine(shopNow.Gold, shopNow.Warehouse.RepairCost), OpenBusiness, "영업 개시", true, confirmSound: null);
+            // UI-030: 품목은 세로로 한 줄씩, 줄마다 아이콘. 머리 글 = 매대 사용량, 마무리 글 = 안내·경고.
+            var lines = BuildLines(out string head, out string tail);
+            tail += UiText.RepairWarningLine(shopNow.Gold, shopNow.Warehouse.RepairCost);
+            popup.Show("영업 개시", head, OpenBusiness, "영업 개시", true, confirmSound: null, lines: lines, tail: tail.TrimStart('\n'));
         }
 
         void OpenCleanup()
@@ -185,39 +188,29 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         // 영업 개시 확인 창의 본문: 매대 한 곳만 보여 준다(창고·공방은 이 시점에 결정할 것이 없다). 바뀌는 품목은 "지금 → 영업 중 진열"로 적는다.
-        string BuildSummary()
+        List<ConfirmLine> BuildLines(out string head, out string tail)
         {
             var shop = session.Shop;
             var draft = session.DisplayDraft;
-            var sb = new StringBuilder();
-
-            sb.Append("<b>매대</b>  ").Append(draft.CounterUsedAfter).Append(" / ").Append(draft.CounterCapacity).Append('\n');
-            var changes = new List<string>();
+            head = "<b>매대</b>  " + draft.CounterUsedAfter + " / " + draft.CounterCapacity;
+            var lines = new List<ConfirmLine>();
+            bool anyChange = false;
             foreach (var product in ItemIds.Products)
             {
                 var line = draft.LineOf(product);
                 if (line.Target != line.OnCounter)
-                    changes.Add(NameOf(items, product) + "  " + line.OnCounter + " → " + line.Target);
+                {
+                    anyChange = true;
+                    lines.Add(new ConfirmLine(SkinKeys.Icon(product), NameOf(items, product) + "  " + line.OnCounter + " → " + line.Target));
+                }
             }
-            if (changes.Count > 0)
-                sb.Append(string.Join("\n", changes)).Append('\n');
-            else
-                AppendList(sb, shop.Items, row => row.OnCounter);
-
-            if (HasUnconfirmedBuyOrCraft())
-                sb.Append("\n확정하지 않은 매입·가공 수량은 취소됩니다.");
-            return sb.ToString();
-        }
-
-        void AppendList(StringBuilder sb, IReadOnlyList<ShopItemRow> rows, System.Func<ShopItemRow, int> pick)
-        {
-            var parts = new List<string>();
-            foreach (var row in rows)
-            {
-                int quantity = pick(row);
-                if (quantity > 0) parts.Add(NameOf(items, row.Item) + " " + quantity);
-            }
-            sb.Append(parts.Count > 0 ? string.Join(" · ", parts) : "-").Append('\n');
+            if (!anyChange)
+                foreach (var row in shop.Items)
+                    if (row.OnCounter > 0)
+                        lines.Add(new ConfirmLine(SkinKeys.Icon(row.Item), NameOf(items, row.Item) + "  " + row.OnCounter));
+            if (lines.Count == 0) head += "\n-";
+            tail = HasUnconfirmedBuyOrCraft() ? "확정하지 않은 매입·가공 수량은 취소됩니다." : "";
+            return lines;
         }
 
         bool HasUnconfirmedBuyOrCraft()

@@ -13,7 +13,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] SkinImage icon;
         [SerializeField] TMP_Text title;
         [SerializeField] TMP_Text description;
-        [SerializeField] TMP_Text note;
         [SerializeField] GameObject costGroup;
         [SerializeField] SkinImage costIcon;
         [SerializeField] TMP_Text costText;
@@ -50,13 +49,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             string text = LabText.Description(row);
             if (row.IsLocked) text += "\n" + LabText.LockedHint;
             if (description != null) description.text = text;
-
-            string extra = LabText.Note(row.Id);
-            if (note != null)
-            {
-                note.gameObject.SetActive(extra != null);
-                note.text = extra ?? "";
-            }
 
             if (costGroup != null) costGroup.SetActive(!done);
             if (costText != null) costText.text = LabText.CostText(row.Cost);

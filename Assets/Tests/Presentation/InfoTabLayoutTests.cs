@@ -21,7 +21,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual(ItemIds.Materials.Length + ItemIds.Products.Length, QuotePanel.RowCount);
             Assert.AreEqual(ItemId.ManaStone, QuotePanel.QuotedMaterials[QuotePanel.QuotedMaterials.Count - 1], "마석은 재료 구역의 마지막이다.");
 
-            string[] fields = { "icon", "itemName", "price", "arrow", "delta", "previous1", "previous2" };
+            string[] fields = { "icon", "itemName", "price", "delta", "previous1", "previous2" };
             for (int i = 0; i < rows.arraySize; i++)
                 foreach (var field in fields)
                     Assert.IsNotNull(rows.GetArrayElementAtIndex(i).FindPropertyRelative(field).objectReferenceValue, $"rows[{i}].{field} 이 비었다.");

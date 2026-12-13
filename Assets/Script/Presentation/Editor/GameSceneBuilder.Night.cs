@@ -96,16 +96,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Anchor(dayRect, 0.12f, 0.15f, 0.88f, 0.85f);
             var dayText = AddText(dayRect, "DAY 1", UiType.ScreenTitle, UiType.ScreenTitleColor.dark, TextAlignmentOptions.Midline, true);
 
-            // 건너뛰기(머리글 아래 오른쪽)
+            // 건너뛰기(머리글 아래 오른쪽): 틀 없는 플로팅 레이블(UI-008)
             var skip = NewRect("SkipButton", column);
-            TR(skip, 16f, 220f, 210f, 70f);
-            var skipImage = AddImage(skip, SkinKeys.BtnBlank, true);
-            skipImage.raycastTarget = true;
-            var skipButton = skip.gameObject.AddComponent<Button>();
-            skipButton.targetGraphic = skipImage;
-            var skipLabel = NewRect("Label", skip);
-            Stretch(skipLabel, 6f, 4f, 6f, 4f);
-            AddText(skipLabel, "건너뛰기 ▶▶", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
+            TR(skip, 16f, 220f, 280f, 88f);
+            var skipButton = BuildSkipLabel(skip);
 
             // 결과 배너(엔딩에서만)
             var banner = NewRect("Banner", column);
@@ -146,7 +140,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             promptRect.sizeDelta = new Vector2(620f, 84f);
             // 그림 위에서도 읽히도록 어두운 받침(정산 팝업의 어둡게 깔기와 같은 예외 — 스킨 스프라이트 없음).
             var promptPlate = promptRect.gameObject.AddComponent<Image>();
-            promptPlate.color = new Color(0f, 0f, 0f, 0.6f);
+            promptPlate.color = new Color(0f, 0f, 0f, 0.75f);
             promptPlate.raycastTarget = false;
             var promptLabel = NewRect("Label", promptRect);
             Stretch(promptLabel);

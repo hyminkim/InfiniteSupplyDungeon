@@ -19,7 +19,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             public SkinImage icon;
             public TMP_Text itemName;
             public TMP_Text price;
-            public SkinImage arrow;
             public TMP_Text delta;
             public TMP_Text previous1;
             public TMP_Text previous2;
@@ -50,8 +49,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (days.Count == 0) return;
 
             int today = days[0].Day;
-            foreach (var header in previous1Headers) if (header != null) header.text = today - 1 >= 1 ? "1일 전" : "-";
-            foreach (var header in previous2Headers) if (header != null) header.text = today - 2 >= 1 ? "2일 전" : "-";
+            foreach (var header in previous1Headers) if (header != null) header.text = "1일 전";
+            foreach (var header in previous2Headers) if (header != null) header.text = "2일 전";
 
             for (int i = 0; i < rows.Length; i++)
             {
@@ -64,8 +63,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (row.itemName != null) row.itemName.text = items != null ? items.DisplayNameOf(id) : id.ToString();
                 if (row.price != null) row.price.text = UiText.GoldSpaced(current.Price);
 
-                // 화살표는 글자(▲/▼)로 쓴다: 아이콘 스프라이트는 색이 고정이라 내림이 초록으로 보였다(UI점검 §2.2).
-                if (row.arrow != null) row.arrow.gameObject.SetActive(false);
+                // 화살표는 글자(▲/▼)로 쓴다: 옛 아이콘 스프라이트(ui_arrow_*)는 색이 고정이라 내림이 초록으로 보였다(UI점검 §2.2).
                 if (row.delta != null)
                 {
                     // 등락은 부호 없이 화살표(▲▼ 아이콘) + 크기만. 오름 빨강 / 내림 파랑(UI점검 §2.2).

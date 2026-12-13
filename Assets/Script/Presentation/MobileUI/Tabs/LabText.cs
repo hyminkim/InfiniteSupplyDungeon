@@ -8,7 +8,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     public static class LabText
     {
         public const string LockedHint = "선행 연구: 선물 거래 해금 필요";
-        public const string QualityNote = "기준가 상승은 다음 날 시세부터 반영";
 
         public static string Name(ResearchId id)
         {
@@ -58,9 +57,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         public static string Description(ResearchRow row) => Description(row.Id, row.Current, row.Next);
-
-        /// <summary>품질 연구에만 붙는 두 번째 줄. 없으면 null.</summary>
-        public static string Note(ResearchId id) => id == ResearchId.Weapon || id == ResearchId.Armor || id == ResearchId.Potion ? QualityNote : null;
 
         public static string IconKey(ResearchId id)
         {

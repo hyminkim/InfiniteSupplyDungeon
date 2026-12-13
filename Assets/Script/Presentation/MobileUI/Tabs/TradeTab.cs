@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using InfiniteSupplyDungeon.Data;
 using InfiniteSupplyDungeon.Domain;
@@ -364,13 +365,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 return;
             }
 
-            var sb = new StringBuilder();
+            // UI-029: 품목마다 아이콘 + "이름 N개 — 값"
+            var lines = new List<ConfirmLine>();
             foreach (var line in draft.Lines)
                 if (line.Quantity > 0)
-                    sb.Append(NameOf(items, line.Material)).Append(' ').Append(line.Quantity).Append("개 — ").Append(UiText.GoldSpaced(line.Cost)).Append('\n');
-            sb.Append("\n<b>총 ").Append(UiText.GoldSpaced(draft.TotalCost)).Append("</b>\n\n매입 후에는 되돌릴 수 없습니다.");
-            sb.Append(warning);
-            popup.Show("매입 확인", sb.ToString(), ConfirmBuy);
+                    lines.Add(new ConfirmLine(SkinKeys.Icon(line.Material), NameOf(items, line.Material) + " " + line.Quantity + "개 — " + UiText.GoldSpaced(line.Cost)));
+            string tail = "<b>총 " + UiText.GoldSpaced(draft.TotalCost) + "</b>\n\n매입 후에는 되돌릴 수 없습니다." + warning;
+            popup.Show("매입 확인", "", ConfirmBuy, lines: lines, tail: tail);
         }
 
         void ConfirmBuy()

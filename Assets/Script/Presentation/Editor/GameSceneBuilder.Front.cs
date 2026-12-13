@@ -119,13 +119,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             prompt.pivot = new Vector2(0.5f, 0f);
             prompt.anchoredPosition = new Vector2(0f, 250f);
             prompt.sizeDelta = new Vector2(720f, 124f);
-            // 옛 타이틀 그림에서 딴 판(ui_title_prompt)은 새 배경과 어울리지 않아, 불러오기 버튼과 같은 갈색 판을 쓴다.
-            var promptImage = AddImage(prompt, SkinKeys.BtnBlank, true);
-            promptImage.raycastTarget = false;
+            // 판 없이 떠 있는 레이블(UI-010). 배경과 대비되는 밝은 글자 + 어두운 외곽선, TitleScreen이 천천히 깜빡인다.
             var promptLabel = NewRect("Label", prompt);
-            Stretch(promptLabel, 40f, 10f, 40f, 10f);
+            Stretch(promptLabel, 0f, 10f, 0f, 10f);
             var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
             promptText.raycastTarget = false;
+            AddTextShadow(promptText); // 산·지붕 어디에 걸쳐도 읽히도록 어두운 그림자
+            prompt.gameObject.AddComponent<CanvasGroup>(); // TitleScreen이 이 알파로 깜빡인다(글자 + 그림자 함께)
 
             // 저장이 있을 때만 보이는 [이어하기](초록)와 그 아래 [새 게임](불투명 갈색 판). TitleScreen이 저장 여부로 켜고 끈다.
             var load = NewRect("LoadButton", safeArea);

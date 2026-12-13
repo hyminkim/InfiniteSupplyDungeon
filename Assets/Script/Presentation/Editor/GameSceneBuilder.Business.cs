@@ -120,17 +120,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var subText = AddText(subRect, "DAY 1", UiType.ScreenTitle, UiType.ScreenTitleColor.dark, TextAlignmentOptions.Midline, true);
             AutoSize(subText, UiType.ScreenTitle);
 
-            // 건너뛰기: 머리글보다 한참 아래, 일러스트 위 오른쪽(회색 버튼). 일러스트 위에 얹는다.
+            // 건너뛰기: 머리글보다 한참 아래, 일러스트 위 오른쪽. 튜토리얼·밤과 같은 틀 없는 플로팅 레이블(UI-008).
             var skip = NewRect("SkipButton", column);
-            TR(skip, 24f, 316f, 250f, 76f);
-            var skipImage = AddImage(skip, SkinKeys.BtnGray, true);
-            skipImage.raycastTarget = true;
-            var skipButton = skip.gameObject.AddComponent<Button>();
-            skipButton.targetGraphic = skipImage;
-            var skipLabel = NewRect("Label", skip);
-            Stretch(skipLabel, 10f, 4f, 10f, 4f);
-            var skipText = AddText(skipLabel, "건너뛰기 ▶▶", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, true);
-            AutoSize(skipText, UiType.Label);
+            TR(skip, 24f, 316f, 280f, 88f);
+            var skipButton = BuildSkipLabel(skip);
 
             // 판매 현황 판
             var board = NewRect("SalesBoard", column);

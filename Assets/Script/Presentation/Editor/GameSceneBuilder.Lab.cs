@@ -71,7 +71,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             buyRect.anchorMin = buyRect.anchorMax = new Vector2(1f, 0.5f);
             buyRect.pivot = new Vector2(1f, 0.5f);
             buyRect.anchoredPosition = new Vector2(-32f, 0f);
-            buyRect.sizeDelta = new Vector2(340f, 88f); // Button 계층(40) 글자가 들어가는 폭
+            buyRect.sizeDelta = new Vector2(420f, 88f); // Button 계층(40) 글자가 들어가는 폭(UI: 넘침 수정)
             var buyImage = AddImage(buyRect, SkinKeys.BtnGreen, true);
             buyImage.raycastTarget = true;
             var buyButton = buyRect.gameObject.AddComponent<Button>();
@@ -79,7 +79,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             AddSoundHook(buyRect.gameObject, UiSoundKind.Switch);
             var buyLabelRect = NewRect("Label", buyRect);
             Stretch(buyLabelRect, 8f, 6f, 8f, 6f);
-            AddText(buyLabelRect, "매입하러 가기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
+            AutoSize(AddText(buyLabelRect, "매입하러 가기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true), UiType.Button);
 
             // 카드 스크롤
             var content = BuildScroll(tab, "Scroll", 0f, 0f, 0f, manaTop + ManaRowHeight + 10f, out _);
@@ -119,20 +119,31 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(iconRect, 10f, 10f, 10f, 10f);
             AddImage(iconRect, SkinKeys.IconRndWarehouse, false).preserveAspect = true;
 
-            // 글 크기 위계: 이름(36) > 비용 숫자(32) > 설명(22~24, 흐린 색). 이름·설명은 칸 안에서 자동 축소한다.
-            var title = Label(root, "Title", 186f, 20f, 510f, 48f, "", UiType.SectionTitle, UiType.SectionTitleColor.light, TextAlignmentOptions.MidlineLeft, true);
+            // 글 크기 위계: 이름(36) > 비용 숫자(32) > 설명(24, 흐린 색). 이름·설명 묶음은 칸(20..170) 안에서 세로 가운데에 놓는다(UI-025).
+            var textBlock = NewRect("TextBlock", root);
+            textBlock.anchorMin = Vector2.zero;
+            textBlock.anchorMax = Vector2.one;
+            textBlock.offsetMin = new Vector2(186f, 20f);
+            textBlock.offsetMax = new Vector2(-280f, -20f);
+            var blockLayout = textBlock.gameObject.AddComponent<VerticalLayoutGroup>();
+            blockLayout.spacing = 4f;
+            blockLayout.childAlignment = TextAnchor.MiddleLeft;
+            blockLayout.childControlWidth = true;
+            blockLayout.childControlHeight = true;
+            blockLayout.childForceExpandWidth = true;
+            blockLayout.childForceExpandHeight = false;
+
+            var titleRect = NewRect("Title", textBlock);
+            titleRect.gameObject.AddComponent<LayoutElement>().preferredHeight = 48f;
+            var title = AddText(titleRect, "", UiType.SectionTitle, UiType.SectionTitleColor.light, TextAlignmentOptions.MidlineLeft, true);
             AutoSize(title, UiType.SectionTitle);
             title.overflowMode = TextOverflowModes.Ellipsis;
 
-            var descRect = NewRect("Description", root);
-            TL(descRect, 186f, 72f, 510f, 70f);
+            var descRect = NewRect("Description", textBlock);
             var description = AddText(descRect, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.TopLeft, false);
             description.textWrappingMode = TextWrappingModes.Normal;
             description.overflowMode = TextOverflowModes.Ellipsis;
-            AutoSize(description, UiType.Minor, 20);
-
-            var note = Label(root, "Note", 186f, 144f, 510f, 26f, "", UiType.Minor, UiType.MinorColor.light, TextAlignmentOptions.MidlineLeft, false);
-            note.overflowMode = TextOverflowModes.Ellipsis;
+            descRect.gameObject.AddComponent<LayoutElement>().minHeight = 30f;
 
             // 오른쪽: 비용 줄(위) + [연구] 버튼(아래), 둘 다 칸 높이(20..170) 안
             var costGroup = NewRect("Cost", root);
@@ -157,7 +168,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var buttonLabel = AddText(buttonLabelRect, "연구", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
             Refs(card,
-                ("icon", iconRect.GetComponent<SkinImage>()), ("title", title), ("description", description), ("note", note),
+                ("icon", iconRect.GetComponent<SkinImage>()), ("title", title), ("description", description),
                 ("costGroup", costGroup.gameObject), ("costIcon", costIconRect.GetComponent<SkinImage>()), ("costText", costText),
                 ("button", button), ("buttonSkin", buttonImage.GetComponent<SkinImage>()), ("buttonLabel", buttonLabel));
 

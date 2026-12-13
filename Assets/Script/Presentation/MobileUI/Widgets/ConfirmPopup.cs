@@ -3,9 +3,18 @@ using InfiniteSupplyDungeon.Presentation.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
+    /// <summary>확인 창 본문의 한 줄: 아이템 아이콘(스킨 키; 비면 아이콘 없음) + 글자(UI-029·030).</summary>
+    public readonly struct ConfirmLine
+    {
+        public readonly string IconKey;
+        public readonly string Text;
+        public ConfirmLine(string iconKey, string text) { IconKey = iconKey; Text = text; }
+    }
+
     /// <summary>
     /// 되돌릴 수 없는 결정(매입·가공·영업 개시) 앞에 띄우는 모달 확인 창. 씬에 하나만 두고 <see cref="Instance"/>로 부른다.
     /// 이 컴포넌트가 붙은 루트는 항상 켜져 있고(Awake에서 Instance 등록), 실제 모달 오브젝트(<c>modal</c>)만 켜고 끈다.
@@ -18,6 +27,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] RectTransform frame;
         [SerializeField] TMP_Text titleText;
         [SerializeField] TMP_Text bodyText;
+        [Tooltip("본문 아래 아이콘 줄 목록의 부모(세로 배치)와 복제용 줄(꺼 둔다; 자식 Icon·Text).")]
+        [SerializeField] RectTransform linesRoot;
+        [SerializeField] RectTransform lineTemplate;
+        [Tooltip("아이콘 줄 목록 아래 마무리 글(경고 등).")]
+        [SerializeField] TMP_Text tailText;
         [SerializeField] ScrollRect bodyScroll;
         [SerializeField] Button confirmButton;
         [SerializeField] TMP_Text confirmLabel;
@@ -42,6 +56,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Action onCancel;
         string confirmSfx = SoundKeys.SfxClick;
         bool wired;
+        readonly List<RectTransform> linePool = new List<RectTransform>();
 
         public static ConfirmPopup Instance { get; private set; }
 
@@ -51,6 +66,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public Button ConfirmButton => confirmButton;
         public Button CancelButton => cancelButton;
         public string Body => bodyText != null ? bodyText.text : "";
+        public int LineCount { get { int n = 0; foreach (var l in linePool) if (l.gameObject.activeSelf) n++; return n; } }
+        public string TailText => tailText != null && tailText.gameObject.activeSelf ? tailText.text : "";
 
         void Awake()
         {
@@ -79,7 +96,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// (호출자가 결과에 맞는 소리를 직접 내는 경우 — 영업 개시).
         /// </summary>
         public void Show(string title, string body, Action onConfirmAction, string confirmText = "확인", bool showCancel = true,
-            string confirmSound = SoundKeys.SfxClick, string cancelText = null, Action onCancelAction = null)
+            string confirmSound = SoundKeys.SfxClick, string cancelText = null, Action onCancelAction = null,
+            IReadOnlyList<ConfirmLine> lines = null, string tail = null)
         {
             Wire();
             SetHelp(null);
@@ -88,7 +106,17 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (cancelLabel != null) cancelLabel.text = string.IsNullOrEmpty(cancelText) ? DefaultCancelText : cancelText;
             confirmSfx = confirmSound;
             if (titleText != null) titleText.text = title;
-            if (bodyText != null) bodyText.text = body;
+            if (bodyText != null)
+            {
+                bodyText.text = body ?? "";
+                bodyText.gameObject.SetActive(!string.IsNullOrEmpty(body));
+            }
+            SetLines(lines);
+            if (tailText != null)
+            {
+                tailText.text = tail ?? "";
+                tailText.gameObject.SetActive(!string.IsNullOrEmpty(tail));
+            }
             if (confirmLabel != null) confirmLabel.text = confirmText;
             if (cancelButton != null) cancelButton.gameObject.SetActive(showCancel);
             PlaceButtons(showCancel);
@@ -97,6 +125,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (bodyScroll != null)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)bodyScroll.content);
+                FitFrame();
                 bodyScroll.verticalNormalizedPosition = 1f;
             }
         }
@@ -118,6 +147,34 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
+        // 줄 목록을 채운다(풀링). 아이콘 키가 있으면 스킨에서 스프라이트를 가져온다.
+        void SetLines(IReadOnlyList<ConfirmLine> lines)
+        {
+            int count = lines != null && lineTemplate != null && linesRoot != null ? lines.Count : 0;
+            for (int i = 0; i < count; i++)
+            {
+                while (linePool.Count <= i)
+                {
+                    var row = Instantiate(lineTemplate, linesRoot);
+                    row.name = "Line_" + linePool.Count;
+                    linePool.Add(row);
+                }
+                var rect = linePool[i];
+                rect.gameObject.SetActive(true);
+                var icon = rect.Find("Icon");
+                var text = rect.Find("Text").GetComponent<TMP_Text>();
+                text.text = lines[i].Text;
+                if (icon != null)
+                {
+                    bool hasIcon = !string.IsNullOrEmpty(lines[i].IconKey);
+                    icon.gameObject.SetActive(hasIcon);
+                    if (hasIcon) icon.GetComponent<SkinImage>().SetKey(lines[i].IconKey);
+                }
+            }
+            for (int i = count; i < linePool.Count; i++) linePool[i].gameObject.SetActive(false);
+            if (linesRoot != null) linesRoot.gameObject.SetActive(count > 0);
+        }
+
         // 취소가 숨겨지면 확인을 가운데에, 둘 다 보이면 한 쌍을 가운데에 놓는다(두 버튼 모두 pivot (0.5, 0)).
         void PlaceButtons(bool showCancel)
         {
@@ -131,16 +188,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
             float total = CancelWidth + ButtonGap + ConfirmWidth;
             var cancelRect = (RectTransform)cancelButton.transform;
-            cancelRect.anchoredPosition = new Vector2(-total / 2f + CancelWidth / 2f, y);
-            confirmRect.anchoredPosition = new Vector2(total / 2f - ConfirmWidth / 2f, y);
+            // UI-007: 긍정(확인) 버튼이 왼쪽, 취소가 오른쪽.
+            confirmRect.anchoredPosition = new Vector2(-total / 2f + ConfirmWidth / 2f, y);
+            cancelRect.anchoredPosition = new Vector2(total / 2f - CancelWidth / 2f, y);
         }
 
         // 본문 높이에 맞춰 틀 높이를 정한다.
         void FitFrame()
         {
-            if (frame == null || bodyText == null) return;
-            bodyText.ForceMeshUpdate();
-            float body = Mathf.Clamp(bodyText.preferredHeight, MinBodyHeight, MaxBodyHeight);
+            if (frame == null || bodyScroll == null) return;
+            var content = (RectTransform)bodyScroll.content;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            float body = Mathf.Clamp(LayoutUtility.GetPreferredHeight(content), MinBodyHeight, MaxBodyHeight);
             frame.sizeDelta = new Vector2(frame.sizeDelta.x, FrameChrome + body);
         }
 

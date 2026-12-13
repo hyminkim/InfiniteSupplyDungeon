@@ -10,7 +10,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string NextLabel = "다음";
         public const string SkipLabel = ">> 건너뛰기";
         public const string SkipConfirmTitle = "튜토리얼 건너뛰기";
-        public const string SkipConfirmBody = "튜토리얼 내용을 전체 스킵하시겠습니까?";
+        public const string SkipConfirmBody = "건너뛰시겠습니까?";
 
         public static string SpeakerName(TutorialSpeaker speaker)
         {

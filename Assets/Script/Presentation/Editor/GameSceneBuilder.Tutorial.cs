@@ -105,20 +105,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(nextLabelRect, 16f, 6f, 16f, 6f);
             var nextLabel = AddText(nextLabelRect, TutorialText.NextLabel, UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true);
 
-            // [>> 건너뛰기]: 화면 오른쪽 위에 고정한 글자 버튼(대사창이 어디로 가든 같은 자리). 블록 없이 글자만 보인다.
-            var skipRect = NewRect("SkipButton", content);
+            // [>> 건너뛰기]: 대사창 안 오른쪽 위(상단바 소지금과 겹치지 않는다). 블록 없이 글자만 보인다.
+            var skipRect = NewRect("SkipButton", dialogue);
             skipRect.anchorMin = skipRect.anchorMax = new Vector2(1f, 1f);
             skipRect.pivot = new Vector2(1f, 1f);
-            skipRect.anchoredPosition = new Vector2(-28f, -28f);
-            skipRect.sizeDelta = new Vector2(280f, 88f);
-            var skipImage = skipRect.gameObject.AddComponent<Image>();
-            skipImage.color = new Color(0f, 0f, 0f, 0f); // 보이지 않는 터치 영역
-            skipImage.raycastTarget = true;
-            var skipButton = skipRect.gameObject.AddComponent<Button>();
-            skipButton.targetGraphic = skipImage;
-            var skipLabelRect = NewRect("Label", skipRect);
-            Stretch(skipLabelRect, 8f, 4f, 8f, 4f);
-            var skipLabel = AddText(skipLabelRect, TutorialText.SkipLabel, UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, true);
+            skipRect.anchoredPosition = new Vector2(-36f, -22f);
+            skipRect.sizeDelta = new Vector2(280f, 64f);
+            var skipButton = BuildSkipLabel(skipRect, out var skipLabel);
 
             Refs(overlay,
                 ("content", content.gameObject), ("dimRoot", dimRoot), ("dimTemplate", dimImage),
@@ -131,6 +124,45 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             content.gameObject.SetActive(false);
             return root.gameObject;
+        }
+
+        /// <summary>틀 없는 플로팅 건너뛰기 레이블(UI-008). 투명한 터치 영역 + 라벨 계층 글자 + 외곽선.</summary>
+        static Button BuildSkipLabel(RectTransform rect) => BuildSkipLabel(rect, out _);
+
+        static Button BuildSkipLabel(RectTransform rect, out TextMeshProUGUI label)
+        {
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0f); // 보이지 않는 터치 영역
+            image.raycastTarget = true;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.None;
+            var labelRect = NewRect("Label", rect);
+            Stretch(labelRect, 8f, 4f, 8f, 4f);
+            label = AddText(labelRect, TutorialText.SkipLabel, UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, true);
+            label.raycastTarget = false;
+            AddTextShadow(label); // 밝은 일러스트(영업 화면 하늘) 위에서도 읽히도록 어두운 그림자
+            return button;
+        }
+
+        /// <summary>글자 둘레 8방향에 같은 글자를 어둡게 깔아 외곽선처럼 쓴다(SDF 폰트 재질에 외곽선이 없어 Outline 대신).</summary>
+        static void AddTextShadow(TextMeshProUGUI label)
+        {
+            var source = label.rectTransform;
+            var parent = (RectTransform)source.parent;
+            var offsets = new[] { new Vector2(3f, 0f), new Vector2(-3f, 0f), new Vector2(0f, 3f), new Vector2(0f, -3f), new Vector2(2f, 2f), new Vector2(-2f, 2f), new Vector2(2f, -2f), new Vector2(-2f, -2f), new Vector2(3f, -3f) };
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                var rect = NewRect("Shadow_" + i, parent);
+                rect.anchorMin = source.anchorMin;
+                rect.anchorMax = source.anchorMax;
+                rect.pivot = source.pivot;
+                rect.offsetMin = source.offsetMin + offsets[i];
+                rect.offsetMax = source.offsetMax + offsets[i];
+                var shadow = AddText(rect, label.text, label.fontSize, new Color(0.08f, 0.05f, 0.03f, 0.95f), label.alignment, true);
+                shadow.raycastTarget = false;
+                rect.SetSiblingIndex(source.GetSiblingIndex());
+            }
         }
 
         static void BuildOutlineBar(RectTransform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 size)

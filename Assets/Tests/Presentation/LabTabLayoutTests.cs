@@ -61,8 +61,6 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual("선물 거래 해금", LabText.Title(oneShot));
             Assert.AreEqual("2", LabText.Number(2.0));
             Assert.AreEqual("2.5", LabText.Number(2.5));
-            Assert.IsNotNull(LabText.Note(ResearchId.Weapon));
-            Assert.IsNull(LabText.Note(ResearchId.Warehouse));
             Assert.AreEqual("창고 최대 용량 +20칸 (50 → 70)\n마석 5개 소모 (보유 12 → 7)", LabText.ConfirmBody(repeatable, 12));
         }
 

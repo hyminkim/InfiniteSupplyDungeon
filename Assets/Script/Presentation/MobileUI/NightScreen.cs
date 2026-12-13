@@ -62,7 +62,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text introTitle;
         [SerializeField] TMP_Text introLine;
         [SerializeField] Button introButton;
-        [Tooltip("오른쪽 위 [?]. 터치 대기 중에만 보인다.")]
+        [Tooltip("오른쪽 위 [?]. 늘 보인다.")]
         [SerializeField] HelpButton helpButton;
 
         [Header("연출 값")]
@@ -181,7 +181,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (skipButton != null) skipButton.onClick.AddListener(Skip);
             if (tapButton != null) tapButton.onClick.AddListener(OnTap);
             if (introButton != null) introButton.onClick.AddListener(OnIntroTap);
-            if (helpButton != null) helpButton.VisibleWhen = () => IsWaitingForTap; // 연출이 끝나 터치 대기 중일 때만 [?]
+            if (helpButton != null) helpButton.VisibleWhen = () => true; // UI-039: [?]는 전투 중에도 늘 보인다
         }
 
         void OnDisable() => StopAnimation();

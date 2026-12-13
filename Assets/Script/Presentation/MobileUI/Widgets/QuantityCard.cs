@@ -22,7 +22,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] GameObject infoGroup;
         [SerializeField] TMP_Text info1Label;
         [SerializeField] TMP_Text info1Value;
-        [SerializeField] SkinImage deltaArrow;
         [SerializeField] TMP_Text deltaText;
         [SerializeField] TMP_Text info2Label;
         [SerializeField] TMP_Text info2Value;
@@ -120,7 +119,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             bool none = delta == 0;
             if (deltaText != null) deltaText.gameObject.SetActive(true);
-            if (deltaArrow != null) deltaArrow.gameObject.SetActive(false); // 화살표는 글자(▲/▼)로 쓴다(스프라이트 색이 고정이라)
             if (deltaText != null)
             {
                 deltaText.text = none ? "-" : (delta > 0 ? "▲" : "▼") + UiText.GoldSpaced(Math.Abs((long)delta));
@@ -132,7 +130,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>등락 표시(화살표·글자)를 숨긴다. 시세가 아닌 정보 줄(가공)용. 다음 <see cref="SetDelta"/>가 다시 보인다.</summary>
         public void HideDelta()
         {
-            if (deltaArrow != null) deltaArrow.gameObject.SetActive(false);
             if (deltaText != null) deltaText.gameObject.SetActive(false);
         }
 
