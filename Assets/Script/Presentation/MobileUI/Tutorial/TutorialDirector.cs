@@ -12,7 +12,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 화면이 알아서 하는 일(탭 전환·팝업·단계 전이)을 관찰해 단계를 넘긴다: 탭은 <see cref="ShopOpsScreen.TabChanged"/>,
     /// 확인 창은 <see cref="ConfirmPopup.IsOpen"/>, 단계는 세션 Phase를 매 프레임 읽는다.
     /// 보류 훅(<see cref="ShopOpsScreen.BeforeMorningPopups"/>, <see cref="NightScreen.BeforeStart"/>)으로 밤 연출 시작과 다음 날 아침 팝업 연쇄를 미룬다.
-    /// 확인 창이 떠 있는 동안에는(1단계 소문 팝업 제외) 오버레이를 숨겨 창이 눌리게 한다.
+    /// 확인 창이 떠 있는 동안에는 오버레이를 숨겨 창이 눌리게 한다(0·1단계의 아침 소식 창은 하이라이트 대상이라 숨기지 않는다).
     /// </summary>
     public sealed class TutorialDirector : MonoBehaviour
     {
@@ -33,7 +33,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         bool decided;       // 첫 ShopOps 바인딩에서 시작 여부를 정했는지
         bool active;
-        bool awaitingFirst; // 1단계: 소문 팝업이 뜨길 기다린다(최대 몇 프레임)
+        bool awaitingFirst; // 1단계: 아침 소식이 뜨길 기다린다(최대 몇 프레임)
         int firstFrames;
         int index;
         Wait wait;
@@ -114,7 +114,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         bool HoldMorning(Action continuation)
         {
-            // 1일차의 소문 팝업(1단계)은 보류하지 않는다. 밤 전투 단계 이후(= 다음 날 아침)부터 18단계가 끝날 때까지 미룬다.
+            // 1일차의 아침 소식(0·1단계)은 보류하지 않는다. 밤 전투 단계 이후(= 다음 날 아침)부터 18단계가 끝날 때까지 미룬다.
             if (!active || index < IndexOf(TutorialTarget.NightScreen)) return false;
             morningStart = continuation;
             return true;
@@ -137,7 +137,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (session == null) return;
 
             var popup = ConfirmPopup.Instance;
-            bool popupOpen = popup != null && popup.IsOpen;
+            bool confirmOpen = popup != null && popup.IsOpen;
+            bool newsOpen = MorningNewsPopup.Instance != null && MorningNewsPopup.Instance.IsOpen;
+            bool popupOpen = confirmOpen || newsOpen; // 아침 소식 창이나 확인 창이 떠 있다
 
             if (awaitingFirst)
             {
@@ -169,8 +171,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var step = TutorialScript.Steps[index];
 
-            // 1단계: 플레이어가 [다음] 전에 소문 팝업의 [확인]을 눌러 닫았으면 그대로 다음 단계로 간다.
-            if (step.Target == TutorialTarget.RumourPopup && !popupOpen)
+            // 0·1단계: 플레이어가 [다음] 전에 아침 소식의 [확인]을 눌러 닫았으면 그대로 다음 단계로 간다.
+            if (step.Target == TutorialTarget.MorningNews && !newsOpen)
             {
                 GoTo(index + 1);
                 return;
@@ -183,8 +185,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 return;
             }
 
-            // 확인 창이 떠 있으면(소문 팝업 단계 제외) 오버레이를 숨겨 창 버튼이 눌리게 한다. 창이 닫히면 같은 단계가 다시 보인다.
-            bool suspended = popupOpen && step.Target != TutorialTarget.RumourPopup;
+            // 확인 창이 떠 있으면 오버레이를 숨겨 창 버튼이 눌리게 한다(아침 소식 단계는 소식 창이 구멍이라 그대로 둔다). 창이 닫히면 같은 단계가 다시 보인다.
+            bool suspended = (step.Target == TutorialTarget.MorningNews ? confirmOpen : popupOpen);
             overlay.SetVisible(!suspended);
             if (!suspended) PushTargets(step);
         }
@@ -233,7 +235,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (!active || awaitingFirst || wait != Wait.None) return;
             var step = TutorialScript.Steps[index];
             var popup = ConfirmPopup.Instance;
-            bool popupOpen = popup != null && popup.IsOpen;
+            bool popupOpen = (popup != null && popup.IsOpen) || (MorningNewsPopup.Instance != null && MorningNewsPopup.Instance.IsOpen);
 
             if (step.Advance == TutorialAdvance.TapTarget)
             {
@@ -255,11 +257,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.None:
                     Finish();
                     break;
-                case TutorialTarget.RumourPopup when index + 1 < TutorialScript.Count && TutorialScript.Steps[index + 1].Target == TutorialTarget.RumourPopup:
-                    GoTo(index + 1); // 0단계(목표) → 1단계(소문 팝업 안내): 팝업은 그대로 열어 둔다.
+                case TutorialTarget.MorningNews when index + 1 < TutorialScript.Count && TutorialScript.Steps[index + 1].Target == TutorialTarget.MorningNews:
+                    GoTo(index + 1); // 0단계(목표) → 1단계(아침 소식 안내): 창은 그대로 열어 둔다.
                     break;
                 default:
-                    // 소문 팝업·매입 확정: 확인 창이 떠 있으면 닫힐 때까지 기다렸다가 다음 단계로 넘어간다.
+                    // 아침 소식(1단계)·경고가 달린 매입 확인: 창이 떠 있으면 닫힐 때까지 기다렸다가 다음 단계로 넘어간다.
                     if (popupOpen) BeginWait(Wait.PopupClosed, index + 1);
                     else GoTo(index + 1);
                     break;
@@ -389,8 +391,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (shopOps == null) return;
             switch (target)
             {
-                case TutorialTarget.RumourPopup:
-                    Add(list, ConfirmPopup.Instance != null ? ConfirmPopup.Instance.Frame : null);
+                case TutorialTarget.MorningNews:
+                    Add(list, MorningNewsPopup.Instance != null ? MorningNewsPopup.Instance.HighlightRect : null);
                     break;
                 case TutorialTarget.InfoQuotePanel:
                     Add(list, Tab<InfoTab>()?.QuoteTableRect);

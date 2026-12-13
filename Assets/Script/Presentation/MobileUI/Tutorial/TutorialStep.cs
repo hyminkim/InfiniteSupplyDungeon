@@ -13,8 +13,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     {
         /// <summary>대상 없음(화면 전체를 어둡게).</summary>
         None,
-        /// <summary>아침 팝업(오늘의 소문)의 틀.</summary>
-        RumourPopup,
+        /// <summary>아침 소식 창(어젯밤 결과·소문·시세)의 틀.</summary>
+        MorningNews,
         /// <summary>정보 탭의 오늘의 시세 표.</summary>
         InfoQuotePanel,
         /// <summary>정보 탭의 길드 게시판(소문 목록) 패널.</summary>

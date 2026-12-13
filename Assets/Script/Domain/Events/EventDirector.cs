@@ -410,6 +410,24 @@ namespace InfiniteSupplyDungeon.Domain
         /// <summary>E^inflow_j — 완제품 j의 길드 가공 산출량 배율.</summary>
         public double Inflow(ItemId product) => Combined(EffectKind.ProductInflow, true, product);
 
+        /// <summary>
+        /// 지금 적용 중인(대기 제외) 효과가 품목을 직접 대상으로 삼는 품목 표시. 배율 계산(<see cref="Combined"/>)과 같은 기준이다.
+        /// 시세 고시 시점에 불러 그날 시세에 반영된 사건 효과의 표식으로 굳힌다. 품목 대상이 아닌 효과(원정 피로도 등)는 표시하지 않는다.
+        /// 남은 기간·배율·사건 ID는 내보내지 않는다.
+        /// </summary>
+        public bool[] ActiveEffectItems()
+        {
+            var marks = new bool[ItemIds.Count];
+            foreach (var active in activeEvents)
+                foreach (var effect in active.Effects)
+                {
+                    if (effect.Pending) continue;
+                    var target = effect.Spec.Target;
+                    if (target.IsItem) marks[(int)target.Item] = true;
+                }
+            return marks;
+        }
+
         // E = max(0, Π(1 + v)) — 적용 중(대기 제외)인 같은 종류·같은 대상의 효과를 모두 곱한다. 없으면 1.0.
         double Combined(EffectKind kind, bool byItem, ItemId item)
         {

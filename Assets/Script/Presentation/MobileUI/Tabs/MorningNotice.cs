@@ -8,21 +8,23 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 영업 준비(아침)를 시작할 때 차례로 띄우는 팝업들의 문구. 순수 C#에 가깝다(색 문자열용 ColorUtility만 UnityEngine).
-    /// 던전(공략했거나 기한이 임박했을 때만) → 습격(습격이 있던 날만: 방어 실패 + 창고·매대 손실, 손상되면 수리비) →
-    /// 게임 오버(끝난 판만, 이때 소문·시세는 건너뛴다) → 오늘의 소문(새 소문이 있을 때만) → 오늘의 시세.
-    /// 가운데 정렬·큰 글씨는 TMP 리치 텍스트 태그로 한다(팝업 본문 기본 정렬은 왼쪽 위).
+    /// 아침 소식(<see cref="MorningNewsPopup"/>) 한 장의 문구(UX-001~004). 순수 C#에 가깝다(색 문자열용 ColorUtility만 UnityEngine).
+    /// 위에서부터: 경고 줄(기한 임박 · 던전 공략) → 어젯밤 결과 한 줄(+습격 줄) → 오늘의 소문 → 오늘의 시세 표.
+    /// 게임 오버로 끝난 아침에는 소식을 띄우지 않고 습격 팝업(<see cref="RaidBody"/>) 뒤에 끝 화면으로 간다.
     /// </summary>
     public static class MorningNotice
     {
-        public const string DungeonTitle = "던전";
+        public const string NewsTitle = "아침 소식";
         public const string RaidTitle = "습격";
-        public const string RumourTitle = "오늘의 소문";
-        public const string QuoteTitle = "오늘의 시세";
+        public const string NightHeader = "어젯밤 결과";
+        public const string RumourHeader = "오늘의 소문";
+        public const string RumourCaption = "앞으로 일어날 일의 단서";
+        public const string QuoteHeader = "오늘의 시세";
+        public const string EventLegend = "사건 영향";
+        public const string ClearedLine = "던전 공략, 원재료 대량 공급";
 
-        // 시세 등락 색(상승 빨강 · 하락 초록, 한국 증시 관례 — UiColors). 줄마다 변환하지 않게 한 번만 만든다.
-        static readonly string RiseHex = ColorUtility.ToHtmlStringRGB(UiColors.Rise);
-        static readonly string FallHex = ColorUtility.ToHtmlStringRGB(UiColors.Fall);
+        /// <summary>기한 경고를 띄우는 폭주까지 남은 날 상한(오늘 포함).</summary>
+        public const int DeadlineWarnDays = 2;
 
         /// <summary>기한 표기: 남은 날이 0이면 "D-Day", 아니면 "D-n".</summary>
         public static string DaysLeftText(int daysLeft) => daysLeft <= 0 ? "D-Day" : "D-" + daysLeft;
@@ -34,72 +36,72 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public static string DungeonLabel(int dungeonNumber) => "던전 " + dungeonNumber;
 
         /// <summary>
-        /// 아침 던전 팝업 문구. 어젯밤 공략했으면 "공략 완료" 문구, 아니면 "던전 폭주까지 N일". 공략했거나 폭주까지 이틀 이하로 남았을 때만 띄우고
-        /// 그 밖의 날과 게임 오버(<see cref="MorningReport.Defeat"/>)에서는 null(팝업을 건너뛴다) — 평소 기한은 상단 바가 보여 준다.
+        /// 기한 경고 줄(UX-004): 폭주까지 2일 이하일 때만 "던전 폭주까지 N일, 던전 체력 P%". 그 밖에는 null.
+        /// <paramref name="hpRatio"/>는 지금(밤이 끝난 뒤) 던전 남은 체력 비율 0..1.
         /// </summary>
-        public static string DungeonBody(MorningReport morning)
+        public static string DeadlineWarning(int daysLeft, float hpRatio)
         {
-            if (morning == null || morning.Defeat != DefeatReason.None) return null;
-            if (morning.DungeonCleared) return "<align=center>던전 공략 완료! 새 던전이 열렸습니다.</align>";
-            if (morning.DaysLeft > 2) return null;
-            return "<align=center>던전 폭주까지 " + RampageDays(morning.DaysLeft) + "일</align>";
+            int days = RampageDays(daysLeft);
+            if (days > DeadlineWarnDays) return null;
+            return "던전 폭주까지 " + days + "일, 던전 체력 " + Mathf.RoundToInt(hpRatio * 100f) + "%";
         }
 
         /// <summary>
-        /// 습격 문구. 습격이 없었으면 한 줄. 있었으면 "방어 실패" + 잃은 개수와 품목별 수량,
-        /// 창고가 손상된 상태(<paramref name="damaged"/>)면 용량 감소와 수리비(<paramref name="repairCost"/>)를 덧붙인다.
+        /// 어젯밤 결과 한 줄: "어젯밤 원정 실패, 철검 3개·가죽 갑옷 2개 파손" / "어젯밤 원정 성공" / "어젯밤 원정 대성공".
+        /// 파손은 개수가 0이 아닌 장비만 "이름 n개"를 ·로 이어 붙이고, 둘 다 0이면 생략한다.
         /// </summary>
-        public static string RaidBody(RaidReport raid, long repairCost, bool damaged, Func<ItemId, string> nameOf)
+        public static string NightResultLine(MorningReport morning, Func<ItemId, string> nameOf)
         {
-            if (raid == null || !raid.Occurred) return "<align=center>습격이 발생하지 않았습니다.</align>";
+            if (morning == null) return null;
+            string grade = morning.Grade == OutcomeGrade.GreatSuccess ? "대성공" : morning.Grade == OutcomeGrade.Success ? "성공" : "실패";
+            var broken = new List<string>();
+            if (morning.WeaponsBroken > 0) broken.Add(Name(nameOf, ItemId.IronSword) + " " + morning.WeaponsBroken + "개");
+            if (morning.ArmorsBroken > 0) broken.Add(Name(nameOf, ItemId.LeatherArmor) + " " + morning.ArmorsBroken + "개");
+            string line = "어젯밤 원정 " + grade;
+            if (broken.Count > 0) line += ", " + string.Join("·", broken) + " 파손";
+            return line;
+        }
 
+        /// <summary>
+        /// 습격 줄(습격이 있던 날만, 아니면 null): "습격으로 철광석 3개·가죽 2개 잃음, 수리비 400 G 지불".
+        /// 잃은 물건이 없으면 "습격을 받았지만 잃은 물건은 없음", 수리비가 0이면 지불 부분을 뺀다.
+        /// </summary>
+        public static string RaidLine(RaidReport raid, Func<ItemId, string> nameOf)
+        {
+            if (raid == null || !raid.Occurred) return null;
+            var parts = new List<string>();
+            foreach (var loss in raid.Losses) parts.Add(Name(nameOf, loss.Item) + " " + loss.Quantity + "개");
+            string line = parts.Count > 0 ? "습격으로 " + string.Join("·", parts) + " 잃음" : "습격을 받았지만 잃은 물건은 없음";
+            if (raid.RepairPaid > 0) line += ", 수리비 " + UiText.GoldSpaced(raid.RepairPaid) + " 지불";
+            return line;
+        }
+
+        /// <summary>창고가 손상된 채(수리비를 아직 안 낸) 남았을 때의 경고 줄.</summary>
+        public static string DamagedLine(long repairCost) => "창고 손상, 수리비 " + UiText.GoldSpaced(repairCost) + " 필요";
+
+        static string Name(Func<ItemId, string> nameOf, ItemId id) => nameOf != null ? nameOf(id) : id.ToString();
+
+        /// <summary>
+        /// 게임 오버로 끝난 아침의 습격 팝업 문구(습격이 있을 때만 띄운다). "방어 실패" + 잃은 개수와 품목별 수량.
+        /// </summary>
+        public static string RaidBody(RaidReport raid, Func<ItemId, string> nameOf)
+        {
             var sb = new StringBuilder();
             sb.Append("<align=center><b>방어 실패</b></align>\n");
             if (raid.TotalLost > 0) sb.Append("\n지난 밤 습격으로 창고·매대 물건 ").Append(raid.TotalLost).Append("개를 잃었습니다.");
             else sb.Append("\n도난당한 물품은 없습니다.");
             var parts = new List<string>();
-            foreach (var loss in raid.Losses)
-                parts.Add((nameOf != null ? nameOf(loss.Item) : loss.Item.ToString()) + " " + loss.Quantity);
+            foreach (var loss in raid.Losses) parts.Add(Name(nameOf, loss.Item) + " " + loss.Quantity);
             if (parts.Count > 0) sb.Append('\n').Append(string.Join(" · ", parts));
-            if (damaged)
-                sb.Append("\n\n창고가 손상되어 용량이 60%로 줄었습니다.\n수리비 ").Append(UiText.Gold(repairCost));
             return sb.ToString();
         }
 
-        /// <summary>오늘의 소문: 한 줄에 하나, 앞에 "· ". 새 소문이 없으면 null(팝업을 건너뛴다).</summary>
-        public static string RumourBody(IReadOnlyList<RumourView> rumours)
+        /// <summary>시세 변동 표기(UI점검 §2): 오름 "▲5" 밝은 빨강, 내림 "▼3" 밝은 파랑, 변동 없음 "-" 흐린 색. 글자와 색을 함께 돌려준다.</summary>
+        public static (string text, Color color) ChangeText(int delta)
         {
-            if (rumours == null || rumours.Count == 0) return null;
-            var sb = new StringBuilder();
-            for (int i = 0; i < rumours.Count; i++)
-            {
-                if (i > 0) sb.Append("\n\n"); // 소문 사이를 한 줄 비워 구분한다
-                sb.Append("· ").Append(rumours[i].Text);
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>
-        /// 오늘의 시세 팝업 본문: 품목당 한 줄 "이름  120 G ▲5" / "▼3" / 등락이 없으면 "-". 재료와 완제품 사이는 한 줄 비운다.
-        /// 등락 부분만 TMP 리치 텍스트 색으로 칠한다(▲ 빨강, ▼ 초록, "-"은 기본색).
-        /// 행이 없으면 null(팝업을 건너뛴다).
-        /// </summary>
-        public static string QuoteBody(QuoteBoard quote, Func<ItemId, string> nameOf)
-        {
-            if (quote == null || quote.Rows == null || quote.Rows.Count == 0) return null;
-            var sb = new StringBuilder();
-            bool? lastMaterial = null;
-            foreach (var row in quote.Rows)
-            {
-                if (sb.Length > 0) sb.Append(lastMaterial != row.IsMaterial ? "\n\n" : "\n");
-                lastMaterial = row.IsMaterial;
-                string name = nameOf != null ? nameOf(row.Item) : row.Item.ToString();
-                string change = row.Delta > 0 ? $"<color=#{RiseHex}>▲{row.Delta}</color>"
-                    : row.Delta < 0 ? $"<color=#{FallHex}>▼{-row.Delta}</color>"
-                    : "-";
-                sb.Append(name).Append("  ").Append(UiText.Gold(row.Price).Replace("G", " G")).Append(' ').Append(change);
-            }
-            return sb.ToString();
+            if (delta > 0) return ("▲" + delta, UiColors.PriceUp);
+            if (delta < 0) return ("▼" + (-delta), UiColors.PriceDown);
+            return ("-", UiColors.Muted);
         }
     }
 }

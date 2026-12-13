@@ -33,8 +33,8 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual(22, TutorialScript.Count);
             var first = TutorialScript.Steps[0];
             Assert.AreEqual(TutorialSpeaker.AdventurerGuildMaster, first.Speaker);
-            Assert.AreEqual(TutorialTarget.RumourPopup, first.Target);
-            Assert.AreEqual(first.Target, TutorialScript.Steps[1].Target, "0단계와 1단계는 같은 소문 팝업을 가리킨다");
+            Assert.AreEqual(TutorialTarget.MorningNews, first.Target);
+            Assert.AreEqual(first.Target, TutorialScript.Steps[1].Target, "0단계와 1단계는 같은 아침 소식 창을 가리킨다");
             StringAssert.Contains("상인님의 목표는 세 가지예요.", first.Text);
             StringAssert.Contains("못 내면 패배예요", first.Text);
             StringAssert.Contains("7일 안에 던전을 공략하지 못하면 던전이 폭주해요", first.Text);

@@ -15,9 +15,12 @@ namespace InfiniteSupplyDungeon.Session
         public int Delta { get; }
         /// <summary>재료: 오늘 플레이어가 길드에서 더 살 수 있는 수량. 완제품: 0.</summary>
         public int AvailableToBuy { get; }
+        /// <summary>오늘 시세에 이미 반영된 사건 효과가 이 품목을 대상으로 삼았는가(표식만 — 기간·배율·사건 ID는 담지 않는다).</summary>
+        public bool EventAffected { get; }
 
-        public QuoteRow(ItemId item, bool isMaterial, int price, int delta, int availableToBuy)
+        public QuoteRow(ItemId item, bool isMaterial, int price, int delta, int availableToBuy, bool eventAffected = false)
         {
+            EventAffected = eventAffected;
             Item = item;
             IsMaterial = isMaterial;
             Price = price;

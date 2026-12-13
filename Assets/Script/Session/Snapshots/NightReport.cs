@@ -46,10 +46,13 @@ namespace InfiniteSupplyDungeon.Session
         public AdventurerSupplyView Supply { get; }
         /// <summary>이 밤에 던전을 공략했는가(등급과 무관).</summary>
         public bool Cleared { get; }
+        /// <summary>이 밤에 싸운 던전의 번호(1부터). 공략했다면 다음 던전은 +1이다.</summary>
+        public int DungeonNumber { get; }
 
         public NightReport(int day, OutcomeGrade grade, float startBlue, float startRed, IReadOnlyList<CombatTurnView> turns,
-            AdventurerSupplyView supply = null, bool cleared = false)
+            AdventurerSupplyView supply = null, bool cleared = false, int dungeonNumber = 1)
         {
+            DungeonNumber = dungeonNumber;
             Supply = supply ?? AdventurerSupplyView.Uniform(1f);
             Cleared = cleared;
             Day = day;

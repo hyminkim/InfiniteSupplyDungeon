@@ -15,6 +15,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public static readonly Color Fall = new Color32(0x3E, 0xB8, 0x5C, 0xFF);
         /// <summary>내림 = 파랑(밝은 카드 바탕용).</summary>
         public static readonly Color FallOnLight = new Color32(0x2A, 0x6C, 0xC8, 0xFF);
+        /// <summary>어두운 바탕 위 시세 오름(밝은 빨강 ▲) / 내림(밝은 파랑 ▼) — UI점검 §2.</summary>
+        public static readonly Color PriceUp = new Color32(0xFF, 0x5A, 0x4A, 0xFF);
+        public static readonly Color PriceDown = new Color32(0x6C, 0xB0, 0xFF, 0xFF);
         public static readonly Color Warning = new Color32(0xE0, 0x5A, 0x4A, 0xFF);
         /// <summary>이익·플러스(어두운 바탕용 밝은 파랑). 밝은 바탕에서는 <see cref="FallOnLight"/>를 쓴다. 화살표 없이 +/− 부호와 함께 쓴다.</summary>
         public static readonly Color ProfitOnDark = new Color32(0x6C, 0xB0, 0xFF, 0xFF);

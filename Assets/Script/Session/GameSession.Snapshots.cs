@@ -96,9 +96,9 @@ namespace InfiniteSupplyDungeon.Session
             var rows = new QuoteRow[ItemIds.Materials.Length + ItemIds.Products.Length];
             int i = 0;
             foreach (var material in ItemIds.Materials)
-                rows[i++] = new QuoteRow(material, true, quote[material].Price, quote[material].Delta, sim.RemainingMarketSupplyOf(material));
+                rows[i++] = new QuoteRow(material, true, quote[material].Price, quote[material].Delta, sim.RemainingMarketSupplyOf(material), sim.IsEventAffectedToday(material));
             foreach (var product in ItemIds.Products)
-                rows[i++] = new QuoteRow(product, false, quote[product].Price, quote[product].Delta, 0);
+                rows[i++] = new QuoteRow(product, false, quote[product].Price, quote[product].Delta, 0, sim.IsEventAffectedToday(product));
             return new QuoteBoard(quote.Day, Array.AsReadOnly(rows));
         }
 
@@ -328,7 +328,7 @@ namespace InfiniteSupplyDungeon.Session
                 var last = views[views.Count - 1];
                 views[views.Count - 1] = new CombatTurnView(last.Turn, SuccessMinBlue, last.Advance, last.PotionUsed, last.Red);
             }
-            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), startRed, views.AsReadOnly(), supply, result.Cleared);
+            return new NightReport(result.Day, result.Grade, Ratio01(result.StartStamina, result.MaxStamina), startRed, views.AsReadOnly(), supply, result.Cleared, result.DungeonNumber);
         }
 
         // 모험가 보급률. 최대치는 MarketClearing.Demands와 같다(장비·포션 = n, 식량 = n × max(1, RationStockDays)). 인구 자체는 내보내지 않는다.
@@ -390,7 +390,8 @@ namespace InfiniteSupplyDungeon.Session
 
             return new MorningReport(sim.Day, result.Grade, raid, today, previous.AsReadOnly(),
                 business != null ? business.TotalRevenue : 0, BuildFuturesMorningNotice(),
-                result.Cleared, sim.Dungeon.DungeonNumber, sim.Dungeon.DaysLeft, result.Defeat);
+                result.Cleared, sim.Dungeon.DungeonNumber, sim.Dungeon.DaysLeft, result.Defeat,
+                result.WeaponsBroken, result.ArmorsBroken);
         }
 
         UpgradeBoard BuildUpgrades()

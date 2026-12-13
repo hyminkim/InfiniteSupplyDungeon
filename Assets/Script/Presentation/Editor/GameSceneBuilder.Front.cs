@@ -127,25 +127,38 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var promptText = AddText(promptLabel, "화면을 터치하여 시작하세요", 40, Bright, TextAlignmentOptions.Midline, true);
             promptText.raycastTarget = false;
 
-            // 저장이 없으면 TitleScreen이 이 버튼을 비활성(흐리게)으로 둔다. 오른쪽에 크레딧 버튼이 나란히 선다.
+            // 저장이 있을 때만 보이는 [이어하기](초록)와 그 아래 [새 게임](불투명 갈색 판). TitleScreen이 저장 여부로 켜고 끈다.
             var load = NewRect("LoadButton", safeArea);
             load.anchorMin = load.anchorMax = new Vector2(0.5f, 0f);
             load.pivot = new Vector2(0.5f, 0f);
-            load.anchoredPosition = new Vector2(-130f, 110f);
-            load.sizeDelta = new Vector2(440f, 100f);
-            var loadImage = AddImage(load, SkinKeys.BtnBlank, true);
+            load.anchoredPosition = new Vector2(0f, 380f);
+            load.sizeDelta = new Vector2(600f, 120f);
+            var loadImage = AddImage(load, SkinKeys.BtnGreen, true);
             loadImage.raycastTarget = true;
             var loadButton = load.gameObject.AddComponent<Button>();
             loadButton.targetGraphic = loadImage;
             var loadLabel = NewRect("Label", load);
             Stretch(loadLabel, 16f, 6f, 16f, 6f);
-            AddText(loadLabel, "저장된 게임 불러오기", 34, Bright, TextAlignmentOptions.Midline, true);
+            AddText(loadLabel, "이어하기", 40, Bright, TextAlignmentOptions.Midline, true);
+
+            var newGameRect = NewRect("NewGameButton", safeArea);
+            newGameRect.anchorMin = newGameRect.anchorMax = new Vector2(0.5f, 0f);
+            newGameRect.pivot = new Vector2(0.5f, 0f);
+            newGameRect.anchoredPosition = new Vector2(0f, 240f);
+            newGameRect.sizeDelta = new Vector2(600f, 120f);
+            var newGameImage = AddImage(newGameRect, SkinKeys.BtnBlank, true);
+            newGameImage.raycastTarget = true;
+            var newGameOpen = newGameRect.gameObject.AddComponent<Button>();
+            newGameOpen.targetGraphic = newGameImage;
+            var newGameOpenLabel = NewRect("Label", newGameRect);
+            Stretch(newGameOpenLabel, 16f, 6f, 16f, 6f);
+            AddText(newGameOpenLabel, "새 게임", 40, Bright, TextAlignmentOptions.Midline, true);
 
             var credits = NewRect("CreditsButton", safeArea);
             credits.anchorMin = credits.anchorMax = new Vector2(0.5f, 0f);
             credits.pivot = new Vector2(0.5f, 0f);
-            credits.anchoredPosition = new Vector2(240f, 110f);
-            credits.sizeDelta = new Vector2(220f, 100f);
+            credits.anchoredPosition = new Vector2(0f, 100f);
+            credits.sizeDelta = new Vector2(360f, 100f);
             var creditsImage = AddImage(credits, SkinKeys.BtnBlank, true);
             creditsImage.raycastTarget = true;
             var creditsButton = credits.gameObject.AddComponent<Button>();
@@ -261,6 +274,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetRef(screen, "tapButton", tapButton);
             SetRef(screen, "creditsButton", creditsButton);
             SetRef(screen, "loadButton", loadButton);
+            SetRef(screen, "newGameButton", newGameOpen);
+            SetRef(screen, "promptRoot", prompt.gameObject);
             SetRef(screen, "fade", fadeImage);
             SetRef(screen, "layered", layered);
             SetRef(screen, "newGamePanel", newGame.gameObject);

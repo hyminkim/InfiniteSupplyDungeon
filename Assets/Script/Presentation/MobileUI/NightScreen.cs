@@ -56,6 +56,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("버튼")]
         [SerializeField] Button skipButton;
         [SerializeField] Button tapButton;
+
+        [Header("다음 던전 소개(UX-020): 던전을 공략한 밤의 결과 화면을 터치하면 한 번 더 뜬다")]
+        [SerializeField] GameObject introRoot;
+        [SerializeField] TMP_Text introTitle;
+        [SerializeField] TMP_Text introLine;
+        [SerializeField] Button introButton;
         [Tooltip("오른쪽 위 [?]. 터치 대기 중에만 보인다.")]
         [SerializeField] HelpButton helpButton;
 
@@ -174,6 +180,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             wired = true;
             if (skipButton != null) skipButton.onClick.AddListener(Skip);
             if (tapButton != null) tapButton.onClick.AddListener(OnTap);
+            if (introButton != null) introButton.onClick.AddListener(OnIntroTap);
             if (helpButton != null) helpButton.VisibleWhen = () => IsWaitingForTap; // 연출이 끝나 터치 대기 중일 때만 [?]
         }
 
@@ -232,6 +239,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (bannerText != null) bannerText.color = UiColors.Bright;
             if (promptRoot != null) promptRoot.SetActive(false);
             if (tapButton != null) tapButton.gameObject.SetActive(false);
+            if (introRoot != null) introRoot.SetActive(false);
             SetFlash(0f);
             SetShake(Vector2.zero);
             HideCutin();
@@ -787,12 +795,41 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             ShowPrompt();
         }
 
+        /// <summary>다음 던전 소개 카드가 떠 있는지.</summary>
+        public bool IsIntroShowing => introRoot != null && introRoot.activeSelf;
+        public string IntroTitle => introTitle != null ? introTitle.text : "";
+        public string IntroLine => introLine != null ? introLine.text : "";
+
         void OnTap()
         {
-            // 다른 이유로 단계가 바뀌었으면(디버그 재생 등) 아무것도 하지 않는다. Continue가 마지막 문장이다.
+            // 다른 이유로 단계가 바뀌었으면 아무것도 하지 않는다. 세션이 없으면(디버그 재생) 소개 카드만 보여 준다.
+            if (session != null && session.Phase != GamePhase.Night) return;
+            if (clearedNight && introRoot != null && !introRoot.activeSelf)
+            {
+                ShowIntro();
+                return;
+            }
+            Proceed();
+        }
+
+        void OnIntroTap() => Proceed();
+
+        // 공략한 밤: 결과 화면 터치 → 다음 던전 소개 카드 → 터치 → 아침. 그 밖의 밤은 결과 화면 터치 한 번으로 아침.
+        void Proceed()
+        {
+            if (introRoot != null) introRoot.SetActive(false);
             if (session == null || session.Phase != GamePhase.Night) return;
-            tapButton.interactable = false;
+            if (tapButton != null) tapButton.interactable = false;
             session.Continue();
+        }
+
+        void ShowIntro()
+        {
+            int next = (night != null ? night.DungeonNumber : 1) + 1;
+            int deadline = session != null && session.Dungeon != null && session.Dungeon.DeadlineDays > 0 ? session.Dungeon.DeadlineDays : 7;
+            if (introTitle != null) introTitle.text = MorningNotice.DungeonLabel(next);
+            if (introLine != null) introLine.text = "폭주까지 " + deadline + "일";
+            introRoot.SetActive(true);
         }
 
         void StopAnimation()

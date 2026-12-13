@@ -23,10 +23,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             // 0 목표 세 줄(UX-022). 기한 일수 7은 SimulationParameters.DungeonDeadlineDays 기본값이다 — 튜토리얼 문구는 정적 문자열이라 서식을 못 넣어 손으로 맞춘다.
             new TutorialStep(Adv, "상인님의 목표는 세 가지예요.\n· 소문과 시세를 읽고 사고팔기\n· 원정이 실패하면 습격이 오고 수리비를 내야 해요. 못 내면 패배예요\n· 7일 안에 던전을 공략하지 못하면 던전이 폭주해요",
-                TutorialTarget.RumourPopup),
-            // 1 소문 팝업(1일차)
-            new TutorialStep(Adv, "어서 오세요, 새내기 상인님! 저는 모험가 길드장이에요. 이 소문 팝업은 그날 생긴 소문을 보여 줘요. 오늘 나온 첫 소문도 한번 읽어 보세요.",
-                TutorialTarget.RumourPopup),
+                TutorialTarget.MorningNews),
+            // 1 아침 소식(1일차)
+            new TutorialStep(Adv, "어서 오세요, 새내기 상인님! 저는 모험가 길드장이에요. 이 아침 소식은 어젯밤 결과와 그날 생긴 소문, 오늘의 시세를 한 장에 보여 줘요. 오늘 나온 첫 소문도 한번 읽어 보세요.",
+                TutorialTarget.MorningNews),
             // 2 시세(정보 탭의 오늘의 시세)
             new TutorialStep(Mer, "물건 가격은 상인 길드가 정해요. 여기서 오늘 가격을 확인할 수 있어요.",
                 TutorialTarget.InfoQuotePanel),

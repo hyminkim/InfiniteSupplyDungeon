@@ -99,6 +99,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var settlement = BuildSettlementPopup(safeArea);
             var cleanup = BuildCleanupPopup(safeArea);
             var night = BuildNightScreen(safeArea);
+            BuildMorningNewsPopup(safeArea); // 확인 창 아래(확인 창이 위에 겹쳐 뜬다)
             BuildConfirmPopup(safeArea);
             BuildHelpPopup(safeArea); // 확인 창 위(소문 팝업 [?]), 튜토리얼 층 아래
             BuildOptionsPopup(safeArea); // 도움말 위, 튜토리얼 층 아래

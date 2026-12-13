@@ -355,15 +355,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var draft = session.BuyDraft;
             if (draft == null || !draft.CanConfirm.Ok) return;
 
+            // UX-014: 확인 창 없이 곧바로 확정한다. 다만 매입 뒤 소지금이 수리비보다 모자라게 되면(UX-013) 경고 줄이 달린 확인 창을 거친다.
+            string warning = UiText.RepairWarningLine(session.Shop.Gold - draft.TotalCost, session.Shop.Warehouse.RepairCost);
+            var popup = ConfirmPopup.Instance;
+            if (warning.Length == 0 || popup == null)
+            {
+                ConfirmBuy();
+                return;
+            }
+
             var sb = new StringBuilder();
             foreach (var line in draft.Lines)
                 if (line.Quantity > 0)
                     sb.Append(NameOf(items, line.Material)).Append(' ').Append(line.Quantity).Append("개 — ").Append(UiText.Gold(line.Cost)).Append('\n');
             sb.Append("\n<b>총 ").Append(UiText.Gold(draft.TotalCost)).Append("</b>\n\n매입 후에는 되돌릴 수 없습니다.");
-            sb.Append(UiText.RepairWarningLine(session.Shop.Gold - draft.TotalCost, session.Shop.Warehouse.RepairCost)); // UX-013
-
-            var popup = ConfirmPopup.Instance;
-            if (popup == null) return;
+            sb.Append(warning);
             popup.Show("매입 확인", sb.ToString(), ConfirmBuy);
         }
 

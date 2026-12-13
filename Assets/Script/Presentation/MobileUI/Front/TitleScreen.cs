@@ -10,9 +10,10 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 타이틀 화면. 레이어 배경(<c>title_bg_back/fore</c>) 위에 로고가 놓이고, 안내 글자가 깜빡이며, 화면을 터치하면 검게 페이드한 뒤 로딩 씬으로 넘어간다.
-    /// 철인 모드 단일 슬롯 저장: 저장 파일이 있을 때만 "저장된 게임 불러오기" 버튼이 켜지고(누르면 이어하기를 요청하고 로딩으로 간다),
-    /// 저장이 있는 채로 화면을 터치하면 "새로 시작하면 저장이 지워진다"는 확인 팝업이 먼저 뜬다. 저장이 없으면 바로 새 게임이다.
+    /// 타이틀 화면. 레이어 배경(<c>title_bg_back/fore</c>) 위에 로고가 놓인다.
+    /// 철인 모드 단일 슬롯 저장(UX-021): 저장이 없으면 "화면을 터치하여 시작하세요" 안내가 깜빡이고 화면을 터치하면 검게 페이드한 뒤 로딩 씬으로 넘어간다(새 게임).
+    /// 저장이 있으면 안내를 숨기고 빈 곳 터치는 무시하며, [이어하기](맨 위)와 [새 게임](그 아래) 버튼만 시작시킨다.
+    /// [새 게임]은 "새로 시작하면 저장이 지워진다"는 확인 팝업을 먼저 띄운다.
     /// 이어하기 여부는 <see cref="SaveSlot.ContinueRequested"/>로 게임 씬에 넘긴다. "크레딧" 버튼은 크레딧 씬을 연다.
     /// </summary>
     public sealed class TitleScreen : MonoBehaviour
@@ -20,7 +21,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text promptText;
         [SerializeField] Button tapButton;
         [SerializeField] Button creditsButton;
+        [Tooltip("[이어하기] — 저장이 있을 때만 보인다.")]
         [SerializeField] Button loadButton;
+        [Tooltip("[새 게임] — 저장이 있을 때만 보인다.")]
+        [SerializeField] Button newGameButton;
+        [Tooltip("안내 글자 판(저장이 있으면 숨긴다).")]
+        [SerializeField] GameObject promptRoot;
         [SerializeField] Image fade;
         [Tooltip("레이어 배경(뒤·앞). 스킨에 레이어 스프라이트가 없으면 검은 바탕만 보인다.")]
         [SerializeField] LayeredIllustration layered;
@@ -78,14 +84,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         static bool SaveExists() => File.Exists(Path.Combine(Application.persistentDataPath, SaveSlot.FileName));
 
-        // 저장이 없으면 불러오기 버튼을 끈다(버튼의 기본 비활성 색조로 흐려진다).
+        bool hasSave;
+
+        // 저장이 있으면 [이어하기]·[새 게임]을 보이고 안내를 숨긴다. 없으면 두 버튼을 숨기고 안내를 보인다(화면 터치 = 새 게임).
         void SetupSave()
         {
+            hasSave = SaveExists();
             if (loadButton != null)
             {
-                loadButton.interactable = SaveExists();
+                loadButton.gameObject.SetActive(hasSave);
                 loadButton.onClick.AddListener(OnLoad);
             }
+            if (newGameButton != null)
+            {
+                newGameButton.gameObject.SetActive(hasSave);
+                newGameButton.onClick.AddListener(OnNewGame);
+            }
+            if (promptRoot != null) promptRoot.SetActive(!hasSave);
             if (newGameConfirm != null) newGameConfirm.onClick.AddListener(OnNewGameConfirm);
             if (newGameCancel != null) newGameCancel.onClick.AddListener(OnNewGameCancel);
             if (newGamePanel != null) newGamePanel.SetActive(false);
@@ -93,16 +108,21 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         bool Blocked => (consentPanel != null && consentPanel.activeSelf) || (newGamePanel != null && newGamePanel.activeSelf);
 
+        // 저장이 없을 때만 화면 아무 데나 터치하면 새 게임이다. 저장이 있으면 빈 곳 터치는 무시한다.
         void OnTap()
         {
             if (Blocked) return;
             if (tapped) return;
-            if (newGamePanel != null && SaveExists())
-            {
-                newGamePanel.SetActive(true);
-                return;
-            }
+            if (hasSave) return;
             Go(false);
+        }
+
+        void OnNewGame()
+        {
+            if (Blocked) return;
+            if (tapped) return;
+            if (newGamePanel != null) newGamePanel.SetActive(true);
+            else Go(false);
         }
 
         void OnLoad()
@@ -130,6 +150,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SaveSlot.ContinueRequested = continueGame;
             tapButton.interactable = false;
             if (loadButton != null) loadButton.interactable = false;
+            if (newGameButton != null) newGameButton.interactable = false;
             StartCoroutine(GoToLoading());
         }
 

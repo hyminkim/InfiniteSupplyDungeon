@@ -176,7 +176,29 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 도움말 [?]: 오른쪽 위(머리글은 가운데 720폭, 건너뛰기는 그 아래). 터치 받이보다 위라야 눌린다. 보임 조건은 NightScreen이 건다.
             var nightHelp = AddHelpButton(root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), HelpTopic.Night);
 
+            // 다음 던전 소개 카드(UX-020): 던전을 공략한 밤에 결과 화면을 터치하면 전체 화면을 덮는다. 터치하면 아침으로. 평소엔 꺼 둔다.
+            var intro = NewRect("DungeonIntro", root);
+            Stretch(intro);
+            var introDim = intro.gameObject.AddComponent<Image>();
+            introDim.color = new Color32(0x14, 0x0E, 0x0A, 0xFF); // 완전 불투명: 결과 화면이 비치지 않는 전체 화면 카드
+            introDim.raycastTarget = true;
+            var introButton = intro.gameObject.AddComponent<Button>();
+            introButton.targetGraphic = introDim;
+            introButton.transition = Selectable.Transition.None;
+            var introFrame = NewRect("Frame", intro);
+            introFrame.anchorMin = introFrame.anchorMax = new Vector2(0.5f, 0.5f);
+            introFrame.pivot = new Vector2(0.5f, 0.5f);
+            introFrame.sizeDelta = new Vector2(820f, 440f);
+            AddImage(introFrame, SkinKeys.PopupFrame, true).raycastTarget = false;
+            var introTitle = Label(introFrame, "Title", 40f, 90f, 740f, 110f, "던전 2", 48, UiColors.Gold, TextAlignmentOptions.Midline, true);
+            var introLine = Label(introFrame, "Line", 40f, 220f, 740f, 70f, "폭주까지 7일", 32, UiColors.Bright, TextAlignmentOptions.Midline, false);
+            Label(introFrame, "Hint", 40f, 340f, 740f, 50f, "화면을 터치하여 계속", 28, UiColors.Muted, TextAlignmentOptions.Midline, false);
+            introTitle.raycastTarget = false;
+            introLine.raycastTarget = false;
+            intro.gameObject.SetActive(false);
+
             Refs(screen,
+                ("introRoot", intro.gameObject), ("introTitle", introTitle), ("introLine", introLine), ("introButton", introButton),
                 ("dayText", dayText), ("shaker", shaker), ("artFront", imageA), ("artBack", imageB),
                 ("backdrop", backArt.GetComponent<SkinImage>()),
                 ("blueFill", blueFill), ("redFill", redFill),

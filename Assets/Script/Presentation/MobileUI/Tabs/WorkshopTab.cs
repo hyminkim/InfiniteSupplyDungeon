@@ -167,16 +167,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var draft = session.CraftDraft;
             if (draft == null || !draft.CanConfirm.Ok) return;
 
-            var sb = new StringBuilder();
-            foreach (var line in draft.Lines)
-                if (line.Quantity > 0)
-                    sb.Append(NameOf(items, line.Material)).Append(' ').Append(line.Quantity).Append("개 → ")
-                      .Append(NameOf(items, line.Product)).Append(' ').Append(line.ExpectedProducts).Append("개\n");
-            sb.Append("\n가공한 제품은 영업이 끝나면 창고에 들어옵니다.\n가공 결정 후에는 되돌릴 수 없습니다.");
-
-            var popup = ConfirmPopup.Instance;
-            if (popup == null) return;
-            popup.Show("가공 확인", sb.ToString(), ConfirmCraft);
+            ConfirmCraft(); // UX-014: 가공은 골드를 쓰지 않으므로 확인 창 없이 곧바로 확정한다.
         }
 
         void ConfirmCraft()

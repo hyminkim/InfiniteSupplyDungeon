@@ -22,25 +22,45 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual("던전 3", MorningNotice.DungeonLabel(3));
         }
 
+        static string Name(ItemId id) => id == ItemId.IronSword ? "철검" : id == ItemId.LeatherArmor ? "가죽 갑옷" : id == ItemId.IronOre ? "철광석" : id.ToString();
+
         [Test]
-        public void DungeonBody_ClearedSaysNewDungeonOpened()
+        public void DeadlineWarning_OnlyWhenRampageIsTwoDaysOrLess()
         {
-            StringAssert.Contains("던전 공략 완료! 새 던전이 열렸습니다.", MorningNotice.DungeonBody(Morning(true, 6)));
+            Assert.IsNull(MorningNotice.DeadlineWarning(5, 0.5f));
+            Assert.IsNull(MorningNotice.DeadlineWarning(2, 0.5f)); // 폭주까지 3일
+            Assert.AreEqual("던전 폭주까지 2일, 던전 체력 40%", MorningNotice.DeadlineWarning(1, 0.4f));
+            Assert.AreEqual("던전 폭주까지 1일, 던전 체력 73%", MorningNotice.DeadlineWarning(0, 0.73f));
         }
 
         [Test]
-        public void DungeonBody_ShowsTheDeadlineOnlyWhenItIsClose()
+        public void NightResultLine_GradeAndBrokenGear()
         {
-            Assert.IsNull(MorningNotice.DungeonBody(Morning(false, 5)));
-            StringAssert.Contains("던전 폭주까지 3일", MorningNotice.DungeonBody(Morning(false, 2)));
-            StringAssert.Contains("던전 폭주까지 1일", MorningNotice.DungeonBody(Morning(false, 0)));
-            Assert.IsNull(MorningNotice.DungeonBody(null));
+            Assert.AreEqual("어젯밤 원정 성공", MorningNotice.NightResultLine(Morning(false, 5), Name));
+            var fail = new MorningReport(2, OutcomeGrade.Fail, new RaidReport(false, new ItemAmount[0], 0, false), new RumourView[0], new RumourView[0],
+                0, null, false, 1, 5, DefeatReason.None, 3, 2);
+            Assert.AreEqual("어젯밤 원정 실패, 철검 3개·가죽 갑옷 2개 파손", MorningNotice.NightResultLine(fail, Name));
+            var great = new MorningReport(2, OutcomeGrade.GreatSuccess, new RaidReport(false, new ItemAmount[0], 0, false), new RumourView[0], new RumourView[0],
+                0, null, false, 1, 5, DefeatReason.None, 0, 1);
+            Assert.AreEqual("어젯밤 원정 대성공, 가죽 갑옷 1개 파손", MorningNotice.NightResultLine(great, Name));
+            Assert.IsNull(MorningNotice.NightResultLine(null, Name));
         }
 
         [Test]
-        public void DungeonBody_IsSkippedOnGameOver()
+        public void RaidLine_ListsLossesAndRepairPaid()
         {
-            Assert.IsNull(MorningNotice.DungeonBody(Morning(false, 0, DefeatReason.TownDestroyed)));
+            Assert.IsNull(MorningNotice.RaidLine(new RaidReport(false, new ItemAmount[0], 0, false), Name));
+            var raid = new RaidReport(true, new[] { new ItemAmount(ItemId.IronOre, 3), new ItemAmount(ItemId.IronSword, 1) }, 4, true, 400);
+            Assert.AreEqual("습격으로 철광석 3개·철검 1개 잃음, 수리비 400 G 지불", MorningNotice.RaidLine(raid, Name));
+            Assert.AreEqual("습격을 받았지만 잃은 물건은 없음", MorningNotice.RaidLine(new RaidReport(true, new ItemAmount[0], 0, false), Name));
+        }
+
+        [Test]
+        public void ChangeText_UsesBrightRedUpAndBrightBlueDown()
+        {
+            Assert.AreEqual(("▲5", UiColors.PriceUp), MorningNotice.ChangeText(5));
+            Assert.AreEqual(("▼3", UiColors.PriceDown), MorningNotice.ChangeText(-3));
+            Assert.AreEqual(("-", UiColors.Muted), MorningNotice.ChangeText(0));
         }
 
         [Test]

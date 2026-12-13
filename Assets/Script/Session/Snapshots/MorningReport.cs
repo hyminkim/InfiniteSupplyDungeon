@@ -78,12 +78,17 @@ namespace InfiniteSupplyDungeon.Session
         public int DaysLeft { get; }
         /// <summary>어젯밤으로 게임이 끝났다면 그 사유. 아니면 None. None이 아니면 이어서 할 수 있는 것이 없다.</summary>
         public DefeatReason Defeat { get; }
+        /// <summary>어젯밤 원정에서 파손된 철검·가죽 갑옷 수.</summary>
+        public int WeaponsBroken { get; }
+        public int ArmorsBroken { get; }
 
         public MorningReport(int day, OutcomeGrade grade, RaidReport raid,
             IReadOnlyList<RumourView> rumours, IReadOnlyList<RumourView> previousRumours, long yesterdayRevenue,
             FuturesMorningNotice futures = null, bool dungeonCleared = false, int dungeonNumber = 1, int daysLeft = 0,
-            DefeatReason defeat = DefeatReason.None)
+            DefeatReason defeat = DefeatReason.None, int weaponsBroken = 0, int armorsBroken = 0)
         {
+            WeaponsBroken = weaponsBroken;
+            ArmorsBroken = armorsBroken;
             DungeonCleared = dungeonCleared;
             DungeonNumber = dungeonNumber;
             DaysLeft = daysLeft;

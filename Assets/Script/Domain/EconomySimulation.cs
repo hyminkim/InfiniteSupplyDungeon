@@ -73,6 +73,7 @@ namespace InfiniteSupplyDungeon.Domain
         bool initialized;
         DailyQuote quote;
         bool quoteDirty = true;
+        bool[] eventAffectedToday;
 
         public SimulationParameters Parameters { get; }
         public RecipeBook Recipes { get; }
@@ -618,7 +619,13 @@ namespace InfiniteSupplyDungeon.Domain
 
             currentRawPrice = RawPriceModel.Compute(p, Recipes, mining.Market, need, merchantIndex, Adventurers.Population);
             currentProductPrice = ProductPriceModel.Compute(p, baseValueToday, need, merchantStock, adventurerIndex);
+
+            // 오늘 시세 시점에 켜져 있던(대기 제외) 사건 효과의 대상 품목을 굳힌다. ⑤에서 새로 뽑은 사건은 대기라 들어가지 않는다.
+            eventAffectedToday = events != null ? events.ActiveEffectItems() : new bool[ItemIds.Count];
         }
+
+        /// <summary>오늘 시세 고시 시점에 적용 중이던 사건 효과가 이 품목을 대상으로 삼았는가(아침에 굳음). 사건 레이어가 없으면 항상 false.</summary>
+        public bool IsEventAffectedToday(ItemId item) => eventAffectedToday != null && (int)item < eventAffectedToday.Length && eventAffectedToday[(int)item];
 
         /// <summary>
         /// ⑤ 사건·소문 선정 훅(명세 §5.11, §5.12): 발생 수 추첨 → 사건 선택(소문 중복 탈락) → 소문 공시 → 효과 대기 등록(거짓 소문 제외).
