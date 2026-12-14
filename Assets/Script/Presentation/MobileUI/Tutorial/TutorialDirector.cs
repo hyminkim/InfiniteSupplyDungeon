@@ -186,7 +186,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
 
             // 확인 창이 떠 있으면 오버레이를 숨겨 창 버튼이 눌리게 한다(아침 소식 단계는 소식 창이 구멍이라 그대로 둔다). 창이 닫히면 같은 단계가 다시 보인다.
-            bool suspended = (step.Target == TutorialTarget.MorningNews ? confirmOpen : popupOpen);
+            bool suspended = (IsMorningPhase(step.Target) ? confirmOpen : popupOpen);
             overlay.SetVisible(!suspended);
             if (!suspended) PushTargets(step);
         }
@@ -257,8 +257,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.None:
                     Finish();
                     break;
-                case TutorialTarget.MorningNews when index + 1 < TutorialScript.Count && TutorialScript.Steps[index + 1].Target == TutorialTarget.MorningNews:
-                    GoTo(index + 1); // 0단계(목표) → 1단계(아침 소식 안내): 창은 그대로 열어 둔다.
+                case TutorialTarget.MorningNews when index + 1 < TutorialScript.Count && IsMorningPhase(TutorialScript.Steps[index + 1].Target):
+                    GoTo(index + 1); // 0단계(목표) → 상단 바 안내 → 1단계(아침 소식 안내): 창은 그대로 열어 둔다.
+                    break;
+                case TutorialTarget.TopBar:
+                    GoTo(index + 1);
                     break;
                 default:
                     // 아침 소식(1단계)·경고가 달린 매입 확인: 창이 떠 있으면 닫힐 때까지 기다렸다가 다음 단계로 넘어간다.
@@ -267,6 +270,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
             }
         }
+
+        static bool IsMorningPhase(TutorialTarget target) => target == TutorialTarget.MorningNews || target == TutorialTarget.TopBar;
 
         bool HasUiHole() => targets.Count > 0;
 
@@ -347,6 +352,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var info = Tab<InfoTab>();
             if (info == null) return;
             if (target == TutorialTarget.InfoBoard) info.SelectSubTab(InfoSubTab.Board);
+            else if (target == TutorialTarget.InfoDungeon) info.SelectSubTab(InfoSubTab.Dungeon);
             else if (target == TutorialTarget.InfoQuotePanel || target == TutorialTarget.NavInfo) info.SelectSubTab(InfoSubTab.Quote);
         }
 
@@ -399,6 +405,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                     break;
                 case TutorialTarget.InfoBoard:
                     Add(list, Tab<InfoTab>()?.BoardRect);
+                    break;
+                case TutorialTarget.InfoDungeon:
+                    Add(list, Tab<InfoTab>()?.DungeonRect);
+                    break;
+                case TutorialTarget.TopBar:
+                    Add(list, shopOps.TopBar != null ? shopOps.TopBar.Rect : null);
                     break;
                 case TutorialTarget.NavInfo:
                     Add(list, shopOps.Nav != null ? shopOps.Nav.CellRect(ShopTab.Info) : null);

@@ -47,6 +47,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>던전 칸을 눌렀다(정보 탭으로; 던전 하위 탭은 2단계에서 붙는다).</summary>
         public event Action DungeonTapped;
 
+        /// <summary>상단 바 전체(튜토리얼 하이라이트용).</summary>
+        public RectTransform Rect => transform as RectTransform;
+
         /// <summary>소지금 구역(튜토리얼 하이라이트용). 값 글자의 부모 구역이다.</summary>
         public RectTransform GoldRect => goldValue != null ? goldValue.transform.parent as RectTransform : null;
 

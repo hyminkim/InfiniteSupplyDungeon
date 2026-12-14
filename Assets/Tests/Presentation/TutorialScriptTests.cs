@@ -8,7 +8,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
     {
         // 기획서 단계 번호(1~18)의 0부터 인덱스. 맨 앞에 목표 안내(0단계)가 있고, 2 뒤에 게시판 안내 2b, 5 뒤에 슬라이더 5b, 9 뒤에 슬라이더 9b·가공 확정 9c가 더해졌다.
         // 창고·연구소 탭 이동 단계(11·12a·12b)는 빠졌다(-1). 진열 슬라이더 10b는 14(영업 개시) 바로 앞에 있다. offset = 그 단계 뒤 몇 번째 칸(b=1, c=2).
-        static readonly int[] FirstIndex = { -1, 1, 2, 4, 5, 6, 8, 9, 10, 11, 14, -1, -1, 15, 17, 18, 19, 20, 21 };
+        static readonly int[] FirstIndex = { -1, 2, 3, 6, 7, 8, 10, 11, 12, 13, 16, -1, -1, 17, 19, 20, 21, 22, 23 };
 
         static TutorialStep Step(int designerStep, bool second = false) => StepAt(designerStep, second ? 1 : 0);
 
@@ -24,17 +24,34 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual(TutorialTarget.InfoBoard, Step(2, true).Target);
             Assert.AreEqual(ShopTab.Info, TutorialScript.TabOf(Step(2, true).Target));
             StringAssert.Contains("드래그", Step(2, true).Text);
-            StringAssert.Contains("드래그", Step(15).Text);
+            StringAssert.Contains("여러 쪽", Step(15).Text);
         }
 
         [Test]
-        public void HasTwentyTwoSteps_FirstStatesTheThreeGoals()
+        public void TopBarAndDungeonSteps_UX023()
         {
-            Assert.AreEqual(22, TutorialScript.Count);
+            var top = TutorialScript.Steps[1];
+            Assert.AreEqual(TutorialSpeaker.AdventurerGuildMaster, top.Speaker);
+            Assert.AreEqual(TutorialTarget.TopBar, top.Target);
+            Assert.IsNull(TutorialScript.TabOf(top.Target));
+            var dungeon = TutorialScript.Steps[5];
+            Assert.AreEqual(TutorialTarget.InfoBoard, TutorialScript.Steps[4].Target);
+            Assert.AreEqual(TutorialTarget.InfoDungeon, dungeon.Target);
+            Assert.AreEqual(TutorialSpeaker.MerchantGuildMaster, dungeon.Speaker);
+            Assert.AreEqual(ShopTab.Info, TutorialScript.TabOf(dungeon.Target));
+            Assert.AreEqual(TutorialTarget.NavInfo, TutorialScript.Steps[6].Target);
+            StringAssert.Contains("보급률", dungeon.Text);
+        }
+
+        [Test]
+        public void HasTwentyFourSteps_FirstStatesTheThreeGoals()
+        {
+            Assert.AreEqual(24, TutorialScript.Count);
             var first = TutorialScript.Steps[0];
             Assert.AreEqual(TutorialSpeaker.AdventurerGuildMaster, first.Speaker);
             Assert.AreEqual(TutorialTarget.MorningNews, first.Target);
-            Assert.AreEqual(first.Target, TutorialScript.Steps[1].Target, "0단계와 1단계는 같은 아침 소식 창을 가리킨다");
+            Assert.AreEqual(TutorialTarget.TopBar, TutorialScript.Steps[1].Target, "0단계 뒤에 상단 바 안내");
+            Assert.AreEqual(TutorialTarget.MorningNews, TutorialScript.Steps[2].Target);
             StringAssert.Contains("상인님의 목표는 세 가지예요.", first.Text);
             StringAssert.Contains("못 내면 패배예요", first.Text);
             StringAssert.Contains("7일 안에 던전을 공략하지 못하면 던전이 폭주해요", first.Text);

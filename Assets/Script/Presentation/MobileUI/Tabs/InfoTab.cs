@@ -50,6 +50,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>길드 게시판 패널(튜토리얼 하이라이트용). 없으면 null.</summary>
         public RectTransform BoardRect => panels != null && panels.Length > (int)InfoSubTab.Board && panels[(int)InfoSubTab.Board] != null
             ? panels[(int)InfoSubTab.Board].transform as RectTransform : null;
+        /// <summary>던전 하위 패널(튜토리얼 하이라이트용). 없으면 null.</summary>
+        public RectTransform DungeonRect => panels != null && panels.Length > (int)InfoSubTab.Dungeon && panels[(int)InfoSubTab.Dungeon] != null
+            ? panels[(int)InfoSubTab.Dungeon].transform as RectTransform : null;
         public Button[] SubTabButtons => subTabButtons;
         public InfoPanel[] Panels => panels;
 

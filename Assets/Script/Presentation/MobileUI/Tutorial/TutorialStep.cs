@@ -19,6 +19,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         InfoQuotePanel,
         /// <summary>정보 탭의 길드 게시판(소문 목록) 패널.</summary>
         InfoBoard,
+        /// <summary>정보 탭의 던전 하위 탭 패널(보급률·원정 기록).</summary>
+        InfoDungeon,
+        /// <summary>맨 위 상태 바 전체(창고·폭주 일수·소지금·수리비).</summary>
+        TopBar,
         NavInfo,
         TradeCardList,
         /// <summary>거래 탭 첫 카드의 슬라이더 + [-][+] + 값 칸.</summary>
