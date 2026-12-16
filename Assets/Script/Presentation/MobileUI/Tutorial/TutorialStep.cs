@@ -15,6 +15,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         None,
         /// <summary>아침 소식 창(어젯밤 결과·소문·시세)의 틀.</summary>
         MorningNews,
+        /// <summary>아침 소식 창이 떠 있는 동안의 인사·목표 안내. 구멍 없이 전체를 어둡게 한다.</summary>
+        MorningIntro,
         /// <summary>정보 탭의 오늘의 시세 표.</summary>
         InfoQuotePanel,
         /// <summary>정보 탭의 길드 게시판(소문 목록) 패널.</summary>

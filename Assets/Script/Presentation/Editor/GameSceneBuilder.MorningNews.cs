@@ -206,7 +206,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.CtaGreen, "확인", UiType.Button, 330f, 110f, out _);
 
             Refs(popup,
-                ("modal", modal.gameObject), ("frame", frame), ("dayText", dayText), ("scroll", scroll),
+                ("modal", modal.gameObject), ("frame", frame), ("dim", dimImage), ("dayText", dayText), ("scroll", scroll),
                 ("warningGroup", warnings.gameObject), ("deadlineLine", deadlineLine), ("clearedLine", clearedLine),
                 ("nightGroup", night.gameObject), ("nightLine", nightLine), ("raidLine", raidLine), ("damagedLine", damagedLine),
                 ("rumourGroup", rumour.gameObject), ("rumourText", rumourText),

@@ -30,6 +30,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] GameObject modal;
         [Tooltip("모달 틀(튜토리얼 하이라이트용)")]
         [SerializeField] RectTransform frame;
+        [Tooltip("뒤쪽을 막는 어두운 막(튜토리얼 상단 바 안내 때 잠시 숨긴다)")]
+        [SerializeField] Image dim;
         [SerializeField] TMP_Text dayText;
         [SerializeField] ScrollRect scroll;
 
@@ -67,8 +69,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         public bool IsOpen => modal != null && modal.activeSelf;
         public RectTransform Frame => frame;
-        /// <summary>튜토리얼 하이라이트 대상: 소문 구역(있으면), 없으면 틀. 틀 전체를 비추면 대사창이 제목과 소문을 가린다.</summary>
-        public RectTransform HighlightRect => rumourGroup != null && rumourGroup.activeInHierarchy ? (RectTransform)rumourGroup.transform : frame;
+        /// <summary>튜토리얼 하이라이트 대상: 아침 소식 틀 전체.</summary>
+        public RectTransform HighlightRect => frame;
+        public bool BackdropVisible => dim == null || dim.enabled;
         public int RowCount => rows != null ? rows.Length : 0;
         public bool RepairVisible => repairButton != null && repairButton.gameObject.activeSelf;
         public bool LegendVisible => legend != null && legend.activeSelf;
@@ -85,6 +88,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void Awake()
         {
             Instance = this;
+            if (dim == null && modal != null) { var t = modal.transform.Find("Dim"); if (t != null) dim = t.GetComponent<Image>(); }
             Wire();
             if (modal != null) modal.SetActive(false);
         }
@@ -210,6 +214,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (entry.Day == day) return entry.Rumours;
             return null;
         }
+
+        /// <summary>뒤쪽 어두운 막을 보이거나 숨긴다(튜토리얼이 상단 바를 비출 때 막이 바를 가리지 않게). 입력 차단은 유지한다.</summary>
+        public void SetBackdropVisible(bool visible) { if (dim != null) dim.enabled = visible; }
 
         public void Close()
         {

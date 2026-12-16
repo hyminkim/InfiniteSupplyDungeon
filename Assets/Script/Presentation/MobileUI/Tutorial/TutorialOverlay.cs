@@ -50,6 +50,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         readonly List<RectTransform> uiTargets = new List<RectTransform>();
         readonly List<Rect> uiHoles = new List<Rect>();
+        readonly List<RectTransform> avoidTargets = new List<RectTransform>();
+        readonly List<Rect> avoidRects = new List<Rect>();
         readonly List<Rect> bandHoles = new List<Rect>();
         readonly List<float> ys = new List<float>();
         readonly List<Image> dimPool = new List<Image>();
@@ -58,6 +60,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         bool dialogueOnTop;
         bool placedOnce;
         bool wired;
+        float baseHeight = -1f;
+        bool measured;
+        float lastMeasureWidth;
+        float neededHeight;
 
         public bool IsVisible => content != null && content.activeSelf;
         /// <summary>대상 주변의 구멍(오버레이 로컬 좌표). 검증용.</summary>
@@ -76,6 +82,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             if (wired) return;
             wired = true;
+            if (baseHeight < 0f && dialogue != null) baseHeight = dialogue.sizeDelta.y;
             if (nextButton != null) nextButton.onClick.AddListener(() => NextClicked?.Invoke());
             if (skipButton != null) skipButton.onClick.AddListener(() => SkipClicked?.Invoke());
             if (nextLabel != null) nextLabel.text = TutorialText.NextLabel;
@@ -118,14 +125,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 bodyRect.offsetMin = min;
             }
             placedOnce = false;
+            measured = false;
         }
 
-        /// <summary>하이라이트 대상. 목록은 복사해 두고 매 프레임 따라간다. 비었거나 꺼진 대상은 건너뛴다.</summary>
-        public void SetTargets(IReadOnlyList<RectTransform> ui)
+        /// <summary>하이라이트 대상. 목록은 복사해 두고 매 프레임 따라간다. 비었거나 꺼진 대상은 건너뛴다.
+        /// avoid = 구멍은 뚫지 않지만 대사창이 가리면 안 되는 대상(예: 정보 탭 하위 탭 바).</summary>
+        public void SetTargets(IReadOnlyList<RectTransform> ui, IReadOnlyList<RectTransform> avoid = null)
         {
             uiTargets.Clear();
             if (ui != null)
                 for (int i = 0; i < ui.Count; i++) uiTargets.Add(ui[i]);
+            avoidTargets.Clear();
+            if (avoid != null)
+                for (int i = 0; i < avoid.Count; i++) avoidTargets.Add(avoid[i]);
         }
 
         void LateUpdate()
@@ -142,6 +154,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             foreach (var target in uiTargets)
                 if (TryLocalRect(target, bounds, out var rect)) uiHoles.Add(Pad(rect, bounds));
+
+            avoidRects.Clear();
+            foreach (var target in avoidTargets)
+                if (TryLocalRect(target, bounds, out var rect)) avoidRects.Add(rect);
 
             LayoutDim(bounds);
             LayoutOutlines(bounds);
@@ -267,10 +283,13 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void LayoutDialogue(Rect bounds)
         {
             if (dialogue == null) return;
-            float height = dialogue.rect.height > 1f ? dialogue.rect.height : dialogue.sizeDelta.y;
             // 대사창의 부모는 가운데 정렬된 콘텐츠 열이다(폭 = min(화면, 1080)). 열의 폭에서 양쪽 여백을 뺀 만큼이 대사창 폭이다.
             float columnWidth = dialogue.parent is RectTransform column && column.rect.width > 1f ? column.rect.width : bounds.width;
             float x0 = bounds.center.x - columnWidth * 0.5f + dialogueSideMargin, x1 = bounds.center.x + columnWidth * 0.5f - dialogueSideMargin;
+
+            float width = x1 - x0;
+            if (!measured || Mathf.Abs(width - lastMeasureWidth) > 0.5f) { neededHeight = MeasureHeight(width); measured = true; lastMeasureWidth = width; }
+            float height = neededHeight;
 
             float lowest = bounds.yMin + dialogueMargin;
             float highest = bounds.yMax - dialogueMargin - height;
@@ -282,7 +301,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             {
                 if (y > highest) y = highest; // 맨 위 자리도 꼭 후보에 넣는다(칸 간격 때문에 빠지지 않게)
                 var candidate = Rect.MinMaxRect(x0, y, x1, y + height);
-                float cost = Overlap(candidate, uiHoles, 1f);
+                float cost = Overlap(candidate, uiHoles, 1f) + Overlap(candidate, avoidRects, 4f);
                 if (cost <= 0f) { bestY = y; free = true; break; }
                 if (cost <= bestCost + 1f) { bestCost = Mathf.Min(cost, bestCost); bestY = y; }
                 if (y >= highest) break;
@@ -291,7 +310,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             float offset = bestY - bounds.yMin;
             bool onTop = bestY + height * 0.5f > bounds.center.y;
-            if (placedOnce && Mathf.Abs(dialogue.anchoredPosition.y - offset) < 0.5f) return;
+            if (placedOnce && Mathf.Abs(dialogue.anchoredPosition.y - offset) < 0.5f && Mathf.Abs(dialogue.sizeDelta.y - height) < 0.5f) return;
             placedOnce = true;
             dialogueOnTop = onTop;
 
@@ -300,6 +319,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             dialogue.pivot = new Vector2(0.5f, 0f);
             dialogue.anchoredPosition = new Vector2(0f, offset);
             dialogue.sizeDelta = new Vector2(-2f * dialogueSideMargin, height);
+        }
+
+        // 본문이 기본 높이에 다 들어가지 않으면 대사창을 세로로 키운다(자동 크기는 최대 글자 크기 기준으로 잰다).
+        float MeasureHeight(float dialogueWidth)
+        {
+            float fallback = baseHeight > 1f ? baseHeight : (dialogue.rect.height > 1f ? dialogue.rect.height : dialogue.sizeDelta.y);
+            if (bodyText == null || bodyRect == null) return fallback;
+            float bodyWidth = dialogueWidth - bodyRect.offsetMin.x + bodyRect.offsetMax.x;
+            if (bodyWidth <= 1f) return fallback;
+            float pref = bodyText.GetPreferredValues(bodyText.text, bodyWidth, 0f).y;
+            float padding = bodyRect.offsetMin.y - bodyRect.offsetMax.y;
+            return Mathf.Max(fallback, Mathf.Ceil(pref + padding));
         }
 
         static float Overlap(Rect a, IReadOnlyList<Rect> holes, float weight)

@@ -6,13 +6,13 @@ using UnityEngine;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 첫 실행 튜토리얼의 상태 머신(<see cref="TutorialScript"/>의 20칸을 차례로 진행). 새 게임 1일차의 첫 ShopOps 바인딩에서
+    /// 첫 실행 튜토리얼의 상태 머신(<see cref="TutorialScript"/>의 24칸을 차례로 진행). 새 게임 1일차의 첫 ShopOps 바인딩에서
     /// 새 게임을 시작할 때마다 나온다(이전에 끝냈거나 건너뛰었어도). 끝나거나 건너뛰면 키를 기록하고 모든 보류를 푼다(키는 기록만 하고 시작 조건으로 쓰지 않는다).
     ///
     /// 화면이 알아서 하는 일(탭 전환·팝업·단계 전이)을 관찰해 단계를 넘긴다: 탭은 <see cref="ShopOpsScreen.TabChanged"/>,
     /// 확인 창은 <see cref="ConfirmPopup.IsOpen"/>, 단계는 세션 Phase를 매 프레임 읽는다.
     /// 보류 훅(<see cref="ShopOpsScreen.BeforeMorningPopups"/>, <see cref="NightScreen.BeforeStart"/>)으로 밤 연출 시작과 다음 날 아침 팝업 연쇄를 미룬다.
-    /// 확인 창이 떠 있는 동안에는 오버레이를 숨겨 창이 눌리게 한다(0·1단계의 아침 소식 창은 하이라이트 대상이라 숨기지 않는다).
+    /// 확인 창이 떠 있는 동안에는 오버레이를 숨겨 창이 눌리게 한다(0~3단계의 아침 소식 창은 하이라이트 대상이라 숨기지 않는다).
     /// </summary>
     public sealed class TutorialDirector : MonoBehaviour
     {
@@ -42,6 +42,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Action nightStart;
         Action morningStart;
         readonly List<RectTransform> targets = new List<RectTransform>();
+        readonly List<RectTransform> avoid = new List<RectTransform>();
 
         /// <summary>지금 진행 중인 단계 번호(0부터). 튜토리얼이 꺼져 있으면 -1.</summary>
         public int CurrentIndex => active ? index : -1;
@@ -114,7 +115,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         bool HoldMorning(Action continuation)
         {
-            // 1일차의 아침 소식(0·1단계)은 보류하지 않는다. 밤 전투 단계 이후(= 다음 날 아침)부터 18단계가 끝날 때까지 미룬다.
+            // 1일차의 아침 소식(0~3단계)은 보류하지 않는다. 밤 전투 단계 이후(= 다음 날 아침)부터 18단계가 끝날 때까지 미룬다.
             if (!active || index < IndexOf(TutorialTarget.NightScreen)) return false;
             morningStart = continuation;
             return true;
@@ -171,8 +172,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             var step = TutorialScript.Steps[index];
 
-            // 0·1단계: 플레이어가 [다음] 전에 아침 소식의 [확인]을 눌러 닫았으면 그대로 다음 단계로 간다.
-            if (step.Target == TutorialTarget.MorningNews && !newsOpen)
+            // 0~3단계: 플레이어가 [다음] 전에 아침 소식의 [확인]을 눌러 닫았으면 그대로 다음 단계로 간다.
+            if ((step.Target == TutorialTarget.MorningNews || step.Target == TutorialTarget.MorningIntro) && !newsOpen)
             {
                 GoTo(index + 1);
                 return;
@@ -257,8 +258,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 case TutorialTarget.None:
                     Finish();
                     break;
-                case TutorialTarget.MorningNews when index + 1 < TutorialScript.Count && IsMorningPhase(TutorialScript.Steps[index + 1].Target):
-                    GoTo(index + 1); // 0단계(목표) → 상단 바 안내 → 1단계(아침 소식 안내): 창은 그대로 열어 둔다.
+                case TutorialTarget.MorningIntro:
+                    GoTo(index + 1); // 인사 → 목표 → 상단 바 안내: 창은 그대로 열어 둔다.
                     break;
                 case TutorialTarget.TopBar:
                     GoTo(index + 1);
@@ -271,7 +272,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
         }
 
-        static bool IsMorningPhase(TutorialTarget target) => target == TutorialTarget.MorningNews || target == TutorialTarget.TopBar;
+        static bool IsMorningPhase(TutorialTarget target) =>
+            target == TutorialTarget.MorningIntro || target == TutorialTarget.MorningNews || target == TutorialTarget.TopBar;
+
+        // 상단 바 안내 동안에만 아침 소식의 어두운 막을 숨겨 바가 구멍 속에서 밝게 보이게 한다.
+        static void SetNewsBackdrop(bool visible) { var news = MorningNewsPopup.Instance; if (news != null) news.SetBackdropVisible(visible); }
 
         bool HasUiHole() => targets.Count > 0;
 
@@ -307,6 +312,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             PlayerPrefs.SetInt(TutorialScript.DoneKey, 1);
             PlayerPrefs.Save();
             if (overlay != null) overlay.SetVisible(false);
+            SetNewsBackdrop(true);
             ReleaseNight();
             var morning = morningStart;
             morningStart = null;
@@ -331,6 +337,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             index = Mathf.Max(0, next);
             wait = Wait.None;
             var step = TutorialScript.Steps[index];
+            SetNewsBackdrop(step.Target != TutorialTarget.TopBar);
             var session = router != null ? router.Session : null;
 
             var tab = TutorialScript.TabOf(step.Target);
@@ -389,7 +396,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             targets.Clear();
             CollectTargets(step.Target, targets);
-            overlay.SetTargets(targets);
+            avoid.Clear();
+            if (step.Target == TutorialTarget.InfoQuotePanel || step.Target == TutorialTarget.InfoBoard || step.Target == TutorialTarget.InfoDungeon)
+            {
+                var buttons = Tab<InfoTab>()?.SubTabButtons;
+                if (buttons != null)
+                    foreach (var button in buttons)
+                        if (button != null) Add(avoid, button.transform as RectTransform);
+            }
+            overlay.SetTargets(targets, avoid);
         }
 
         void CollectTargets(TutorialTarget target, List<RectTransform> list)
