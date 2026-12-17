@@ -19,7 +19,7 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
 
             var so = new SerializedObject(popup);
             foreach (var field in new[] { "modal", "frame", "dayText", "scroll", "warningGroup", "deadlineLine", "clearedLine", "nightGroup", "nightLine",
-                "raidLine", "damagedLine", "rumourGroup", "rumourText", "legend", "confirmButton", "detailButton", "repairButton" })
+                "raidLine", "damagedLine", "rumourGroup", "rumourText", "legend", "confirmButton", "detailButton" })
                 Assert.IsNotNull(so.FindProperty(field).objectReferenceValue, field + " 이 비었다.");
 
             var rows = so.FindProperty("rows");

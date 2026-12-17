@@ -11,7 +11,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// 아침 소식(UX-001~004): 습격 · 소문 · 시세 팝업 세 장을 한 장으로 합친 모달. 씬에 하나, <see cref="Instance"/>로 부른다.
     /// 위에서부터 (스크롤) 경고 줄(기한 임박 / 던전 공략) → 어젯밤 결과 → 오늘의 소문(+ "앞으로 일어날 일의 단서") → 오늘의 시세 표(UI-031: 원재료/가공품 묶음,
-    /// 아이콘·품목·오늘·변동·D-1, 사건 영향 표식 ◆). 아래 [확인] / [자세히](정보 탭 시세로 이동), 창고가 손상된 채면 [수리하기].
+    /// 아이콘·품목·오늘·변동·D-1, 사건 영향 표식 ◆). 아래 [확인] / [자세히](정보 탭 시세로 이동).
     /// ConfirmPopup처럼 루트는 늘 켜 두고(Awake에서 Instance 등록) 모달 오브젝트만 켜고 끈다. 뒤쪽은 어두운 막이 막는다.
     /// </summary>
     public sealed class MorningNewsPopup : MonoBehaviour
@@ -58,11 +58,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("버튼")]
         [SerializeField] Button confirmButton;
         [SerializeField] Button detailButton;
-        [SerializeField] Button repairButton;
 
         public static MorningNewsPopup Instance { get; private set; }
 
-        GameSession session;
         Action onClose;
         Action onDetail;
         bool wired;
@@ -73,11 +71,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public RectTransform HighlightRect => frame;
         public bool BackdropVisible => dim == null || dim.enabled;
         public int RowCount => rows != null ? rows.Length : 0;
-        public bool RepairVisible => repairButton != null && repairButton.gameObject.activeSelf;
         public bool LegendVisible => legend != null && legend.activeSelf;
         public Button ConfirmButton => confirmButton;
         public Button DetailButton => detailButton;
-        public Button RepairButton => repairButton;
         public string NightText => nightLine != null && nightLine.gameObject.activeSelf ? nightLine.text : "";
         public string RaidText => raidLine != null && raidLine.gameObject.activeSelf ? raidLine.text : "";
         public string DeadlineText => deadlineLine != null && deadlineLine.gameObject.activeSelf ? deadlineLine.text : "";
@@ -104,7 +100,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             wired = true;
             if (confirmButton != null) confirmButton.onClick.AddListener(OnConfirm);
             if (detailButton != null) detailButton.onClick.AddListener(OnDetail);
-            if (repairButton != null) repairButton.onClick.AddListener(OnRepair);
         }
 
         /// <summary>
@@ -114,7 +109,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public void Show(GameSession s, ItemTable items, MorningReport morning, Action onCloseAction, Action onDetailAction)
         {
             Wire();
-            session = s;
             onClose = onCloseAction;
             onDetail = onDetailAction;
             Func<ItemId, string> nameOf = id => items != null ? items.DisplayNameOf(id) : id.ToString();
@@ -156,9 +150,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             // 4. 오늘의 시세
             FillQuote(s, nameOf);
-
-            // 버튼: 창고가 손상된 채면 [수리하기](RepairDefeatEndsGame이 꺼진 설정에서만 생긴다)
-            if (repairButton != null) repairButton.gameObject.SetActive(damaged);
 
             if (modal != null) modal.SetActive(true);
             if (scroll != null)
@@ -236,22 +227,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             var action = onClose;
             Close();
             detail?.Invoke();
-            action?.Invoke();
-        }
-
-        // 수리: 성공하면 닫고 흐름을 잇는다(옛 습격 팝업과 같다). 골드가 모자라 거절되면 토스트만 띄우고 열어 둔다.
-        void OnRepair()
-        {
-            if (session == null) return;
-            var result = session.RepairWarehouse();
-            if (!result.Ok)
-            {
-                Toast.Show(UiText.ErrorText(result.Error));
-                return;
-            }
-            Toast.Show("창고를 수리했습니다");
-            var action = onClose;
-            Close();
             action?.Invoke();
         }
     }

@@ -13,7 +13,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// <summary>
     /// 창고 탭: 위쪽 초과·손상 안내 줄과 품목 표(전체/창고/매대/공방/평단가), 아래 요약 줄.
     /// 표의 행은 재료 4종 → 완제품 4종 순서이고, 재료는 매대 "-", 완제품은 공방 "-"로 보여 준다.
-    /// 요약 줄: 왼쪽 사용량 · 가운데 사용량 게이지(+ 손상 시 수리비) · CTA [창고 수리](손상됐을 때만). 창고가 넘치면 초과 안내 줄의 [정리하기]로 창고 정리 창을 연다.
+    /// 요약 줄: 왼쪽 사용량 · 가운데 사용량 게이지 · 오른쪽 칸은 비어 있다(습격 수리비는 습격 직후 자동 결제되고, 못 내면 패배라 손상된 채 남지 않는다). 창고가 넘치면 초과 안내 줄의 [정리하기]로 창고 정리 창을 연다.
     /// </summary>
     public sealed class WarehouseTab : ShopTabView
     {
@@ -35,7 +35,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("초과 안내 줄 오른쪽의 [정리하기] — 창고 정리 창을 연다")]
         [SerializeField] Button cleanupButton;
 
-        [Header("요약 줄(왼쪽 수리비 · 가운데 사용량 · CTA [창고 수리])")]
+        [Header("요약 줄(왼쪽 사용량 · 가운데 사용량 게이지 · 오른쪽 비어 있음)")]
         [SerializeField] SummaryBar summary;
 
         [Tooltip("품목 표 틀(튜토리얼 하이라이트용)")]
@@ -91,21 +91,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (wired) return;
             wired = true;
             if (cleanupButton != null) cleanupButton.onClick.AddListener(OnCleanup);
-            if (summary != null) summary.CtaButton.onClick.AddListener(OnRepair);
-        }
-
-        // 수리: 확인 창 → RepairWarehouse. 골드가 모자라면 세션이 거절하고 사유를 토스트로 보인다.
-        void OnRepair()
-        {
-            var popup = ConfirmPopup.Instance;
-            if (popup == null || session == null) return;
-            var s = session;
-            popup.Show("창고 수리", "수리비 " + UiText.GoldSpaced(s.Shop.Warehouse.RepairCost) + "를 내고 창고를 수리할까요?", () =>
-            {
-                var result = s.RepairWarehouse();
-                if (result.Ok) Toast.Show("창고를 수리했습니다");
-                else Toast.Show(UiText.ErrorText(result.Error));
-            });
         }
 
         void OnCleanup() => OpenCleanup();
@@ -166,21 +151,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void RefreshSummary(ShopSnapshot shop, WarehouseView warehouse, float fill, bool red)
         {
             if (summary == null) return;
-            // UI-022: 다른 탭과 같은 3분할. 왼쪽 = 사용량 캡션 + 값(큰 수치), 가운데 = 사용량 게이지(아이콘 + 막대), 오른쪽 = CTA [창고 수리].
+            // UI-022: 다른 탭과 같은 3분할. 왼쪽 = 사용량 캡션 + 값(큰 수치), 가운데 = 사용량 게이지(아이콘 + 막대), 오른쪽 = 비어 있음.
+            // 습격 수리비는 습격 직후 자동 결제되고 못 내면 패배라, 창고가 손상된 채 남지 않으므로 오른쪽 칸에 수리 버튼이 없다.
             summary.SetLeft("창고 사용량", warehouse.Used + " / " + warehouse.EffectiveCapacity, false);
             summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "", "", fill, red);
-            // 수리비·[창고 수리]는 손상됐을 때만 보인다(수리비는 가운데 오른쪽 보조 칸). 골드 부족은 누른 뒤 세션이 거절하고 토스트로 알린다.
-            if (warehouse.Damaged)
-            {
-                summary.SetExtra("수리비", UiText.GoldSpaced(warehouse.RepairCost), UiType.NumberColor.dark);
-                summary.SetCta("창고 수리 →");
-                summary.SetCtaInteractable(true);
-            }
-            else
-            {
-                summary.HideExtra();
-                summary.HideCta();
-            }
+            summary.HideExtra();
+            summary.HideCta();
         }
 
         static void Set(TMP_Text label, string text)

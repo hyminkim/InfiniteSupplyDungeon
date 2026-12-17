@@ -201,7 +201,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
-            var repair = BuildLayoutButton(bar, "RepairButton", SkinKeys.BtnOrange, "수리하기", UiType.Button, 270f, 110f, out _);
             var detail = BuildLayoutButton(bar, "DetailButton", SkinKeys.BtnGray, "자세히", UiType.Button, 270f, 110f, out _);
             var confirm = BuildLayoutButton(bar, "ConfirmButton", SkinKeys.CtaGreen, "확인", UiType.Button, 330f, 110f, out _);
 
@@ -211,7 +210,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("nightGroup", night.gameObject), ("nightLine", nightLine), ("raidLine", raidLine), ("damagedLine", damagedLine),
                 ("rumourGroup", rumour.gameObject), ("rumourText", rumourText),
                 ("legend", legend.gameObject),
-                ("confirmButton", confirm), ("detailButton", detail), ("repairButton", repair));
+                ("confirmButton", confirm), ("detailButton", detail));
             SetArraySize(popup, "rows", rowViews.Length);
             for (int i = 0; i < rowViews.Length; i++)
             {
