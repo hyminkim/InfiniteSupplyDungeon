@@ -57,10 +57,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("손님 줄(배경 그림 안의 비율 좌표, 원점 = 좌하단)")]
         [Tooltip("위치 조정용. 켜면 영업 연출을 멈추고 손님 3명을 줄 선 채로 계속 보여 준다(결산으로 안 넘어간다). 끄면 영업을 마치고 결산으로 넘어간다. 플레이 전에 켜 두면 영업 화면에 들어오자마자 멈춘다.")]
         [SerializeField] bool previewQueue;
-        [Tooltip("맨 앞 손님(가게 앞)의 발밑 가운데 위치. 손님 그림은 아래가 잘린 상반신이라 바닥 근처에 둔다.")]
-        [SerializeField] Vector2 queueFront = new Vector2(0.80f, 0.16f);
+        [Tooltip("맨 앞 손님(가게 앞)의 발밑 가운데 위치. x 0.5 = 화면 가운데(배경이 세로로 꽉 찰 때). 손님 그림은 아래가 잘린 상반신이라 바닥 근처에 둔다.")]
+        [SerializeField] Vector2 queueFront = new Vector2(0.50f, 0.16f);
         [Tooltip("한 사람 뒤로 갈 때마다 더하는 위치. 왼쪽 아래 = (-x, -y).")]
-        [SerializeField] Vector2 queueStep = new Vector2(-0.28f, -0.08f);
+        [SerializeField] Vector2 queueStep = new Vector2(-0.16f, -0.08f);
         [Tooltip("맨 앞 손님 크기. 1 = 손님 그림 픽셀이 배경 그림 픽셀과 같은 크기.")]
         [SerializeField] float customerScale = 0.4f;
         [Tooltip("한 사람 뒤로 갈 때마다 곱하는 크기. 1보다 크면 줄 뒤(화면 앞쪽) 손님이 더 크다.")]

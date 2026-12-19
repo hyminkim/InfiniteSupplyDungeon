@@ -82,7 +82,6 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
             Assert.AreEqual(1, DungeonPanel.AbsoluteDay(3, 3, 1));
             Assert.AreEqual(3, DungeonPanel.AbsoluteDay(3, 3, 3));
             Assert.AreEqual(7, DungeonPanel.AbsoluteDay(3, 3, 7));
-            Assert.AreEqual("+14%", ExpeditionLogRowView.DamageText(0.14f));
         }
 
         [Test]

@@ -74,7 +74,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 말풍선: 대기열 머리 위. 크기는 런타임에 글에 맞춘다.
             var bubble = NewRect("SpeechBubble", art);
             bubble.anchorMin = bubble.anchorMax = QueueHeadAnchor;
-            bubble.pivot = new Vector2(0.8f, 0f); // 맨 앞 손님이 오른쪽이라 풍선은 왼쪽으로 뻗는다
+            bubble.pivot = new Vector2(0.5f, 0f); // 맨 앞 손님이 화면 가운데라 풍선도 가운데로 뻗는다
             bubble.anchoredPosition = Vector2.zero; // 위치는 BusinessScreen.bubbleOffset(인스펙터)으로 맞춘다
             bubble.sizeDelta = new Vector2(420f, 110f);
             var bubbleImage = AddImage(bubble, "ui_speech_bubble", true);

@@ -66,21 +66,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             var manaText = Label(manaRow, "Text", 136f, 12f, 470f, ManaRowHeight - 24f, "보유 마석 0개", UiType.BigNumber, UiColors.Gold, TextAlignmentOptions.MidlineLeft, true);
             manaText.richText = true;
 
-            // UX-012: 마석을 어디서 사는지 — 거래 탭으로 가는 작은 버튼(보유 마석 줄 오른쪽)
-            var buyRect = NewRect("BuyManaButton", manaRow);
-            buyRect.anchorMin = buyRect.anchorMax = new Vector2(1f, 0.5f);
-            buyRect.pivot = new Vector2(1f, 0.5f);
-            buyRect.anchoredPosition = new Vector2(-32f, 0f);
-            buyRect.sizeDelta = new Vector2(420f, 88f); // Button 계층(40) 글자가 들어가는 폭(UI: 넘침 수정)
-            var buyImage = AddImage(buyRect, SkinKeys.BtnGreen, true);
-            buyImage.raycastTarget = true;
-            var buyButton = buyRect.gameObject.AddComponent<Button>();
-            buyButton.targetGraphic = buyImage;
-            AddSoundHook(buyRect.gameObject, UiSoundKind.Switch);
-            var buyLabelRect = NewRect("Label", buyRect);
-            Stretch(buyLabelRect, 8f, 6f, 8f, 6f);
-            AutoSize(AddText(buyLabelRect, "매입하러 가기", UiType.Button, UiType.ButtonColor.dark, TextAlignmentOptions.Midline, true), UiType.Button);
-
             // 카드 스크롤
             var content = BuildScroll(tab, "Scroll", 0f, 0f, 0f, manaTop + ManaRowHeight + 10f, out _);
             var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -96,7 +81,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetObjectArray(component, "subTabImages", images);
             SetObjectArray(component, "subTabLabels", texts);
             Refs(component,
-                ("manaIcon", manaIconRect.GetComponent<SkinImage>()), ("manaText", manaText), ("buyManaButton", buyButton),
+                ("manaIcon", manaIconRect.GetComponent<SkinImage>()), ("manaText", manaText),
                 ("content", content), ("cardPrefab", researchCardPrefab.GetComponent<ResearchCard>()));
             return tab.gameObject;
         }

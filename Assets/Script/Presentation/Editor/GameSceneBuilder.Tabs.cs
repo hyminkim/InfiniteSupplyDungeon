@@ -432,7 +432,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             fillImage.fillOrigin = 0;
             fillImage.fillAmount = 0.5f;
 
-            // 가운데 오른쪽 보조 두 줄(캡션 24 / 값 28): 매대 '예상 이익', 공방 '내일부터 판매'. 평소엔 꺼 둔다.
+            // 가운데 오른쪽 보조 두 줄(캡션 24 / 값 28): 지금은 어느 탭도 쓰지 않아 늘 꺼 둔다.
             var extra = NewRect("Extra", middle);
             extra.anchorMin = new Vector2(1f, 0f);
             extra.anchorMax = new Vector2(1f, 1f);
@@ -906,7 +906,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 AddImage(tag, material ? SkinKeys.SectionHeaderGreen : SkinKeys.SectionHeaderBlue, true);
                 var tagLabel = NewRect("Label", tag);
                 Stretch(tagLabel, 30f, 4f, 22f, 4f);
-                AddText(tagLabel, material ? "매입가 (원재료)" : "판매가 (가공품)", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
+                AddText(tagLabel, material ? "매입가" : "판매가", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
                 ColumnLabel(headerRow, "PriceHeader", 256f, 190f, "시세", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
                 ColumnLabel(headerRow, "DeltaHeader", 446f, 170f, "변동", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
                 prev1Headers[section] = ColumnLabel(headerRow, "Prev1Header", 616f, 158f, "1일 전", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);

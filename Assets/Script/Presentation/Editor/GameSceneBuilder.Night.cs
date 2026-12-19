@@ -216,7 +216,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
         /// <summary>
         /// 모험가 보급률 카드(2x2). parent 가운데 위쪽 기준으로 놓는다(top = 부모 가운데에서 위로 몇 px). 폭 940 · 높이 270.
-        /// 칸마다 아이콘 56 + 게이지(높이 22) + %(32). 제목 '모험가 보급률'(36) 왼쪽, 캡션 '오늘 밤 출정'(24) 오른쪽.
+        /// 칸마다 아이콘 56 + 게이지(높이 22) + %(32). 제목 '모험가 보급률'(36)은 카드 폭 가운데 정렬.
         /// </summary>
         static void BuildSupplyCard(RectTransform parent, string name, Vector2 anchoredTop, out RectTransform card, out CanvasGroup group,
             out AdventurerSupplyCard view)
@@ -232,10 +232,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             group.interactable = false;
             view = card.gameObject.AddComponent<AdventurerSupplyCard>();
 
-            Label(card, "Title", 44f, 26f, 500f, 50f, "모험가 보급률", UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.MidlineLeft, true);
-            var caption = NewRect("Caption", card);
-            TR(caption, 44f, 32f, 300f, 40f);
-            AddText(caption, "오늘 밤 출정", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineRight, false);
+            Label(card, "Title", 44f, 26f, 852f, 50f, "모험가 보급률", UiType.SectionTitle, UiType.SectionTitleColor.dark, TextAlignmentOptions.Midline, true);
 
             var icons = new Object[4];
             var fills = new Object[4];

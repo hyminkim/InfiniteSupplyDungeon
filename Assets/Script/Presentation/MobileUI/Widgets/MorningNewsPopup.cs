@@ -10,8 +10,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
     /// 아침 소식(UX-001~004): 습격 · 소문 · 시세 팝업 세 장을 한 장으로 합친 모달. 씬에 하나, <see cref="Instance"/>로 부른다.
-    /// 위에서부터 (스크롤) 경고 줄(기한 임박 / 던전 공략) → 어젯밤 결과 → 오늘의 소문(+ "앞으로 일어날 일의 단서") → 오늘의 시세 표(UI-031: 원재료/가공품 묶음,
-    /// 아이콘·품목·오늘·변동·D-1, 사건 영향 표식 ◆). 아래 [확인] / [자세히](정보 탭 시세로 이동).
+    /// 위에서부터 (스크롤) 경고 줄(기한 임박 / 던전 공략) → 어젯밤 결과 → 오늘의 소문(+ "앞으로 일어날 일의 단서") → 오늘의 시세 표(UI-031: 매입가/판매가 묶음,
+    /// 아이콘·품목·오늘·변동·D-1). 아래 [확인] / [자세히](정보 탭 시세로 이동).
     /// ConfirmPopup처럼 루트는 늘 켜 두고(Awake에서 Instance 등록) 모달 오브젝트만 켜고 끈다. 뒤쪽은 어두운 막이 막는다.
     /// </summary>
     public sealed class MorningNewsPopup : MonoBehaviour
@@ -21,7 +21,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             public SkinImage icon;
             public TMP_Text itemName;
-            public GameObject eventMark;
             public TMP_Text today;
             public TMP_Text change;
             public TMP_Text previous;
@@ -53,7 +52,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Header("오늘의 시세")]
         [Tooltip("재료(마석 마지막) → 완제품 순서. ItemIds.Materials + ItemIds.Products")]
         [SerializeField] Row[] rows;
-        [SerializeField] GameObject legend;
 
         [Header("버튼")]
         [SerializeField] Button confirmButton;
@@ -71,7 +69,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public RectTransform HighlightRect => frame;
         public bool BackdropVisible => dim == null || dim.enabled;
         public int RowCount => rows != null ? rows.Length : 0;
-        public bool LegendVisible => legend != null && legend.activeSelf;
         public Button ConfirmButton => confirmButton;
         public Button DetailButton => detailButton;
         public string NightText => nightLine != null && nightLine.gameObject.activeSelf ? nightLine.text : "";
@@ -163,21 +160,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         {
             var days = s.QuoteHistory.Days;
             var today = s.Quote;
-            bool anyMark = false;
             int index = 0;
-            foreach (var id in ItemIds.Materials) anyMark |= FillRow(index++, today, days, id, nameOf);
-            foreach (var id in ItemIds.Products) anyMark |= FillRow(index++, today, days, id, nameOf);
-            if (legend != null) legend.SetActive(anyMark);
+            foreach (var id in ItemIds.Materials) FillRow(index++, today, days, id, nameOf);
+            foreach (var id in ItemIds.Products) FillRow(index++, today, days, id, nameOf);
         }
 
-        bool FillRow(int index, QuoteBoard today, System.Collections.Generic.IReadOnlyList<QuoteBoard> days, ItemId id, Func<ItemId, string> nameOf)
+        void FillRow(int index, QuoteBoard today, System.Collections.Generic.IReadOnlyList<QuoteBoard> days, ItemId id, Func<ItemId, string> nameOf)
         {
-            if (rows == null || index >= rows.Length || rows[index] == null) return false;
+            if (rows == null || index >= rows.Length || rows[index] == null) return;
             var row = rows[index];
             var quote = today.RowOf(id);
             if (row.icon != null) row.icon.SetKey(SkinKeys.Icon(id));
             if (row.itemName != null) row.itemName.text = nameOf(id);
-            if (row.eventMark != null) row.eventMark.SetActive(quote.EventAffected);
             if (row.today != null) row.today.text = UiText.GoldSpaced(quote.Price);
             if (row.change != null)
             {
@@ -187,7 +181,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
             // D-1 가격: 기록의 인덱스 1(어제). 없으면 "-".
             if (row.previous != null) row.previous.text = days.Count > 1 ? UiText.GoldSpaced(days[1].RowOf(id).Price) : "-";
-            return quote.EventAffected;
         }
 
         static void Set(TMP_Text text, string value, Color color)

@@ -28,7 +28,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] SkinImage gaugeFillSkin;
 
         [Header("가운데 오른쪽(선택)")]
-        [Tooltip("가운데 블록 오른쪽 끝에 붙는 보조 두 줄(예: 매대 '예상 이익', 공방 '내일부터 판매')")]
+        [Tooltip("가운데 블록 오른쪽 끝에 붙는 보조 두 줄(지금은 어느 탭도 쓰지 않는다)")]
         [SerializeField] GameObject extraGroup;
         [SerializeField] TMP_Text extraCaption;
         [SerializeField] TMP_Text extraValue;

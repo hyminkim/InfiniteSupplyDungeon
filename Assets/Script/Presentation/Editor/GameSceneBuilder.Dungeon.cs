@@ -206,19 +206,19 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             // 2x2 보급률 미니 게이지(무기·방어구 / 포션·식량)
             var grid = NewRect("Grid", root);
-            TL(grid, 306f, 12f, 440f, 92f);
+            TL(grid, 306f, 12f, 618f, 92f);
             var icons = new Object[4];
             var fills = new Object[4];
             var fillSkins = new Object[4];
             for (int i = 0; i < 4; i++)
             {
                 var cell = NewRect("Cell_" + i, grid);
-                TL(cell, (i % 2) * 222f, (i / 2) * 46f, 218f, 44f);
+                TL(cell, (i % 2) * 313f, (i / 2) * 46f, 305f, 44f);
                 var icon = NewRect("Icon", cell);
                 TL(icon, 0f, 4f, 36f, 36f);
                 AddImage(icon, SkinKeys.Icon(ItemId.IronSword), false).preserveAspect = true;
                 var track = NewRect("Track", cell);
-                TL(track, 44f, 13f, 168f, 18f);
+                TL(track, 44f, 13f, 255f, 18f);
                 AddImage(track, SkinKeys.GaugeTrack, true);
                 var fillRect = NewRect("Fill", track);
                 Stretch(fillRect, 3f, 3f, 3f, 3f);
@@ -232,12 +232,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 fillSkins[i] = fillRect.GetComponent<SkinImage>();
             }
 
-            var damageRect = NewRect("Damage", root);
-            TR(damageRect, 0f, 0f, 160f, LogRowHeight);
-            var damage = AddText(damageRect, "+0%", UiType.Number, UiColors.ProfitOnDark, TextAlignmentOptions.MidlineRight, true);
-
             Refs(view, ("group", group), ("dayLabel", day), ("symbol", symbol),
-                ("resultText", result), ("gridGroup", grid.gameObject), ("damageText", damage));
+                ("resultText", result), ("gridGroup", grid.gameObject));
             SetObjectArray(view, "icons", icons);
             SetObjectArray(view, "fills", fills);
             SetObjectArray(view, "fillSkins", fillSkins);

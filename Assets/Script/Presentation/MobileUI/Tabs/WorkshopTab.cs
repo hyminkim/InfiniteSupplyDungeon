@@ -144,7 +144,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 summary.SetLeft("예상 결과물", ExpectedTotal(draft) + "개", false);
                 summary.SetMiddle(SkinKeys.IconTopbarWorkshop, "공방 사용량",
                     draft.WorkshopUsedAfter + " / " + draft.WorkshopCapacity, fill, fill >= 0.9f);
-                summary.SetExtra("내일부터 판매", "", UiColors.Gold); // UX-010: 가공품은 다음 날부터 팔린다
+                summary.HideExtra();
                 summary.SetCta("가공 확정 →");
                 summary.SetCtaInteractable(draft.CanConfirm.Ok);
             }

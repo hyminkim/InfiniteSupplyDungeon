@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace InfiniteSupplyDungeon.Presentation.MobileUI
 {
     /// <summary>
-    /// 원정 기록 한 줄(정보 탭 던전 하위 탭). DAY n · 결과 아이콘(원 안의 기호)+문구 · 2x2 보급률 미니 게이지 · +n%.
+    /// 원정 기록 한 줄(정보 탭 던전 하위 탭). DAY n · 결과 아이콘(원 안의 기호)+문구 · 2x2 보급률 미니 게이지(행 오른쪽 끝까지).
     /// 오늘 줄은 '?'와 '오늘 밤', 남은 날은 흐린 빈 원만 보인다.
     /// </summary>
     public sealed class ExpeditionLogRowView : MonoBehaviour
@@ -25,7 +25,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] SkinImage[] icons;
         [SerializeField] Image[] fills;
         [SerializeField] SkinImage[] fillSkins;
-        [SerializeField] TMP_Text damageText;
 
         /// <summary>결과 등급의 기호·문구·색.</summary>
         public static (string symbol, string text, Color color) GradeLook(OutcomeGrade grade)
@@ -37,9 +36,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 default: return (FailSymbol, "실패", UiColors.Warning);
             }
         }
-
-        /// <summary>"+14%"(0..1을 반올림한 양수 %).</summary>
-        public static string DamageText(float ratio) => "+" + Mathf.RoundToInt(Mathf.Clamp01(ratio) * 100f) + "%";
 
         public static string DayText(int day) => "DAY " + day;
 
@@ -56,12 +52,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
                 if (fills != null && i < fills.Length && fills[i] != null) fills[i].fillAmount = Mathf.Clamp01(rows[i].Ratio);
                 if (fillSkins != null && i < fillSkins.Length && fillSkins[i] != null)
                     fillSkins[i].SetKey(AdventurerSupplyCard.IsLow(rows[i].Ratio) ? SkinKeys.GaugeFillRed : SkinKeys.GaugeFillYellow);
-            }
-            if (damageText != null)
-            {
-                damageText.gameObject.SetActive(true);
-                damageText.text = DamageText(row.HpDamageRatio);
-                damageText.color = UiColors.ProfitOnDark;
             }
         }
 
@@ -94,7 +84,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void HideDetails()
         {
             if (gridGroup != null) gridGroup.SetActive(false);
-            if (damageText != null) damageText.gameObject.SetActive(false);
         }
     }
 }

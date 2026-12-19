@@ -34,15 +34,15 @@ namespace InfiniteSupplyDungeon.Tests.Presentation
         }
 
         [Test]
-        public void NightResultLine_GradeAndBrokenGear()
+        public void NightResultLine_GradeOnly()
         {
             Assert.AreEqual("어젯밤 원정 성공", MorningNotice.NightResultLine(Morning(false, 5), Name));
             var fail = new MorningReport(2, OutcomeGrade.Fail, new RaidReport(false, new ItemAmount[0], 0, false), new RumourView[0], new RumourView[0],
                 0, null, false, 1, 5, DefeatReason.None, 3, 2);
-            Assert.AreEqual("어젯밤 원정 실패, 철검 3개·가죽 갑옷 2개 파손", MorningNotice.NightResultLine(fail, Name));
+            Assert.AreEqual("어젯밤 원정 실패", MorningNotice.NightResultLine(fail, Name));
             var great = new MorningReport(2, OutcomeGrade.GreatSuccess, new RaidReport(false, new ItemAmount[0], 0, false), new RumourView[0], new RumourView[0],
                 0, null, false, 1, 5, DefeatReason.None, 0, 1);
-            Assert.AreEqual("어젯밤 원정 대성공, 가죽 갑옷 1개 파손", MorningNotice.NightResultLine(great, Name));
+            Assert.AreEqual("어젯밤 원정 대성공", MorningNotice.NightResultLine(great, Name));
             Assert.IsNull(MorningNotice.NightResultLine(null, Name));
         }
 

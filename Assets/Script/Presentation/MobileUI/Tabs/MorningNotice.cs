@@ -20,7 +20,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string RumourHeader = "오늘의 소문";
         public const string RumourCaption = "앞으로 일어날 일의 단서";
         public const string QuoteHeader = "오늘의 시세";
-        public const string EventLegend = "사건 영향";
         public const string ClearedLine = "던전 공략, 원재료 대량 공급";
 
         /// <summary>기한 경고를 띄우는 폭주까지 남은 날 상한(오늘 포함).</summary>
@@ -47,19 +46,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         }
 
         /// <summary>
-        /// 어젯밤 결과 한 줄: "어젯밤 원정 실패, 철검 3개·가죽 갑옷 2개 파손" / "어젯밤 원정 성공" / "어젯밤 원정 대성공".
-        /// 파손은 개수가 0이 아닌 장비만 "이름 n개"를 ·로 이어 붙이고, 둘 다 0이면 생략한다.
+        /// 어젯밤 결과 한 줄: "어젯밤 원정 성공" / "어젯밤 원정 실패" / "어젯밤 원정 대성공". 장비 파손·보급률은 싣지 않는다.
+        /// <paramref name="nameOf"/>는 호출부 호환용으로 남겨 두었고 쓰지 않는다.
         /// </summary>
         public static string NightResultLine(MorningReport morning, Func<ItemId, string> nameOf)
         {
             if (morning == null) return null;
             string grade = morning.Grade == OutcomeGrade.GreatSuccess ? "대성공" : morning.Grade == OutcomeGrade.Success ? "성공" : "실패";
-            var broken = new List<string>();
-            if (morning.WeaponsBroken > 0) broken.Add(Name(nameOf, ItemId.IronSword) + " " + morning.WeaponsBroken + "개");
-            if (morning.ArmorsBroken > 0) broken.Add(Name(nameOf, ItemId.LeatherArmor) + " " + morning.ArmorsBroken + "개");
-            string line = "어젯밤 원정 " + grade;
-            if (broken.Count > 0) line += ", " + string.Join("·", broken) + " 파손";
-            return line;
+            return "어젯밤 원정 " + grade;
         }
 
         /// <summary>

@@ -114,16 +114,15 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
             if (summary != null)
             {
-                // UX-011/UI-019: 예상 매출(왼쪽 큰 값) + 예상 이익(가운데 오른쪽). 진열 수량 초안 × 오늘 판매가 기준.
+                // UX-011/UI-019: 예상 매출(왼쪽 큰 값). 진열 수량 초안 × 오늘 판매가 기준.
                 var estimate = Estimate(draft, shopNow);
                 summary.SetLeft("예상 매출", UiText.GoldSpaced(estimate.revenue), false);
-                summary.SetExtra("예상 이익", SignedGold(estimate.profit), ProfitColor(estimate.profit));
+                summary.HideExtra();
 
                 var shop = shopNow;
                 if (shop.Warehouse.Overflow > 0)
                 {
                     summary.SetMiddle(SkinKeys.IconWarning, "창고 초과분을 먼저 정리하세요", "", -1f, false);
-                    summary.HideExtra();
                 }
                 else
                 {

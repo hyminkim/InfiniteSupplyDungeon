@@ -148,7 +148,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 AddImage(tag, material ? SkinKeys.SectionHeaderGreen : SkinKeys.SectionHeaderBlue, true);
                 var tagLabel = NewRect("Label", tag);
                 Stretch(tagLabel, 26f, 4f, 18f, 4f);
-                AddText(tagLabel, material ? "원재료" : "가공품", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
+                AddText(tagLabel, material ? "매입가" : "판매가", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, true);
                 Label(header, "TodayHeader", colToday, 0f, 190f, NewsHeaderHeight, "오늘", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
                 Label(header, "ChangeHeader", colChange, 0f, 150f, NewsHeaderHeight, "변동", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
                 Label(header, "PrevHeader", colPrev, 0f, 182f, NewsHeaderHeight, "D-1", UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.Midline, false);
@@ -165,29 +165,18 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                     TL(iconRect, 4f, 5f, 44f, 44f);
                     AddImage(iconRect, SkinKeys.Icon(ItemId.IronOre), false).preserveAspect = true;
                     var name = Label(rowRect, "Name", 58f, 0f, 190f, NewsRowHeight, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.MidlineLeft, false);
-                    var markRect = NewRect("EventMark", rowRect);
-                    TL(markRect, colToday - 4f, 13f, 28f, 28f);
-                    AddImage(markRect, SkinKeys.BannerDiamond, false).preserveAspect = true;
                     var today = Label(rowRect, "Today", colToday + 24f, 0f, 166f, NewsRowHeight, "", UiType.Number, UiColors.Gold, TextAlignmentOptions.MidlineRight, true);
                     var change = Label(rowRect, "Change", colChange, 0f, 150f, NewsRowHeight, "", UiType.Number, UiColors.PriceUp, TextAlignmentOptions.Midline, true);
                     var prev = Label(rowRect, "Prev", colPrev, 0f, 182f, NewsRowHeight, "", UiType.Number, UiType.NumberColor.dark, TextAlignmentOptions.Midline, false);
                     rowViews[rowIndex] = new MorningNewsPopup.Row();
                     rowIcons[rowIndex] = iconRect.GetComponent<SkinImage>();
                     // 참조는 아래에서 SerializedObject로 배선한다.
-                    rowPending.Add((markRect.gameObject, name, today, change, prev));
+                    rowPending.Add((name, today, change, prev));
                     rowIndex++;
                     y += NewsRowHeight;
                 }
                 y += 16f;
             }
-
-            // 범례(사건 표식이 하나라도 있을 때만)
-            var legend = NewRect("Legend", quote);
-            legend.gameObject.AddComponent<LayoutElement>().preferredHeight = 40f;
-            var legendMark = NewRect("Mark", legend);
-            TL(legendMark, 8f, 6f, 28f, 28f);
-            AddImage(legendMark, SkinKeys.BannerDiamond, false).preserveAspect = true;
-            Label(legend, "Text", 46f, 0f, 500f, 40f, MorningNotice.EventLegend, UiType.Label, UiType.LabelColor.dark, TextAlignmentOptions.MidlineLeft, false);
 
             // 버튼 줄
             var bar = NewRect("Buttons", frame);
@@ -209,7 +198,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 ("warningGroup", warnings.gameObject), ("deadlineLine", deadlineLine), ("clearedLine", clearedLine),
                 ("nightGroup", night.gameObject), ("nightLine", nightLine), ("raidLine", raidLine), ("damagedLine", damagedLine),
                 ("rumourGroup", rumour.gameObject), ("rumourText", rumourText),
-                ("legend", legend.gameObject),
                 ("confirmButton", confirm), ("detailButton", detail));
             SetArraySize(popup, "rows", rowViews.Length);
             for (int i = 0; i < rowViews.Length; i++)
@@ -218,7 +206,6 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 var pending = rowPending[i];
                 SetRef(popup, p + "icon", rowIcons[i]);
                 SetRef(popup, p + "itemName", pending.name);
-                SetRef(popup, p + "eventMark", pending.mark);
                 SetRef(popup, p + "today", pending.today);
                 SetRef(popup, p + "change", pending.change);
                 SetRef(popup, p + "previous", pending.prev);
@@ -230,7 +217,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             return root.gameObject;
         }
 
-        static readonly System.Collections.Generic.List<(GameObject mark, TMP_Text name, TMP_Text today, TMP_Text change, TMP_Text prev)> rowPending =
-            new System.Collections.Generic.List<(GameObject mark, TMP_Text name, TMP_Text today, TMP_Text change, TMP_Text prev)>();
+        static readonly System.Collections.Generic.List<(TMP_Text name, TMP_Text today, TMP_Text change, TMP_Text prev)> rowPending =
+            new System.Collections.Generic.List<(TMP_Text name, TMP_Text today, TMP_Text change, TMP_Text prev)>();
     }
 }
