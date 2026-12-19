@@ -151,10 +151,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         void RefreshSummary(ShopSnapshot shop, WarehouseView warehouse, float fill, bool red)
         {
             if (summary == null) return;
-            // UI-022: 다른 탭과 같은 3분할. 왼쪽 = 사용량 캡션 + 값(큰 수치), 가운데 = 사용량 게이지(아이콘 + 막대), 오른쪽 = 비어 있음.
+            // UI-022: 다른 탭과 같이 사용량은 가운데 블록(캡션 + 값 + 게이지)에 둔다. 왼쪽 = 비어 있음, 오른쪽 = 비어 있음.
             // 습격 수리비는 습격 직후 자동 결제되고 못 내면 패배라, 창고가 손상된 채 남지 않으므로 오른쪽 칸에 수리 버튼이 없다.
-            summary.SetLeft("창고 사용량", warehouse.Used + " / " + warehouse.EffectiveCapacity, false);
-            summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "", "", fill, red);
+            summary.HideLeft();
+            summary.SetMiddle(SkinKeys.IconTopbarWarehouse, "창고 사용량", warehouse.Used + " / " + warehouse.EffectiveCapacity, fill, red);
             summary.HideExtra();
             summary.HideCta();
         }
