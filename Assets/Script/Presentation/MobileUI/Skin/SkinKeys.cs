@@ -115,9 +115,11 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         /// <summary>오늘의 시세 배경(상점)과 그 위에 겹치는 점원 레이어. 두 장은 같은 크기(1080x605)라 그대로 포개진다.</summary>
         public const string IllustMarketBack = "illust_market_back";
         public const string IllustMarketClerk = "illust_market_clerk";
-        /// <summary>영업 화면: 배경(가게 앞)과 그 위에 겹치는 점원 레이어(같은 2:3 비율이라 그대로 포개진다), 줄 서는 손님 뒷모습 6종(무작위).</summary>
+        /// <summary>영업 화면: 배경(가게 안) + 점원(소녀) + 카운터 + 팔, 네 장 모두 배경과 같은 1272x1908 캔버스. 점원·팔은 같이 줄여 올리고 카운터는 배경과 그대로 포갠다. 줄 서는 손님 뒷모습 6종(무작위).</summary>
         public const string IllustSaleBack = "illust_sale_back";
         public const string IllustSaleClerk = "illust_sale_clerk";
+        public const string IllustSaleDesk = "illust_sale_desk";
+        public const string IllustSaleArm = "illust_sale_arm";
         public static readonly string[] IllustSaleCustomers =
         {
             "illust_sale_customer_1", "illust_sale_customer_2", "illust_sale_customer_3",

@@ -39,9 +39,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] TMP_Text subText;
 
         [Header("장면(배경 + 점원 + 손님 레이어)")]
-        [Tooltip("레이어 순서: 0 배경, 1 점원, 2~5 손님 자리(2 = 맨 앞, 5 = 줄 끝 뒤에서 들어오는 자리).")]
+        [Tooltip("레이어 순서: 0 배경, 1 점원, 2 카운터, 3 팔, 4~7 손님 자리(4 = 맨 앞, 7 = 줄 끝 뒤에서 들어오는 자리).")]
         [SerializeField] LayeredIllustration layered;
-        [Tooltip("손님 자리 레이어 Image 4장(layered의 2~5번과 같은 오브젝트). 투명도로 보이고 숨긴다.")]
+        [Tooltip("손님 자리 레이어 Image 4장(layered의 4~7번과 같은 오브젝트). 투명도로 보이고 숨긴다.")]
         [SerializeField] Image[] customerLayers;
         [Tooltip("배경 레이어 Image(layered의 0번). 연출 무대가 이 크기·위치를 따라간다.")]
         [SerializeField] Image backLayer;
@@ -49,20 +49,20 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] LayerAdjust[] sceneAdjust;
 
         [Header("점원(배경 그림 안의 비율 좌표, 원점 = 좌하단) — 배경에 붙어 움직여 해상도가 바뀌어도 같은 자리")]
-        [Tooltip("점원 그림 가운데가 놓일 배경 위 위치. (0.5, 0.5) + 크기 1 = 배경과 정확히 포개짐.")]
-        [SerializeField] Vector2 clerkPos = new Vector2(0.68f, 0.4f);
-        [Tooltip("점원 크기. 1 = 배경과 같은 크기(원본 그대로 포개짐).")]
-        [SerializeField] float clerkScale = 0.4f;
+        [Tooltip("점원·팔 그림 가운데가 놓일 배경 위 위치. (0.5, 0.5) + 크기 1 = 배경과 정확히 포개짐. 기본 크기 0.5 = 손님과 비슷한 크기, x 0.62 = 세로로 긴 폰에서도 오른쪽에 조금만 여백을 남기고 붙는 자리. 줄일 때는 y = 0.28 + 0.22 x 크기로 두면 소녀 몸 아래 끝이 카운터 뒤에 그대로 숨는다.")]
+        [SerializeField] Vector2 clerkPos = new Vector2(0.62f, 0.39f);
+        [Tooltip("점원·팔 크기. 1 = 배경과 같은 크기(원본 그대로 포개짐).")]
+        [SerializeField] float clerkScale = 0.5f;
 
         [Header("손님 줄(배경 그림 안의 비율 좌표, 원점 = 좌하단)")]
         [Tooltip("위치 조정용. 켜면 영업 연출을 멈추고 손님 3명을 줄 선 채로 계속 보여 준다(결산으로 안 넘어간다). 끄면 영업을 마치고 결산으로 넘어간다. 플레이 전에 켜 두면 영업 화면에 들어오자마자 멈춘다.")]
         [SerializeField] bool previewQueue;
-        [Tooltip("맨 앞 손님(가게 앞)의 발밑 가운데 위치. x 0.5 = 화면 가운데(배경이 세로로 꽉 찰 때). 손님 그림은 아래가 잘린 상반신이라 바닥 근처에 둔다.")]
-        [SerializeField] Vector2 queueFront = new Vector2(0.50f, 0.16f);
+        [Tooltip("맨 앞 손님(가게 앞)의 발밑 가운데 위치. x 0.5 = 화면 가운데. 손님 그림은 아래가 잘린 상반신이라 바닥 근처에 둔다.")]
+        [SerializeField] Vector2 queueFront = new Vector2(0.5f, 0.14f);
         [Tooltip("한 사람 뒤로 갈 때마다 더하는 위치. 왼쪽 아래 = (-x, -y).")]
-        [SerializeField] Vector2 queueStep = new Vector2(-0.16f, -0.08f);
+        [SerializeField] Vector2 queueStep = new Vector2(-0.2f, -0.08f);
         [Tooltip("맨 앞 손님 크기. 1 = 손님 그림 픽셀이 배경 그림 픽셀과 같은 크기.")]
-        [SerializeField] float customerScale = 0.4f;
+        [SerializeField] float customerScale = 0.55f;
         [Tooltip("한 사람 뒤로 갈 때마다 곱하는 크기. 1보다 크면 줄 뒤(화면 앞쪽) 손님이 더 크다.")]
         [SerializeField] float queueScaleStep = 1.15f;
         [Tooltip("다 산 손님이 흐려지며 사라지는 동안 미끄러지는 거리(배경 비율). 기본 = 왼쪽으로.")]
@@ -70,9 +70,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [Tooltip("말풍선·코인 기준점: 맨 앞 손님 그림 윗변 가운데에서 더하는 위치(배경 비율).")]
         [SerializeField] Vector2 bubbleOffset = new Vector2(0f, -0.03f);
         [Tooltip("코인이 나타나는 세로 구간(배경 높이 비율, x = 아래, y = 위).")]
-        [SerializeField] Vector2 coinBandY = new Vector2(0.55f, 0.72f);
+        [SerializeField] Vector2 coinBandY = new Vector2(0.44f, 0.56f);
         [Tooltip("팔린 물건 아이콘이 나타나는 세로 구간(배경 높이 비율, 카운터 위).")]
-        [SerializeField] Vector2 itemBandY = new Vector2(0.26f, 0.34f);
+        [SerializeField] Vector2 itemBandY = new Vector2(0.29f, 0.36f);
 
         [Header("무대(배경 레이어를 따라가는 빈 RectTransform — 연출 앵커의 부모, 손님 레이어보다 위에 그려진다)")]
         [SerializeField] RectTransform stage;
@@ -115,7 +115,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // 손님 줄 상태
         const int QueueSlots = 3; // 줄 서는 손님 수
-        const int CustomerLayerStart = 2; // layered 안에서 손님 레이어가 시작하는 번호
+        const int CustomerLayerStart = 4; // layered 안에서 손님 레이어가 시작하는 번호(0 배경, 1 점원, 2 카운터, 3 팔)
         readonly List<int> customerLooks = new List<int>(); // 손님 순번 → 그림 번호(SkinKeys.IllustSaleCustomers)
         int head; // 지금 맨 앞(카운터 앞)에 선 손님 순번
         int customerTotal;
@@ -126,6 +126,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         bool resumeAfterPreview; // 미리보기를 끄면 영업을 마치고 결산으로 넘어가야 하는가
         Image clerkImage;
         readonly LayerAdjust clerkAdjust = new LayerAdjust { onStage = true, stagePivot = new Vector2(0.5f, 0.5f) };
+        readonly LayerAdjust deskAdjust = new LayerAdjust { onStage = true, stagePivot = new Vector2(0.5f, 0.5f), stagePos = new Vector2(0.5f, 0.5f), stagePixelScale = 1f };
+        readonly LayerAdjust armAdjust = new LayerAdjust { onStage = true, stagePivot = new Vector2(0.5f, 0.5f) };
 
         /// <summary>연출이 돌고 있는지(건너뛰기·종료 대기 포함). 검증 코드가 읽는다.</summary>
         public bool IsPlaying => main != null || finishing != null;
@@ -561,10 +563,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             }
             runtimeAdjust[0] = SceneAdjust[0];
             runtimeAdjust[1] = clerkAdjust;
+            runtimeAdjust[2] = deskAdjust;
+            runtimeAdjust[3] = armAdjust;
 
             var keys = new string[CustomerLayerStart + count];
             keys[0] = SkinKeys.IllustSaleBack;
             keys[1] = SkinKeys.IllustSaleClerk;
+            keys[2] = SkinKeys.IllustSaleDesk;
+            keys[3] = SkinKeys.IllustSaleArm;
             for (int s = 0; s < count; s++) keys[CustomerLayerStart + s] = SkinKeys.IllustSaleCustomers[s % SkinKeys.IllustSaleCustomers.Length];
             layered.SetAdjust(runtimeAdjust);
             if (!layered.TrySetKeys(keys)) Debug.LogWarning("[BusinessScreen] 영업 화면 일러스트 키가 스킨에 없습니다(illust_sale_*).");
@@ -642,6 +648,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (runtimeAdjust == null) return;
             runtimeAdjust[0] = SceneAdjust[0];
             runtimeAdjust[1] = clerkAdjust;
+            runtimeAdjust[2] = deskAdjust;
+            runtimeAdjust[3] = armAdjust;
             ApplyClerk();
             float move = Mathf.SmoothStep(0f, 1f, advance);
             for (int s = 0; s < CustomerLayerCount; s++)
@@ -670,7 +678,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             SyncStage();
         }
 
-        // 점원은 배경 아트 위의 한 점에 올린다(onStage). 픽셀 배율 = 배경 폭 / 점원 폭 x clerkScale이라 1이면 배경과 같은 크기로 포개진다.
+        // 점원(소녀)·팔은 배경 아트 위의 한 점에 같이 올린다(onStage). 픽셀 배율 = 배경 폭 / 점원 폭 x clerkScale이라 1이면 배경과 같은 크기로 포개진다.
+        // 카운터는 clerkScale과 무관하게 배경과 같은 크기·자리로 포개 둔다.
         void ApplyClerk()
         {
             clerkAdjust.stagePos = clerkPos;
@@ -685,6 +694,16 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
             if (clerkImage != null && clerkImage.sprite != null && backLayer != null && backLayer.sprite != null && clerkImage.sprite.rect.width > 0f)
                 match = backLayer.sprite.rect.width / clerkImage.sprite.rect.width;
             clerkAdjust.stagePixelScale = match * clerkScale;
+
+            armAdjust.stagePos = clerkAdjust.stagePos;
+            armAdjust.scale = 1f;
+            armAdjust.offset = Vector2.zero;
+            armAdjust.stagePixelScale = clerkAdjust.stagePixelScale;
+
+            deskAdjust.stagePos = new Vector2(0.5f, 0.5f);
+            deskAdjust.scale = 1f;
+            deskAdjust.offset = Vector2.zero;
+            deskAdjust.stagePixelScale = match;
         }
 
         // 연출 무대(말풍선·코인·물건의 부모)를 배경 레이어와 같은 크기·위치로 맞추고, 대기열 앵커를 맨 앞 손님 머리 위에 둔다.

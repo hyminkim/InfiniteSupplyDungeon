@@ -25,7 +25,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             Stretch(root);
             var screen = root.gameObject.AddComponent<BusinessScreen>();
 
-            // 장면: 화면 전체를 배경(cover)으로 덮고, 점원(배경과 같은 크기로 포갬)과 손님 자리 4장(맨 앞 → 줄 끝 뒤)을 겹친다.
+            // 장면: 화면 전체를 배경(cover)으로 덮고, 점원·카운터·팔(배경과 같은 캔버스로 포갬)과 손님 자리 4장(맨 앞 → 줄 끝 뒤)을 겹친다.
             // 배치 규칙은 다른 탭 일러스트와 같은 LayeredIllustration(fitInside, 0번 기본 cover). 조정값·키는 BusinessScreen이 넣는다.
             var scene = NewRect("Scene", root);
             Stretch(scene);
@@ -38,10 +38,10 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             SetFloat(layered, "maxFitHeight", 0f);
             var layerKeys = new[]
             {
-                SkinKeys.IllustSaleBack, SkinKeys.IllustSaleClerk,
+                SkinKeys.IllustSaleBack, SkinKeys.IllustSaleClerk, SkinKeys.IllustSaleDesk, SkinKeys.IllustSaleArm,
                 SkinKeys.IllustSaleCustomers[0], SkinKeys.IllustSaleCustomers[1], SkinKeys.IllustSaleCustomers[2], SkinKeys.IllustSaleCustomers[3],
             };
-            var layerNames = new[] { "Back", "Clerk", "Customer0", "Customer1", "Customer2", "Customer3" };
+            var layerNames = new[] { "Back", "Clerk", "Desk", "Arm", "Customer0", "Customer1", "Customer2", "Customer3" };
             var layerSkins = new Object[layerKeys.Length];
             var layerImages = new Image[layerKeys.Length];
             for (int i = 0; i < layerKeys.Length; i++)
@@ -50,7 +50,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
                 var layerImage = AddImage(layerRect, layerKeys[i], false);
                 layerImage.preserveAspect = false;
                 layerImage.raycastTarget = i == 0; // 배경이 뒤쪽(비활성 화면)이 눌리지 않게 막는다.
-                if (i >= 2) layerImage.color = new Color(1f, 1f, 1f, 0f); // 손님은 연출이 시작될 때 보인다
+                if (i >= 4) layerImage.color = new Color(1f, 1f, 1f, 0f); // 손님은 연출이 시작될 때 보인다
                 layerSkins[i] = layerRect.GetComponent<SkinImage>();
                 layerImages[i] = layerImage;
             }
@@ -74,7 +74,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
             // 말풍선: 대기열 머리 위. 크기는 런타임에 글에 맞춘다.
             var bubble = NewRect("SpeechBubble", art);
             bubble.anchorMin = bubble.anchorMax = QueueHeadAnchor;
-            bubble.pivot = new Vector2(0.5f, 0f); // 맨 앞 손님이 화면 가운데라 풍선도 가운데로 뻗는다
+            bubble.pivot = new Vector2(0.15f, 0f); // 맨 앞 손님이 왼편이라 풍선은 오른쪽으로 뻗는다(화면 밖으로 안 나가게)
             bubble.anchoredPosition = Vector2.zero; // 위치는 BusinessScreen.bubbleOffset(인스펙터)으로 맞춘다
             bubble.sizeDelta = new Vector2(420f, 110f);
             var bubbleImage = AddImage(bubble, "ui_speech_bubble", true);
@@ -172,7 +172,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI.Editor
 
             SetRef(screen, "layered", layered);
             SetRef(screen, "backLayer", layerImages[0]);
-            SetObjectArray(screen, "customerLayers", new Object[] { layerImages[2], layerImages[3], layerImages[4], layerImages[5] });
+            SetObjectArray(screen, "customerLayers", new Object[] { layerImages[4], layerImages[5], layerImages[6], layerImages[7] });
             Refs(screen,
                 ("subText", subText), ("stage", art), ("queueAnchor", queue), ("counterAnchor", counter),
                 ("bubble", bubble), ("bubbleText", bubbleText), ("bubbleGroup", bubbleGroup),
