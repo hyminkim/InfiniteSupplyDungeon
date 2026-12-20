@@ -145,7 +145,24 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // 밤 전투
         /// <summary>전투 화면 기본 그림. 시작부터 결과(대성공·성공·실패)까지 바뀌지 않는다.</summary>
-        public const string CombatMain = "Battle_Main_Sample";
+        public const string CombatMain = "Battle_Dungeon_Back";
+        // 전투 무대 배우·구름
+        public const string BattleAllyBow = "AllySprite_Bow";
+        public const string BattleAllyCrossbowman = "AllySprite_Crossbowman";
+        public const string BattleAllyElfMage = "AllySprite_ElfMage";
+        public const string BattleAllyGreatsword = "AllySprite_Greatsword";
+        public const string BattleAllyMage = "AllySprite_Mage";
+        public const string BattleAllyWarrior = "AllySprite_Warrior";
+        public const string BattleMonsterDragon = "MonsterSprite_Dragon";
+        public const string BattleMonsterGhost = "MonsterSprite_Ghost";
+        public const string BattleMonsterOrc = "MonsterSprite_Orc";
+        public const string BattleMonsterPig = "MonsterSprite_Pig";
+        public const string BattleMonsterSkeleton = "MonsterSprite_Skeleton";
+        public const string BattleMonsterWalkingMushroom = "MonsterSprite_WalkingMushroom";
+        public const string BattleCloudL01 = "CloudSprite_L_01";
+        public const string BattleCloudL02 = "CloudSprite_L_02";
+        public const string BattleCloudR01 = "CloudSprite_R_01";
+        public const string BattleCloudR02 = "CloudSprite_R_02";
         public const string CutinAdventurer = "Cutin_01";
         public const string CutinMonster = "Cutin_02";
         public const string CutinBorder = "ui_cutin_border";

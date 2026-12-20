@@ -14,6 +14,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
     /// 전투는 시각으로만 보여 준다: 게이지에 숫자·퍼센트를 두지 않는다. 습격 여부도 여기서 밝히지 않는다(다음 날 아침 결과).
     /// 연출은 Night에 들어올 때 한 번 시작하고(<see cref="Begin"/>), 마지막의 터치가 <c>session.Continue()</c>를 부른다.
     /// 그림은 앞(artFront)·뒤(artBack) 두 장으로 크로스페이드한다.
+    /// 그 위에 <see cref="BattleStage"/>(진형 캐릭터·구름)를 얹는다: 전투 중엔 캐릭터가 뛰고, 결과가 나오면 이긴 쪽이 돌진하고 진 쪽이 도망간 뒤 배너가 뜬다.
     /// </summary>
     public sealed class NightScreen : MonoBehaviour
     {
@@ -134,9 +135,12 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         Image cutinBorderTop;
         Image cutinBorderBottom;
         bool cutinBusy;
+        BattleStage stage;
         float lastCutinEnd = float.NegativeInfinity;
         int cutinsShownTotal;
 
+        /// <summary>진형 캐릭터·구름 무대(검증용).</summary>
+        public BattleStage Stage => stage;
         /// <summary>연출이 돌고 있는지(엔딩 포함, 안내가 뜨기 전까지). 검증 코드가 읽는다.</summary>
         public bool IsPlaying => main != null;
         /// <summary>"화면을 터치하여 계속"이 떠서 터치를 기다리는 중인지.</summary>
@@ -227,6 +231,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         void ResetVisuals()
         {
+            EnsureStage();
+            stage?.ResetStage(night != null ? night.Day * 7919 + 3 : 1);
             SetFront(SkinKeys.CombatMain, DuskTint);
             HideBack();
             SetFills(0f, 0f);
@@ -316,6 +322,9 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         // 던전을 공략한 밤(등급과 무관)은 '던전 공략!'(금색) + 대량 분출, 아니면 등급별 배너. 어느 쪽이든 배너 → 보급률 카드 → 안내 순이다.
         IEnumerator Ending(OutcomeGrade grade, bool cleared)
         {
+            // 배너 전에 승자 돌진·패자 도주를 먼저 보여 준다.
+            bool alliesWin = cleared || grade != OutcomeGrade.Fail;
+            if (stage != null) yield return stage.PlayOutcome(alliesWin);
             if (cleared)
             {
                 StartCoroutine(ClearDropShower());
@@ -534,6 +543,14 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
 
         // 컷인 UI를 무대(Band: 흔들림 래퍼의 부모, RectMask2D로 잘린다) 맨 위에 만든다. 씬을 다시 빌드하지 않아도 된다.
         // 구조: Cutin(전체) → CutinBand(가운데 띠, 스케일로 열고 닫음) → Strip(배경색·마스크 → Art) · BorderTop · BorderBottom.
+        // 진형 무대를 그림(LayerA/B) 위, 드롭 아래에 만든다.
+        void EnsureStage()
+        {
+            if (stage != null || shaker == null) return;
+            int index = dropLayer != null && dropLayer.parent == shaker ? dropLayer.GetSiblingIndex() : shaker.childCount;
+            stage = BattleStage.Create(shaker, artFront, index);
+        }
+
         bool EnsureCutin()
         {
             if (cutinRoot != null) return true;
@@ -758,6 +775,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         // 엔딩의 마지막 상태를 한 번에 놓고 안내를 띄운다.
         void ShowEndingFinal(OutcomeGrade grade, bool cleared)
         {
+            stage?.ShowOutcomeFinal(cleared || grade != OutcomeGrade.Fail);
             HideBack();
             SetFlash(0f);
             SetShake(Vector2.zero);
