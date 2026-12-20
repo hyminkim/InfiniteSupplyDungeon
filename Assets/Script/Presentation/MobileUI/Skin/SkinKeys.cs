@@ -112,6 +112,8 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         public const string IllustQuote = "illust_quote";
         public const string IllustRumour = "illust_rumour";
         public const string IllustBoardScene = "illust_board_scene";
+        /// <summary>정보 > 던전 하위 탭: 길드 게시판 앞 모험가들(1340x748).</summary>
+        public const string IllustDungeonNotice = "illust_dungeon_notice";
         /// <summary>오늘의 시세 배경(상점)과 그 위에 겹치는 점원 레이어. 두 장은 같은 크기(1080x605)라 그대로 포개진다.</summary>
         public const string IllustMarketBack = "illust_market_back";
         public const string IllustMarketClerk = "illust_market_clerk";

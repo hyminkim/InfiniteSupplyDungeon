@@ -66,7 +66,7 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         [SerializeField] LayerAdjust[] marketAdjust;
 
         // 배경 피벗 0.7: 그림을 조금 내려 위쪽(상단 바에 가리던 부분)이 더 보이게 한다. 점원은 배경을 그대로 따라간다.
-        static LayerAdjust[] MarketDefault() => new[] { new LayerAdjust { coverPivotY = 0.7f }, new LayerAdjust { matchBack = true } };
+        static LayerAdjust[] MarketDefault() => new[] { new LayerAdjust { coverPivotY = 0.7f }, new LayerAdjust { matchBack = true, scale = 0.8f, offset = new Vector2(0f, -0.1f) } };
 
         LayerAdjust[] MarketAdjust
         {
@@ -82,9 +82,23 @@ namespace InfiniteSupplyDungeon.Presentation.MobileUI
         static readonly string[] BoardKeys = { SkinKeys.IllustBoardScene };
         static readonly LayerAdjust[] BoardAdjust = { new LayerAdjust { coverStage = true, stageFocusY = 0.7f } };
 
-        public override string[] IllustrationLayerKeys => current == InfoSubTab.Quote ? MarketKeys : BoardKeys;
+        // 던전: 게시판 앞 모험가 장면 한 장(1340x748). 폭을 꽉 채우고 세로 가운데를 보인다.
+        static readonly string[] DungeonKeys = { SkinKeys.IllustDungeonNotice };
+        static readonly LayerAdjust[] DungeonAdjust = { new LayerAdjust { coverStage = true, stageFocusY = 0.5f } };
 
-        public override LayerAdjust[] IllustrationLayerAdjust => current == InfoSubTab.Quote ? MarketAdjust : BoardAdjust;
+        public override string[] IllustrationLayerKeys => current switch
+        {
+            InfoSubTab.Quote => MarketKeys,
+            InfoSubTab.Dungeon => DungeonKeys,
+            _ => BoardKeys,
+        };
+
+        public override LayerAdjust[] IllustrationLayerAdjust => current switch
+        {
+            InfoSubTab.Quote => MarketAdjust,
+            InfoSubTab.Dungeon => DungeonAdjust,
+            _ => BoardAdjust,
+        };
 
         public override float IllustrationFocusY => 0.5f;
 
